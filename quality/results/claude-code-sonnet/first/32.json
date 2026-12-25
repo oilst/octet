@@ -1,0 +1,181 @@
+{
+ "title": "Back Porch Voltage",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "blues"
+ },
+ "voice": "p3 = iDur\naenv linsegr 0, 0.02, 1, 0.1, 0.8, 0.12, 0\nidrop = (iVel > 0.82 ? -2 : (iVel > 0.72 ? -1 : 0))\nkbend linseg idrop, iK2 + 0.005, 0\nkdel linseg 0, 0.25, 0, 0.35, 1\nkvib lfo 0.45, 5.4\nkf = iFreq * semitone(kbend + kvib * kdel * kK3)\na1 vco2 0.22, kf\na2 vco2 0.18, kf * 1.003, 10\nkfenv linseg 0.5, 0.05, 1.6, 0.4, 1\nasig moogladder a1 + a2, limit(kK1 * kfenv * (0.5 + iVel * 0.6), 100, 10000), 0.35\nasig = tanh(asig * kK4) * (0.55 / sqrt(kK4))\naL = asig * aenv * iVel\naR = aL",
+ "fx": "ktime portk kBeat * 0.6667, 0.05, 0.4\nadum delayr 3\natap deltapi ktime\natap2 butterlp atap, 2500\ndelayw aL + atap2 * 0.3\naL = aL + atap2 * 0.16\naWL, aWR reverbsc aL, aR, 0.7, 6000\naR = aL\naL = aL + aWL * 0.14\naR = aR + aWR * 0.14",
+ "notes": [
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.75
+  },
+  {
+   "t": 1.0,
+   "dur": 0.4,
+   "note": 65,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 1.6,
+   "note": 67,
+   "vel": 0.95
+  },
+  {
+   "t": 4.25,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 4.5,
+   "dur": 0.7,
+   "note": 72,
+   "vel": 0.95
+  },
+  {
+   "t": 5.33,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 5.66,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 66,
+   "vel": 0.55
+  },
+  {
+   "t": 6.25,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 6.5,
+   "dur": 1.1,
+   "note": 63,
+   "vel": 0.85
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 9.0,
+   "dur": 0.4,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 0.4,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 10.33,
+   "dur": 1.5,
+   "note": 75,
+   "vel": 1.0
+  },
+  {
+   "t": 12.5,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 12.75,
+   "dur": 0.25,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.6,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 13.75,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 14.33,
+   "dur": 0.3,
+   "note": 63,
+   "vel": 0.6
+  },
+  {
+   "t": 14.66,
+   "dur": 1.2,
+   "note": 60,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 300.0,
+   "max": 6000.0,
+   "value": 1500.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Bend time",
+   "min": 0.02,
+   "max": 0.5,
+   "value": 0.14,
+   "unit": "s"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Grit",
+   "min": 1.0,
+   "max": 8.0,
+   "value": 2.2,
+   "unit": "x"
+  }
+ ]
+}

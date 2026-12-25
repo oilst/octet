@@ -1,0 +1,121 @@
+{
+ "title": "Frozen Lake",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "aenv linsegr 0, 0.7, 1, 1.6, 0\nksh = kK1 * 6\nkr1 oscili 0.5, 0.21 + rnd(0.2), -1, rnd(1)\nkr2 oscili 0.5, 0.33 + rnd(0.3), -1, rnd(1)\nkr3 oscili 0.5, 0.47 + rnd(0.4), -1, rnd(1)\nkr4 oscili 0.5, ksh + rnd(0.5), -1, rnd(1)\nklast = (iFreq * 5.02 > 12000 ? 0 : 1)\na1 oscili 0.13, iFreq * 1.0015\na2 oscili 0.1 * (0.5 + kr1), iFreq * 2.003\na3 oscili 0.085 * (0.5 + kr2) * kK2 * 2, iFreq * 3.011\na4 oscili 0.07 * (0.5 + kr3) * kK2 * 2 * klast, iFreq * 5.02\namod oscili iFreq * 0.9 * kK2, iFreq * 3.5\na5 oscili 0.06, iFreq * 0.9985 + amod\naall = a1 + a5\nahi = a2 + a3 + a4\naL = (aall + ahi * a(0.35 + 0.65 * (0.5 + kr4))) * aenv * iVel\naR = (aall + ahi * a(0.35 + 0.65 * (0.5 - kr4))) * aenv * iVel",
+ "fx": "aL butterhp aL, kK3\naR butterhp aR, kK3\naWL, aWR reverbsc aL, aR, 0.93, 12000\naL = aL * (1 - 0.3 * kK4) + aWL * kK4\naR = aR * (1 - 0.3 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 7.6,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 7.6,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 7.6,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 2.0,
+   "dur": 5.0,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 5.0,
+   "dur": 3.5,
+   "note": 81,
+   "vel": 0.45
+  },
+  {
+   "t": 8.0,
+   "dur": 3.8,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.8,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.8,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 9.0,
+   "dur": 3.0,
+   "note": 79,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 3.7,
+   "note": 55,
+   "vel": 0.72
+  },
+  {
+   "t": 12.0,
+   "dur": 3.7,
+   "note": 71,
+   "vel": 0.72
+  },
+  {
+   "t": 12.0,
+   "dur": 3.7,
+   "note": 74,
+   "vel": 0.72
+  },
+  {
+   "t": 13.0,
+   "dur": 2.5,
+   "note": 83,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Shimmer",
+   "min": 0.02,
+   "max": 1.0,
+   "value": 0.13,
+   "unit": "x"
+  },
+  {
+   "label": "Glass",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Thin",
+   "min": 40.0,
+   "max": 1800.0,
+   "value": 220.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Ice hall",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

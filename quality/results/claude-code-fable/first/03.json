@@ -1,0 +1,409 @@
+{
+ "title": "Dusty Boom Bap",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote == 36 then\n  p3 = 0.1 + iK3\n  kbend expseg 2.6, 0.04, 1.15, 0.12, 1, 1, 1\n  aenv expseg 1, p3, 0.001\n  abody oscili 0.8, 54 * kbend\n  a2 oscili 0.2, 108 * kbend\n  aclk expseg 1, 0.006, 0.001, 1, 0.001\n  anz noise 0.3, 0.5\n  anz butterlp anz * aclk, 1200\n  asig = (abody + a2 * aenv) * aenv + anz\nelseif iNote == 38 then\n  p3 = 0.3\n  abenv expseg 1, 0.11, 0.001, 1, 0.001\n  a1 oscili 0.4, 172\n  a2 oscili 0.2, 268\n  anenv expseg 1, 0.16, 0.001, 1, 0.001\n  anz noise 0.8, 0.3\n  anz butterbp anz, 1700, 1800\n  anz butterlp anz, 4500\n  asig = (a1 + a2) * abenv + anz * anenv\nelse\n  p3 = 0.045 + 0.05 * iVel\n  aenv expseg 1, p3, 0.001\n  anz noise 0.5, 0\n  anz butterbp anz * aenv, 7200, 5000\n  asig butterhp anz, 4000\nendif\naL = asig * iVel\naR = aL",
+ "fx": "kdrv = 1 + 7 * kK1\naL = tanh(aL * kdrv) / sqrt(kdrv)\naR = tanh(aR * kdrv) / sqrt(kdrv)\nacr dust2 0.25 * kK1, 9\nacr butterbp acr, 2600, 2500\nktn limit kK2, 300, 16000\naL butterlp aL + acr, ktn\naR butterlp aR + acr * 0.7, ktn\naWL, aWR reverbsc aL, aR, 0.45, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 1.83,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.55
+  },
+  {
+   "t": 2.5,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 1.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 3.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 4.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 6.5,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 7.83,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.6
+  },
+  {
+   "t": 5.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 7.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 9.83,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 10.5,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 9.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 11.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 14.33,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.6
+  },
+  {
+   "t": 14.5,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 13.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 15.03,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 15.83,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.25
+  },
+  {
+   "t": 11.83,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.2
+  },
+  {
+   "t": 0.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 0.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 0.83,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.25
+  },
+  {
+   "t": 1.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 1.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 2.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 2.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 3.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 3.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 3.83,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 4.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 4.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 5.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 5.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 5.83,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.25
+  },
+  {
+   "t": 6.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 6.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 7.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 8.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 8.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 8.83,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.25
+  },
+  {
+   "t": 9.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 9.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 10.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 10.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 11.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 11.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 11.33,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.2
+  },
+  {
+   "t": 12.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 12.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 13.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 13.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 13.83,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 14.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.65
+  },
+  {
+   "t": 14.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 15.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 15.33,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 15.52,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Dirt",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 1500,
+   "max": 12000,
+   "value": 5500,
+   "unit": "Hz"
+  },
+  {
+   "label": "Kick decay",
+   "min": 0.1,
+   "max": 0.7,
+   "value": 0.35,
+   "unit": "s"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.5,
+   "value": 0.08,
+   "unit": "%"
+  }
+ ]
+}

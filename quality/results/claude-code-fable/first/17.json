@@ -1,0 +1,145 @@
+{
+ "title": "Lazy Dub",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "aenv linsegr 0, 0.015, 1, iK2, 0.5, iK4, 0\natri vco2 0.5, iFreq, 12\nasn oscili 0.35, iFreq\na2 oscili 0.12, iFreq * 2\nkcut limit kK1 * (0.7 + 0.6 * iVel), 40, 12000\nasig butterlp atri + a2, kcut\nasig = asig + asn\nkd = 1 + 4 * kK3\nasig = tanh(asig * kd) * 0.6\naL = asig * aenv * iVel\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.06,
+   "dur": 1.2,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 1.56,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 0.6
+  },
+  {
+   "t": 2.06,
+   "dur": 0.8,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 3.06,
+   "dur": 0.9,
+   "note": 33,
+   "vel": 0.85
+  },
+  {
+   "t": 4.06,
+   "dur": 1.4,
+   "note": 31,
+   "vel": 0.95
+  },
+  {
+   "t": 5.56,
+   "dur": 0.4,
+   "note": 31,
+   "vel": 0.6
+  },
+  {
+   "t": 6.06,
+   "dur": 0.7,
+   "note": 35,
+   "vel": 0.75
+  },
+  {
+   "t": 7.06,
+   "dur": 0.8,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 8.06,
+   "dur": 1.2,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 9.56,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 0.6
+  },
+  {
+   "t": 10.06,
+   "dur": 0.8,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 11.06,
+   "dur": 0.45,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 11.56,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 12.06,
+   "dur": 1.4,
+   "note": 36,
+   "vel": 0.95
+  },
+  {
+   "t": 13.56,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.6
+  },
+  {
+   "t": 14.06,
+   "dur": 1.2,
+   "note": 33,
+   "vel": 0.9
+  },
+  {
+   "t": 15.5,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tone",
+   "min": 80,
+   "max": 1500,
+   "value": 280,
+   "unit": "Hz"
+  },
+  {
+   "label": "Decay",
+   "min": 0.1,
+   "max": 2,
+   "value": 0.7,
+   "unit": "s"
+  },
+  {
+   "label": "Drive",
+   "min": 0,
+   "max": 1,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Release",
+   "min": 0.03,
+   "max": 0.8,
+   "value": 0.15,
+   "unit": "s"
+  }
+ ]
+}

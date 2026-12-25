@@ -1,0 +1,7 @@
+Under The Floor: pitched, 4 bars, 4 notes, E phrygian
+The check passed.
+peak 0.4033, rms 0.0901, gain 0.999, processor load 2.5 %
+knob 1, Dark: changes the sound
+knob 2, Unease: changes the sound
+knob 3, Scrape: changes the sound
+knob 4, Cavern: changes the sound

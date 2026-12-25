@@ -1,0 +1,3 @@
+Main                     peak 0.4749 (-6.5 dB), rms 0.0835 (-21.6 dB)
+Track 1, Mountain Drums  peak 0.5937 (-4.5 dB), rms 0.1044 (-19.6 dB)
+4 bars, 10.00 s of audio at 48000 Hz, rendered in 0.039 s (254 times real time)

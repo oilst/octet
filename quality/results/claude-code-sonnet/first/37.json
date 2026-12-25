@@ -1,0 +1,211 @@
+{
+ "title": "Attic Ballerina",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "major"
+ },
+ "voice": "p3 = iK2 + 0.1\nicts = sin(iNote * 12.9) * iK1\niF = iFreq * cent(icts)\naenv expseg 1, iK2, 0.008, 0.1, 0.001\nahi expseg 1, iK2 * 0.2, 0.001, 1, 0.001\na1 oscili 0.22, iF\na2 oscili 0.06, iF * 2.005 * cent(icts * 0.5)\na3 oscili 0.05, iF * 5.43\naclk linseg 1, 0.004, 0\nanz noise 1, 0\nanz butterbp anz * aclk, 4500, 2000\naatk linseg 0, 0.001, 1\naend linseg 1, p3 - 0.01, 1, 0.01, 0\nasig = ((a1 + a2) * aenv + a3 * ahi) * aatk * aend + anz * iK3 * 0.8\naL = asig * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.65, 8000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 1.0,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 0.6
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 88,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 3.0,
+   "dur": 1.0,
+   "note": 86,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 83,
+   "vel": 0.9
+  },
+  {
+   "t": 4.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.6
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 85,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 7.0,
+   "dur": 1.0,
+   "note": 83,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 9.0,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 90,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.5,
+   "note": 88,
+   "vel": 0.6
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.7
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 83,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.85
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 85,
+   "vel": 0.6
+  },
+  {
+   "t": 14.1,
+   "dur": 1.0,
+   "note": 86,
+   "vel": 0.8
+  },
+  {
+   "t": 14.15,
+   "dur": 1.0,
+   "note": 74,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Out of tune",
+   "min": 0.0,
+   "max": 40.0,
+   "value": 14.0,
+   "unit": "x"
+  },
+  {
+   "label": "Tine ring",
+   "min": 0.2,
+   "max": 3.0,
+   "value": 1.2,
+   "unit": "s"
+  },
+  {
+   "label": "Wind clicks",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Lid space",
+   "min": 0.0,
+   "max": 0.6,
+   "value": 0.18,
+   "unit": "%"
+  }
+ ]
+}

@@ -1,0 +1,271 @@
+{
+ "title": "Bazaar Reed",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "harmonic minor"
+ },
+ "voice": "ilong = (iDur > 0.2 ? 1 : 0)\nksh linseg 1, 0.18, 1, 0.08, 0, 1, 0\nktr lfo 0.5, 13, 3\nkscoop linseg -0.5, 0.04, 0, 1, 0\nkf = iFreq * semitone(kscoop + ilong * kK3 * 1.6 * ktr * ksh)\naenv linsegr 0, 0.012, 1, 0.05, 0\na1 vco2 0.4, kf, 2, kK2\na1 dcblock a1\nknas limit kK1, 200, 6000\nabp butterbp a1, knas, knas * 0.5\nabp2 butterbp a1, knas * 2.4, knas * 0.6\nasig butterlp a1 * 0.35 + abp * 1.2 + abp2 * 0.6, 6000\naL = asig * aenv * iVel\naR = aL",
+ "fx": "kt portk kBeat * 0.75, 0.05, 0.4\nadum delayr 3\natap deltapi kt\ndelayw (aL + aR) * 0.5 + atap * 0.4\naL = aL + atap * kK4\naR = aR + atap * kK4 * 0.8",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 1.0,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 1.25,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.75
+  },
+  {
+   "t": 1.5,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 2.0,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.75
+  },
+  {
+   "t": 2.25,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 2.5,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 3.5,
+   "dur": 0.22,
+   "note": 67,
+   "vel": 0.65
+  },
+  {
+   "t": 3.75,
+   "dur": 0.22,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 0.45,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.45,
+   "note": 73,
+   "vel": 0.8
+  },
+  {
+   "t": 5.0,
+   "dur": 0.7,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 5.75,
+   "dur": 0.22,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 0.45,
+   "note": 77,
+   "vel": 0.9
+  },
+  {
+   "t": 6.5,
+   "dur": 0.45,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 7.0,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 7.5,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 7.75,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 0.95,
+   "note": 76,
+   "vel": 0.95
+  },
+  {
+   "t": 9.0,
+   "dur": 0.22,
+   "note": 77,
+   "vel": 0.8
+  },
+  {
+   "t": 9.25,
+   "dur": 0.22,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 9.75,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 10.0,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 10.75,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 11.0,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 12.0,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 12.25,
+   "dur": 0.22,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 12.5,
+   "dur": 0.45,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 13.0,
+   "dur": 0.22,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 13.25,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.45,
+   "note": 73,
+   "vel": 0.85
+  },
+  {
+   "t": 13.92,
+   "dur": 0.08,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 14.25,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 0.45,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 15.0,
+   "dur": 0.9,
+   "note": 69,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Nasal",
+   "min": 400,
+   "max": 3000,
+   "value": 1250,
+   "unit": "Hz"
+  },
+  {
+   "label": "Reed",
+   "min": 0.04,
+   "max": 0.5,
+   "value": 0.14,
+   "unit": ""
+  },
+  {
+   "label": "Shake",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

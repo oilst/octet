@@ -1,0 +1,7 @@
+Bright house piano: pitched, 4 bars, 24 notes, G major
+The check passed.
+peak 0.6460, rms 0.0487, gain 1.316, processor load 0.3 %
+knob 1, Bright: changes the sound
+knob 2, Hammer: changes the sound
+knob 3, Warmth: changes the sound
+knob 4, Room: changes the sound

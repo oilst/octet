@@ -1,0 +1,7 @@
+Dry Machine: drums, 4 bars, 46 notes, C minor
+The check passed.
+peak 0.4496, rms 0.1112, gain 0.810, processor load 0.1 %
+knob 1, Kick len: changes the sound
+knob 2, Punch: changes the sound
+knob 3, Hat len: changes the sound
+knob 4, Rim tune: changes the sound

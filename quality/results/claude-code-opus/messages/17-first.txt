@@ -1,0 +1,7 @@
+Verandah Bass: pitched, 4 bars, 20 notes, D dorian
+The check passed.
+peak 0.5833, rms 0.2451, gain 0.367, processor load 0.1 %
+knob 1, Tone: changes the sound
+knob 2, Warmth: changes the sound
+knob 3, Release: changes the sound
+knob 4, Slide: changes the sound

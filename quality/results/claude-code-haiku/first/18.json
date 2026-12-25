@@ -1,0 +1,20 @@
+{
+  "title": "Dubstep stab grit",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 0, "mode": "phrygian" },
+  "voice": "aenv linsegr 0, 0.005, 1, 0.1, 0\nasig vco2 0.5 * iVel, iFreq, 10\nasig lpf18 asig, kK2, kK3, 0.2\nasig = tanh(asig * kK1) * 0.5\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.4, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":0.5,"note":36,"vel":0.95},{"t":0.75,"dur":0.25,"note":36,"vel":0.7},{"t":1,"dur":0.5,"note":41,"vel":0.9},{"t":2,"dur":0.5,"note":36,"vel":0.95},{"t":2.5,"dur":0.25,"note":37,"vel":0.7},{"t":3,"dur":1,"note":46,"vel":0.9},
+    {"t":4,"dur":0.5,"note":36,"vel":0.95},{"t":4.75,"dur":0.25,"note":36,"vel":0.7},{"t":5,"dur":0.5,"note":43,"vel":0.9},{"t":6,"dur":0.5,"note":36,"vel":0.95},{"t":6.5,"dur":0.5,"note":44,"vel":0.7},{"t":7,"dur":1,"note":39,"vel":0.9},
+    {"t":8,"dur":0.5,"note":36,"vel":0.95},{"t":8.75,"dur":0.25,"note":36,"vel":0.7},{"t":9,"dur":0.5,"note":41,"vel":0.9},{"t":10,"dur":0.5,"note":36,"vel":0.95},{"t":10.5,"dur":0.25,"note":37,"vel":0.7},{"t":11,"dur":1,"note":46,"vel":0.9},
+    {"t":12,"dur":0.5,"note":36,"vel":0.95},{"t":12.75,"dur":0.25,"note":36,"vel":0.7},{"t":13,"dur":0.5,"note":43,"vel":0.9},{"t":14,"dur":0.5,"note":44,"vel":0.95},{"t":14.5,"dur":0.5,"note":36,"vel":0.7},{"t":15,"dur":1,"note":41,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Drive", "min": 1, "max": 10, "value": 4, "unit": "x" },
+    { "label": "Cutoff", "min": 300, "max": 6000, "value": 1500, "unit": "Hz" },
+    { "label": "Growl", "min": 0, "max": 0.9, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.3, "value": 0.08, "unit": "%" }
+  ]
+}

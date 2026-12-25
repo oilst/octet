@@ -1,0 +1,2 @@
+Closing Time Trio: drums, 4 bars, 60 notes, C minor
+The check failed. voice line 27: argument 2 of 'mpulse' is 100, but it must be from 0.001 to 60

@@ -1,0 +1,187 @@
+{
+ "title": "Pocket Hook",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aL = iFreq * iVel / 1000\naR = iVel",
+ "fx": "kvel = k(aR)\nkfreq init 440\nkfreq = (kvel > 0 ? k(aL) * 1000 / kvel : kfreq)\nkg portk kfreq, kK2, 440\nkamp lagud (kvel > 0 ? 0.4 + 0.6 * kvel : 0), 0.004, 0.09\nkvib lfo 0.004, 5.5\na1 vco2 0.25, kg * (1 + kvib), 2, kK3\na1 dcblock a1\na2 vco2 0.12, kg * 0.5, 12\nasig butterlp a1 + a2, kK1\nasig = asig * a(kamp)\nadum delayr 3\natap deltapi portk(kBeat * 0.75, 0.05, 0.4)\ndelayw asig + atap * 0.35\naL = asig + atap * kK4\naR = asig + atap * kK4 * 0.6",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.45,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 1.0,
+   "dur": 0.65,
+   "note": 76,
+   "vel": 1.0
+  },
+  {
+   "t": 1.75,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 2.0,
+   "dur": 0.45,
+   "note": 72,
+   "vel": 0.85
+  },
+  {
+   "t": 2.5,
+   "dur": 0.9,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 4.5,
+   "dur": 0.45,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 5.0,
+   "dur": 0.65,
+   "note": 76,
+   "vel": 1.0
+  },
+  {
+   "t": 5.75,
+   "dur": 0.2,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 6.0,
+   "dur": 1.4,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.45,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 9.0,
+   "dur": 0.65,
+   "note": 76,
+   "vel": 1.0
+  },
+  {
+   "t": 9.75,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 10.0,
+   "dur": 0.45,
+   "note": 72,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.9,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 0.45,
+   "note": 71,
+   "vel": 0.85
+  },
+  {
+   "t": 12.5,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 13.0,
+   "dur": 0.65,
+   "note": 79,
+   "vel": 1.0
+  },
+  {
+   "t": 13.75,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 14.0,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 14.5,
+   "dur": 0.45,
+   "note": 71,
+   "vel": 0.75
+  },
+  {
+   "t": 15.0,
+   "dur": 0.75,
+   "note": 69,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 400.0,
+   "max": 9000.0,
+   "value": 3000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Portamento",
+   "min": 0.002,
+   "max": 0.2,
+   "value": 0.04,
+   "unit": "s"
+  },
+  {
+   "label": "Pulse width",
+   "min": 0.05,
+   "max": 0.5,
+   "value": 0.3,
+   "unit": "x"
+  },
+  {
+   "label": "Echo",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.28,
+   "unit": "%"
+  }
+ ]
+}

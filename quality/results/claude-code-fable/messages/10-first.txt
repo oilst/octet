@@ -1,0 +1,7 @@
+Tin Bells: pitched, 4 bars, 69 notes, C minor
+The check passed.
+peak 0.4483, rms 0.0225, gain 1.896, processor load 0.1 %
+knob 1, Ring: changes the sound
+knob 2, Metal: changes the sound
+knob 3, Clicks: changes the sound
+knob 4, Echo: changes the sound

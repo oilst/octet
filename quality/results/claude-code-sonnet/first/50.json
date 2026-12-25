@@ -1,0 +1,271 @@
+{
+ "title": "Jelly Antenna",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote < 55 then\n  aenv linsegr 0, 0.004, 1, 0.08, 0.7, 0.05, 0\n  kdrop expseg 2.5, 0.05, 1, 1, 1\n  kwb lfo 0.5, kK1 / kBeat, 1\n  a1 foscili 0.3, iFreq * kdrop, 1, 1.41, 0.5 + kK2 * (0.5 + kwb) * 0.6\n  asig moogladder a1, limit(500 + 1500 * (0.5 + kwb), 100, 6000), 0.5\n  asig = asig * aenv * 1.2\nelseif iNote < 80 then\n  p3 = iDur + 0.15\n  aenv linseg 0, 0.008, 1, p3 - 0.1, 0.4, 0.092, 0\n  kbn expseg 1, 0.16, 0.001, 1, 0.001\n  kwig lfo 1, 17\n  kf = iFreq * semitone(-12 * iK3 * kbn + kwig * kbn * 3)\n  a1 vco2 0.2, kf, 2, 0.1\n  a1 dcblock a1\n  kvow lfo 1, kK1 * 0.5 / kBeat\n  asig zdf_2pole a1, 900 + 700 * kvow + iFreq, 8, 3\n  asig = (asig * 1.3 + a1 * 0.1) * aenv\nelse\n  p3 = 0.2\n  aenv expseg 1, 0.18, 0.005, 1, 0.005\n  kf expseg 1, 0.18, 0.25, 1, 0.25\n  a1 foscili 0.14, iFreq * kf, 1, 2.31, kK2 * 1.2\n  aend linseg 1, 0.19, 1, 0.01, 0\n  asig = a1 * aenv * aend\nendif\naL = asig * iVel\naR = aL",
+ "fx": "ktm portk kBeat * 0.6667, 0.05, 0.35\nadum delayr 3\natap deltapi ktm\nahp butterhp aL, 300\ndelayw ahp + atap * 0.45\naL = aL + atap * kK4\naR = aR - atap * kK4 * 0.3\nasw vdelay3 aR, 9 + 4 * oscili(1, 0.8), 30\naR = aR * 0.8 + asw * 0.3",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 1.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 1.75,
+   "dur": 0.25,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 2.75,
+   "dur": 0.15,
+   "note": 93,
+   "vel": 0.6
+  },
+  {
+   "t": 3.0,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.75
+  },
+  {
+   "t": 3.333,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 3.666,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 5.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 50,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 6.5,
+   "dur": 0.15,
+   "note": 86,
+   "vel": 0.55
+  },
+  {
+   "t": 6.75,
+   "dur": 0.15,
+   "note": 86,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.5,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 7.75,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 9.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 9.75,
+   "dur": 0.25,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 10.666,
+   "dur": 0.15,
+   "note": 89,
+   "vel": 0.6
+  },
+  {
+   "t": 11.0,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.75,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 34,
+   "vel": 1.0
+  },
+  {
+   "t": 12.5,
+   "dur": 0.15,
+   "note": 93,
+   "vel": 0.5
+  },
+  {
+   "t": 13.0,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 14.5,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.6
+  },
+  {
+   "t": 14.75,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.65
+  },
+  {
+   "t": 15.0,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 15.5,
+   "dur": 0.45,
+   "note": 81,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Wobble",
+   "min": 1.0,
+   "max": 12.0,
+   "value": 3.0,
+   "unit": "x"
+  },
+  {
+   "label": "Alien",
+   "min": 0.0,
+   "max": 8.0,
+   "value": 3.0,
+   "unit": "x"
+  },
+  {
+   "label": "Boing",
+   "min": 0.0,
+   "max": 3.0,
+   "value": 1.4,
+   "unit": "x"
+  },
+  {
+   "label": "Slime echo",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

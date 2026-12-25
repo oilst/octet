@@ -1,0 +1,109 @@
+{
+ "title": "Nightfall Bloom",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.7, 1, 1.2, 0\nkd jspline 0.006 * kK3, 0.2, 1\na1 vco2 0.1, iFreq * (1.003 + kd)\na2 vco2 0.1, iFreq * (0.997 - kd)\na3 vco2 0.06, iFreq * 0.5, 12\naL = (a1 + a3) * aenv * iVel\naR = (a2 + a3) * aenv * iVel",
+ "fx": "kpos phasor 1 / (kBeat * 16)\nkopen = (kpos < 0.9 ? kpos / 0.9 : (1 - kpos) * 10)\nkcf = kK1 * pow(limit(kK2 / kK1, 0.5, 100), kopen)\nkwob jspline 0.5 * kK3, 0.3, 1.2\naL moogladder aL, limit(kcf * (1 + kwob), 60, 12000), 0.35\naR moogladder aR, limit(kcf * (1 - kwob), 60, 12000), 0.35\naWL, aWR reverbsc aL, aR, 0.88, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 62,
+   "vel": 0.55
+  },
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 63,
+   "vel": 0.55
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 32,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 60,
+   "vel": 0.55
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 63,
+   "vel": 0.55
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 34,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 65,
+   "vel": 0.55
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 70,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Start tone",
+   "min": 80.0,
+   "max": 1200.0,
+   "value": 220.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Open to",
+   "min": 600.0,
+   "max": 8000.0,
+   "value": 3200.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Drift",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Depth",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

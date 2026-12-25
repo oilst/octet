@@ -1,0 +1,283 @@
+{
+ "title": "Parade Punch",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "major"
+ },
+ "voice": "aenv linsegr 0, 0.022, 1, 0.12, 0.65, 0.07, 0\nkfe linseg 0.15, 0.045, 1, 0.2, 0.6\nkscoop linseg -kK2, 0.05, 0\nkf = iFreq * semitone(kscoop)\na1 vco2 0.12, kf * (1 + kK3)\na2 vco2 0.12, kf * (1 - kK3)\na3 vco2 0.07, kf * 0.5\nasig moogladder a1 + a2 + a3 * 0.5, limit(200 + kK1 * kfe * (0.3 + iVel), 100, 12000), 0.15\napr butterbp asig, 1300, 700\nasig = asig + apr * 0.6\naL, aR pan2 asig * aenv * iVel, limit(0.5 + (iNote - 72) * 0.035, 0.2, 0.8)",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.7, 8000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.95
+  },
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 72,
+   "vel": 0.9
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 3.5,
+   "dur": 0.4,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 3.5,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.85
+  },
+  {
+   "t": 3.5,
+   "dur": 0.4,
+   "note": 77,
+   "vel": 0.9
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 77,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 7.0,
+   "dur": 0.7,
+   "note": 67,
+   "vel": 0.95
+  },
+  {
+   "t": 7.0,
+   "dur": 0.7,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 7.0,
+   "dur": 0.7,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.95
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 72,
+   "vel": 0.9
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 11.5,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.9
+  },
+  {
+   "t": 11.5,
+   "dur": 0.4,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 11.5,
+   "dur": 0.4,
+   "note": 79,
+   "vel": 0.9
+  },
+  {
+   "t": 13.0,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.2,
+   "note": 65,
+   "vel": 1.0
+  },
+  {
+   "t": 14.0,
+   "dur": 1.2,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 14.0,
+   "dur": 1.2,
+   "note": 77,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Blare",
+   "min": 800.0,
+   "max": 9000.0,
+   "value": 3800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Lip scoop",
+   "min": 0.0,
+   "max": 3.0,
+   "value": 0.8,
+   "unit": "x"
+  },
+  {
+   "label": "Section",
+   "min": 0.0,
+   "max": 0.02,
+   "value": 0.008,
+   "unit": "x"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.6,
+   "value": 0.2,
+   "unit": "%"
+  }
+ ]
+}

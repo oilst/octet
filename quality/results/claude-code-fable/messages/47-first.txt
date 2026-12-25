@@ -1,0 +1,7 @@
+Four Bar Lift: pitched, 4 bars, 2 notes, E minor
+The check passed.
+peak 0.2691, rms 0.0491, gain 1.833, processor load 0.8 %
+knob 1, Range: changes the sound
+knob 2, Noise: changes the sound
+knob 3, Pulse: changes the sound
+knob 4, Space: changes the sound

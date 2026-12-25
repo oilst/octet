@@ -1,0 +1,7 @@
+Grey Cello: pitched, 4 bars, 9 notes, G minor
+The check passed.
+peak 0.8455, rms 0.1708, gain 0.527, processor load 0.2 %
+knob 1, Bow: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Hall: changes the sound

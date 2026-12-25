@@ -1,0 +1,157 @@
+{
+ "title": "Reed Marsh Flute",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "p3 = iDur\nkvib linseg 0, 0.25, 0, 0.5, 1\nkvl lfo 1, 5\nkfreq = iFreq * (1 + 0.012 * kK2 * kvib * kvl)\nasig wgflute 0.5, kfreq, 0.34, 0.08, 0.1, 0, 5, 0, -1, 20\nasig dcblock asig\naenv linseg 0, 0.06, 1, p3 - 0.16, 0.9, 0.1, 0\nanz noise 1, 0\nanz butterbp anz, iFreq * 2, iFreq * 1.5\napuff expseg 1.8, 0.1, 1, 1, 1\natrem = 1 + 0.18 * kK2 * kvib * kvl\nasig butterlp asig * atrem + anz * apuff * kK1 * 0.4, kK3\naL = asig * aenv * (0.5 + iVel * 0.6)\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.84, 6500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.4,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.65
+  },
+  {
+   "t": 2.0,
+   "dur": 0.35,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 2.4,
+   "dur": 1.3,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 5.5,
+   "dur": 0.4,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 1.7,
+   "note": 81,
+   "vel": 0.95
+  },
+  {
+   "t": 8.0,
+   "dur": 0.75,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 8.75,
+   "dur": 0.35,
+   "note": 77,
+   "vel": 0.65
+  },
+  {
+   "t": 9.15,
+   "dur": 0.35,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 1.0,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 10.75,
+   "dur": 0.9,
+   "note": 72,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.4,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 12.5,
+   "dur": 0.4,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.4,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.9,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 14.5,
+   "dur": 0.35,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 15.0,
+   "dur": 0.95,
+   "note": 74,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Breath",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 800.0,
+   "max": 8000.0,
+   "value": 3800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Valley",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

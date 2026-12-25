@@ -1,0 +1,7 @@
+Pocket Hook: pitched, 4 bars, 24 notes, A minor
+The check passed.
+peak 0.5228, rms 0.1692, gain 0.532, processor load 0.1 %
+knob 1, Cutoff: changes the sound
+knob 2, Portamento: changes the sound
+knob 3, Pulse width: changes the sound
+knob 4, Echo: changes the sound

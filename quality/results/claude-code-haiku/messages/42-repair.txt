@@ -1,0 +1,7 @@
+Brass horn stabs: pitched, 4 bars, 35 notes, F major
+The check passed.
+peak 1.2061, rms 0.1942, gain 0.463, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Growl: changes the sound
+knob 3, Air: changes the sound
+knob 4, Room: changes the sound

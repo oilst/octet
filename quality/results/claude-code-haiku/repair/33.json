@@ -1,0 +1,211 @@
+{
+  "title": "Eastern nasal lead",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 2,
+    "mode": "harmonic minor"
+  },
+  "voice": "asig vco2 0.4 * iVel, iFreq, 2, kK1\nasig dcblock asig\naform butterbp asig, 1100, 300\nasig = asig * (1 - kK3) + aform * kK3 * 2\nasig butterlp asig, kK2\naenv linsegr 0, 0.01, 1, 0.12, 0\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 62,
+      "vel": 0.9
+    },
+    {
+      "t": 0.5,
+      "dur": 0.25,
+      "note": 64,
+      "vel": 0.6
+    },
+    {
+      "t": 0.75,
+      "dur": 0.25,
+      "note": 65,
+      "vel": 0.7
+    },
+    {
+      "t": 1,
+      "dur": 1,
+      "note": 67,
+      "vel": 0.9
+    },
+    {
+      "t": 2,
+      "dur": 0.5,
+      "note": 70,
+      "vel": 0.9
+    },
+    {
+      "t": 2.5,
+      "dur": 0.25,
+      "note": 69,
+      "vel": 0.6
+    },
+    {
+      "t": 2.75,
+      "dur": 0.25,
+      "note": 70,
+      "vel": 0.7
+    },
+    {
+      "t": 3,
+      "dur": 1,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 4,
+      "dur": 0.5,
+      "note": 74,
+      "vel": 0.9
+    },
+    {
+      "t": 4.5,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.7
+    },
+    {
+      "t": 5,
+      "dur": 1,
+      "note": 70,
+      "vel": 0.9
+    },
+    {
+      "t": 6,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.8
+    },
+    {
+      "t": 6.5,
+      "dur": 0.5,
+      "note": 67,
+      "vel": 0.7
+    },
+    {
+      "t": 7,
+      "dur": 1,
+      "note": 65,
+      "vel": 0.9
+    },
+    {
+      "t": 8,
+      "dur": 0.5,
+      "note": 62,
+      "vel": 0.9
+    },
+    {
+      "t": 8.5,
+      "dur": 0.25,
+      "note": 63,
+      "vel": 0.6
+    },
+    {
+      "t": 8.75,
+      "dur": 0.25,
+      "note": 64,
+      "vel": 0.7
+    },
+    {
+      "t": 9,
+      "dur": 1,
+      "note": 65,
+      "vel": 0.9
+    },
+    {
+      "t": 10,
+      "dur": 0.5,
+      "note": 67,
+      "vel": 0.9
+    },
+    {
+      "t": 10.5,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.7
+    },
+    {
+      "t": 11,
+      "dur": 1,
+      "note": 70,
+      "vel": 0.9
+    },
+    {
+      "t": 12,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 12.5,
+      "dur": 0.5,
+      "note": 74,
+      "vel": 0.7
+    },
+    {
+      "t": 13,
+      "dur": 1,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 14,
+      "dur": 0.5,
+      "note": 70,
+      "vel": 0.8
+    },
+    {
+      "t": 14.5,
+      "dur": 0.25,
+      "note": 69,
+      "vel": 0.6
+    },
+    {
+      "t": 14.75,
+      "dur": 0.25,
+      "note": 70,
+      "vel": 0.7
+    },
+    {
+      "t": 15,
+      "dur": 1,
+      "note": 62,
+      "vel": 0.9
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Nasal",
+      "min": 0.1,
+      "max": 0.9,
+      "value": 0.5,
+      "unit": "%"
+    },
+    {
+      "label": "Tone",
+      "min": 800,
+      "max": 6000,
+      "value": 2500,
+      "unit": "Hz"
+    },
+    {
+      "label": "Formant",
+      "min": 0,
+      "max": 1,
+      "value": 0.4,
+      "unit": "%"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.5,
+      "value": 0.15,
+      "unit": "%"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+Rainy Window: pitched, 4 bars, 39 notes, D major
+The check passed.
+peak 0.5412, rms 0.0834, gain 1.079, processor load 0.4 %
+knob 1, Tone: changes the sound
+knob 2, Tremolo: changes the sound
+knob 3, Tape wow: changes the sound
+knob 4, Bark: changes the sound

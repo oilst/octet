@@ -1,0 +1,17 @@
+{
+  "title": "Round sub bass",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 9, "mode": "minor" },
+  "voice": "aenv linsegr 0, 0.02, 1, iK2, 0\nawob lfo kK3 * 0.5, 0.5\nasig oscili 0.7 * kK1 * aenv * (1 + awob), iFreq",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.3, 2000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":4,"note":33,"vel":0.9},{"t":4,"dur":4,"note":29,"vel":0.9},{"t":8,"dur":4,"note":31,"vel":0.9},{"t":12,"dur":4,"note":28,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Level", "min": 0, "max": 1, "value": 0.8, "unit": "%" },
+    { "label": "Release", "min": 0.05, "max": 1, "value": 0.2, "unit": "s" },
+    { "label": "Wobble", "min": 0, "max": 1, "value": 0.2, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.05, "unit": "%" }
+  ]
+}

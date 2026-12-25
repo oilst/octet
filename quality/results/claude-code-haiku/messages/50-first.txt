@@ -1,0 +1,2 @@
+Weird FM dance: pitched, 4 bars, 21 notes, D minor
+The check failed. no audible difference between the minimum and the maximum of knob 3 (kK3, "Glitch"): use each knob in the code so that it clearly changes the sound

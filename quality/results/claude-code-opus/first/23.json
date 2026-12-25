@@ -1,0 +1,193 @@
+{
+ "title": "Evening Chapel",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "lydian"
+ },
+ "voice": "ifl ftgenonce 0, 0, 8192, 10, 0.3, 1, 0.08, 0.4, 0, 0.1, 0, 0.12\nipr ftgenonce 0, 0, 8192, 10, 0, 0.1, 0.2, 0.5, 0.1, 0.5, 0, 0.6, 0, 0.18, 0, 0.3, 0, 0, 0, 0.25\naenv cossegr 0, 0.14, 1, 0.35, 0\nibase = iFreq * 0.5\na1 oscili 0.13, ibase, ifl\na2 oscili 0.1, ibase * 1.0016, ifl\na3 oscili 0.11, ibase * 0.9993, ipr\nkch expseg 1, 0.05, 0.02, 1, 0.02\nanz noise 0.12, 0\nanz butterbp anz, iFreq * 2, iFreq\nasig = (a1 + a2 + a3 * kK1 * 1.5 + anz * (kch * 0.4 + 0.02)) * aenv\naL, aR pan2 asig * (0.5 + 0.5 * iVel), 0.5 + 0.25 * sin(iNote * 1.7)",
+ "fx": "klf lfo 1, 4.6\nklq lfo 1, 4.6 * 0.997\naL vdelay3 aL, a(6 + 0.35 * kK2 * klf), 30\naR vdelay3 aR, a(6 - 0.35 * kK2 * klq), 30\naL = aL * a(1 - 0.35 * kK2 * (0.5 + 0.5 * klf))\naR = aR * a(1 - 0.35 * kK2 * (0.5 + 0.5 * klq))\nkcut limit kK3, 300, 14000\naL butterlp aL, kcut\naR butterlp aR, kcut\naWL, aWR reverbsc aL, aR, 0.93, 4800\naL = aL * (1 - 0.4 * kK4) + aWL * kK4\naR = aR * (1 - 0.4 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 57,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 2.9,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 3.0,
+   "dur": 0.95,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 59,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 1.9,
+   "note": 71,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 1.95,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 40,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 1.9,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 10.0,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 11.0,
+   "dur": 0.95,
+   "note": 71,
+   "vel": 0.72
+  },
+  {
+   "t": 12.0,
+   "dur": 3.8,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 3.8,
+   "note": 57,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 3.8,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 3.8,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.8,
+   "note": 69,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Mixture",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Tremulant",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 500.0,
+   "max": 9000.0,
+   "value": 3800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Nave",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

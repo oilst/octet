@@ -1,0 +1,51 @@
+number	group	tempo	root	mode	prompt
+01	drums	124	C	minor	four-on-the-floor house drums with open hats on the off-beat and a clap on 2 and 4
+02	drums	174	C	minor	fast drum and bass break with ghost snares and a tight, short kick
+03	drums	88	C	minor	lazy boom bap hip hop drums with a dusty snare and swung hats
+04	drums	140	C	minor	trap drums with a long 808 kick, rolling hi-hats and a sharp clap on 3
+05	drums	132	C	minor	hard minimal techno drums, dry kick, only one hat and a rim shot
+06	drums	112	C	minor	organic tribal hand drums, wooden and warm, no cymbals
+07	drums	100	C	minor	reggaeton beat, clean and punchy, with a shaker
+08	drums	70	C	minor	very quiet brushed jazz drums with a soft ride
+09	percussion	118	C	minor	only congas and maracas, a light Latin groove with accents
+10	percussion	126	C	minor	metallic percussion loop, small tuned bells and clicks, no kick
+11	percussion	96	C	minor	a slow taiko pattern with big, deep drums and long gaps
+12	bass	124	A	minor	round sub bass, one long note for each bar, no harmonics
+13	bass	122	C	minor	octave-jumping disco bass in 16th notes
+14	bass	130	F	minor	acid bass line with a squelchy resonant filter and slides
+15	bass	174	G	minor	deep reese bass with slow movement, dark and wide
+16	bass	104	E	minor pentatonic	funky slap-like synth bass with short notes and rests
+17	bass	80	D	dorian	warm dub bass, lazy, behind the beat
+18	bass	140	C	phrygian	distorted aggressive bass stabs for dubstep
+19	chords	122	C	minor	atmospheric dub techno chord stabs with a long delay
+20	chords	120	G	major	bright piano-like house chords, off-beat
+21	chords	84	D	major	lo-fi electric piano chords with a slow tremolo
+22	chords	128	A	minor	classic trance supersaw chords, wide, with a gate rhythm
+23	chords	72	F	lydian	soft organ chords, church-like, very calm
+24	chords	110	E	minor	muted guitar-like chord plucks in a funk rhythm
+25	pad	90	C	minor	dark evolving pad that opens slowly over four bars
+26	pad	76	A	major	warm analog string pad, gentle and wide
+27	pad	100	D	dorian	glassy, cold pad with a slow shimmer
+28	pad	64	E	phrygian	threatening drone for a horror scene, almost no melody
+29	pad	120	G	mixolydian	choir-like pad with vowel sounds
+30	lead	126	A	minor	simple catchy synth lead with a little portamento
+31	lead	140	F#	minor	eight-bit video game melody, square wave, fast and happy
+32	lead	92	C	blues	bluesy mono synth solo with bends and space between phrases
+33	lead	128	D	harmonic minor	eastern-sounding lead line, nasal tone, ornaments
+34	lead	105	G	major pentatonic	whistle-like melody that a child could sing
+35	pluck	122	C	minor	glassy bell arpeggio with a long reverb
+36	pluck	115	E	minor	short marimba pattern, wooden, dry
+37	pluck	98	D	major	music box melody, delicate, a bit out of tune
+38	pluck	128	B	minor	16th note pluck sequence that opens and closes with a filter
+39	pluck	86	A	minor pentatonic	slow koto-like plucked strings with soft echoes
+40	acoustic	80	D	minor	breathy flute solo with natural vibrato
+41	acoustic	70	G	minor	sad bowed cello line, long notes
+42	acoustic	112	F	major	short brass stabs, bright, like a small horn section
+43	acoustic	94	C	major	solo clarinet, playful, staccato
+44	texture	100	C	minor	granular cloud made of tiny bells, floating
+45	texture	60	A	minor	wind and distant thunder, no clear pitch
+46	texture	120	C	minor	vinyl crackle and soft tape hiss as a background layer
+47	texture	130	E	minor	a long riser that builds tension for four bars
+48	open	120	C	minor	something that sounds like the morning after a party
+49	open	116	A	minor	ein warmer, treibender Bass für einen melodischen Techno-Track
+50	open	108	D	minor	make it weird but still danceable

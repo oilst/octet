@@ -1,0 +1,49 @@
+{
+ "title": "Attic Turntable",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.05, 1, 0.1, 0\na1 noise 0.06, 0.2\na2 noise 0.06, 0.2\na1 butterhp a1, 1200\na2 butterhp a2, 1200\nad1 dust2 0.6, 14\nad2 dust2 0.6, 11\nap dust2 1, 1.3\nac1 butterbp ad1, 3200, 4000\nac2 butterbp ad2, 2600, 3500\napop mode ap, 420, 4\narum noise 0.3, 0.9\narum butterlp arum, 90\nkrev lfo 0.5, 0.5556, 0\narev a krev\naL = (a1 * kK2 * (1 + 0.6 * arev) + (ac1 * 1.6 + apop * 0.35) * kK1 + arum * 0.15) * aenv\naR = (a2 * kK2 * (1 + 0.6 * arev) + (ac2 * 1.6 + apop * 0.25) * kK1 + arum * 0.15) * aenv",
+ "fx": "kwow lfo 1, 0.5556, 0\nkcf = kK3 * (1 + 0.45 * kK4 * kwow)\naL butterlp aL, limit(kcf, 300, 16000)\naR butterlp aR, limit(kcf, 300, 16000)\naam a kwow\naL = aL * (1 + 0.35 * kK4 * aam)\naR = aR * (1 + 0.35 * kK4 * aam)",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 60,
+   "vel": 0.8
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Crackle",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Hiss",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 1500.0,
+   "max": 12000.0,
+   "value": 6000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Wow",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

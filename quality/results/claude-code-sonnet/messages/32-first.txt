@@ -1,0 +1,7 @@
+Back Porch Voltage: pitched, 4 bars, 23 notes, C blues
+The check passed.
+peak 0.2266, rms 0.0442, gain 2.038, processor load 0.4 %
+knob 1, Cutoff: changes the sound
+knob 2, Bend time: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Grit: changes the sound

@@ -1,0 +1,18 @@
+{
+  "title": "Warm string pad",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 9, "mode": "major" },
+  "voice": "aenv linsegr 0, iK2, 1, 0.8, 0\nasaw1 vco2 0.15 * iVel, iFreq * cent(-6)\nasaw2 vco2 0.15 * iVel, iFreq\nasaw3 vco2 0.15 * iVel, iFreq * cent(6)\nasig = (asaw1 + asaw2 + asaw3) * 0.6\nasig butterlp asig, kK1\naL = (asaw1 + asaw2 * kK3) * aenv * 0.5 + asig * 0.3\naR = (asaw3 + asaw2 * kK3) * aenv * 0.5 + asig * 0.3",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.65, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":8,"note":57,"vel":0.8},{"t":0,"dur":8,"note":61,"vel":0.7},{"t":0,"dur":8,"note":64,"vel":0.7},{"t":0,"dur":8,"note":69,"vel":0.6},
+    {"t":8,"dur":8,"note":54,"vel":0.8},{"t":8,"dur":8,"note":57,"vel":0.7},{"t":8,"dur":8,"note":61,"vel":0.7},{"t":8,"dur":8,"note":66,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Tone", "min": 500, "max": 8000, "value": 3000, "unit": "Hz" },
+    { "label": "Attack", "min": 0.1, "max": 2, "value": 0.7, "unit": "s" },
+    { "label": "Width", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.7, "value": 0.25, "unit": "%" }
+  ]
+}

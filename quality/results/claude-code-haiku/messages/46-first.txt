@@ -1,0 +1,2 @@
+Vinyl crackle bed: drums, 4 bars, 1 notes, C minor
+The check failed. no audible difference between the minimum and the maximum of knob 4 (kK4, "Room"): use each knob in the code so that it clearly changes the sound

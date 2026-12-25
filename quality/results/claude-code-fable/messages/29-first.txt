@@ -1,0 +1,7 @@
+Open Vowels: pitched, 4 bars, 27 notes, G mixolydian
+The check passed.
+peak 1.0567, rms 0.2291, gain 0.393, processor load 0.8 %
+knob 1, Vowel: changes the sound
+knob 2, Morph: changes the sound
+knob 3, Attack: changes the sound
+knob 4, Hall: changes the sound

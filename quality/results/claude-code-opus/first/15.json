@@ -1,0 +1,103 @@
+{
+ "title": "Black Water",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "iph = rnd(1)\naenv linsegr 0, 0.012, 1, 0.05, 0\nkwob jspline 0.0016, 0.2, 0.7\nkd = kK2 * 0.012 + kwob * kK2\na1 vco2 0.2, iFreq * (1 + kd), 0, 0.5, 0.1\na2 vco2 0.2, iFreq * (1 - kd), 0, 0.5, 0.63\na3 vco2 0.2, iFreq * (1 + kd * 0.71), 0, 0.5, 0.37\na4 vco2 0.2, iFreq * (1 - kd * 0.83), 0, 0.5, 0.88\nkmv oscili 1, 0.23, -1, iph\nkcut limit kK1 * (1 + 0.75 * kK3 * kmv), 60, 9000\nadL = tanh((a1 + a2) * 2.2) * 0.45\nadR = tanh((a3 + a4) * 2.2) * 0.45\naL K35_lpf adL, kcut, 2.2\naR K35_lpf adR, kcut * 1.06, 2.2\naL butterhp aL, 85\naR butterhp aR, 85\nasub oscili 0.24, iFreq\naL = (aL * 0.7 + asub) * aenv * iVel\naR = (aR * 0.7 + asub) * aenv * iVel",
+ "fx": "amid = (aL + aR) * 0.5\nalo butterlp amid, 130\nahL butterhp aL, 130\nahR butterhp aR, 130\nkfr = 500 + 380 * lfo(1, 0.13)\napL phaser1 ahL, kfr, 6, 0.4\napR phaser1 ahR, kfr * 1.35, 6, 0.4\naL = alo + ahL + apL * kK4\naR = alo + ahR + apR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.0,
+   "note": 31,
+   "vel": 0.95
+  },
+  {
+   "t": 3.0,
+   "dur": 1.0,
+   "note": 34,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 2.5,
+   "note": 31,
+   "vel": 0.95
+  },
+  {
+   "t": 6.5,
+   "dur": 1.5,
+   "note": 29,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.0,
+   "note": 27,
+   "vel": 0.95
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 29,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 31,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 2.5,
+   "note": 26,
+   "vel": 0.95
+  },
+  {
+   "t": 14.5,
+   "dur": 0.75,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 15.25,
+   "dur": 0.75,
+   "note": 34,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 120.0,
+   "max": 3500.0,
+   "value": 520.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Detune",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Movement",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Phase",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

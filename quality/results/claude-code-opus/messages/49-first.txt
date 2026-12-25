@@ -1,0 +1,7 @@
+Warmer Antrieb: pitched, 4 bars, 48 notes, A minor
+The check passed.
+peak 0.4676, rms 0.1584, gain 0.568, processor load 0.4 %
+knob 1, Filter: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Drive: changes the sound
+knob 4, Breite: changes the sound

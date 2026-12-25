@@ -1,0 +1,7 @@
+Chiptune square ru: pitched, 4 bars, 27 notes, F# minor
+The check passed.
+peak 0.4616, rms 0.1999, gain 0.450, processor load 0.2 %
+knob 1, Crunch: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Bright: changes the sound
+knob 4, Room: changes the sound

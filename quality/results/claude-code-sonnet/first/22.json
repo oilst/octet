@@ -1,0 +1,163 @@
+{
+ "title": "Skyline Gate",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.01, 1, 0.12, 0\nidet = 0.011\na1 vco2 0.07, iFreq\na2 vco2 0.06, iFreq * (1 + kK3)\na3 vco2 0.06, iFreq * (1 - kK3)\na4 vco2 0.05, iFreq * (1 + kK3 * 2.1)\na5 vco2 0.05, iFreq * (1 - kK3 * 1.9)\naL = (a1 + a2 + a4 + a3 * 0.2) * aenv * iVel\naR = (a1 + a3 + a5 + a2 * 0.2) * aenv * iVel",
+ "fx": "kstep phasor 4 / kBeat\nkpat lpshold 1 / (kBeat * 2), 0, 0, 1, 1, 0.6, 1, 0.9, 1, 1, 1, 0.7, 1, 1, 1, 0.8, 1, 0.9, 1\nkgate = (kstep < kK2 ? kpat : 0)\nagate a portk(kgate, 0.003)\naL = aL * agate\naR = aR * agate\naL butterlp aL, kK1\naR butterlp aR, kK1\naL butterhp aL, 180\naR butterhp aR, 180\naWL, aWR reverbsc aL, aR, 0.83, 9000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.95,
+   "note": 57,
+   "vel": 0.9
+  },
+  {
+   "t": 0.0,
+   "dur": 3.95,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 0.0,
+   "dur": 3.95,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 3.95,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 3.95,
+   "note": 53,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 3.95,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 3.95,
+   "note": 65,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 3.95,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 3.95,
+   "note": 55,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 3.95,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 3.95,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.95,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 1.95,
+   "note": 52,
+   "vel": 0.9
+  },
+  {
+   "t": 12.0,
+   "dur": 1.95,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 1.95,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 1.95,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.95,
+   "note": 55,
+   "vel": 0.9
+  },
+  {
+   "t": 14.0,
+   "dur": 1.95,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.95,
+   "note": 71,
+   "vel": 0.85
+  },
+  {
+   "t": 14.0,
+   "dur": 1.95,
+   "note": 74,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 500.0,
+   "max": 12000.0,
+   "value": 3800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Gate length",
+   "min": 0.15,
+   "max": 0.95,
+   "value": 0.55,
+   "unit": "x"
+  },
+  {
+   "label": "Width",
+   "min": 0.0,
+   "max": 0.025,
+   "value": 0.011,
+   "unit": "x"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

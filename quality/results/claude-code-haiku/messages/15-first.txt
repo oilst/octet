@@ -1,0 +1,7 @@
+Dark reese drift: pitched, 4 bars, 3 notes, G minor
+The check passed.
+peak 0.2223, rms 0.0679, gain 1.326, processor load 0.8 %
+knob 1, Cutoff: changes the sound
+knob 2, Reso: changes the sound
+knob 3, Movement: changes the sound
+knob 4, Room: changes the sound

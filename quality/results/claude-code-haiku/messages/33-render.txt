@@ -1,0 +1,3 @@
+Main                     peak 0.2990 (-10.5 dB), rms 0.0821 (-21.7 dB)
+Track 1, Eastern nasal lead peak 0.3738 (-8.5 dB), rms 0.1027 (-19.8 dB)
+4 bars, 7.50 s of audio at 48000 Hz, rendered in 0.017 s (432 times real time)

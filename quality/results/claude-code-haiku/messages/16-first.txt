@@ -1,0 +1,7 @@
+Funky slap synth: pitched, 4 bars, 23 notes, E minor pentatonic
+The check passed.
+peak 0.2296, rms 0.0342, gain 2.633, processor load 0.2 %
+knob 1, Length: changes the sound
+knob 2, Slap: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Room: changes the sound

@@ -1,0 +1,7 @@
+Amber Strings: pitched, 4 bars, 23 notes, A major
+The check passed.
+peak 0.3728, rms 0.0836, gain 1.076, processor load 0.6 %
+knob 1, Swell: changes the sound
+knob 2, Warmth: changes the sound
+knob 3, Ensemble: changes the sound
+knob 4, Hall: changes the sound

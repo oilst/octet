@@ -1,0 +1,3 @@
+Main                     peak 0.2330 (-12.7 dB), rms 0.0865 (-21.3 dB)
+Track 1, Slow Lightning  peak 0.2912 (-10.7 dB), rms 0.1081 (-19.3 dB)
+4 bars, 6.86 s of audio at 48000 Hz, rendered in 0.018 s (391 times real time)

@@ -1,0 +1,457 @@
+{
+ "title": "Slow Lightning",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nipan = 0.5\nkhat limit kK3, 2500, sr * 0.45\nif iNote == 36 || iNote == 35 then\n  ibase = (iNote == 36 ? 49 : 43.65)\n  kbend expseg 4, 0.02, 1.6, 0.05, 1, 1, 1\n  aenv expsegr 0.6, 0.004, 1, iK1, 0.01, 1, 0.01, 0.05, 0.001\n  abody oscili 1, ibase * kbend\n  kdr = 1 + 5 * kK2\n  asig = tanh(abody * aenv * kdr) * 0.62 / sqrt(tanh(kdr))\nelseif iNote == 39 then\n  p3 = 0.32\n  aenv linseg 0, 0.0005, 1, 0.007, 0.1, 0.0005, 1, 0.008, 0.1, 0.0005, 1, 0.02, 0.35, 0.1, 0.08, 0.17, 0\n  anz noise 1, 0\n  a1 butterbp anz, 1700, 1300\n  a2 butterhp anz, 4200\n  asig = (a1 * 0.9 + a2 * 0.28) * aenv\nelseif iNote == 38 then\n  p3 = 0.18\n  aenv expseg 1, p3, 0.001\n  aex mpulse 0.4, 100\n  a1 mode aex, 230, 12\n  anz noise 0.5, 0\n  anz butterbp anz * aenv, 3800, 3000\n  asig = a1 + anz\nelseif iNote == 46 then\n  ipan = 0.6\n  aenv linsegr 0, 0.001, 1, 0.35, 0.1, 0.02, 0\n  anz noise 0.24, 0\n  asig butterhp anz * aenv, khat * 0.8\nelse\n  ipan = 0.44\n  p3 = 0.05\n  ilow = (iNote == 44 ? 0.7 : 1)\n  aenv expseg 1, p3, 0.001\n  anz noise 0.2, 0\n  am1 vco2 0.08, 6100 * ilow, 10\n  amix = (anz + am1) * aenv\n  asig butterhp amix, khat * ilow\nendif\naL, aR pan2 asig * iVel, ipan",
+ "fx": "ahL butterhp aL, 500\nahR butterhp aR, 500\naWL, aWR reverbsc ahL, ahR, 0.78, 9000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.7,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 0.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 0.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 1.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.72
+  },
+  {
+   "t": 1.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 1.75,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.38
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 39,
+   "vel": 1.0
+  },
+  {
+   "t": 2.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 2.75,
+   "dur": 1.2,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 3.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.72
+  },
+  {
+   "t": 3.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.35
+  },
+  {
+   "t": 3.625,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 3.75,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 3.875,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.66
+  },
+  {
+   "t": 4.0,
+   "dur": 1.4,
+   "note": 36,
+   "vel": 0.95
+  },
+  {
+   "t": 4.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 5.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 5.1667,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.48
+  },
+  {
+   "t": 5.3333,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.56
+  },
+  {
+   "t": 5.5,
+   "dur": 1.9,
+   "note": 35,
+   "vel": 0.9
+  },
+  {
+   "t": 5.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.64
+  },
+  {
+   "t": 5.6667,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.55
+  },
+  {
+   "t": 5.8333,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.46
+  },
+  {
+   "t": 6.0,
+   "dur": 0.3,
+   "note": 39,
+   "vel": 1.0
+  },
+  {
+   "t": 6.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 7.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.72
+  },
+  {
+   "t": 7.25,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.3
+  },
+  {
+   "t": 7.5,
+   "dur": 0.45,
+   "note": 35,
+   "vel": 0.7
+  },
+  {
+   "t": 7.5,
+   "dur": 0.45,
+   "note": 46,
+   "vel": 0.6
+  },
+  {
+   "t": 7.75,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.4
+  },
+  {
+   "t": 8.0,
+   "dur": 1.7,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 8.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 8.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 8.75,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.35
+  },
+  {
+   "t": 9.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.72
+  },
+  {
+   "t": 9.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 9.75,
+   "dur": 0.9,
+   "note": 36,
+   "vel": 0.75
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 39,
+   "vel": 1.0
+  },
+  {
+   "t": 10.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 10.25,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.35
+  },
+  {
+   "t": 10.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.4
+  },
+  {
+   "t": 10.625,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.48
+  },
+  {
+   "t": 10.75,
+   "dur": 1.2,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 10.75,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.56
+  },
+  {
+   "t": 10.875,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.64
+  },
+  {
+   "t": 11.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 2.2,
+   "note": 35,
+   "vel": 0.95
+  },
+  {
+   "t": 12.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 12.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 13.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.72
+  },
+  {
+   "t": 13.25,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.28
+  },
+  {
+   "t": 13.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 14.0,
+   "dur": 0.3,
+   "note": 39,
+   "vel": 1.0
+  },
+  {
+   "t": 14.0,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 14.5,
+   "dur": 0.9,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 14.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 15.0,
+   "dur": 0.08,
+   "note": 42,
+   "vel": 0.7
+  },
+  {
+   "t": 15.125,
+   "dur": 0.08,
+   "note": 42,
+   "vel": 0.62
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.4
+  },
+  {
+   "t": 15.25,
+   "dur": 0.08,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 15.375,
+   "dur": 0.08,
+   "note": 42,
+   "vel": 0.48
+  },
+  {
+   "t": 15.5,
+   "dur": 0.45,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 15.5,
+   "dur": 0.08,
+   "note": 44,
+   "vel": 0.6
+  },
+  {
+   "t": 15.6667,
+   "dur": 0.08,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 15.8333,
+   "dur": 0.08,
+   "note": 44,
+   "vel": 0.4
+  }
+ ],
+ "knobs": [
+  {
+   "label": "808 length",
+   "min": 0.15,
+   "max": 2.5,
+   "value": 1.3,
+   "unit": "s"
+  },
+  {
+   "label": "808 drive",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Hat tone",
+   "min": 3000.0,
+   "max": 13000.0,
+   "value": 8000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Space",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.12,
+   "unit": "%"
+  }
+ ]
+}

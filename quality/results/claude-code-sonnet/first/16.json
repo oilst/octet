@@ -1,0 +1,241 @@
+{
+ "title": "Thumb Pocket",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor pentatonic"
+ },
+ "voice": "p3 = iDur + 0.05\naenv linsegr 0, 0.003, 1, iK2, 0.25, 0.04, 0\naend linseg 1, p3 - 0.01, 1, 0.01, 0\na1 vco2 0.3, iFreq, 2, 0.3\na1 dcblock a1\na2 vco2 0.25, iFreq\nkpop expseg 1, iK2, 0.08, 1, 0.08\nkcut limit 90 + iFreq + kK1 * kpop * (0.3 + iVel), 80, 12000\nasig zdf_2pole a1 + a2, kcut, kK3\naclk expseg 1, 0.008, 0.001, 1, 0.001\nanz noise 0.6 * iK4, 0\nanz butterbp anz * aclk, 3000, 2500\nasub oscili 0.2, iFreq\naL = (tanh(asig * 0.9) * 0.4 + asub) * aenv * aend * iVel + anz * iVel\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 1.0,
+   "dur": 0.15,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 1.75,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 2.25,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 2.75,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 3.0,
+   "dur": 0.15,
+   "note": 50,
+   "vel": 0.9
+  },
+  {
+   "t": 3.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 5.0,
+   "dur": 0.15,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 5.5,
+   "dur": 0.1,
+   "note": 50,
+   "vel": 0.5
+  },
+  {
+   "t": 6.25,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 7.25,
+   "dur": 0.15,
+   "note": 55,
+   "vel": 1.0
+  },
+  {
+   "t": 8.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 9.0,
+   "dur": 0.15,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 9.75,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 10.25,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 10.75,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 11.0,
+   "dur": 0.15,
+   "note": 50,
+   "vel": 0.9
+  },
+  {
+   "t": 11.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.95
+  },
+  {
+   "t": 12.5,
+   "dur": 0.1,
+   "note": 45,
+   "vel": 0.4
+  },
+  {
+   "t": 12.75,
+   "dur": 0.15,
+   "note": 57,
+   "vel": 0.9
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 0.15,
+   "note": 50,
+   "vel": 0.7
+  },
+  {
+   "t": 14.25,
+   "dur": 0.15,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 15.0,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.75
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 15.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.8
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Pop",
+   "min": 500.0,
+   "max": 7000.0,
+   "value": 2600.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Ring",
+   "min": 0.05,
+   "max": 0.6,
+   "value": 0.18,
+   "unit": "s"
+  },
+  {
+   "label": "Quack",
+   "min": 1.0,
+   "max": 9.0,
+   "value": 4.5,
+   "unit": "x"
+  },
+  {
+   "label": "Slap click",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

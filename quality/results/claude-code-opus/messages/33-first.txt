@@ -1,0 +1,7 @@
+Lantern Street: pitched, 4 bars, 42 notes, D harmonic minor
+The check passed.
+peak 0.9554, rms 0.1616, gain 0.557, processor load 0.3 %
+knob 1, Nasal: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Courtyard: changes the sound

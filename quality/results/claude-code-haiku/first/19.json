@@ -1,0 +1,187 @@
+{
+  "title": "Dub chord echo stabs",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 0,
+    "mode": "minor"
+  },
+  "voice": "aenv linsegr 0, 0.005, 1, 0.25, 0\nasig vco2 0.2 * iVel, iFreq * (1 + 0.01 * kK3)\nasig butterlp asig, kK1\naL = asig * aenv\naR = asig * aenv",
+  "fx": "adum delayr 4\natap deltap3 kBeat * 3\ndelayw (aL + aR) * 0.5 + atap * 0.45\naL = aL + atap * kK2\naR = aR + atap * kK2\naWL, aWR reverbsc aL, aR, 0.5, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 0.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.8
+    },
+    {
+      "t": 0.5,
+      "dur": 1,
+      "note": 67,
+      "vel": 0.8
+    },
+    {
+      "t": 2.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.7
+    },
+    {
+      "t": 2.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.7
+    },
+    {
+      "t": 2.5,
+      "dur": 1,
+      "note": 67,
+      "vel": 0.7
+    },
+    {
+      "t": 4.5,
+      "dur": 1,
+      "note": 56,
+      "vel": 0.8
+    },
+    {
+      "t": 4.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 4.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.8
+    },
+    {
+      "t": 6.5,
+      "dur": 1,
+      "note": 58,
+      "vel": 0.7
+    },
+    {
+      "t": 6.5,
+      "dur": 1,
+      "note": 62,
+      "vel": 0.7
+    },
+    {
+      "t": 6.5,
+      "dur": 1,
+      "note": 65,
+      "vel": 0.7
+    },
+    {
+      "t": 8.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 8.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.8
+    },
+    {
+      "t": 8.5,
+      "dur": 1,
+      "note": 67,
+      "vel": 0.8
+    },
+    {
+      "t": 10.5,
+      "dur": 1,
+      "note": 56,
+      "vel": 0.7
+    },
+    {
+      "t": 10.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.7
+    },
+    {
+      "t": 10.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.7
+    },
+    {
+      "t": 12.5,
+      "dur": 1,
+      "note": 58,
+      "vel": 0.8
+    },
+    {
+      "t": 12.5,
+      "dur": 1,
+      "note": 62,
+      "vel": 0.8
+    },
+    {
+      "t": 12.5,
+      "dur": 1,
+      "note": 65,
+      "vel": 0.8
+    },
+    {
+      "t": 14.5,
+      "dur": 1,
+      "note": 60,
+      "vel": 0.7
+    },
+    {
+      "t": 14.5,
+      "dur": 1,
+      "note": 63,
+      "vel": 0.7
+    },
+    {
+      "t": 14.5,
+      "dur": 1,
+      "note": 67,
+      "vel": 0.7
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Cutoff",
+      "min": 300,
+      "max": 5000,
+      "value": 1500,
+      "unit": "Hz"
+    },
+    {
+      "label": "Echo",
+      "min": 0,
+      "max": 0.8,
+      "value": 0.35,
+      "unit": "%"
+    },
+    {
+      "label": "Detune",
+      "min": 0,
+      "max": 1,
+      "value": 0.2,
+      "unit": "%"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.6,
+      "value": 0.2,
+      "unit": "%"
+    }
+  ]
+}

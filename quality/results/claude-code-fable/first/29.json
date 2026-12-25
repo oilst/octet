@@ -1,0 +1,205 @@
+{
+ "title": "Open Vowels",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "mixolydian"
+ },
+ "voice": "aenv linsegr 0, iK3, 1, 0.5, 0\nkvib linseg 0, 0.4, 0, 0.6, 1, 1, 1\nkjit jspline 0.004, 0.5, 3\nkf = iFreq * (1 + 0.006 * kvib * lfo(1, 5.1) + kjit)\na1 vco2 0.3, kf * cent(-7), 2, 0.2\na2 vco2 0.3, kf * cent(7), 2, 0.25, 0.4\nasrc = a1 + a2\nasrc dcblock asrc\nanz noise 0.03, 0\nasrc = asrc + anz\nkv limit kK1 + kK2 * 0.5 * lfo(1, 0.4), 0, 1\nkv2 = kv * 2\nkf1 = (kv2 < 1 ? 350 + 350 * kv2 : 700 - 400 * (kv2 - 1))\nkf2 = (kv2 < 1 ? 650 + 450 * kv2 : 1100 + 1100 * (kv2 - 1))\naf1 butterbp asrc, kf1, 90\naf2 butterbp asrc, kf2, 110\naf3 butterbp asrc, 2700, 170\nasig = af1 + af2 * 0.5 + af3 * 0.2\naL = asig * aenv * iVel\naR = aL",
+ "fx": "ad1 = 15 + 3 * oscili(1, 0.4)\nad2 = 17 + 3 * oscili(1, 0.33, -1, 0.5)\nac1 vdelay3 aL, ad1, 40\nac2 vdelay3 aR, ad2, 40\naL = aL + ac1 * 0.6\naR = aR + ac2 * 0.6\naWL, aWR reverbsc aL, aR, 0.88, 8000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 43,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 59,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 41,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 53,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 57,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 65,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 1.9,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 40,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 52,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 64,
+   "vel": 0.75
+  },
+  {
+   "t": 10.0,
+   "dur": 1.9,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 43,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 60,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 59,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 71,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Vowel",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Morph",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Attack",
+   "min": 0.05,
+   "max": 1.5,
+   "value": 0.3,
+   "unit": "s"
+  },
+  {
+   "label": "Hall",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

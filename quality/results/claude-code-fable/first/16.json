@@ -1,0 +1,247 @@
+{
+ "title": "Thumb Funk",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor pentatonic"
+ },
+ "voice": "aenv linsegr 0, 0.003, 1, 0.1, 0.6, 0.03, 0\nkfe expseg 1, iK2, 0.02, 1, 0.02\na1 vco2 0.35, iFreq, 2, 0.32\na1 dcblock a1\na2 vco2 0.3, iFreq\naclk expseg 1, 0.008, 0.001, 1, 0.001\nanz noise 0.5 * iVel, 0\nanz butterbp anz * aclk, 2600, 2000\nkcut limit kK1 * (1 + (2 + 10 * kK3) * kfe * iVel), 40, 15000\nasig moogladder a1 + a2, kcut, kK4\nasig = asig * 1.3 + anz * kK3\naL = asig * aenv * (0.5 + 0.5 * iVel)\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.12,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 1.5,
+   "dur": 0.12,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 1.75,
+   "dur": 0.12,
+   "note": 50,
+   "vel": 0.6
+  },
+  {
+   "t": 2.5,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 0.9
+  },
+  {
+   "t": 3.0,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.8
+  },
+  {
+   "t": 3.25,
+   "dur": 0.12,
+   "note": 45,
+   "vel": 0.6
+  },
+  {
+   "t": 3.75,
+   "dur": 0.12,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 4.5,
+   "dur": 0.1,
+   "note": 40,
+   "vel": 0.4
+  },
+  {
+   "t": 4.75,
+   "dur": 0.12,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 5.5,
+   "dur": 0.12,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 6.0,
+   "dur": 0.2,
+   "note": 50,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 7.5,
+   "dur": 0.12,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.12,
+   "note": 45,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 0.12,
+   "note": 57,
+   "vel": 0.95
+  },
+  {
+   "t": 9.75,
+   "dur": 0.12,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 10.5,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.9
+  },
+  {
+   "t": 11.0,
+   "dur": 0.2,
+   "note": 47,
+   "vel": 0.8
+  },
+  {
+   "t": 11.25,
+   "dur": 0.12,
+   "note": 50,
+   "vel": 0.6
+  },
+  {
+   "t": 11.75,
+   "dur": 0.12,
+   "note": 52,
+   "vel": 0.9
+  },
+  {
+   "t": 12.0,
+   "dur": 0.2,
+   "note": 40,
+   "vel": 1.0
+  },
+  {
+   "t": 12.75,
+   "dur": 0.12,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 13.5,
+   "dur": 0.12,
+   "note": 50,
+   "vel": 0.9
+  },
+  {
+   "t": 13.75,
+   "dur": 0.12,
+   "note": 52,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 0.15,
+   "note": 43,
+   "vel": 0.8
+  },
+  {
+   "t": 14.75,
+   "dur": 0.15,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 15.0,
+   "dur": 0.15,
+   "note": 47,
+   "vel": 0.8
+  },
+  {
+   "t": 15.25,
+   "dur": 0.15,
+   "note": 50,
+   "vel": 0.8
+  },
+  {
+   "t": 15.5,
+   "dur": 0.12,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 15.75,
+   "dur": 0.12,
+   "note": 50,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 150,
+   "max": 4000,
+   "value": 600,
+   "unit": "Hz"
+  },
+  {
+   "label": "Snap",
+   "min": 0.03,
+   "max": 0.4,
+   "value": 0.09,
+   "unit": "s"
+  },
+  {
+   "label": "Slap",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Reso",
+   "min": 0,
+   "max": 0.85,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

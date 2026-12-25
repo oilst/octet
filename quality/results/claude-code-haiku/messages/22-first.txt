@@ -1,0 +1,7 @@
+Trance supersaw ga: pitched, 4 bars, 12 notes, A minor
+The check passed.
+peak 0.3694, rms 0.0541, gain 1.663, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Detune: changes the sound
+knob 3, Gate: changes the sound
+knob 4, Room: changes the sound

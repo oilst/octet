@@ -1,0 +1,55 @@
+{
+ "title": "Four Bar Lift",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "kp line 0, p3, 1\nkp limit kp, 0, 1\naenv linsegr 0, 0.5, 1, 0.08, 0\nkfq = iFreq * semitone(kK1 * kp * kp)\na1 vco2 0.2, kfq\na2 vco2 0.2, kfq * 1.011, 0, 0.5, 0.5\na3 vco2 0.15, kfq * 2.003, 10\nkcut limit 300 * octave(5 * kp), 100, 14000\nasw moogladder a1 + a2 + a3, kcut, 0.35\nanz1 noise 1, 0\nanz2 noise 1, 0\nknf limit 400 * octave(4.5 * kp), 100, 12000\nanz1 butterbp anz1, knf, knf * 0.4\nanz2 butterbp anz2, knf * 1.05, knf * 0.4\nktr lfo 1, 2 * octave(3.5 * kp)\nkgate = 1 - kK3 * (0.5 + 0.5 * ktr)\nklev = 0.5 + 0.5 * kp\naL = (asw + anz1 * kK2 * 0.8) * kgate * klev * aenv * iVel\naR = (asw + anz2 * kK2 * 0.8) * kgate * klev * aenv * iVel",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.85, 9000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 40,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 47,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Range",
+   "min": 0,
+   "max": 36,
+   "value": 24,
+   "unit": ""
+  },
+  {
+   "label": "Noise",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Pulse",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

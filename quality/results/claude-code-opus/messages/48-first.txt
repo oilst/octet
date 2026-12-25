@@ -1,0 +1,7 @@
+Glitter on Tiles: pitched, 4 bars, 51 notes, C minor
+The check passed.
+peak 0.4950, rms 0.1105, gain 0.815, processor load 0.4 %
+knob 1, Curtains: changes the sound
+knob 2, Hangover: changes the sound
+knob 3, Birds: changes the sound
+knob 4, Empty room: changes the sound

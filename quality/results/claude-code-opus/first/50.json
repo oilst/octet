@@ -1,0 +1,451 @@
+{
+ "title": "Frog Discotheque",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nipan = 0.5\nif iNote < 48 then\n  p3 = 0.12 + iK2 * 0.8\n  kbend expseg 5, 0.02, 1.6, 0.06, 1, 1, 1\n  aenv expseg 1, p3, 0.001\n  kwb linseg 0, 0.08, 0, p3, 1, 1, 1\n  kwf = lfo(1, 11) * kwb * kK1 * 0.35\n  asig oscili 0.9, iFreq * kbend * (1 + kwf)\n  asig = tanh(asig * 1.5) * aenv * 0.6\nelseif iNote < 72 then\n  p3 = 0.08 + iK2\n  aenv linseg 0, 0.004, 1, p3 * 0.4, 0.6, p3 * 0.6 - 0.004, 0, 1, 0\n  iodd = frac(iNote * 0.5) * 2\n  kv linseg iodd, p3 * 0.6, 1 - iodd, 1, 1 - iodd\n  kbd linseg 5 * (0.5 - iodd), 0.05, 0, 1, 0\n  a1 vco2 0.45, iFreq * semitone(kbd)\n  amd oscili iFreq * 3 * kK1, iFreq * 1.414\n  a2 oscili 0.25, iFreq * 2 + amd\n  asr = a1 + a2\n  af1 butterbp asr, 320 + 560 * kv, 120\n  af2 butterbp asr, 2300 - 1250 * kv, 200\n  asig = (af1 * 1.6 + af2 * 1.6 + a2 * 0.3) * aenv\n  ipan = 0.3 + iodd * 0.4\nelse\n  p3 = 0.05 + iK2 * 0.5\n  aenv expseg 1, p3, 0.001\n  aatt linseg 0, 0.003, 1, 1, 1\n  kup expseg 0.6, p3 * 0.7, 1.9, 1, 1.9\n  amd oscili iFreq * 1.8 * kK1, iFreq * 0.63\n  asig oscili 0.3, iFreq * kup + amd\n  asig = asig * aenv * aatt\n  ipan = 0.5 + 0.4 * sin(iNote * 2.7)\nendif\naL, aR pan2 asig * iVel, ipan",
+ "fx": "alo butterlp aL + aR, 150\nalo = alo * 0.5\nahL butterhp aL, 150\nahR butterhp aR, 150\nkrf = 90 + 60 * lfo(1, 0.37)\narm oscili 1, krf\nahL = ahL * (1 - kK3) + ahL * arm * kK3 * 1.5\nahR = ahR * (1 - kK3) + ahR * arm * kK3 * 1.5\nktime portk kBeat * 0.4167, 0.05, 0.23\nadL delayr 3\natL deltapi ktime\ndelayw ahL + atL * 0.5\nadR delayr 3\natR deltapi ktime * 1.8\ndelayw ahR + atR * 0.4\naL = alo + ahL + atR * kK4\naR = alo + ahR + atL * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 0.0,
+   "dur": 0.1,
+   "note": 86,
+   "vel": 0.5
+  },
+  {
+   "t": 0.5,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 1.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 1.25,
+   "dur": 0.1,
+   "note": 89,
+   "vel": 0.6
+  },
+  {
+   "t": 1.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 2.25,
+   "dur": 0.2,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 2.5,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.95
+  },
+  {
+   "t": 2.5,
+   "dur": 0.1,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 3.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 3.25,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.7
+  },
+  {
+   "t": 3.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 3.75,
+   "dur": 0.1,
+   "note": 93,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 4.5,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 4.75,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 5.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 5.0,
+   "dur": 0.1,
+   "note": 86,
+   "vel": 0.5
+  },
+  {
+   "t": 5.5,
+   "dur": 0.3,
+   "note": 58,
+   "vel": 0.85
+  },
+  {
+   "t": 5.75,
+   "dur": 0.2,
+   "note": 57,
+   "vel": 0.6
+  },
+  {
+   "t": 6.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 6.25,
+   "dur": 0.1,
+   "note": 91,
+   "vel": 0.6
+  },
+  {
+   "t": 6.5,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.95
+  },
+  {
+   "t": 6.75,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 7.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 7.25,
+   "dur": 0.1,
+   "note": 84,
+   "vel": 0.5
+  },
+  {
+   "t": 7.5,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.85
+  },
+  {
+   "t": 7.5,
+   "dur": 0.1,
+   "note": 88,
+   "vel": 0.55
+  },
+  {
+   "t": 7.75,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 8.25,
+   "dur": 0.1,
+   "note": 86,
+   "vel": 0.5
+  },
+  {
+   "t": 8.5,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 9.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 9.25,
+   "dur": 0.1,
+   "note": 89,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 10.25,
+   "dur": 0.2,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 10.5,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.95
+  },
+  {
+   "t": 10.75,
+   "dur": 0.1,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 11.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 11.0,
+   "dur": 0.1,
+   "note": 93,
+   "vel": 0.5
+  },
+  {
+   "t": 11.25,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 11.75,
+   "dur": 0.1,
+   "note": 96,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 0.1,
+   "note": 74,
+   "vel": 0.5
+  },
+  {
+   "t": 12.25,
+   "dur": 0.1,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 12.5,
+   "dur": 0.3,
+   "note": 58,
+   "vel": 0.9
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 62,
+   "vel": 0.65
+  },
+  {
+   "t": 13.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 13.25,
+   "dur": 0.1,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 13.5,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.9
+  },
+  {
+   "t": 13.75,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.65
+  },
+  {
+   "t": 14.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 14.0,
+   "dur": 0.1,
+   "note": 89,
+   "vel": 0.5
+  },
+  {
+   "t": 14.5,
+   "dur": 0.3,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.9
+  },
+  {
+   "t": 15.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.92
+  },
+  {
+   "t": 15.0,
+   "dur": 0.1,
+   "note": 86,
+   "vel": 0.6
+  },
+  {
+   "t": 15.125,
+   "dur": 0.1,
+   "note": 88,
+   "vel": 0.6
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 15.25,
+   "dur": 0.1,
+   "note": 91,
+   "vel": 0.6
+  },
+  {
+   "t": 15.5,
+   "dur": 0.3,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 15.5,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.85
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 57,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Strange",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Bounce",
+   "min": 0.03,
+   "max": 0.8,
+   "value": 0.2,
+   "unit": "s"
+  },
+  {
+   "label": "Robot",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

@@ -1,0 +1,253 @@
+{
+ "title": "Pier at Midnight",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.004, 1, iK2, 0, 0.05, 0\nkfe expseg 1, iK2 * 0.7, 0.06, 1, 0.06\nidet = 1 + birnd(0.003)\na1 vco2 0.16, iFreq * idet\na2 vco2 0.12, iFreq * 1.006, 10\nanz noise 0.03, 0.4\nkcut limit kK1 * (0.35 + 1.9 * kfe * (0.4 + iVel)), 80, 12000\nasig moogladder a1 + a2 + anz, kcut, 0.45\nasig butterhp asig, 140\naL, aR pan2 asig * aenv * (0.4 + 0.6 * iVel) * 1.6, 0.35 + rnd(0.3)",
+ "fx": "ktime portk kBeat * 0.75, 0.1, 0.37\nkwow = 1 + 0.004 * lfo(1, 0.31)\nadL delayr 5\natL deltap3 ktime * kwow\nafL butterlp atL, 2300\nafL butterhp afL, 260\ndelayw (aL + aR) * 0.6 + tanh(afL * kK3)\nadR delayr 5\natR deltap3 ktime * 1.3333 * kwow\nafR butterlp atR, 1900\nafR butterhp afR, 300\ndelayw (aL + aR) * 0.6 + tanh(afR * kK3)\naL = aL + atL * 0.62 + atR * 0.14\naR = aR + atR * 0.62 + atL * 0.14\naWL, aWR reverbsc aL, aR, 0.9, 4200\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.9
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.5
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.5
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.5
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.8
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.9
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.45
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.45
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.45
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.45
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.45
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 53,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 56,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 55,
+   "vel": 0.55
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 58,
+   "vel": 0.55
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.55
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.55
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 200.0,
+   "max": 5000.0,
+   "value": 900.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Decay",
+   "min": 0.05,
+   "max": 1.2,
+   "value": 0.26,
+   "unit": "s"
+  },
+  {
+   "label": "Feedback",
+   "min": 0.0,
+   "max": 0.92,
+   "value": 0.72,
+   "unit": "%"
+  },
+  {
+   "label": "Fog",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

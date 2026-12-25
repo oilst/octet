@@ -1,0 +1,20 @@
+{
+  "title": "Church organ calm",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 5, "mode": "lydian" },
+  "voice": "aenv linsegr 0, 0.3, 1, iK2, 0\nkvib lfo 0.004 * kK3, 5\no1 oscili 0.25 * aenv, iFreq * (1 + kvib)\no2 oscili 0.12 * aenv * kK1, iFreq * 2 * (1 + kvib)\no3 oscili 0.06 * aenv * kK1, iFreq * 3 * (1 + kvib)\nasig = o1 + o2 + o3\naL = asig\naR = asig",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.8, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":4,"note":53,"vel":0.7},{"t":0,"dur":4,"note":57,"vel":0.7},{"t":0,"dur":4,"note":60,"vel":0.7},{"t":0,"dur":4,"note":65,"vel":0.5},
+    {"t":4,"dur":4,"note":55,"vel":0.7},{"t":4,"dur":4,"note":59,"vel":0.7},{"t":4,"dur":4,"note":62,"vel":0.7},
+    {"t":8,"dur":4,"note":52,"vel":0.7},{"t":8,"dur":4,"note":55,"vel":0.7},{"t":8,"dur":4,"note":60,"vel":0.7},{"t":8,"dur":4,"note":64,"vel":0.5},
+    {"t":12,"dur":4,"note":57,"vel":0.7},{"t":12,"dur":4,"note":60,"vel":0.7},{"t":12,"dur":4,"note":64,"vel":0.7}
+  ],
+  "knobs": [
+    { "label": "Upper", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Swell", "min": 0.2, "max": 1.5, "value": 0.6, "unit": "s" },
+    { "label": "Vibrato", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.4, "unit": "%" }
+  ]
+}

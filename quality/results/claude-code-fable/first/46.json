@@ -1,0 +1,49 @@
+{
+ "title": "Side B Surface",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.2, 1, 0.2, 0\nac1 dust2 1, kK2\nac2 dust2 1, kK2 * 0.8\nac1 butterbp ac1, 3200, 4000\nac2 butterbp ac2, 2700, 4000\napop dust2 1, 1.2\napop butterlp apop, 700\nah1 noise 1, 0\nah2 noise 1, 0\nah1 butterhp ah1, 3500\nah2 butterhp ah2, 3500\nkwv = 1 + 0.2 * lfo(1, 0.555)\naL = (ac1 * 4 * kK1 + apop * 6 * kK1 + ah1 * 0.1 * kK3 * kwv) * aenv * iVel\naR = (ac2 * 4 * kK1 + apop * 5 * kK1 + ah2 * 0.1 * kK3 * kwv) * aenv * iVel",
+ "fx": "ktn limit kK4, 300, 16000\naL butterlp aL, ktn\naR butterlp aR, ktn",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 60,
+   "vel": 0.8
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Crackle",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Density",
+   "min": 1,
+   "max": 80,
+   "value": 16,
+   "unit": ""
+  },
+  {
+   "label": "Hiss",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 1000,
+   "max": 12000,
+   "value": 7000,
+   "unit": "Hz"
+  }
+ ]
+}

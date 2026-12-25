@@ -1,0 +1,277 @@
+{
+ "title": "Bonus Stage",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 6,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 1, iK2, 0.4, 0.01, 0\naatk linseg 0, 0.001, 1\nkvon linseg 0, 0.07, 0, 0.05, 1\nkv lfo 0.02, 7\nasig vco2 0.3, iFreq * (1 + kv * kK3 * kvon), 2, kK1\nasig dcblock asig\naL = asig * aenv * aatk * iVel\naR = aL",
+ "fx": "aL butterlp aL, 11000\nadum delayr 3\natap deltapi portk(kBeat * 0.75, 0.05, 0.35)\ndelayw aL + atap * 0.3\naL = aL + atap * kK4\naR = aL",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.9
+  },
+  {
+   "t": 0.25,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.7
+  },
+  {
+   "t": 0.5,
+   "dur": 0.4,
+   "note": 85,
+   "vel": 0.9
+  },
+  {
+   "t": 1.0,
+   "dur": 0.2,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 1.25,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.4,
+   "note": 80,
+   "vel": 0.85
+  },
+  {
+   "t": 2.0,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.7
+  },
+  {
+   "t": 3.0,
+   "dur": 0.4,
+   "note": 73,
+   "vel": 0.8
+  },
+  {
+   "t": 3.5,
+   "dur": 0.4,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 4.25,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.7
+  },
+  {
+   "t": 4.5,
+   "dur": 0.4,
+   "note": 81,
+   "vel": 0.9
+  },
+  {
+   "t": 5.0,
+   "dur": 0.2,
+   "note": 86,
+   "vel": 0.85
+  },
+  {
+   "t": 5.25,
+   "dur": 0.2,
+   "note": 85,
+   "vel": 0.7
+  },
+  {
+   "t": 5.5,
+   "dur": 0.4,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 6.0,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 7.0,
+   "dur": 0.9,
+   "note": 85,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.9
+  },
+  {
+   "t": 8.25,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.7
+  },
+  {
+   "t": 8.5,
+   "dur": 0.4,
+   "note": 85,
+   "vel": 0.9
+  },
+  {
+   "t": 9.0,
+   "dur": 0.2,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 9.25,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.4,
+   "note": 80,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 10.5,
+   "dur": 0.2,
+   "note": 85,
+   "vel": 0.8
+  },
+  {
+   "t": 11.0,
+   "dur": 0.4,
+   "note": 90,
+   "vel": 0.95
+  },
+  {
+   "t": 11.5,
+   "dur": 0.4,
+   "note": 88,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 0.4,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 12.5,
+   "dur": 0.2,
+   "note": 85,
+   "vel": 0.7
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.4,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.4,
+   "note": 80,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.9
+  },
+  {
+   "t": 14.25,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.6
+  },
+  {
+   "t": 14.5,
+   "dur": 0.2,
+   "note": 85,
+   "vel": 0.8
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 1.0
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Duty",
+   "min": 0.08,
+   "max": 0.5,
+   "value": 0.25,
+   "unit": "x"
+  },
+  {
+   "label": "Note decay",
+   "min": 0.05,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "s"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0.0,
+   "max": 0.7,
+   "value": 0.18,
+   "unit": "%"
+  }
+ ]
+}

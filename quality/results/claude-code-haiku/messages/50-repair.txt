@@ -1,0 +1,7 @@
+Weird FM dance: pitched, 4 bars, 21 notes, D minor
+The check passed.
+peak 0.5009, rms 0.0914, gain 0.985, processor load 0.2 %
+knob 1, Index: changes the sound
+knob 2, Ratio: changes the sound
+knob 3, Glitch: changes the sound
+knob 4, Room: changes the sound

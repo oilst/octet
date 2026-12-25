@@ -1,0 +1,7 @@
+Tide Sequence: pitched, 4 bars, 64 notes, B minor
+The check passed.
+peak 0.2683, rms 0.0311, gain 2.893, processor load 0.6 %
+knob 1, Closed: changes the sound
+knob 2, Sweep: changes the sound
+knob 3, Reso: changes the sound
+knob 4, Decay: changes the sound

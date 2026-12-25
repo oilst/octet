@@ -1,0 +1,157 @@
+{
+ "title": "Mountain Drums",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nipan = 0.5\nif iNote == 37 then\n  p3 = 0.16\n  ipan = 0.66\n  aex mpulse 1, 50\n  a1 mode aex, 830, 20\n  a2 mode aex, 1370, 24\n  a3 mode aex, 2210, 20\n  aend linseg 1, 0.14, 1, 0.02, 0\n  asig = (a1 * 0.4 + a2 * 0.35 + a3 * 0.2) * aend\nelse\n  iF = (iNote == 33 ? 52 : (iNote == 38 ? 74 : 124)) * iK2\n  isz = (iNote == 33 ? 1 : (iNote == 38 ? 0.75 : 0.35))\n  ipan = (iNote == 33 ? 0.5 : (iNote == 38 ? 0.36 : 0.62))\n  p3 = 0.2 + iK1 * isz\n  kbend expseg 1.35, 0.05, 1.08, 0.2, 1, 1, 1\n  aenv expseg 1, 0.12, 0.5, p3 - 0.12, 0.001\n  aenv2 expseg 1, p3 * 0.45, 0.001, 1, 0.001\n  a1 oscili 0.6 * aenv, iF * kbend\n  a2 oscili 0.24 * aenv2, iF * 1.59 * kbend\n  a3 oscili 0.18 * aenv2, iF * 2.14 * kbend\n  a4 oscili 0.1 * aenv2, iF * 2.92 * kbend\n  kst expseg 1, 0.012, 0.05, 0.05, 0.001, 1, 0.001\n  anz noise 1.2, 0\n  anz butterlp anz * a(kst), 500 + 4500 * iK3 * iVel\n  aatt linseg 0, 0.002, 1, 1, 1\n  asig = tanh((a1 + a2 + a3 + a4) * 1.3) * 0.7 * aatt + anz * (0.3 + iK3)\nendif\naL, aR pan2 asig * iVel, ipan",
+ "fx": "aprL delay aL, 0.031\naprR delay aR, 0.043\naWL, aWR reverbsc aprL, aprR, 0.88, 3600\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 2.5,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 0.62
+  },
+  {
+   "t": 3.0,
+   "dur": 1.0,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 0.92
+  },
+  {
+   "t": 6.0,
+   "dur": 0.2,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 37,
+   "vel": 0.35
+  },
+  {
+   "t": 7.0,
+   "dur": 1.0,
+   "note": 38,
+   "vel": 0.55
+  },
+  {
+   "t": 7.5,
+   "dur": 1.0,
+   "note": 38,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 0.5
+  },
+  {
+   "t": 10.5,
+   "dur": 1.0,
+   "note": 38,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 1.0,
+   "note": 33,
+   "vel": 0.95
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.3
+  },
+  {
+   "t": 14.25,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.36
+  },
+  {
+   "t": 14.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.43
+  },
+  {
+   "t": 14.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.5
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.58
+  },
+  {
+   "t": 15.25,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.66
+  },
+  {
+   "t": 15.5,
+   "dur": 1.0,
+   "note": 38,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Boom",
+   "min": 0.3,
+   "max": 4.0,
+   "value": 1.9,
+   "unit": "s"
+  },
+  {
+   "label": "Size",
+   "min": 0.7,
+   "max": 1.5,
+   "value": 1.0,
+   "unit": "x"
+  },
+  {
+   "label": "Stick",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Valley",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

@@ -1,0 +1,205 @@
+{
+  "title": "Chiptune square run",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 6,
+    "mode": "minor"
+  },
+  "voice": "aenv linsegr 0, 0.005, 1, 0.04, 0\nkvib lfo 0.01 * kK2, 6\nasig vco2 0.3 * iVel, iFreq * (1 + kvib), 10\nasig butterlp asig, kK3\nasig = tanh(asig * kK1) * 0.5\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.3, 3000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 66,
+      "vel": 0.9
+    },
+    {
+      "t": 0.5,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.8
+    },
+    {
+      "t": 1,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 1.5,
+      "dur": 0.5,
+      "note": 76,
+      "vel": 0.8
+    },
+    {
+      "t": 2,
+      "dur": 1,
+      "note": 74,
+      "vel": 0.9
+    },
+    {
+      "t": 3,
+      "dur": 0.5,
+      "note": 71,
+      "vel": 0.8
+    },
+    {
+      "t": 3.5,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.8
+    },
+    {
+      "t": 4,
+      "dur": 0.5,
+      "note": 66,
+      "vel": 0.9
+    },
+    {
+      "t": 4.5,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.8
+    },
+    {
+      "t": 5,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 5.5,
+      "dur": 0.5,
+      "note": 76,
+      "vel": 0.8
+    },
+    {
+      "t": 6,
+      "dur": 1,
+      "note": 78,
+      "vel": 0.9
+    },
+    {
+      "t": 7,
+      "dur": 0.5,
+      "note": 76,
+      "vel": 0.8
+    },
+    {
+      "t": 7.5,
+      "dur": 0.5,
+      "note": 74,
+      "vel": 0.8
+    },
+    {
+      "t": 8,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 8.5,
+      "dur": 0.5,
+      "note": 71,
+      "vel": 0.8
+    },
+    {
+      "t": 9,
+      "dur": 0.5,
+      "note": 69,
+      "vel": 0.9
+    },
+    {
+      "t": 9.5,
+      "dur": 0.5,
+      "note": 71,
+      "vel": 0.8
+    },
+    {
+      "t": 10,
+      "dur": 1,
+      "note": 73,
+      "vel": 0.9
+    },
+    {
+      "t": 11,
+      "dur": 0.5,
+      "note": 76,
+      "vel": 0.8
+    },
+    {
+      "t": 11.5,
+      "dur": 0.5,
+      "note": 78,
+      "vel": 0.8
+    },
+    {
+      "t": 12,
+      "dur": 0.5,
+      "note": 81,
+      "vel": 0.9
+    },
+    {
+      "t": 12.5,
+      "dur": 0.5,
+      "note": 78,
+      "vel": 0.8
+    },
+    {
+      "t": 13,
+      "dur": 0.5,
+      "note": 76,
+      "vel": 0.9
+    },
+    {
+      "t": 13.5,
+      "dur": 0.5,
+      "note": 73,
+      "vel": 0.8
+    },
+    {
+      "t": 14,
+      "dur": 1,
+      "note": 74,
+      "vel": 0.9
+    },
+    {
+      "t": 15,
+      "dur": 1,
+      "note": 66,
+      "vel": 0.9
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Crunch",
+      "min": 1,
+      "max": 6,
+      "value": 2,
+      "unit": "x"
+    },
+    {
+      "label": "Vibrato",
+      "min": 0,
+      "max": 1,
+      "value": 0.2,
+      "unit": "%"
+    },
+    {
+      "label": "Bright",
+      "min": 500,
+      "max": 8000,
+      "value": 4000,
+      "unit": "Hz"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.3,
+      "value": 0.05,
+      "unit": "%"
+    }
+  ]
+}

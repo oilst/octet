@@ -1,0 +1,7 @@
+Sunday Confetti: pitched, 4 bars, 26 notes, C minor
+The check passed.
+peak 0.3988, rms 0.0761, gain 1.183, processor load 0.3 %
+knob 1, Haze: changes the sound
+knob 2, Tape wobble: changes the sound
+knob 3, Birds: changes the sound
+knob 4, Empty room: changes the sound

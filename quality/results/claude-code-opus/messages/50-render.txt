@@ -1,0 +1,3 @@
+Main                     peak 0.6800 (-3.3 dB), rms 0.0604 (-24.4 dB)
+Track 1, Frog Discotheque peak 0.8500 (-1.4 dB), rms 0.0755 (-22.4 dB)
+4 bars, 8.89 s of audio at 48000 Hz, rendered in 0.023 s (389 times real time)

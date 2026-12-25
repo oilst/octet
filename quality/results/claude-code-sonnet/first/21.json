@@ -1,0 +1,193 @@
+{
+ "title": "Rainy Window Rhodes",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "major"
+ },
+ "voice": "aenv linsegr 0, 0.006, 1, 0.3, 0.55, 2.5, 0.2, 0.25, 0\nkndx expseg 1, 0.8, 0.25, 1, 0.25\na1 foscili 0.16, iFreq, 1, 1, kK3 * kndx * (0.4 + iVel)\natine foscili 0.03, iFreq, 1, 11, kndx * kndx * kK3 * 0.6\na2 oscili 0.05, iFreq * 1.002\naL = (a1 + atine + a2) * aenv * iVel\naR = aL",
+ "fx": "kwob lfo 1, kK2 / kBeat, 0\naw a kwob\naL = aL * (1 - kK1 * 0.45 * (1 + aw))\naR = aR * (1 - kK1 * 0.45 * (1 - aw))\nawowL vdelay3 aL, 8 + 1.2 * oscili(1, 0.7), 30\nawowR vdelay3 aR, 8 + 1.2 * oscili(1, 0.55), 30\naL butterlp awowL, kK4\naR butterlp awowR, kK4\nahiss noise 0.0025, 0.5\naL = aL + ahiss\naR = aR + ahiss\naWL, aWR reverbsc aL, aR, 0.7, 4000\naL = aL + aWL * 0.18\naR = aR + aWR * 0.18",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.2,
+   "note": 50,
+   "vel": 0.7
+  },
+  {
+   "t": 0.03,
+   "dur": 3.1,
+   "note": 61,
+   "vel": 0.55
+  },
+  {
+   "t": 0.06,
+   "dur": 3.1,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 0.09,
+   "dur": 3.0,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 2.5,
+   "dur": 1.2,
+   "note": 73,
+   "vel": 0.45
+  },
+  {
+   "t": 4.0,
+   "dur": 3.2,
+   "note": 47,
+   "vel": 0.7
+  },
+  {
+   "t": 4.03,
+   "dur": 3.1,
+   "note": 57,
+   "vel": 0.55
+  },
+  {
+   "t": 4.06,
+   "dur": 3.1,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 4.09,
+   "dur": 3.0,
+   "note": 66,
+   "vel": 0.65
+  },
+  {
+   "t": 6.66,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.9,
+   "note": 71,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 3.2,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 8.03,
+   "dur": 3.1,
+   "note": 59,
+   "vel": 0.55
+  },
+  {
+   "t": 8.06,
+   "dur": 3.1,
+   "note": 62,
+   "vel": 0.55
+  },
+  {
+   "t": 8.09,
+   "dur": 3.0,
+   "note": 66,
+   "vel": 0.65
+  },
+  {
+   "t": 10.5,
+   "dur": 1.2,
+   "note": 69,
+   "vel": 0.45
+  },
+  {
+   "t": 12.0,
+   "dur": 1.6,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 12.03,
+   "dur": 1.5,
+   "note": 55,
+   "vel": 0.55
+  },
+  {
+   "t": 12.06,
+   "dur": 1.5,
+   "note": 59,
+   "vel": 0.55
+  },
+  {
+   "t": 12.09,
+   "dur": 1.5,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 13.66,
+   "dur": 2.0,
+   "note": 45,
+   "vel": 0.5
+  },
+  {
+   "t": 13.69,
+   "dur": 2.0,
+   "note": 55,
+   "vel": 0.5
+  },
+  {
+   "t": 13.72,
+   "dur": 2.0,
+   "note": 61,
+   "vel": 0.55
+  },
+  {
+   "t": 13.75,
+   "dur": 1.9,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 15.33,
+   "dur": 0.5,
+   "note": 64,
+   "vel": 0.4
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Trem depth",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Trem rate",
+   "min": 1.0,
+   "max": 8.0,
+   "value": 3.0,
+   "unit": "x"
+  },
+  {
+   "label": "Tine",
+   "min": 0.0,
+   "max": 3.0,
+   "value": 1.0,
+   "unit": "x"
+  },
+  {
+   "label": "Muffle",
+   "min": 500.0,
+   "max": 6000.0,
+   "value": 2200.0,
+   "unit": "Hz"
+  }
+ ]
+}

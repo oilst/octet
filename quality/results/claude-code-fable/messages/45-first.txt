@@ -1,0 +1,7 @@
+Weather Front: drums, 4 bars, 3 notes, A minor
+The check passed.
+peak 0.3614, rms 0.0367, gain 2.352, processor load 0.3 %
+knob 1, Wind: changes the sound
+knob 2, Gusts: changes the sound
+knob 3, Thunder: changes the sound
+knob 4, Distance: changes the sound

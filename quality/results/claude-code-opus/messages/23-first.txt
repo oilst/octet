@@ -1,0 +1,7 @@
+Evening Chapel: pitched, 4 bars, 25 notes, F lydian
+The check passed.
+peak 0.6568, rms 0.1318, gain 0.683, processor load 0.5 %
+knob 1, Mixture: changes the sound
+knob 2, Tremulant: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Nave: changes the sound

@@ -1,0 +1,17 @@
+{
+  "title": "Sad bowed cello",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 7, "mode": "minor" },
+  "voice": "iF = sr / (sr / iFreq + 1)\nkvib linseg 0, 0.6, 0, 0.6, 1, 2, 1\nasig wgbow 0.45, iF, kK1, 0.127, 5, 0.01 * kK2 * kvib\nasig dcblock asig\nabody1 butterbp asig, 290, 80\nabody2 butterbp asig, 580, 140\nasig butterlp asig + (abody1 + abody2) * kK3, 4000\naenv linsegr 0, 0.4, 1, 0.5, 0\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.8, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":4,"note":43,"vel":0.9},{"t":4,"dur":4,"note":46,"vel":0.8},{"t":8,"dur":4,"note":50,"vel":0.9},{"t":12,"dur":4,"note":48,"vel":0.8}
+  ],
+  "knobs": [
+    { "label": "Pressure", "min": 0.5, "max": 2, "value": 1, "unit": "x" },
+    { "label": "Vibrato", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Body", "min": 0, "max": 3, "value": 1, "unit": "x" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.3, "unit": "%" }
+  ]
+}

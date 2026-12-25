@@ -1,0 +1,24 @@
+{
+  "title": "Latin congas shakers",
+  "pitched": false,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "asig = 0\nif iNote == 70 then\np3 = 0.12\naenv linseg 1, p3, 0\nanz noise 0.5 * iVel * (0.5 + kK3), 0\nasig butterbp anz * aenv, 6500, 3000\nelse\niF = 240 * semitone(64 - iNote)\np3 = 0.2 + iK1\naenv linseg 1, 0.01, 0.6, p3 - 0.01, 0\napitch expseg 1.35, 0.03, 1, 1, 1\nasig oscili 0.6 * aenv, iF * kK2 * apitch\nanz noise 0.2 * aenv, 0\nasig = asig + butterbp(anz, 2000, 1500)\nendif\naL = asig * iVel\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.45, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":0.25,"note":64,"vel":0.9},{"t":0,"dur":0.25,"note":70,"vel":0.4},{"t":0.5,"dur":0.2,"note":70,"vel":0.3},{"t":0.75,"dur":0.25,"note":62,"vel":0.55},{"t":1,"dur":0.2,"note":70,"vel":0.4},{"t":1.5,"dur":0.25,"note":64,"vel":0.6},{"t":1.5,"dur":0.2,"note":70,"vel":0.3},
+    {"t":2,"dur":0.25,"note":64,"vel":0.9},{"t":2.25,"dur":0.25,"note":62,"vel":0.55},{"t":2.5,"dur":0.2,"note":70,"vel":0.4},{"t":3,"dur":0.2,"note":70,"vel":0.3},{"t":3.25,"dur":0.25,"note":63,"vel":0.5},{"t":3.5,"dur":0.2,"note":70,"vel":0.4},
+    {"t":4,"dur":0.25,"note":64,"vel":0.9},{"t":4,"dur":0.2,"note":70,"vel":0.4},{"t":4.5,"dur":0.2,"note":70,"vel":0.3},{"t":4.75,"dur":0.25,"note":62,"vel":0.55},{"t":5,"dur":0.2,"note":70,"vel":0.4},{"t":5.5,"dur":0.25,"note":64,"vel":0.6},
+    {"t":6,"dur":0.25,"note":64,"vel":0.9},{"t":6.25,"dur":0.25,"note":62,"vel":0.55},{"t":6.5,"dur":0.2,"note":70,"vel":0.4},{"t":7,"dur":0.2,"note":70,"vel":0.3},{"t":7.25,"dur":0.25,"note":63,"vel":0.5},{"t":7.5,"dur":0.2,"note":70,"vel":0.4},
+    {"t":8,"dur":0.25,"note":64,"vel":0.9},{"t":8,"dur":0.2,"note":70,"vel":0.4},{"t":8.5,"dur":0.2,"note":70,"vel":0.3},{"t":8.75,"dur":0.25,"note":62,"vel":0.55},{"t":9,"dur":0.2,"note":70,"vel":0.4},{"t":9.5,"dur":0.25,"note":64,"vel":0.6},
+    {"t":10,"dur":0.25,"note":64,"vel":0.9},{"t":10.25,"dur":0.25,"note":62,"vel":0.55},{"t":10.5,"dur":0.2,"note":70,"vel":0.4},{"t":11,"dur":0.2,"note":70,"vel":0.3},{"t":11.25,"dur":0.25,"note":63,"vel":0.5},{"t":11.5,"dur":0.2,"note":70,"vel":0.4},
+    {"t":12,"dur":0.25,"note":64,"vel":0.9},{"t":12,"dur":0.2,"note":70,"vel":0.4},{"t":12.5,"dur":0.2,"note":70,"vel":0.3},{"t":12.75,"dur":0.25,"note":62,"vel":0.55},{"t":13,"dur":0.2,"note":70,"vel":0.4},{"t":13.5,"dur":0.25,"note":64,"vel":0.6},
+    {"t":14,"dur":0.25,"note":64,"vel":0.9},{"t":14.25,"dur":0.25,"note":62,"vel":0.55},{"t":14.5,"dur":0.2,"note":70,"vel":0.4},{"t":15,"dur":0.2,"note":70,"vel":0.3},{"t":15.25,"dur":0.25,"note":63,"vel":0.5},{"t":15.5,"dur":0.2,"note":70,"vel":0.4}
+  ],
+  "knobs": [
+    { "label": "Ring", "min": 0.1, "max": 0.6, "value": 0.2, "unit": "s" },
+    { "label": "Pitch", "min": 0.6, "max": 1.6, "value": 1, "unit": "x" },
+    { "label": "Shaker", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.1, "unit": "%" }
+  ]
+}

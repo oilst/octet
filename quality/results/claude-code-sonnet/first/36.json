@@ -1,0 +1,211 @@
+{
+ "title": "Teak Pattern",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "p3 = iK2 + 0.1\naex linseg 1, 0.003, 0\nanz noise 1, 0.2\naknk butterbp anz * aex, 1800, 1500\naenv expseg 1, iK2, 0.01, 0.1, 0.001\nahi expseg 1, 0.04 + iK2 * 0.15, 0.001, 1, 0.001\na1 oscili 0.35, iFreq\na2 oscili 0.18, iFreq * 3.93\na3 oscili 0.08, iFreq * 9.2\naatk linseg 0, 0.0015, 1\naend linseg 1, p3 - 0.01, 1, 0.01, 0\naL = ((a1 * aenv + (a2 + a3 * iK1) * ahi * (0.2 + iK1 * 1.4)) * aatk + aknk * iK3 * 0.8) * aend * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.4, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.25,
+   "note": 64,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 1.5,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 2.0,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 2.75,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.55
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 3.5,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 0.25,
+   "note": 64,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 6.75,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.6
+  },
+  {
+   "t": 7.5,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.25,
+   "note": 60,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 0.25,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 10.0,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.55
+  },
+  {
+   "t": 11.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 11.5,
+   "dur": 0.25,
+   "note": 64,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 1.0
+  },
+  {
+   "t": 12.75,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 66,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 14.5,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 15.0,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 66,
+   "vel": 0.55
+  },
+  {
+   "t": 15.5,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.8
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Mallet",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Bar ring",
+   "min": 0.05,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "s"
+  },
+  {
+   "label": "Knock",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0.0,
+   "max": 0.5,
+   "value": 0.07,
+   "unit": "%"
+  }
+ ]
+}

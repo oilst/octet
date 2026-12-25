@@ -1,0 +1,3 @@
+Main                     peak 0.5210 (-5.7 dB), rms 0.0806 (-21.9 dB)
+Track 1, Attic Dancer    peak 0.6512 (-3.7 dB), rms 0.1008 (-19.9 dB)
+4 bars, 9.80 s of audio at 48000 Hz, rendered in 0.074 s (133 times real time)

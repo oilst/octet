@@ -1,0 +1,61 @@
+{
+ "title": "Ascension Line",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "kpr linseg 0, iDur, 1, 1, 1\nkup transeg 0, iDur, 1.3, 1\nkf = iFreq * semitone(kK1 * kup)\nks = timeinsts() / iBeat\nkrt = (ks < 8 ? 2 : (ks < 12 ? 4 : 8))\nkph phasor krt / iBeat\nkgt = (kph < 0.55 ? 1 : 0)\nkgt lagud kgt, 0.004, 0.02\nkgt = 1 - kK3 * (1 - kgt)\na1 vco2 0.16, kf * 1.004, 0, 0.5, rnd(1)\na2 vco2 0.16, kf * 0.996, 0, 0.5, rnd(1)\nkc = 350 * octave(4.8 * kup)\na1 K35_lpf a1, kc, 2.5\na2 K35_lpf a2, kc * 1.05, 2.5\nan1 noise 0.5, 0\nan2 noise 0.5, 0\nknc = 500 * octave(4 * kup)\nan1 butterbp an1, knc, knc * 0.6\nan2 butterbp an2, knc * 1.08, knc * 0.6\nklv = 0.62 + 0.38 * kpr\nkthin = 30 + 500 * kpr * kpr\naenv linsegr 0, 0.12, 1, 0.04, 0\naL = (a1 * a(kgt) + an1 * kK2 * 1.1) * a(klv) * aenv * iVel\naR = (a2 * a(kgt) + an2 * kK2 * 1.1) * a(klv) * aenv * iVel\naL butterhp aL, kthin\naR butterhp aR, kthin",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.87, 9000\naL = aL * (1 - 0.3 * kK4) + aWL * kK4\naR = aR * (1 - 0.3 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 15.9,
+   "note": 40,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 15.9,
+   "note": 52,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 15.9,
+   "note": 59,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Climb",
+   "min": 0.0,
+   "max": 36.0,
+   "value": 19.0,
+   "unit": ""
+  },
+  {
+   "label": "Noise",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Pulse",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.65,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

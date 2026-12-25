@@ -1,0 +1,20 @@
+{
+  "title": "Vowel choir pad",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 7, "mode": "mixolydian" },
+  "voice": "aenv linsegr 0, 0.6, 1, 1, 0\nasrc vco2 0.25 * iVel, iFreq\naform1 butterbp asrc, kK1, kK1 * 0.4\naform2 butterbp asrc, kK1 * kK2, kK1 * 0.5\nanz noise 0.15 * kK3, 0\naair butterbp anz, kK1, 300\nasig = (aform1 + aform2 * 0.6 + aair) * aenv * 2\naL = asig\naR = asig",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.7, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":4,"note":55,"vel":0.8},{"t":0,"dur":4,"note":59,"vel":0.7},{"t":0,"dur":4,"note":62,"vel":0.7},{"t":0,"dur":4,"note":67,"vel":0.6},
+    {"t":4,"dur":4,"note":53,"vel":0.8},{"t":4,"dur":4,"note":57,"vel":0.7},{"t":4,"dur":4,"note":60,"vel":0.7},{"t":4,"dur":4,"note":65,"vel":0.6},
+    {"t":8,"dur":4,"note":48,"vel":0.8},{"t":8,"dur":4,"note":52,"vel":0.7},{"t":8,"dur":4,"note":55,"vel":0.7},{"t":8,"dur":4,"note":60,"vel":0.6},
+    {"t":12,"dur":4,"note":50,"vel":0.8},{"t":12,"dur":4,"note":53,"vel":0.7},{"t":12,"dur":4,"note":57,"vel":0.7},{"t":12,"dur":4,"note":62,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Vowel", "min": 300, "max": 900, "value": 600, "unit": "Hz" },
+    { "label": "Formant 2", "min": 1.5, "max": 3.5, "value": 2.5, "unit": "x" },
+    { "label": "Breath", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.6, "value": 0.2, "unit": "%" }
+  ]
+}

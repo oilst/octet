@@ -1,0 +1,253 @@
+{
+  "title": "Brass horn stabs",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 5,
+    "mode": "major"
+  },
+  "voice": "kenvf linseg 0.2, 0.06, 1, 0.4, 0.5\nasig vco2 0.3 * iVel, iFreq\nasig2 vco2 0.2 * kK2, iFreq * cent(8)\nanz noise 0.5 * kK3, 0\naair butterhp anz, 4000\nasig = asig + asig2 + aair\nasig butterlp asig, (300 + kK1) * kenvf\naenv linsegr 0, 0.02, 1, 0.1, 0\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 0,
+      "dur": 0.5,
+      "note": 65,
+      "vel": 0.7
+    },
+    {
+      "t": 1.5,
+      "dur": 0.5,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 1.5,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 1.5,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 3,
+      "dur": 1,
+      "note": 55,
+      "vel": 0.9
+    },
+    {
+      "t": 3,
+      "dur": 1,
+      "note": 59,
+      "vel": 0.9
+    },
+    {
+      "t": 3,
+      "dur": 1,
+      "note": 62,
+      "vel": 0.9
+    },
+    {
+      "t": 4.5,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 4.5,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 4.5,
+      "dur": 0.5,
+      "note": 65,
+      "vel": 0.7
+    },
+    {
+      "t": 6,
+      "dur": 0.5,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 6,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 6,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 6,
+      "dur": 0.5,
+      "note": 65,
+      "vel": 0.7
+    },
+    {
+      "t": 7.5,
+      "dur": 1.5,
+      "note": 58,
+      "vel": 0.9
+    },
+    {
+      "t": 7.5,
+      "dur": 1.5,
+      "note": 62,
+      "vel": 0.9
+    },
+    {
+      "t": 7.5,
+      "dur": 1.5,
+      "note": 65,
+      "vel": 0.9
+    },
+    {
+      "t": 9,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 9,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 9,
+      "dur": 0.5,
+      "note": 64,
+      "vel": 0.7
+    },
+    {
+      "t": 10.5,
+      "dur": 0.5,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 10.5,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 10.5,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 12,
+      "dur": 1,
+      "note": 55,
+      "vel": 0.9
+    },
+    {
+      "t": 12,
+      "dur": 1,
+      "note": 59,
+      "vel": 0.9
+    },
+    {
+      "t": 12,
+      "dur": 1,
+      "note": 62,
+      "vel": 0.9
+    },
+    {
+      "t": 13.5,
+      "dur": 0.5,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 13.5,
+      "dur": 0.5,
+      "note": 65,
+      "vel": 0.8
+    },
+    {
+      "t": 14,
+      "dur": 2,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 14,
+      "dur": 2,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 14,
+      "dur": 2,
+      "note": 60,
+      "vel": 0.9
+    },
+    {
+      "t": 14,
+      "dur": 2,
+      "note": 65,
+      "vel": 0.7
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Cutoff",
+      "min": 800,
+      "max": 6000,
+      "value": 2000,
+      "unit": "Hz"
+    },
+    {
+      "label": "Growl",
+      "min": 0,
+      "max": 1,
+      "value": 0.4,
+      "unit": "%"
+    },
+    {
+      "label": "Air",
+      "min": 0,
+      "max": 1,
+      "value": 0.2,
+      "unit": "%"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.5,
+      "value": 0.12,
+      "unit": "%"
+    }
+  ]
+}

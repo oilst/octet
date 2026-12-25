@@ -1,0 +1,7 @@
+Terminal Sunrise: pitched, 4 bars, 225 notes, A minor
+The check passed.
+peak 1.4046, rms 0.1348, gain 0.605, processor load 0.4 %
+knob 1, Detune: changes the sound
+knob 2, Cutoff: changes the sound
+knob 3, Gate tail: changes the sound
+knob 4, Space: changes the sound

@@ -1,0 +1,17 @@
+{
+  "title": "Horror drone",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 4, "mode": "phrygian" },
+  "voice": "aenv linseg 0, 3, 1, iDur - 3.5, 1, 0.5, 0\nasaw1 vco2 0.25 * iVel, iFreq\nasaw2 vco2 0.2 * iVel, iFreq * cent(kK1 * 600)\nasub oscili 0.3 * kK2, iFreq * 0.5\nasig = (asaw1 + asaw2 + asub) * aenv\nasig butterlp asig, 300 + 900 * kK3\naL = asig\naR = asig",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.85, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":16,"note":28,"vel":0.9},{"t":0,"dur":16,"note":35,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Dread", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Rumble", "min": 0, "max": 1, "value": 0.6, "unit": "%" },
+    { "label": "Dark", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.5, "unit": "%" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Dark reese drift",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 7, "mode": "minor" },
+  "voice": "ia = iFreq * cent(-10)\nib = iFreq * cent(10)\naenv linsegr 0, 0.3, 1, 0.5, 0\nkmov jspline kK3, 0.2, 0.8\nkcut limit kK1 * (1 + kmov), 40, 16000\nasig1 vco2 0.3 * iVel, ia\nasig2 vco2 0.3 * iVel, ib\nasig1 moogladder asig1, kcut, kK2\nasig2 moogladder asig2, kcut, kK2\naL = asig1 * aenv\naR = asig2 * aenv",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 3000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":6,"note":31,"vel":0.95},{"t":6,"dur":4,"note":34,"vel":0.9},{"t":10,"dur":6,"note":29,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Cutoff", "min": 200, "max": 2500, "value": 700, "unit": "Hz" },
+    { "label": "Reso", "min": 0, "max": 0.9, "value": 0.3, "unit": "%" },
+    { "label": "Movement", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.2, "unit": "%" }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+ "title": "Skipping Clarinet",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "major"
+ },
+ "voice": "iw ftgenonce 0, 0, 8192, 10, 1, 0.02, 0.6, 0.03, 0.3, 0.03, 0.16, 0.02, 0.09, 0, 0.05\naenv linsegr 0, 0.018, 1, 0.06, 0.8, iK2, 0\nkvd linseg 0, 0.25, 0, 0.2, 1, 1, 1\nkf = iFreq * (1 + 0.005 * kvd * lfo(1, 5))\nasig oscili 0.4, kf, iw\nach expseg 1, 0.03, 0.001, 1, 0.001\nanz noise 1, 0\nanb butterbp anz, iFreq * 3, iFreq * 2\nkcut limit kK1 * (0.5 + 0.8 * iVel), 100, 15000\nasig butterlp asig, kcut\nabd butterbp asig, 1500, 500\nasig = asig + abd * 0.4 + anb * (ach * 1.5 + 0.25) * kK3\naL = asig * aenv * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.65, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 0.5,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 1.0,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 79,
+   "vel": 0.9
+  },
+  {
+   "t": 2.0,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 2.25,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 2.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 3.0,
+   "dur": 0.6,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 0.2,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 4.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 5.0,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.75
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 6.25,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 7.5,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 8.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 9.0,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 9.25,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 84,
+   "vel": 0.95
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.75
+  },
+  {
+   "t": 11.0,
+   "dur": 0.2,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 0.2,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 12.25,
+   "dur": 0.2,
+   "note": 81,
+   "vel": 0.75
+  },
+  {
+   "t": 12.5,
+   "dur": 0.2,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 13.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.75
+  },
+  {
+   "t": 13.75,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 14.0,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.85
+  },
+  {
+   "t": 14.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 15.0,
+   "dur": 0.7,
+   "note": 60,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tone",
+   "min": 600,
+   "max": 7000,
+   "value": 2800,
+   "unit": "Hz"
+  },
+  {
+   "label": "Length",
+   "min": 0.02,
+   "max": 0.5,
+   "value": 0.07,
+   "unit": "s"
+  },
+  {
+   "label": "Breath",
+   "min": 0,
+   "max": 1,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.7,
+   "value": 0.2,
+   "unit": "%"
+  }
+ ]
+}

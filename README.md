@@ -42,6 +42,8 @@ build/dev/tools/octet_render examples/default.octet -o loop.wav --stems
 ```
 
 `octet_render --check part.json` checks one track in the JSON format and prints the result.
+`octet_render --part part.json -o part.wav` renders it. `octet_render --reference` prints the text that teaches a model to
+write a track.
 
 ## Look at the interface without a host
 
@@ -61,6 +63,7 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 
 - [Architecture](docs/architecture.md)
 - [Status of the requirements](docs/status.md)
+- [Generation quality test](quality/README.md): a task for AI agents that write 50 tracks
 - [ADR 0001: one Csound instance for each track version](docs/adr/0001-one-csound-instance-per-version.md)
 
 ## Licence

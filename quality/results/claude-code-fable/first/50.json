@@ -1,0 +1,331 @@
+{
+ "title": "Rubber Robots",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nkbd expseg 1, 0.25, 0.001, 1, 0.001\nkbo = kK1 * 12 * kbd * oscili:k(1, 7, -1, 0.25)\nif iNote < 55 then\n  aenv linsegr 0, 0.004, 1, 0.15, 0.6, 0.05, 0\n  kf = iFreq * semitone(kbo)\n  kix expseg 4, 0.2, 0.5, 1, 0.5\n  a1 foscili 0.4, kf, 1, 1.5, kix\n  asb oscili 0.3, iFreq\n  asig = (a1 + asb) * aenv\nelse\n  aenv linsegr 0, 0.003, 1, 0.09, 0.3, 0.04, 0\n  kf = iFreq * semitone(-kbo * 0.5)\n  a1 vco2 0.3, kf, 2, 0.12\n  a1 dcblock a1\n  icfa = 300 + 600 * rnd(1)\n  icfb = 900 + 1600 * rnd(1)\n  abp1 butterbp a1, icfa * (1 + kbd), 120\n  abp2 butterbp a1, icfb * (1 + 0.5 * kbd), 200\n  asig = (abp1 * 2 + abp2 * 1.5 + a1 * 0.2) * aenv\nendif\naL = asig * iVel\naR = aL",
+ "fx": "kstep randomh 0, 1, 4 / kBeat, 3\nkstep portk kstep, 0.01, 0.5\nkcf limit 9000 * octave(-4.5 * kK2 * kstep), 300, 12000\naL zdf_2pole aL, kcf, 3\naR zdf_2pole aR, kcf, 3\nklev = exp(0.693 * (8 - 6 * kK3))\naL = round(aL * klev) / klev\naR = round(aR * klev) / klev\nkt portk kBeat * 0.75, 0.05, 0.4\nadum delayr 3\natap deltapi kt\ndelayw (aL + aR) * 0.5 + atap * 0.4\naL = aL + atap * kK4\naR = aR + atap * kK4 * 0.7",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 0.9
+  },
+  {
+   "t": 2.5,
+   "dur": 0.2,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 3.0,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 3.75,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 0.5,
+   "dur": 0.12,
+   "note": 81,
+   "vel": 0.6
+  },
+  {
+   "t": 1.25,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 2.0,
+   "dur": 0.12,
+   "note": 84,
+   "vel": 0.8
+  },
+  {
+   "t": 2.75,
+   "dur": 0.12,
+   "note": 74,
+   "vel": 0.5
+  },
+  {
+   "t": 3.5,
+   "dur": 0.12,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 5.5,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 7.0,
+   "dur": 0.3,
+   "note": 43,
+   "vel": 0.9
+  },
+  {
+   "t": 7.5,
+   "dur": 0.3,
+   "note": 41,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.12,
+   "note": 81,
+   "vel": 0.6
+  },
+  {
+   "t": 5.25,
+   "dur": 0.12,
+   "note": 82,
+   "vel": 0.55
+  },
+  {
+   "t": 6.0,
+   "dur": 0.12,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 6.75,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 7.25,
+   "dur": 0.1,
+   "note": 86,
+   "vel": 0.7
+  },
+  {
+   "t": 7.75,
+   "dur": 0.1,
+   "note": 84,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 0.9
+  },
+  {
+   "t": 10.5,
+   "dur": 0.2,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 11.0,
+   "dur": 0.4,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 11.75,
+   "dur": 0.2,
+   "note": 48,
+   "vel": 0.8
+  },
+  {
+   "t": 8.5,
+   "dur": 0.12,
+   "note": 81,
+   "vel": 0.6
+  },
+  {
+   "t": 9.25,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 10.0,
+   "dur": 0.12,
+   "note": 84,
+   "vel": 0.8
+  },
+  {
+   "t": 10.25,
+   "dur": 0.1,
+   "note": 88,
+   "vel": 0.6
+  },
+  {
+   "t": 10.75,
+   "dur": 0.12,
+   "note": 74,
+   "vel": 0.5
+  },
+  {
+   "t": 11.5,
+   "dur": 0.12,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.4,
+   "note": 34,
+   "vel": 1.0
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 34,
+   "vel": 0.7
+  },
+  {
+   "t": 13.5,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 14.25,
+   "dur": 0.2,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 0.4,
+   "note": 33,
+   "vel": 0.9
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 33,
+   "vel": 0.7
+  },
+  {
+   "t": 15.5,
+   "dur": 0.2,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 48,
+   "vel": 0.85
+  },
+  {
+   "t": 12.5,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.6
+  },
+  {
+   "t": 13.25,
+   "dur": 0.12,
+   "note": 82,
+   "vel": 0.55
+  },
+  {
+   "t": 14.0,
+   "dur": 0.12,
+   "note": 79,
+   "vel": 0.7
+  },
+  {
+   "t": 14.75,
+   "dur": 0.12,
+   "note": 76,
+   "vel": 0.55
+  },
+  {
+   "t": 15.0,
+   "dur": 0.12,
+   "note": 81,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Boing",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Mutate",
+   "min": 0,
+   "max": 1,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Crush",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+Mirrorball Low End: pitched, 4 bars, 62 notes, C minor
+The check passed.
+peak 0.3143, rms 0.0982, gain 0.916, processor load 0.4 %
+knob 1, Cutoff: changes the sound
+knob 2, Pluck: changes the sound
+knob 3, Decay: changes the sound
+knob 4, Chorus: changes the sound

@@ -1,0 +1,7 @@
+Level One: pitched, 4 bars, 42 notes, F# minor
+The check passed.
+peak 0.4539, rms 0.1620, gain 0.556, processor load 0.0 %
+knob 1, Pulse: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Triangle: changes the sound
+knob 4, Crush: changes the sound

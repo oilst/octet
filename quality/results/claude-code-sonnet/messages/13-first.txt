@@ -1,0 +1,7 @@
+Mirrorball Octaves: pitched, 4 bars, 53 notes, C minor
+The check passed.
+peak 0.2637, rms 0.0741, gain 1.215, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Snap: changes the sound
+knob 3, Pluck env: changes the sound
+knob 4, Sub: changes the sound

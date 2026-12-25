@@ -1,0 +1,7 @@
+Koto echo strings: pitched, 4 bars, 8 notes, A minor pentatonic
+The check passed.
+peak 0.1932, rms 0.0450, gain 2.002, processor load 0.1 %
+knob 1, Tone: changes the sound
+knob 2, Bend: changes the sound
+knob 3, Level: changes the sound
+knob 4, Echo: changes the sound

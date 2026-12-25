@@ -1,0 +1,7 @@
+Catchy synth hook: pitched, 4 bars, 17 notes, A minor
+The check passed.
+peak 0.2959, rms 0.0696, gain 1.294, processor load 0.4 %
+knob 1, Cutoff: changes the sound
+knob 2, Porta: changes the sound
+knob 3, Reso: changes the sound
+knob 4, Room: changes the sound

@@ -1,0 +1,17 @@
+{
+  "title": "Vinyl crackle bed",
+  "pitched": false,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "acr dust2 0.8 * kK2, kK1\nacrack butterbp acr, 3000, 2000\nanl noise 0.03 * kK3, 0\nanr noise 0.03 * kK3, 0\nahissl butterhp anl, 2000\nahissr butterhp anr, 2000\naL = acrack + ahissl\naR = acrack + ahissr",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.3, 3000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":16,"note":36,"vel":0.8}
+  ],
+  "knobs": [
+    { "label": "Crackle", "min": 1, "max": 40, "value": 12, "unit": "" },
+    { "label": "Pops", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Hiss", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.15, "unit": "%" }
+  ]
+}

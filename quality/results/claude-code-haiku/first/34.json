@@ -1,0 +1,20 @@
+{
+  "title": "Whistle tune",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 7, "mode": "major pentatonic" },
+  "voice": "aenv linsegr 0, 0.05, 1, 0.15, 0\nkvib lfo 0.008 * kK1, 5\nasig oscili 0.4 * iVel, iFreq * (1 + kvib)\nanz noise 0.04 * kK2, 0\nabreath butterbp anz * aenv, iFreq * 2, 800\nasig butterlp asig + abreath, 800 + 7200 * kK3\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":1,"note":67,"vel":0.9},{"t":1,"dur":1,"note":69,"vel":0.8},{"t":2,"dur":1,"note":71,"vel":0.8},{"t":3,"dur":1,"note":74,"vel":0.9},
+    {"t":4,"dur":2,"note":76,"vel":0.9},{"t":6,"dur":1,"note":74,"vel":0.8},{"t":7,"dur":1,"note":71,"vel":0.8},
+    {"t":8,"dur":1,"note":69,"vel":0.9},{"t":9,"dur":1,"note":67,"vel":0.8},{"t":10,"dur":1,"note":71,"vel":0.9},{"t":11,"dur":1,"note":74,"vel":0.8},
+    {"t":12,"dur":1,"note":69,"vel":0.9},{"t":13,"dur":1,"note":67,"vel":0.8},{"t":14,"dur":2,"note":67,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Vibrato", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Breath", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Tone", "min": 800, "max": 8000, "value": 4000, "unit": "Hz" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.2, "unit": "%" }
+  ]
+}

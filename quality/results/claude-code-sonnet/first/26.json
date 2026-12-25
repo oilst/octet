@@ -1,0 +1,145 @@
+{
+ "title": "Amber Strings",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "major"
+ },
+ "voice": "aenv linsegr 0, iK1, 1, 1.1, 0\nkvib lfo 0.0025, 5.1 + rnd(1)\na1 vco2 0.07, iFreq * (1 + kvib)\na2 vco2 0.07, iFreq * (1.005 - kvib)\na3 vco2 0.07, iFreq * (0.995 + kvib * 0.5)\naL = (a1 + a2 * 0.8) * aenv * iVel\naR = (a1 + a3 * 0.8) * aenv * iVel",
+ "fx": "ad1 vdelay3 aL, 12 + 3 * oscili(1, 0.6), 40\nad2 vdelay3 aR, 17 + 3 * oscili(1, 0.47), 40\naL = aL + ad1 * kK3\naR = aR + ad2 * kK3\naL butterlp aL, kK2\naR butterlp aR, kK2\naL butterhp aL, 90\naR butterhp aR, 90\naWL, aWR reverbsc aL, aR, 0.85, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 45,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 61,
+   "vel": 0.6
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 69,
+   "vel": 0.55
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 42,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 61,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 69,
+   "vel": 0.55
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 38,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 73,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 40,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 59,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 2.0,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 68,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 71,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Bow attack",
+   "min": 0.05,
+   "max": 2.0,
+   "value": 0.6,
+   "unit": "s"
+  },
+  {
+   "label": "Warmth",
+   "min": 500.0,
+   "max": 7000.0,
+   "value": 2400.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Ensemble",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

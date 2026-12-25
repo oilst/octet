@@ -1,0 +1,7 @@
+Reggaeton dembow: drums, 4 bars, 41 notes, C minor
+The check passed.
+peak 0.7939, rms 0.0744, gain 1.071, processor load 0.1 %
+knob 1, Kick: changes the sound
+knob 2, Shaker: changes the sound
+knob 3, Punch: changes the sound
+knob 4, Room: changes the sound

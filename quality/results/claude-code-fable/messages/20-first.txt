@@ -1,0 +1,7 @@
+Offbeat Keys: pitched, 4 bars, 80 notes, G major
+The check passed.
+peak 1.3343, rms 0.1875, gain 0.480, processor load 0.2 %
+knob 1, Bright: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Detune: changes the sound
+knob 4, Room: changes the sound

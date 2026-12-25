@@ -1,0 +1,7 @@
+Tidal Shutter: pitched, 4 bars, 64 notes, B minor
+The check passed.
+peak 0.2283, rms 0.0358, gain 2.514, processor load 0.4 %
+knob 1, Base cutoff: changes the sound
+knob 2, Open amount: changes the sound
+knob 3, Reso: changes the sound
+knob 4, Echo: changes the sound

@@ -1,0 +1,20 @@
+{
+  "title": "Morning after haze",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "kwob lfo 0.01 * kK2, 0.5\nkfl = iFreq * (1 + kwob)\nasaw1 vco2 0.2 * iVel, kfl * cent(-9)\nasaw2 vco2 0.2 * iVel, kfl * cent(9)\nasig = asaw1 + asaw2\nasig butterlp asig, kK1\nal lfo kK3 * 0.5 + 0.5, 0.7\naenv linsegr 0, 0.4, 1, 1.0, 0\naL = asig * aenv * (1 - kK3 * 0.4 + al * kK3 * 0.4)\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.7, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":4,"note":48,"vel":0.7},{"t":0,"dur":4,"note":51,"vel":0.6},{"t":0,"dur":4,"note":55,"vel":0.6},
+    {"t":4,"dur":4,"note":44,"vel":0.7},{"t":4,"dur":4,"note":48,"vel":0.6},{"t":4,"dur":4,"note":51,"vel":0.6},
+    {"t":8,"dur":4,"note":51,"vel":0.7},{"t":8,"dur":4,"note":55,"vel":0.6},{"t":8,"dur":4,"note":58,"vel":0.6},
+    {"t":12,"dur":4,"note":46,"vel":0.7},{"t":12,"dur":4,"note":50,"vel":0.6},{"t":12,"dur":4,"note":53,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Haze", "min": 300, "max": 3000, "value": 900, "unit": "Hz" },
+    { "label": "Wobble", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Tired", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.6, "value": 0.25, "unit": "%" }
+  ]
+}

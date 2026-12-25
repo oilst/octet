@@ -1,0 +1,2 @@
+Eastern nasal lead: pitched, 4 bars, 28 notes, D harmonic minor
+The check failed. the output is too quiet: increase the level in the code by a factor of about 170

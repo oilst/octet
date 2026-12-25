@@ -1,0 +1,169 @@
+{
+  "title": "Weird FM dance",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 2,
+    "mode": "minor"
+  },
+  "voice": "asig foscili 0.3 * iVel, iFreq, 1, kK2, kK1\nanoise dust2 kK3 * 2, 12\naglitch butterbp anoise, iFreq * 4, 1500\nasig = asig + aglitch * 2\naenv linsegr 0, 0.004, 1, 0.06, 0\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 0.4,
+      "note": 50,
+      "vel": 0.9
+    },
+    {
+      "t": 0.75,
+      "dur": 0.25,
+      "note": 53,
+      "vel": 0.7
+    },
+    {
+      "t": 1.5,
+      "dur": 0.4,
+      "note": 62,
+      "vel": 0.8
+    },
+    {
+      "t": 2.25,
+      "dur": 0.25,
+      "note": 50,
+      "vel": 0.6
+    },
+    {
+      "t": 3,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    },
+    {
+      "t": 3.75,
+      "dur": 0.25,
+      "note": 48,
+      "vel": 0.7
+    },
+    {
+      "t": 4.5,
+      "dur": 0.4,
+      "note": 50,
+      "vel": 0.9
+    },
+    {
+      "t": 5.25,
+      "dur": 0.25,
+      "note": 65,
+      "vel": 0.6
+    },
+    {
+      "t": 6,
+      "dur": 0.4,
+      "note": 53,
+      "vel": 0.8
+    },
+    {
+      "t": 6.75,
+      "dur": 0.25,
+      "note": 62,
+      "vel": 0.7
+    },
+    {
+      "t": 7.5,
+      "dur": 0.5,
+      "note": 45,
+      "vel": 0.9
+    },
+    {
+      "t": 8.25,
+      "dur": 0.25,
+      "note": 50,
+      "vel": 0.6
+    },
+    {
+      "t": 9,
+      "dur": 0.4,
+      "note": 58,
+      "vel": 0.9
+    },
+    {
+      "t": 9.75,
+      "dur": 0.25,
+      "note": 62,
+      "vel": 0.7
+    },
+    {
+      "t": 10.5,
+      "dur": 0.4,
+      "note": 50,
+      "vel": 0.8
+    },
+    {
+      "t": 11.25,
+      "dur": 0.25,
+      "note": 55,
+      "vel": 0.6
+    },
+    {
+      "t": 12,
+      "dur": 0.5,
+      "note": 53,
+      "vel": 0.9
+    },
+    {
+      "t": 12.75,
+      "dur": 0.25,
+      "note": 50,
+      "vel": 0.7
+    },
+    {
+      "t": 13.5,
+      "dur": 0.4,
+      "note": 65,
+      "vel": 0.8
+    },
+    {
+      "t": 14.25,
+      "dur": 0.25,
+      "note": 62,
+      "vel": 0.6
+    },
+    {
+      "t": 15,
+      "dur": 0.5,
+      "note": 57,
+      "vel": 0.9
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Index",
+      "min": 0,
+      "max": 8,
+      "value": 2.5,
+      "unit": "x"
+    },
+    {
+      "label": "Ratio",
+      "min": 1,
+      "max": 4,
+      "value": 2,
+      "unit": "x"
+    },
+    {
+      "label": "Glitch",
+      "min": 0,
+      "max": 1,
+      "value": 0.4,
+      "unit": "%"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.5,
+      "value": 0.15,
+      "unit": "%"
+    }
+  ]
+}

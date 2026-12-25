@@ -1,0 +1,7 @@
+Iron Jaw Stabs: pitched, 4 bars, 22 notes, C phrygian
+The check passed.
+peak 0.3638, rms 0.1120, gain 0.803, processor load 0.1 %
+knob 1, Drive: changes the sound
+knob 2, Talk rate: changes the sound
+knob 3, Vowel: changes the sound
+knob 4, Sub: changes the sound

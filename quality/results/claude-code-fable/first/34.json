@@ -1,0 +1,133 @@
+{
+ "title": "Walking Home",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "major pentatonic"
+ },
+ "voice": "aenv linsegr 0, iK3, 1, 0.12, 0\nkscoop linseg -0.7, 0.07, 0, 1, 0\nkvd linseg 0, 0.15, 0, 0.2, 1, 1, 1\nkvib lfo 1, 5.5\nkjit jspline 0.08, 1, 6\nkf = iFreq * semitone(kscoop + kjit + 0.6 * kK2 * kvd * kvib)\nasn oscili 0.3, kf\na2 oscili 0.02, kf * 2\nanz noise 1, 0\nanz butterbp anz, kf, kf * 0.12\nasig = asn + a2 + anz * kK1 * 4\naL = asig * aenv * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.75, 8000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.9,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 1.0,
+   "dur": 0.9,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 2.0,
+   "dur": 1.8,
+   "note": 83,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 0.9,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 5.0,
+   "dur": 0.9,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 6.0,
+   "dur": 1.8,
+   "note": 81,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 0.45,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 8.5,
+   "dur": 0.45,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 9.0,
+   "dur": 0.9,
+   "note": 83,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 0.9,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 11.0,
+   "dur": 0.9,
+   "note": 88,
+   "vel": 0.95
+  },
+  {
+   "t": 12.0,
+   "dur": 0.9,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 13.0,
+   "dur": 0.45,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.45,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.8,
+   "note": 79,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Breath",
+   "min": 0,
+   "max": 1,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Attack",
+   "min": 0.01,
+   "max": 0.4,
+   "value": 0.05,
+   "unit": "s"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

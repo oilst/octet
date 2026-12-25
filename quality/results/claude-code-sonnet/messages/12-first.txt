@@ -1,0 +1,2 @@
+Floor Weight: pitched, 4 bars, 4 notes, A minor
+The check failed. The code does not compile: Unable to find opcode entry for 'linseg' with matching argument types, voice line 3 columns 8-13; Found: k linseg k, c, c; Candidates: k linseg i, i, m; a linseg i, i, m

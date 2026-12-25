@@ -1,0 +1,67 @@
+{
+ "title": "Under The Floor",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "phrygian"
+ },
+ "voice": "aenv linsegr 0, 2.5, 1, 2.5, 0\nkd1 jspline 60 * kK2, 0.05, 0.3\nkd2 jspline 60 * kK2, 0.04, 0.25\na1 vco2 0.25, iFreq * cent(kd1)\na2 vco2 0.25, iFreq * cent(kd2 - 8), 0, 0.5, 0.3\na3 vco2 0.2, iFreq * 0.5 * cent(-kd1 * 0.5), 10\nkmv rspline 0.5, 1.6, 0.05, 0.2\nkcut limit kK1 * kmv, 30, 8000\naLx moogladder a1 + a3 * 0.6, kcut, 0.45\naRx moogladder a2 + a3 * 0.6, kcut * 1.1, 0.45\nanz noise 1, 0\nksf rspline 1800, 5200, 0.1, 0.6\nksa rspline -0.6, 1, 0.1, 0.5\nksa = (ksa > 0 ? ksa : 0)\nasc butterbp anz, ksf, ksf * 0.03\nasc butterbp asc, ksf, ksf * 0.03\nasc = asc * ksa * kK3 * 6\naL = (aLx + asc) * aenv * iVel\naR = (aRx + asc * 0.6) * aenv * iVel",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.93, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 28,
+   "vel": 0.9
+  },
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 6.0,
+   "dur": 6.0,
+   "note": 41,
+   "vel": 0.4
+  },
+  {
+   "t": 11.0,
+   "dur": 4.5,
+   "note": 47,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Dark",
+   "min": 80,
+   "max": 2000,
+   "value": 280,
+   "unit": "Hz"
+  },
+  {
+   "label": "Unease",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Scrape",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Cavern",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.5,
+   "unit": "%"
+  }
+ ]
+}

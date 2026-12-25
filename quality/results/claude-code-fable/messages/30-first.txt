@@ -1,0 +1,7 @@
+Hook Line: pitched, 4 bars, 20 notes, A minor
+The check passed.
+peak 0.4385, rms 0.1022, gain 0.881, processor load 0.4 %
+knob 1, Cutoff: changes the sound
+knob 2, Glide: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Echo: changes the sound

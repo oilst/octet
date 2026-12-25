@@ -1,0 +1,17 @@
+{
+  "title": "Four bar riser",
+  "pitched": false,
+  "bars": 4,
+  "key": { "root": 4, "mode": "minor" },
+  "voice": "aenv linseg 0.05, iDur, 1\nkramp linseg 0, iDur, 1\nkcut = 200 + kK1 * kramp\nanz noise 0.5, 0\naw butterbp anz, kcut, kcut * 0.5\naosc vco2 0.1 * kK2, 110 * semitone(kramp * 12)\naL = (aw + aosc) * aenv * (0.5 + kK3)\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":16,"note":36,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Sweep", "min": 1000, "max": 12000, "value": 6000, "unit": "Hz" },
+    { "label": "Tone", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Build", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.6, "value": 0.2, "unit": "%" }
+  ]
+}

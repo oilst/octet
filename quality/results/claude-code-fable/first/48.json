@@ -1,0 +1,205 @@
+{
+ "title": "Curtains Shut",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "p3 = iK3 + 0.3\naenv expseg 0.001, 0.02, 1, iK3, 0.01, 0.3, 0.0001\nkdr jspline 1, 0.1, 0.7\nkf = iFreq * cent(22 * kK2 * kdr)\nkndx expseg 1, 0.5, 0.2, 1, 0.2\na1 foscili 0.3, kf, 1, 1, (0.2 + 1.1 * iVel) * kndx\na2 oscili 0.1, kf * 2.005\nasig = a1 + a2\naL = asig * aenv * iVel\naR = aL",
+ "fx": "adt = 12 + kK2 * 7 * (oscili(1, 0.31) + 0.15 * oscili(1, 4.7))\naL vdelay3 aL, adt, 40\naR vdelay3 aR, adt + 1.5, 40\nkh limit kK1, 200, 16000\naL butterlp aL, kh\naR butterlp aR, kh\naWL, aWR reverbsc aL, aR, 0.9, 4500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.05,
+   "dur": 3.0,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 0.12,
+   "dur": 3.0,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 0.19,
+   "dur": 3.0,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 0.26,
+   "dur": 3.0,
+   "note": 63,
+   "vel": 0.65
+  },
+  {
+   "t": 0.33,
+   "dur": 3.0,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.4
+  },
+  {
+   "t": 3.05,
+   "dur": 1.0,
+   "note": 72,
+   "vel": 0.35
+  },
+  {
+   "t": 4.05,
+   "dur": 3.0,
+   "note": 44,
+   "vel": 0.7
+  },
+  {
+   "t": 4.12,
+   "dur": 3.0,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 4.19,
+   "dur": 3.0,
+   "note": 60,
+   "vel": 0.6
+  },
+  {
+   "t": 4.26,
+   "dur": 3.0,
+   "note": 63,
+   "vel": 0.65
+  },
+  {
+   "t": 4.33,
+   "dur": 3.0,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 7.05,
+   "dur": 0.5,
+   "note": 70,
+   "vel": 0.35
+  },
+  {
+   "t": 7.55,
+   "dur": 0.5,
+   "note": 68,
+   "vel": 0.3
+  },
+  {
+   "t": 8.05,
+   "dur": 3.0,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 8.12,
+   "dur": 3.0,
+   "note": 56,
+   "vel": 0.6
+  },
+  {
+   "t": 8.19,
+   "dur": 3.0,
+   "note": 60,
+   "vel": 0.6
+  },
+  {
+   "t": 8.26,
+   "dur": 3.0,
+   "note": 63,
+   "vel": 0.65
+  },
+  {
+   "t": 8.33,
+   "dur": 3.0,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 10.55,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.4
+  },
+  {
+   "t": 11.05,
+   "dur": 1.0,
+   "note": 67,
+   "vel": 0.35
+  },
+  {
+   "t": 12.05,
+   "dur": 3.0,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 12.12,
+   "dur": 3.0,
+   "note": 53,
+   "vel": 0.6
+  },
+  {
+   "t": 12.19,
+   "dur": 3.0,
+   "note": 58,
+   "vel": 0.6
+  },
+  {
+   "t": 12.26,
+   "dur": 3.0,
+   "note": 62,
+   "vel": 0.65
+  },
+  {
+   "t": 12.33,
+   "dur": 3.0,
+   "note": 65,
+   "vel": 0.65
+  },
+  {
+   "t": 14.05,
+   "dur": 1.5,
+   "note": 74,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Haze",
+   "min": 400,
+   "max": 8000,
+   "value": 1700,
+   "unit": "Hz"
+  },
+  {
+   "label": "Wobble",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Decay",
+   "min": 0.3,
+   "max": 4,
+   "value": 2,
+   "unit": "s"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

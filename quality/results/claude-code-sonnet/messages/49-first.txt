@@ -1,0 +1,7 @@
+Wärmestrom: pitched, 4 bars, 50 notes, A minor
+The check passed.
+peak 0.2717, rms 0.0985, gain 0.914, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Pluck: changes the sound
+knob 3, Warmth: changes the sound
+knob 4, Pump: changes the sound

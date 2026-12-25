@@ -1,0 +1,61 @@
+{
+ "title": "Weather Front",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aL = 0\naR = 0\nif iNote < 50 then\n  aenv linsegr 0, 0.08, 1, 0.5, 0.45, 0.6, 0.8, iDur * 0.6, 0.25, iDur * 0.4, 0\n  a1 noise 1, 0\n  a2 noise 1, 0\n  kroll randi 0.5, 7, 0.37\n  a1 butterlp a1, 120\n  a1 butterlp a1, 160\n  a2 butterlp a2, 110\n  a2 butterlp a2, 170\n  acr dust2 1, 14\n  acr butterlp acr, 400\n  aL = (a1 * (0.6 + kroll) * 6 + acr * 2) * aenv * kK3\n  aR = (a2 * (0.6 + kroll) * 6 + acr * 1.5) * aenv * kK3\nelse\n  aenv linsegr 0, 2, 1, 2, 0\n  kg1 jspline 1, 0.08, 0.5\n  kg2 jspline 1, 0.08, 0.5\n  kc1 limit kK1 * octave(1.2 * kK2 * kg1), 60, 9000\n  kc2 limit kK1 * 1.15 * octave(1.2 * kK2 * kg2), 60, 9000\n  an1 noise 1, 0\n  an2 noise 1, 0\n  an1 butterbp an1, kc1, kc1 * 0.5\n  an2 butterbp an2, kc2, kc2 * 0.5\n  kl1 = 0.55 + 0.45 * kK2 * kg1\n  kl2 = 0.55 + 0.45 * kK2 * kg2\n  aL = an1 * kl1 * aenv * 0.5\n  aR = an2 * kl2 * aenv * 0.5\nendif\naL = aL * iVel\naR = aR * iVel",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.9, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 3.0,
+   "dur": 4.0,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 11.5,
+   "dur": 3.0,
+   "note": 36,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Wind",
+   "min": 200,
+   "max": 3000,
+   "value": 650,
+   "unit": "Hz"
+  },
+  {
+   "label": "Gusts",
+   "min": 0,
+   "max": 1,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Thunder",
+   "min": 0,
+   "max": 1,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Distance",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

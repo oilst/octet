@@ -1,0 +1,7 @@
+Brushed jazz kit: drums, 4 bars, 37 notes, C minor
+The check passed.
+peak 0.1506, rms 0.0169, gain 5.317, processor load 0.1 %
+knob 1, Brush: changes the sound
+knob 2, Swish: changes the sound
+knob 3, Ride: changes the sound
+knob 4, Room: changes the sound

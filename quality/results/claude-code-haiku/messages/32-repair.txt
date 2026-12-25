@@ -1,0 +1,7 @@
+Blues mono solo: pitched, 4 bars, 14 notes, C blues
+The check passed.
+peak 0.6194, rms 0.1560, gain 0.577, processor load 0.2 %
+knob 1, Bend: changes the sound
+knob 2, Tone: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Room: changes the sound

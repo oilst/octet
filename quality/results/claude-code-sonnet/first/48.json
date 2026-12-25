@@ -1,0 +1,199 @@
+{
+ "title": "Sunday Confetti",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote >= 90 then\n  p3 = 0.12\n  kchp linseg 0.85, 0.05, 1.2, 0.07, 0.95\n  aenv linseg 0, 0.015, 1, 0.07, 0.3, 0.035, 0\n  asig oscili 0.16 * aenv, iFreq * kchp\n  asig = asig * kK3\n  aL, aR pan2 asig, 0.1 + rnd(0.8)\nelse\n  aenv linsegr 0, 0.02, 1, 0.5, 0.5, 2, 0.2, 0.5, 0\n  kndx expseg 1.3, 1, 0.3, 1, 0.3\n  a1 foscili 0.12, iFreq, 1, 1, kndx * iVel\n  a2 oscili 0.07, iFreq * 1.007\n  aL = (a1 + a2) * aenv * iVel\n  aR = aL\nendif",
+ "fx": "kdrop jspline 1, 0.1, 0.6\nawL vdelay3 aL, 14 + kK2 * (5 * oscili(1, 0.45) + 1 * oscili(1, 3.1)), 40\nawR vdelay3 aR, 16 + kK2 * (5 * oscili(1, 0.37) + 1 * oscili(1, 2.7)), 40\naL butterlp awL, kK1\naR butterlp awR, kK1\naam a kdrop\naL = aL * (1 + 0.2 * kK2 * aam)\naR = aR * (1 - 0.2 * kK2 * aam)\nahiss noise 0.0025, 0.6\naWL, aWR reverbsc aL, aR, 0.86, 4000\naL = aL + aWL * kK4 + ahiss\naR = aR + aWR * kK4 + ahiss",
+ "notes": [
+  {
+   "t": 0.1,
+   "dur": 3.5,
+   "note": 48,
+   "vel": 0.6
+  },
+  {
+   "t": 0.18,
+   "dur": 3.4,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 0.27,
+   "dur": 3.3,
+   "note": 67,
+   "vel": 0.5
+  },
+  {
+   "t": 0.36,
+   "dur": 3.2,
+   "note": 70,
+   "vel": 0.45
+  },
+  {
+   "t": 2.9,
+   "dur": 1.0,
+   "note": 74,
+   "vel": 0.35
+  },
+  {
+   "t": 4.15,
+   "dur": 3.5,
+   "note": 44,
+   "vel": 0.6
+  },
+  {
+   "t": 4.24,
+   "dur": 3.4,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 4.33,
+   "dur": 3.3,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 4.42,
+   "dur": 3.2,
+   "note": 67,
+   "vel": 0.45
+  },
+  {
+   "t": 8.1,
+   "dur": 3.5,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 8.19,
+   "dur": 3.4,
+   "note": 56,
+   "vel": 0.5
+  },
+  {
+   "t": 8.28,
+   "dur": 3.3,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 8.37,
+   "dur": 3.2,
+   "note": 63,
+   "vel": 0.45
+  },
+  {
+   "t": 10.6,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.3
+  },
+  {
+   "t": 11.2,
+   "dur": 0.8,
+   "note": 70,
+   "vel": 0.35
+  },
+  {
+   "t": 12.2,
+   "dur": 3.2,
+   "note": 43,
+   "vel": 0.55
+  },
+  {
+   "t": 12.35,
+   "dur": 1.6,
+   "note": 59,
+   "vel": 0.4
+  },
+  {
+   "t": 12.5,
+   "dur": 3.0,
+   "note": 65,
+   "vel": 0.45
+  },
+  {
+   "t": 14.2,
+   "dur": 1.6,
+   "note": 62,
+   "vel": 0.4
+  },
+  {
+   "t": 3.4,
+   "dur": 0.2,
+   "note": 96,
+   "vel": 0.5
+  },
+  {
+   "t": 3.65,
+   "dur": 0.2,
+   "note": 99,
+   "vel": 0.4
+  },
+  {
+   "t": 7.2,
+   "dur": 0.2,
+   "note": 98,
+   "vel": 0.45
+  },
+  {
+   "t": 7.35,
+   "dur": 0.2,
+   "note": 98,
+   "vel": 0.35
+  },
+  {
+   "t": 7.5,
+   "dur": 0.2,
+   "note": 101,
+   "vel": 0.3
+  },
+  {
+   "t": 13.3,
+   "dur": 0.2,
+   "note": 96,
+   "vel": 0.5
+  },
+  {
+   "t": 13.6,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.35
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Haze",
+   "min": 500.0,
+   "max": 6000.0,
+   "value": 1800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Tape wobble",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Birds",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Empty room",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

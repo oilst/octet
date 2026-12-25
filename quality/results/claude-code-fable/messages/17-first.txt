@@ -1,0 +1,7 @@
+Lazy Dub: pitched, 4 bars, 17 notes, D dorian
+The check passed.
+peak 0.5150, rms 0.2198, gain 0.410, processor load 0.1 %
+knob 1, Tone: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Drive: changes the sound
+knob 4, Release: changes the sound

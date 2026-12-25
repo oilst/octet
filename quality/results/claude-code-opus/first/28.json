@@ -1,0 +1,79 @@
+{
+ "title": "Under the Floor",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "phrygian"
+ },
+ "voice": "if iNote < 60 then\n  aenv linsegr 0, 1.2, 1, 1.5, 0\n  kbt = kK2 * 0.05\n  a1 vco2 0.3, iFreq\n  a2 vco2 0.3, iFreq * (1 + kbt)\n  a3 oscili 0.25, iFreq * 1.4983 * (1 + kbt * 0.5)\n  kmv jspline 0.5, 0.15, 0.6\n  kcut limit kK1 * (1 + kmv), 45, 8000\n  asig lpf18 a1 + a2 + a3, kcut, 0.5, 0.35\n  krm oscili 0.35, 0.7 + kK2 * 5, -1, 0.25\n  asig = asig * a(0.65 + krm)\n  asub oscili 0.2, iFreq\n  aL = (asig + asub) * aenv * iVel * 0.8\n  aR delay aL, 0.017\nelse\n  aenv linsegr 0, 1.6, 1, 1.4, 0\n  kpt jspline 0.35, 0.2, 1.1\n  kfr = iFreq * semitone(kpt)\n  anL noise 1, 0\n  anR noise 1, 0\n  ag1 butterbp anL, kfr, 9\n  ag2 butterbp anR, kfr * 1.061, 9\n  ag3 butterbp anL, kfr * 2.74, 24\n  as1 oscili 0.05, kfr * 1.004\n  as2 oscili 0.04, kfr * 1.063\n  ktr jspline 0.5, 1, 5\n  aL = (ag1 * 7 + ag3 * 2.5 + as1) * aenv * iVel * kK3 * a(0.6 + ktr)\n  aR = (ag2 * 7 + ag3 * 2.5 + as2) * aenv * iVel * kK3 * a(0.6 - ktr)\nendif",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.95, 3300\naL = aL * (1 - 0.3 * kK4) + aWL * kK4\naR = aR * (1 - 0.3 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 15.7,
+   "note": 28,
+   "vel": 0.95
+  },
+  {
+   "t": 1.5,
+   "dur": 5.0,
+   "note": 76,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 6.0,
+   "note": 29,
+   "vel": 0.6
+  },
+  {
+   "t": 8.5,
+   "dur": 4.0,
+   "note": 84,
+   "vel": 0.55
+  },
+  {
+   "t": 10.5,
+   "dur": 5.0,
+   "note": 35,
+   "vel": 0.55
+  },
+  {
+   "t": 12.0,
+   "dur": 3.0,
+   "note": 77,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Menace",
+   "min": 60.0,
+   "max": 2500.0,
+   "value": 260.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Unrest",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Glass voice",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Cavern",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

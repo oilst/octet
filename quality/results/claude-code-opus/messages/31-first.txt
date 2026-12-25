@@ -1,0 +1,7 @@
+Pixel Picnic: pitched, 4 bars, 47 notes, F# minor
+The check passed.
+peak 0.7031, rms 0.2524, gain 0.357, processor load 0.1 %
+knob 1, Duty: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Echo: changes the sound

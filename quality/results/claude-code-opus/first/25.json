@@ -1,0 +1,91 @@
+{
+ "title": "Slow Aperture",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv cossegr 0, 1.4, 1, 2.2, 0\nkopen transeg 0.22, iDur, 1.6, 1.15\nkdr jspline 0.004, 0.1, 0.4\na1 vco2 0.12, iFreq * (1.003 + kdr), 0, 0.5, rnd(1)\na2 vco2 0.12, iFreq * (0.997 - kdr), 0, 0.5, rnd(1)\nkpw oscili 0.3, 0.17, -1, rnd(1)\na3 vco2 0.12, iFreq * 0.5, 4, 0.5 + kpw\nkmv oscili 1, 0.11 + rnd(0.12), -1, rnd(1)\nkcut limit kK1 * kopen * (1 + 0.65 * kK2 * kmv), 60, 14000\naf1 moogladder a1 + a3 * 0.6, kcut, 0.3\naf2 moogladder a2 + a3 * 0.6, kcut * 1.12, 0.3\nash oscili 0.035, iFreq * 3\nash = ash * a(kopen * kopen) * a(0.5 + 0.5 * kmv) * kK3 * 2.2\naL = (af1 + ash) * aenv * (0.5 + 0.5 * iVel)\naR = (af2 - ash) * aenv * (0.5 + 0.5 * iVel)",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.92, 5200\naL = aL * (1 - 0.3 * kK4) + aWL * kK4\naR = aR * (1 - 0.3 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 15.8,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 15.8,
+   "note": 43,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 15.8,
+   "note": 51,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 15.8,
+   "note": 58,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 9.0,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 7.5,
+   "note": 60,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 7.5,
+   "note": 67,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 3.5,
+   "note": 63,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Aperture",
+   "min": 250.0,
+   "max": 9000.0,
+   "value": 2200.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Motion",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Overtones",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Depth",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

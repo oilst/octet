@@ -1,0 +1,73 @@
+{
+ "title": "Undertow Reese",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.04, 1, 0.15, 0\nkdet = kK1\na1 vco2 0.2, iFreq * (1 + kdet)\na2 vco2 0.2, iFreq * (1 - kdet)\na3 vco2 0.14, iFreq * 2 * (1 + kdet * 1.6)\na4 vco2 0.14, iFreq * 2 * (1 - kdet * 1.3)\nklfo lfo 1, 0.5 / kBeat, 0\nkcut limit kK2 * (1 + 0.8 * kK3 * klfo), 80, 8000\naleft moogladder a1 + a3 * kK4 + a2 * (1 - kK4), kcut, 0.25\naright moogladder a2 + a4 * kK4 + a1 * (1 - kK4), kcut * 1.07, 0.25\nasub oscili 0.22, iFreq\naL = (aleft * 0.8 + asub) * aenv * iVel\naR = (aright * 0.8 + asub) * aenv * iVel",
+ "fx": "ahL butterhp aL, 250\nahR butterhp aR, 250\nacL vdelay3 ahL, 11 + 3 * oscili(1, 0.31), 40\nacR vdelay3 ahR, 15 + 3 * oscili(1, 0.23), 40\naL = aL + acL * kK4 * 0.6\naR = aR - acR * kK4 * 0.6",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 5.5,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 5.5,
+   "dur": 2.5,
+   "note": 34,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 27,
+   "vel": 0.9
+  },
+  {
+   "t": 12.0,
+   "dur": 2.0,
+   "note": 29,
+   "vel": 0.85
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 26,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Detune",
+   "min": 0.001,
+   "max": 0.03,
+   "value": 0.009,
+   "unit": "x"
+  },
+  {
+   "label": "Cutoff",
+   "min": 150.0,
+   "max": 3000.0,
+   "value": 600.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Movement",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Width",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  }
+ ]
+}

@@ -1,0 +1,193 @@
+{
+ "title": "Gated Supersaw",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.02, 1, 0.2, 0\nkdet = 3 + 30 * kK2\na1 vco2 0.1, iFreq * cent(-kdet), 0, 0.5, 0.11\na2 vco2 0.1, iFreq * cent(kdet), 0, 0.5, 0.63\na3 vco2 0.1, iFreq * cent(-kdet * 0.58), 0, 0.5, 0.37\na4 vco2 0.1, iFreq * cent(kdet * 0.53), 0, 0.5, 0.84\na5 vco2 0.1, iFreq, 0, 0.5, 0.5\na6 vco2 0.06, iFreq * 2 * cent(kdet * 0.3), 0, 0.5, 0.2\naL = (a1 + a3 + a5 * 0.7 + a6) * aenv * iVel\naR = (a2 + a4 + a5 * 0.7 + a6) * aenv * iVel",
+ "fx": "kcut limit kK1, 100, 16000\naL butterlp aL, kcut\naR butterlp aR, kcut\naL butterhp aL, 180\naR butterhp aR, 180\nkg lpshold 1 / (2 * kBeat), 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1\nkg lagud kg, 0.004, 0.03\nag = a(1 - kK3 * (1 - kg))\naL = aL * ag\naR = aR * ag\naWL, aWR reverbsc aL, aR, 0.85, 9000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 45,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 64,
+   "vel": 0.85
+  },
+  {
+   "t": 0.0,
+   "dur": 3.9,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 2.0,
+   "dur": 1.9,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 53,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 4.0,
+   "dur": 3.9,
+   "note": 65,
+   "vel": 0.85
+  },
+  {
+   "t": 6.0,
+   "dur": 1.9,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 48,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 64,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 3.9,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 1.9,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 43,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 55,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 59,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 62,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 3.9,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 14.0,
+   "dur": 0.95,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 15.0,
+   "dur": 0.9,
+   "note": 71,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 400,
+   "max": 12000,
+   "value": 5500,
+   "unit": "Hz"
+  },
+  {
+   "label": "Detune",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Gate",
+   "min": 0,
+   "max": 1,
+   "value": 0.85,
+   "unit": "%"
+  },
+  {
+   "label": "Reverb",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

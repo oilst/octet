@@ -1,0 +1,403 @@
+{
+ "title": "Closing Time Trio",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nipan = 0.5\nif iNote == 51 then\n  ipan = 0.64\n  p3 = 0.15 + iK2\n  aenv expseg 1, p3, 0.001\n  aping expseg 1, 0.09, 0.05, 0.2, 0.001, 1, 0.001\n  a1 oscili 0.05, 2960\n  a2 oscili 0.04, 4127\n  a3 oscili 0.035, 5381\n  a4 oscili 0.03, 6733\n  astk oscili 0.12, 1890\n  anz noise 0.05, 0\n  anz butterbp anz, 6500, 4000\n  asig = (a1 + a2 + a3 + a4 + anz) * aenv + astk * aping * 0.4\nelseif iNote == 40 then\n  ipan = 0.42\n  imid = iDur * 0.45\n  aenv cossegr 0.12, imid, 1, iDur * 0.45, 0.15, 0.12, 0\n  kmv = 1 + 0.35 * lfo(1, 0.9)\n  anz noise 0.5, 0.1\n  asig butterbp anz * aenv, 2300 * kmv, 2400\n  asig = asig * kK1 * 0.75\nelseif iNote == 38 then\n  ipan = 0.46\n  p3 = 0.24\n  aex mpulse 0.8, 100\n  aex butterlp aex, 1200\n  a1 mode aex, 205, 11\n  aenv linseg 0, 0.006, 1, 0.05, 0.3, 0.17, 0, 1, 0\n  anz noise 0.6, 0\n  anz butterbp anz * aenv, 2900, 2800\n  asig = a1 * 0.3 + anz * (0.35 + kK1 * 0.7)\nelseif iNote == 44 then\n  ipan = 0.36\n  p3 = 0.07\n  aenv linseg 0, 0.004, 1, 0.06, 0, 1, 0\n  anz noise 0.3, 0\n  asig butterbp anz * aenv, 5200, 3600\nelse\n  p3 = 0.35\n  kbend expseg 1.5, 0.04, 1, 1, 1\n  aenv expseg 0.05, 0.006, 1, 0.33, 0.001, 1, 0.001\n  asig oscili 0.5 * aenv, 58 * kbend\nendif\naL, aR pan2 asig * iVel, ipan",
+ "fx": "kcut limit kK3, 800, 16000\naL butterlp aL, kcut\naR butterlp aR, kcut\naWL, aWR reverbsc aL, aR, 0.76, 5200\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.4
+  },
+  {
+   "t": 0.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 1.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.42
+  },
+  {
+   "t": 1.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 1.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 1.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.4
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.3
+  },
+  {
+   "t": 2.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 3.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.46
+  },
+  {
+   "t": 3.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 3.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 3.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.4
+  },
+  {
+   "t": 4.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.4
+  },
+  {
+   "t": 4.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 5.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.42
+  },
+  {
+   "t": 5.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.68
+  },
+  {
+   "t": 6.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.3
+  },
+  {
+   "t": 6.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 6.67,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.2
+  },
+  {
+   "t": 6.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 7.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.46
+  },
+  {
+   "t": 7.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 7.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 7.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.42
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.4
+  },
+  {
+   "t": 8.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 9.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.42
+  },
+  {
+   "t": 9.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 9.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 9.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.4
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.3
+  },
+  {
+   "t": 10.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 11.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.46
+  },
+  {
+   "t": 11.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 11.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.4
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.4
+  },
+  {
+   "t": 12.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 12.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 13.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.42
+  },
+  {
+   "t": 13.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 13.67,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.2
+  },
+  {
+   "t": 13.67,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.4
+  },
+  {
+   "t": 14.0,
+   "dur": 1.8,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.5
+  },
+  {
+   "t": 14.67,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.45
+  },
+  {
+   "t": 15.0,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.46
+  },
+  {
+   "t": 15.0,
+   "dur": 0.1,
+   "note": 44,
+   "vel": 0.5
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.72
+  },
+  {
+   "t": 15.33,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.28
+  },
+  {
+   "t": 15.67,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.4
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Brushes",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Ride ring",
+   "min": 0.15,
+   "max": 2.5,
+   "value": 1.0,
+   "unit": "s"
+  },
+  {
+   "label": "Tone",
+   "min": 1200.0,
+   "max": 14000.0,
+   "value": 7000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Club",
+   "min": 0.0,
+   "max": 0.7,
+   "value": 0.18,
+   "unit": "%"
+  }
+ ]
+}

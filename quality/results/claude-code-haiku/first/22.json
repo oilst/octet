@@ -1,0 +1,115 @@
+{
+  "title": "Trance supersaw gate",
+  "pitched": true,
+  "bars": 4,
+  "key": {
+    "root": 9,
+    "mode": "minor"
+  },
+  "voice": "kgate lfo kK3, 2 / kBeat, 3\nkgain = kgate + (1 - kK3)\nasaw1 vco2 0.12, iFreq * cent(-kK2 * 15)\nasaw2 vco2 0.12, iFreq\nasaw3 vco2 0.12, iFreq * cent(kK2 * 15)\nasaw1 butterlp asaw1, kK1\nasaw2 butterlp asaw2, kK1\nasaw3 butterlp asaw3, kK1\naenv linsegr 0, 0.01, 1, 0.1, 0\naL = (asaw1 + asaw2) * 0.5 * a(kgain) * aenv\naR = (asaw2 + asaw3) * 0.5 * a(kgain) * aenv",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.6, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 4,
+      "note": 57,
+      "vel": 0.8
+    },
+    {
+      "t": 0,
+      "dur": 4,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 0,
+      "dur": 4,
+      "note": 64,
+      "vel": 0.8
+    },
+    {
+      "t": 4,
+      "dur": 4,
+      "note": 53,
+      "vel": 0.8
+    },
+    {
+      "t": 4,
+      "dur": 4,
+      "note": 57,
+      "vel": 0.8
+    },
+    {
+      "t": 4,
+      "dur": 4,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 8,
+      "dur": 4,
+      "note": 60,
+      "vel": 0.8
+    },
+    {
+      "t": 8,
+      "dur": 4,
+      "note": 64,
+      "vel": 0.8
+    },
+    {
+      "t": 8,
+      "dur": 4,
+      "note": 67,
+      "vel": 0.8
+    },
+    {
+      "t": 12,
+      "dur": 4,
+      "note": 55,
+      "vel": 0.8
+    },
+    {
+      "t": 12,
+      "dur": 4,
+      "note": 59,
+      "vel": 0.8
+    },
+    {
+      "t": 12,
+      "dur": 4,
+      "note": 62,
+      "vel": 0.8
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Cutoff",
+      "min": 800,
+      "max": 8000,
+      "value": 3000,
+      "unit": "Hz"
+    },
+    {
+      "label": "Detune",
+      "min": 0,
+      "max": 1,
+      "value": 0.4,
+      "unit": "%"
+    },
+    {
+      "label": "Gate",
+      "min": 0,
+      "max": 1,
+      "value": 0.7,
+      "unit": "%"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.5,
+      "value": 0.25,
+      "unit": "%"
+    }
+  ]
+}

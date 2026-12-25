@@ -1,0 +1,349 @@
+{
+ "title": "Glitter on Tiles",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nipan = 0.5\nif iNote < 40 then\n  ; the last speaker, still on, two rooms away\n  p3 = 0.4\n  kbend expseg 1.6, 0.05, 1, 1, 1\n  aenv expseg 0.05, 0.012, 1, 0.388, 0.001, 1, 0.001\n  asig oscili 0.34 * aenv, 55 * kbend\nelseif iNote >= 95 then\n  ; birds at the window\n  p3 = 0.16\n  kch linseg 0.94, 0.03, 1.12, 0.03, 0.98, 0.03, 1.15, 0.07, 0.9, 1, 0.9\n  aenv linseg 0, 0.012, 1, 0.02, 0.4, 0.03, 0.1, 0.012, 0.9, 0.08, 0, 1, 0\n  asig oscili 0.3 * aenv, iFreq * kch\n  asig = asig * kK3\n  ipan = 0.82\nelse\n  aenv expsegr 0.02, 0.02, 1, 1.6, 0.35, 3, 0.1, 1, 0.1, 0.5, 0.001\n  kix expseg 1, 0.6, 0.25, 2, 0.1, 1, 0.1\n  a1 foscili 0.17, iFreq, 1, 1, 1.1 * kix * (0.3 + iVel)\n  a2 oscili 0.08, iFreq * 1.004\n  a3 oscili 0.03, iFreq * 4.02\n  aen3 expseg 1, 0.4, 0.01, 1, 0.01\n  asig = (a1 + a2 + a3 * aen3) * aenv\n  ipan = 0.42 + (iNote - 60) * 0.006\nendif\naL, aR pan2 asig * iVel, ipan",
+ "fx": "kwow = lfo(1, 0.27) + 0.35 * lfo(1, 0.91)\nawt = a(22 + 9 * kK2 * kwow)\naL vdelay3 aL, awt, 80\naR vdelay3 aR, awt, 80\nkcut limit kK1, 300, 14000\naL butterlp aL, kcut\naR butterlp aR, kcut\napL delay aL, 0.037\napR delay aR, 0.053\naWL, aWR reverbsc aL + apR * 0.3, aR + apL * 0.3, 0.9, 4200\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 0.0,
+   "dur": 3.4,
+   "note": 44,
+   "vel": 0.75
+  },
+  {
+   "t": 0.05,
+   "dur": 3.3,
+   "note": 60,
+   "vel": 0.6
+  },
+  {
+   "t": 0.1,
+   "dur": 3.3,
+   "note": 63,
+   "vel": 0.55
+  },
+  {
+   "t": 0.15,
+   "dur": 3.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 1.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.8
+  },
+  {
+   "t": 1.8,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.6
+  },
+  {
+   "t": 2.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.48
+  },
+  {
+   "t": 2.6,
+   "dur": 0.8,
+   "note": 75,
+   "vel": 0.5
+  },
+  {
+   "t": 3.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 3.2,
+   "dur": 0.2,
+   "note": 99,
+   "vel": 0.5
+  },
+  {
+   "t": 3.4,
+   "dur": 0.55,
+   "note": 74,
+   "vel": 0.45
+  },
+  {
+   "t": 4.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 4.0,
+   "dur": 3.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 4.06,
+   "dur": 3.3,
+   "note": 58,
+   "vel": 0.55
+  },
+  {
+   "t": 4.12,
+   "dur": 3.2,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 4.18,
+   "dur": 3.2,
+   "note": 65,
+   "vel": 0.55
+  },
+  {
+   "t": 5.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 5.0,
+   "dur": 1.4,
+   "note": 70,
+   "vel": 0.5
+  },
+  {
+   "t": 6.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.48
+  },
+  {
+   "t": 6.25,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.7
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.8
+  },
+  {
+   "t": 6.75,
+   "dur": 0.2,
+   "note": 106,
+   "vel": 0.6
+  },
+  {
+   "t": 7.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 8.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 3.4,
+   "note": 41,
+   "vel": 0.75
+  },
+  {
+   "t": 8.05,
+   "dur": 3.3,
+   "note": 56,
+   "vel": 0.55
+  },
+  {
+   "t": 8.1,
+   "dur": 3.3,
+   "note": 60,
+   "vel": 0.55
+  },
+  {
+   "t": 8.15,
+   "dur": 3.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 9.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 9.25,
+   "dur": 0.2,
+   "note": 99,
+   "vel": 0.5
+  },
+  {
+   "t": 9.9,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.7
+  },
+  {
+   "t": 10.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.48
+  },
+  {
+   "t": 10.6,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.5
+  },
+  {
+   "t": 11.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 11.1,
+   "dur": 0.4,
+   "note": 70,
+   "vel": 0.4
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.45
+  },
+  {
+   "t": 12.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 12.05,
+   "dur": 3.6,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 12.12,
+   "dur": 3.5,
+   "note": 58,
+   "vel": 0.55
+  },
+  {
+   "t": 12.19,
+   "dur": 3.4,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 12.26,
+   "dur": 3.4,
+   "note": 63,
+   "vel": 0.55
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 13.0,
+   "dur": 0.2,
+   "note": 103,
+   "vel": 0.55
+  },
+  {
+   "t": 14.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.48
+  },
+  {
+   "t": 14.0,
+   "dur": 1.8,
+   "note": 67,
+   "vel": 0.4
+  },
+  {
+   "t": 15.0,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.42
+  },
+  {
+   "t": 15.1,
+   "dur": 0.2,
+   "note": 106,
+   "vel": 0.6
+  },
+  {
+   "t": 15.35,
+   "dur": 0.2,
+   "note": 106,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Curtains",
+   "min": 400.0,
+   "max": 12000.0,
+   "value": 4800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Hangover",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Birds",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Empty room",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.32,
+   "unit": "%"
+  }
+ ]
+}

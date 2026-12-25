@@ -1,0 +1,7 @@
+Concrete: drums, 4 bars, 49 notes, C minor
+The check passed.
+peak 0.6302, rms 0.2082, gain 0.432, processor load 0.1 %
+knob 1, Kick: changes the sound
+knob 2, Drive: changes the sound
+knob 3, Hat decay: changes the sound
+knob 4, Rim tone: changes the sound

@@ -1,0 +1,7 @@
+Sunday Piano House: pitched, 4 bars, 105 notes, G major
+The check passed.
+peak 0.5323, rms 0.0701, gain 1.284, processor load 0.4 %
+knob 1, Hammer: changes the sound
+knob 2, Sustain: changes the sound
+knob 3, Chorus: changes the sound
+knob 4, Room: changes the sound

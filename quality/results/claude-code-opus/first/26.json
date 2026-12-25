@@ -1,0 +1,181 @@
+{
+ "title": "Amber Strings",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "major"
+ },
+ "voice": "aenv cossegr 0, iK1 + 0.02, 1, 1.1, 0\nkv1 oscili 0.0022, 4.7 + rnd(0.6), -1, rnd(1)\nkv2 oscili 0.0022, 5.1 + rnd(0.6), -1, rnd(1)\na1 vco2 0.13, iFreq * (1.002 + kv1), 0, 0.5, rnd(1)\na2 vco2 0.13, iFreq * (0.998 + kv2), 0, 0.5, rnd(1)\nkbl linseg 0.6, iK1 + 0.3, 1, 1, 1\nkcut limit kK2 * kbl * (0.75 + 0.35 * iVel) * (1 + (iNote - 60) * 0.008), 100, 14000\na1 butterlp a1, kcut\na2 butterlp a2, kcut\nipan = 0.5 + 0.22 * sin(iNote * 1.3)\naL = (a1 * (1.2 - ipan) + a2 * 0.4) * aenv * iVel\naR = (a2 * (0.2 + ipan) + a1 * 0.4) * aenv * iVel",
+ "fx": "amid = (aL + aR) * 0.5\nat1 = 11 + 2.4 * oscili(1, 0.61) + 0.35 * oscili(1, 5.8)\nat2 = 13 + 2.4 * oscili(1, 0.61, -1, 0.33) + 0.35 * oscili(1, 5.8, -1, 0.33)\nat3 = 15 + 2.4 * oscili(1, 0.61, -1, 0.67) + 0.35 * oscili(1, 5.8, -1, 0.67)\nav1 vdelay3 amid, at1, 50\nav2 vdelay3 amid, at2, 50\nav3 vdelay3 amid, at3, 50\naL = aL * (1 - 0.6 * kK3) + (av1 + av2 * 0.6) * kK3\naR = aR * (1 - 0.6 * kK3) + (av3 + av2 * 0.6) * kK3\naWL, aWR reverbsc aL, aR, 0.87, 6500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 57,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 61,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 2.5,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 2.5,
+   "dur": 1.5,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 57,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 61,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 38,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 57,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 2.0,
+   "note": 73,
+   "vel": 0.65
+  },
+  {
+   "t": 10.0,
+   "dur": 2.0,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 40,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 56,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 59,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 2.5,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 1.5,
+   "note": 68,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Swell",
+   "min": 0.05,
+   "max": 2.0,
+   "value": 0.6,
+   "unit": "s"
+  },
+  {
+   "label": "Warmth",
+   "min": 300.0,
+   "max": 7000.0,
+   "value": 1900.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Ensemble",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

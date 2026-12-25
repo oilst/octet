@@ -1,0 +1,20 @@
+{
+  "title": "Lo-fi Rhodes chords",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 2, "mode": "major" },
+  "voice": "p3 = 1.6\naenv linseg 1, 0.005, 0.7, p3 - 0.005, 0\na1 oscili 0.35 * aenv, iFreq\na2 oscili 0.12 * aenv * kK1, iFreq * 4\namod lfo 0.5 * kK3, 2\nasig = (a1 + a2) * (1 + amod)\nasig butterlp asig, kK2\naL = asig\naR = asig",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.55, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":3.5,"note":62,"vel":0.8},{"t":0,"dur":3.5,"note":66,"vel":0.8},{"t":0,"dur":3.5,"note":69,"vel":0.8},{"t":0,"dur":3.5,"note":73,"vel":0.6},
+    {"t":4,"dur":3.5,"note":57,"vel":0.8},{"t":4,"dur":3.5,"note":61,"vel":0.8},{"t":4,"dur":3.5,"note":64,"vel":0.8},{"t":4,"dur":3.5,"note":69,"vel":0.6},
+    {"t":8,"dur":3.5,"note":55,"vel":0.8},{"t":8,"dur":3.5,"note":59,"vel":0.8},{"t":8,"dur":3.5,"note":62,"vel":0.8},{"t":8,"dur":3.5,"note":67,"vel":0.6},
+    {"t":12,"dur":3.5,"note":59,"vel":0.8},{"t":12,"dur":3.5,"note":62,"vel":0.8},{"t":12,"dur":3.5,"note":66,"vel":0.8},{"t":12,"dur":3.5,"note":69,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Bell", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Tone", "min": 500, "max": 6000, "value": 3000, "unit": "Hz" },
+    { "label": "Tremolo", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.2, "unit": "%" }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+ "title": "Fog Stabs",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "p3 = iK2 + 0.03\naenv expseg 0.001, 0.004, 1, iK2, 0.001, 0.03, 0.0001\na1 vco2 0.2, iFreq * cent(-6)\na2 vco2 0.2, iFreq * cent(7), 0, 0.5, 0.3\na3 vco2 0.12, iFreq * 2, 10\nkfe expseg 1, iK2 * 0.6, 0.15, 1, 0.15\nkcut limit kK1 * (0.5 + 1.6 * kfe * iVel), 60, 15000\nasig zdf_2pole a1 + a2 + a3, kcut, 1.4\nipan = 0.5 + 0.2 * sin(iNote * 2.1)\naL, aR pan2 asig * aenv * iVel, ipan",
+ "fx": "ain = (aL + aR) * 0.5\nkt portk kBeat * 0.75, 0.05, 0.4\nadum delayr 3\natap deltapi kt\nafb butterlp atap, 2200\nafb butterhp afb, 250\ndelayw ain + afb * kK3\nkt2 portk kBeat * 1.5, 0.05, 0.8\nadum2 delayr 4\natap2 deltapi kt2\ndelayw ain * 0.6 + atap2 * kK3 * 0.8\naL = aL + (atap + atap2 * 0.4) * kK4\naR = aR + (atap * 0.5 + atap2) * kK4\naWL, aWR reverbsc aL, aR, 0.82, 5000\naL = aL + aWL * 0.25\naR = aR + aWR * 0.25",
+ "notes": [
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.9
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.9
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.9
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.9
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 3.75,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.55
+  },
+  {
+   "t": 3.75,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.55
+  },
+  {
+   "t": 3.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.55
+  },
+  {
+   "t": 3.75,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.55
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 58,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.4
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 56,
+   "vel": 0.9
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.9
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.9
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.9
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 56,
+   "vel": 0.5
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.5
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.5
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.85
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 65,
+   "vel": 0.5
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.5
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.35
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 63,
+   "vel": 0.35
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.35
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.35
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 200,
+   "max": 6000,
+   "value": 1000,
+   "unit": "Hz"
+  },
+  {
+   "label": "Decay",
+   "min": 0.05,
+   "max": 1.2,
+   "value": 0.28,
+   "unit": "s"
+  },
+  {
+   "label": "Feedback",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.62,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 1,
+   "value": 0.6,
+   "unit": "%"
+  }
+ ]
+}

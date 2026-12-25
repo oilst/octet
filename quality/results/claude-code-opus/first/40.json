@@ -1,0 +1,145 @@
+{
+ "title": "Reed by the River",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "kvd linseg 0, 0.35, 0, 0.5, 1, 1, 1\nkrate = 4.9 + 0.5 * kvd\nkvb = lfo(1, krate) * kvd * kK2\nkscoop linseg -0.25, 0.09, 0, 1, 0\nkfreq = iFreq * semitone(kscoop + kvb * 0.45)\na1 wgflute 0.4 + 0.15 * iVel, kfreq, 0.34, 0.06, 0.1, 0, 5, 0, -1, 20\na1 dcblock a1\naenv linseg 0, 0.05, 1, 1, 1\naend linseg 1, p3 - 0.07, 1, 0.07, 0\nkchf expseg 1, 0.07, 0.35, 1, 0.35\nan1 noise 1, 0\nabr butterbp an1, iFreq * 2, iFreq * 1.2\nabr2 butterbp an1, 3400, 2600\nabr = (abr * 0.45 + abr2 * 0.16) * kchf * (1 + 0.3 * kvb)\namix = a1 * (1 + 0.22 * kvb) + abr * kK1\nkcut limit kK3 * (0.6 + 0.5 * iVel), 400, 14000\nasig butterlp amix, kcut\naL = asig * aenv * aend * (0.4 + 0.6 * iVel)\naR = aL",
+ "fx": "ae1 delay aL, 0.019\nae2 delay aR, 0.031\naWL, aWR reverbsc aL + ae2 * 0.4, aR + ae1 * 0.4, 0.87, 5800\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.45,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.48,
+   "note": 76,
+   "vel": 0.65
+  },
+  {
+   "t": 2.0,
+   "dur": 0.95,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 3.0,
+   "dur": 0.95,
+   "note": 81,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 0.7,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 4.75,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.65
+  },
+  {
+   "t": 5.33,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.65
+  },
+  {
+   "t": 6.0,
+   "dur": 1.7,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 0.48,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 8.5,
+   "dur": 0.48,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 9.0,
+   "dur": 1.4,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.48,
+   "note": 82,
+   "vel": 0.8
+  },
+  {
+   "t": 11.0,
+   "dur": 0.95,
+   "note": 81,
+   "vel": 0.95
+  },
+  {
+   "t": 12.0,
+   "dur": 0.48,
+   "note": 79,
+   "vel": 0.75
+  },
+  {
+   "t": 12.5,
+   "dur": 0.48,
+   "note": 77,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.95,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.6,
+   "note": 74,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Breath",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.32,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 700.0,
+   "max": 9000.0,
+   "value": 4200.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Valley",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.28,
+   "unit": "%"
+  }
+ ]
+}

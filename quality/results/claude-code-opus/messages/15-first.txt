@@ -1,0 +1,7 @@
+Black Water: pitched, 4 bars, 10 notes, G minor
+The check passed.
+peak 0.2987, rms 0.1123, gain 0.802, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Detune: changes the sound
+knob 3, Movement: changes the sound
+knob 4, Phase: changes the sound

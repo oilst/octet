@@ -1,0 +1,49 @@
+{
+ "title": "Run-out Groove",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.4, 1, 0.45, 0\n; hiss\nanL noise 0.5, 0\nanR noise 0.5, 0\nkmv jspline 0.12, 0.2, 0.9\nahL butterbp anL, 5200, 5200\nahR butterbp anR, 5200, 5200\nahL = ahL * a(1 + kmv) * kK2 * 0.35\nahR = ahR * a(1 - kmv) * kK2 * 0.35\n; fine crackle and bigger pops\nac1 dust2 1, 16\nac2 dust2 1, 13\nac1 butterbp ac1, 3400, 3200\nac2 butterbp ac2, 2800, 3000\napL dust2 1, 1.3\napR dust2 1, 1\napm = apL + apR\napm mode apm, 950, 3\n; the turn of the record\nkturn lfo 0.5, 0.5555\nkturn = 0.6 + kturn\narb pinkish 0.5\narb butterlp arb, 110\narb butterhp arb, 28\narb = arb * a(kturn) * kK3 * 2.4\naL = (ahL + (ac1 + apm * 0.45) * kK1 * 1.6 * (0.5 + 0.8 * kturn) + arb) * aenv * iVel\naR = (ahR + (ac2 + apm * 0.32) * kK1 * 1.6 * (0.5 + 0.8 * kturn) + arb) * aenv * iVel",
+ "fx": "kcut limit kK4, 400, 16000\naL butterlp aL, kcut\naR butterlp aR, kcut",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 15.6,
+   "note": 60,
+   "vel": 0.8
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Crackle",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Hiss",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Rumble",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Age",
+   "min": 700.0,
+   "max": 15000.0,
+   "value": 7500.0,
+   "unit": "Hz"
+  }
+ ]
+}

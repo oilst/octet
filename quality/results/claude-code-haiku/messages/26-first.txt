@@ -1,0 +1,7 @@
+Warm string pad: pitched, 4 bars, 8 notes, A major
+The check passed.
+peak 0.4873, rms 0.0977, gain 0.921, processor load 0.4 %
+knob 1, Tone: changes the sound
+knob 2, Attack: changes the sound
+knob 3, Width: changes the sound
+knob 4, Room: changes the sound

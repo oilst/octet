@@ -1,0 +1,247 @@
+{
+ "title": "Sunday Tape Keys",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "major"
+ },
+ "voice": "aenv expsegr 0.001, 0.006, 1, 2.5, 0.2, 0.25, 0.001\nkndx expseg 1, 0.4, 0.2, 1, 0.2\nkdr jspline 6, 0.1, 0.6\nkf = iFreq * cent(kdr)\na1 foscili 0.35, kf, 1, 1, (0.3 + 1.4 * iVel) * kndx\natn expseg 1, 0.06, 0.001, 1, 0.001\na2 foscili 0.12 * iVel, kf, 1, 14, 0.6\nasig = a1 + a2 * atn\naL = asig * aenv * iVel\naR = aL",
+ "fx": "adt = 9 + kK4 * 6 * (oscili(1, 0.55) + 0.2 * oscili(1, 6.1))\naL vdelay3 aL, adt, 30\naR vdelay3 aR, adt, 30\nktn limit kK3, 200, 16000\naL butterlp aL, ktn\naR butterlp aR, ktn\naL = tanh(aL * 1.5) * 0.7\naR = tanh(aR * 1.5) * 0.7\natr lfo 1, kK2\naL = aL * (1 - kK1 * (0.5 + 0.5 * atr))\naR = aR * (1 - kK1 * (0.5 - 0.5 * atr))\naWL, aWR reverbsc aL, aR, 0.7, 5000\naL = aL + aWL * 0.15\naR = aR + aWR * 0.15",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 2.4,
+   "note": 50,
+   "vel": 0.8
+  },
+  {
+   "t": 0.04,
+   "dur": 2.4,
+   "note": 57,
+   "vel": 0.8
+  },
+  {
+   "t": 0.08,
+   "dur": 2.4,
+   "note": 61,
+   "vel": 0.8
+  },
+  {
+   "t": 0.12,
+   "dur": 2.4,
+   "note": 66,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 1.2,
+   "note": 57,
+   "vel": 0.5
+  },
+  {
+   "t": 2.53,
+   "dur": 1.2,
+   "note": 61,
+   "vel": 0.5
+  },
+  {
+   "t": 2.56,
+   "dur": 1.2,
+   "note": 66,
+   "vel": 0.5
+  },
+  {
+   "t": 3.5,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.55
+  },
+  {
+   "t": 4.0,
+   "dur": 2.4,
+   "note": 47,
+   "vel": 0.8
+  },
+  {
+   "t": 4.04,
+   "dur": 2.4,
+   "note": 57,
+   "vel": 0.8
+  },
+  {
+   "t": 4.08,
+   "dur": 2.4,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 4.12,
+   "dur": 2.4,
+   "note": 66,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 1.0,
+   "note": 57,
+   "vel": 0.5
+  },
+  {
+   "t": 6.53,
+   "dur": 1.0,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 6.56,
+   "dur": 1.0,
+   "note": 66,
+   "vel": 0.5
+  },
+  {
+   "t": 7.0,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.5
+  },
+  {
+   "t": 7.5,
+   "dur": 0.45,
+   "note": 73,
+   "vel": 0.45
+  },
+  {
+   "t": 8.0,
+   "dur": 2.4,
+   "note": 43,
+   "vel": 0.8
+  },
+  {
+   "t": 8.04,
+   "dur": 2.4,
+   "note": 59,
+   "vel": 0.8
+  },
+  {
+   "t": 8.08,
+   "dur": 2.4,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 8.12,
+   "dur": 2.4,
+   "note": 66,
+   "vel": 0.8
+  },
+  {
+   "t": 10.5,
+   "dur": 1.2,
+   "note": 59,
+   "vel": 0.5
+  },
+  {
+   "t": 10.53,
+   "dur": 1.2,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 10.56,
+   "dur": 1.2,
+   "note": 66,
+   "vel": 0.5
+  },
+  {
+   "t": 11.5,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 1.9,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 12.04,
+   "dur": 1.9,
+   "note": 55,
+   "vel": 0.8
+  },
+  {
+   "t": 12.08,
+   "dur": 1.9,
+   "note": 59,
+   "vel": 0.8
+  },
+  {
+   "t": 12.12,
+   "dur": 1.9,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.8,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 14.04,
+   "dur": 1.8,
+   "note": 55,
+   "vel": 0.7
+  },
+  {
+   "t": 14.08,
+   "dur": 1.8,
+   "note": 61,
+   "vel": 0.7
+  },
+  {
+   "t": 14.12,
+   "dur": 1.8,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 15.5,
+   "dur": 0.45,
+   "note": 66,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tremolo",
+   "min": 0,
+   "max": 1,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Rate",
+   "min": 0.5,
+   "max": 8,
+   "value": 2.2,
+   "unit": "Hz"
+  },
+  {
+   "label": "Tone",
+   "min": 500,
+   "max": 8000,
+   "value": 2400,
+   "unit": "Hz"
+  },
+  {
+   "label": "Wow",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

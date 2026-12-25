@@ -1,0 +1,127 @@
+{
+ "title": "Mountain Taiko",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\niF = 0\nif iNote == 37 then\n  p3 = 0.12\n  aex mpulse 1, 2\n  a1 mode aex, 720 * iK2, 22\n  a2 mode aex, 1130 * iK2, 18\n  asig = (a1 + a2 * 0.6) * 0.2\nelse\n  iF = (iNote == 36 ? 47 : (iNote == 41 ? 62 : (iNote == 45 ? 85 : 112))) * iK2\n  p3 = iK1 * (iNote == 36 ? 1.5 : 1) + 0.1\n  kbend expseg 1.6, 0.05, 1.05, 0.4, 1, 1, 1\n  aenv expseg 1, p3, 0.003\n  a1 oscili 0.55, iF * kbend\n  a2 oscili 0.18, iF * 1.59 * kbend\n  a3 oscili 0.1, iF * 2.29 * kbend\n  adec2 expseg 1, p3 * 0.3, 0.003, 1, 0.003\n  askin expseg 1, 0.04, 0.001, 1, 0.001\n  anz noise 2.2, 0\n  anz butterlp anz * askin, iK3\n  aatk linseg 0, 0.003, 1\n  aend linseg 1, p3 - 0.02, 1, 0.02, 0\n  asig = tanh((a1 * aenv + (a2 + a3) * adec2 + anz * iVel) * 1.4) * 0.4 * aatk * aend\nendif\naL = asig * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.84, 3500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.0,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 3.0,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.6
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.45
+  },
+  {
+   "t": 6.25,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.55
+  },
+  {
+   "t": 6.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 7.0,
+   "dur": 1.0,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.9
+  },
+  {
+   "t": 10.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 1.0,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.5
+  },
+  {
+   "t": 14.0,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.65
+  },
+  {
+   "t": 14.5,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Boom length",
+   "min": 0.3,
+   "max": 3.0,
+   "value": 1.4,
+   "unit": "s"
+  },
+  {
+   "label": "Drum size",
+   "min": 0.6,
+   "max": 1.5,
+   "value": 1.0,
+   "unit": "x"
+  },
+  {
+   "label": "Stick",
+   "min": 200.0,
+   "max": 4000.0,
+   "value": 900.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

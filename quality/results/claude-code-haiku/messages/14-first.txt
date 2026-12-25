@@ -1,0 +1,7 @@
+Acid squelch line: pitched, 4 bars, 32 notes, F minor
+The check passed.
+peak 1.0399, rms 0.2104, gain 0.428, processor load 0.1 %
+knob 1, Cutoff: changes the sound
+knob 2, Reso: changes the sound
+knob 3, Drive: changes the sound
+knob 4, Slide: changes the sound

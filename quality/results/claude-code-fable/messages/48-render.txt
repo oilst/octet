@@ -1,0 +1,3 @@
+Main                     peak 0.3678 (-8.7 dB), rms 0.0841 (-21.5 dB)
+Track 1, Curtains Shut   peak 0.4597 (-6.8 dB), rms 0.1052 (-19.6 dB)
+4 bars, 8.00 s of audio at 48000 Hz, rendered in 0.034 s (235 times real time)

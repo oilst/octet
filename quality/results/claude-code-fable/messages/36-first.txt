@@ -1,0 +1,7 @@
+Rosewood Loop: pitched, 4 bars, 41 notes, E minor
+The check passed.
+peak 0.8974, rms 0.0532, gain 0.947, processor load 0.2 %
+knob 1, Hardness: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Wood: changes the sound
+knob 4, Room: changes the sound

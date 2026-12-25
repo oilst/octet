@@ -1,0 +1,3 @@
+Main                     peak 0.1999 (-14.0 dB), rms 0.0818 (-21.7 dB)
+Track 1, Warm driving techn peak 0.2499 (-12.0 dB), rms 0.1022 (-19.8 dB)
+4 bars, 8.28 s of audio at 48000 Hz, rendered in 0.037 s (222 times real time)

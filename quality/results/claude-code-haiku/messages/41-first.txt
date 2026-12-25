@@ -1,0 +1,7 @@
+Sad bowed cello: pitched, 4 bars, 4 notes, G minor
+The check passed.
+peak 1.0701, rms 0.2159, gain 0.417, processor load 0.2 %
+knob 1, Pressure: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Body: changes the sound
+knob 4, Room: changes the sound

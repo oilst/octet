@@ -1,0 +1,3 @@
+Main                     peak 0.4641 (-6.7 dB), rms 0.0824 (-21.7 dB)
+Track 1, Thousand Fireflies peak 0.5802 (-4.7 dB), rms 0.1030 (-19.7 dB)
+4 bars, 9.60 s of audio at 48000 Hz, rendered in 0.513 s (19 times real time)

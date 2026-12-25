@@ -1,0 +1,7 @@
+Silver Squelch: pitched, 4 bars, 55 notes, F minor
+The check passed.
+peak 0.5391, rms 0.1229, gain 0.732, processor load 0.2 %
+knob 1, Cutoff: changes the sound
+knob 2, Squelch: changes the sound
+knob 3, Decay: changes the sound
+knob 4, Dirt: changes the sound

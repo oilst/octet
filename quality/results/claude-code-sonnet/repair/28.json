@@ -1,0 +1,73 @@
+{
+ "title": "Cellar Breathing",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "phrygian"
+ },
+ "voice": "aenv linsegr 0, 1.5, 1, 2, 0\nkd jspline 1, 0.1, 0.5\na1 vco2 0.12, iFreq * (1 + 0.012 * kK1 * kd)\na2 vco2 0.12, iFreq * (1.006 + 0.03 * kK1)\na3 oscili 0.08, iFreq * 2.828\nkswl jspline 1, 0.2, 0.7\nalow moogladder a1 + a2, limit(kK2 * (1 + 0.6 * kswl), 40, 4000), 0.45\nanz noise 1, 0.5\nkscr randomi 70, 260, 0.9, 3\nkscr = kscr * 10\nascr butterbp anz, kscr, 25\nksa jspline 1, 0.3, 1.5\naL = (alow + a3 * kK1 * 0.6 + ascr * kK3 * ksa * 1.4) * aenv * iVel\naR = (alow + a3 * kK1 * 0.4 - ascr * kK3 * ksa * 0.8) * aenv * iVel",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.92, 3500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 28,
+   "vel": 0.9
+  },
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 6.0,
+   "dur": 6.0,
+   "note": 41,
+   "vel": 0.55
+  },
+  {
+   "t": 10.0,
+   "dur": 5.0,
+   "note": 59,
+   "vel": 0.3
+  },
+  {
+   "t": 12.5,
+   "dur": 3.0,
+   "note": 65,
+   "vel": 0.25
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Dread",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Rumble",
+   "min": 80.0,
+   "max": 1500.0,
+   "value": 350.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Scrape",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Cavern",
+   "min": 0.0,
+   "max": 0.9,
+   "value": 0.5,
+   "unit": "%"
+  }
+ ]
+}

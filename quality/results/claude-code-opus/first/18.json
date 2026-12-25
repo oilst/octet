@@ -1,0 +1,181 @@
+{
+ "title": "Concrete Jaw",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "phrygian"
+ },
+ "voice": "aenv linsegr 0, 0.002, 1, 0.03, 0\nkfe expseg 1, 0.22, 0.25, 1, 0.25\nkph phasor kK2 / kBeat, 0.25\nkwob = 0.5 + 0.5 * sin(6.2832 * kph)\namod oscili iFreq * 3 * kK1 * 6 * kfe * (0.4 + kwob), iFreq * 3\nacar oscili 0.5, iFreq * 2 + amod\nasaw vco2 0.3, iFreq * 1.006\nasaw2 vco2 0.3, iFreq * 0.994, 10\namix = acar * 0.6 + asaw + asaw2\nkf1 = 260 + 900 * kwob\nkf2 = 1100 + 1900 * kwob\nab1 butterbp amix, kf1, 220\nab2 butterbp amix, kf2, 420\namix = amix * 0.35 + ab1 * 1.5 + ab2 * 1.7\nkdr = 1 + 11 * kK3\namix = tanh(amix * kdr) * 0.34\namix butterhp amix, 95\nkcut limit kK4 * (0.6 + 0.4 * iVel), 200, 16000\namix butterlp amix, kcut\nasub oscili 0.3, iFreq * (iNote > 32 ? 0.5 : 1)\naL = (amix + asub) * aenv * (0.5 + 0.5 * iVel)\naR = aL",
+ "fx": "alo butterlp aL, 200\nahi butterhp aL, 200\nawd vdelay3 ahi, 8 + 2 * oscili(1, 0.7), 30\naL = alo + ahi + awd * 0.3\naR = alo + ahi - awd * 0.3",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.7,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 1.0,
+   "dur": 0.2,
+   "note": 36,
+   "vel": 0.75
+  },
+  {
+   "t": 1.5,
+   "dur": 0.4,
+   "note": 37,
+   "vel": 0.9
+  },
+  {
+   "t": 2.5,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.8
+  },
+  {
+   "t": 2.75,
+   "dur": 0.6,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 4.0,
+   "dur": 0.45,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.2,
+   "note": 39,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 36,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 0.85,
+   "note": 41,
+   "vel": 0.95
+  },
+  {
+   "t": 7.25,
+   "dur": 0.2,
+   "note": 37,
+   "vel": 0.8
+  },
+  {
+   "t": 7.5,
+   "dur": 0.35,
+   "note": 36,
+   "vel": 0.95
+  },
+  {
+   "t": 8.0,
+   "dur": 0.7,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 9.0,
+   "dur": 0.2,
+   "note": 36,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.4,
+   "note": 37,
+   "vel": 0.9
+  },
+  {
+   "t": 10.5,
+   "dur": 0.2,
+   "note": 46,
+   "vel": 0.85
+  },
+  {
+   "t": 10.75,
+   "dur": 0.6,
+   "note": 44,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 12.5,
+   "dur": 0.15,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 12.75,
+   "dur": 0.3,
+   "note": 37,
+   "vel": 0.9
+  },
+  {
+   "t": 13.5,
+   "dur": 0.4,
+   "note": 34,
+   "vel": 0.9
+  },
+  {
+   "t": 14.0,
+   "dur": 1.0,
+   "note": 32,
+   "vel": 1.0
+  },
+  {
+   "t": 15.3333,
+   "dur": 0.2,
+   "note": 43,
+   "vel": 0.8
+  },
+  {
+   "t": 15.6667,
+   "dur": 0.25,
+   "note": 37,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Growl",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Wobble",
+   "min": 0.5,
+   "max": 8.0,
+   "value": 3.0,
+   "unit": "x"
+  },
+  {
+   "label": "Drive",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 500.0,
+   "max": 14000.0,
+   "value": 6500.0,
+   "unit": "Hz"
+  }
+ ]
+}

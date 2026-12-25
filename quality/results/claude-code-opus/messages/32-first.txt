@@ -1,0 +1,7 @@
+Two Cigarettes: pitched, 4 bars, 24 notes, C blues
+The check passed.
+peak 0.3868, rms 0.0811, gain 1.110, processor load 0.6 %
+knob 1, Growl: changes the sound
+knob 2, Bend: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Smoke: changes the sound

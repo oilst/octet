@@ -1,0 +1,349 @@
+{
+ "title": "Late Set Brushes",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote == 51 then\n  p3 = iK1\n  aenv expseg 1, p3, 0.004\n  aex linseg 1, 0.004, 0\n  anz noise 0.06, 0\n  a1 oscili 0.012, 3150\n  a2 oscili 0.01, 4270\n  a3 oscili 0.008, 5630\n  a4 oscili 0.007, 6910\n  anz butterbp anz, 8000, 3000\n  asig = (a1 + a2 + a3 + a4 + anz * 0.3) * aenv + anz * aex * 0.6\nelseif iNote == 36 then\n  p3 = 0.35\n  aenv expseg 1, p3, 0.002\n  asig oscili 0.3 * aenv, 58\nelseif iNote == 40 then\n  p3 = iDur * 0.95\n  aenv linseg 0, p3 * 0.6, 1, p3 * 0.4, 0\n  anz noise 0.3 * iK3, 0.2\n  kcf linseg 0.6, p3 * 0.6, 1.3, p3 * 0.4, 0.8\n  asig butterbp anz * aenv, iK2 * kcf, iK2\nelse\n  p3 = 0.18\n  aenv expseg 1, p3, 0.005\n  anz noise 0.45, 0.1\n  asig butterbp anz * aenv, iK2, iK2 * 1.2\nendif\naL = asig * iVel\naR = aL\nif iNote == 51 then\n  aL = aL * 0.7\nendif",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.72, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 1.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 1.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 3.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 3.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 5.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 7.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 7.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 9.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 9.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 11.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 13.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.3
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.45
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 51,
+   "vel": 0.55
+  },
+  {
+   "t": 15.66,
+   "dur": 0.3,
+   "note": 51,
+   "vel": 0.35
+  },
+  {
+   "t": 0.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 1.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 2.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 3.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 4.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 5.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 6.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 7.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 9.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 10.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 11.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 13.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 14.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.35
+  },
+  {
+   "t": 15.0,
+   "dur": 1.0,
+   "note": 40,
+   "vel": 0.5
+  },
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.25
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.2
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.25
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.25
+  },
+  {
+   "t": 10.66,
+   "dur": 0.3,
+   "note": 36,
+   "vel": 0.2
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.25
+  },
+  {
+   "t": 3.66,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.3
+  },
+  {
+   "t": 7.33,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.2
+  },
+  {
+   "t": 11.66,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.35
+  },
+  {
+   "t": 14.66,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.25
+  },
+  {
+   "t": 15.33,
+   "dur": 0.2,
+   "note": 38,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Ride ring",
+   "min": 0.3,
+   "max": 3.0,
+   "value": 1.3,
+   "unit": "s"
+  },
+  {
+   "label": "Brush tone",
+   "min": 1200.0,
+   "max": 7000.0,
+   "value": 3000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Sweep",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Club air",
+   "min": 0.0,
+   "max": 0.7,
+   "value": 0.22,
+   "unit": "%"
+  }
+ ]
+}

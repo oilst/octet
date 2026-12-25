@@ -1,0 +1,7 @@
+Round Sub: pitched, 4 bars, 4 notes, A minor
+The check passed.
+peak 0.3823, rms 0.1600, gain 0.562, processor load 0.1 %
+knob 1, Pump: changes the sound
+knob 2, Attack: changes the sound
+knob 3, Release: changes the sound
+knob 4, Warmth: changes the sound

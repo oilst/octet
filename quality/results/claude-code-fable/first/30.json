@@ -1,0 +1,163 @@
+{
+ "title": "Hook Line",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aL = iFreq * iVel / 1000\naR = iVel",
+ "fx": "kvel = k(aR)\nkfreq init 440\nkfreq = (kvel > 0 ? k(aL) * 1000 / kvel : kfreq)\nkgl portk kfreq, kK2, 440\nkgt = (kvel > 0 ? 1 : 0)\nkve lagud kgt, 0.35, 0.02\nkvib lfo 1, 5.6\nkpit = kgl * cent(45 * kK3 * kve * kvib)\nkamp lagud kgt * (0.4 + 0.6 * kvel), 0.006, 0.09\na1 vco2 0.3, kpit\na2 vco2 0.25, kpit * 1.006, 2, 0.4\na2 dcblock a2\nkfe lagud kvel, 0.005, 0.25\nkcut limit kK1 * (0.5 + 0.9 * kfe), 60, 15000\nasig moogladder a1 + a2, kcut, 0.3\nasig = asig * a(kamp)\nkt portk kBeat * 0.75, 0.05, 0.4\nadum delayr 3\natap deltapi kt\ndelayw asig + atap * 0.4\naL = asig + atap * kK4\naR = asig + atap * kK4 * 0.8",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.65,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 1.0,
+   "dur": 1.4,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 2.5,
+   "dur": 0.4,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 3.0,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 1.4,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 1.4,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 7.5,
+   "dur": 0.4,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.65,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 8.75,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 9.0,
+   "dur": 1.4,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 10.5,
+   "dur": 0.4,
+   "note": 79,
+   "vel": 0.9
+  },
+  {
+   "t": 11.0,
+   "dur": 0.4,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 0.9,
+   "note": 72,
+   "vel": 0.85
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 1.75,
+   "note": 69,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 300,
+   "max": 8000,
+   "value": 2400,
+   "unit": "Hz"
+  },
+  {
+   "label": "Glide",
+   "min": 0.002,
+   "max": 0.3,
+   "value": 0.05,
+   "unit": "s"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

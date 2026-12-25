@@ -1,0 +1,97 @@
+{
+ "title": "Drifting Chimes",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.6, 1, 1.2, 0\nadrop dust iVel, kK1 * 0.5\nkjmp randomh 0, 4, 9, 3\nkrat = (kjmp < 1 ? 1 : (kjmp < 2 ? 2 : (kjmp < 3 ? 1.5 : 1)))\nkdet jspline 0.02 * kK3, 0.2, 1.5\nkf = iFreq * krat * (1 + kdet)\naex butterlp adrop, 6000\na1 mode aex, kf, 40 + kK2 * 500\na2 mode aex, limit(kf * 2.76, 100, 9000), 30 + kK2 * 200\nasig = (a1 + a2 * 0.4) * aenv * 0.5\nkpan jspline 0.45, 0.2, 0.9\naL, aR pan2 asig, limit(0.5 + kpan, 0, 1)",
+ "fx": "ad1 vdelay3 aL, 20 + 9 * oscili(kK3, 0.17), 60\nad2 vdelay3 aR, 27 + 9 * oscili(kK3, 0.13), 60\naL = aL + ad1 * 0.5\naR = aR + ad2 * 0.5\naWL, aWR reverbsc aL, aR, 0.9, 9000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 2.0,
+   "dur": 6.0,
+   "note": 87,
+   "vel": 0.4
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 68,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 75,
+   "vel": 0.55
+  },
+  {
+   "t": 10.0,
+   "dur": 4.0,
+   "note": 82,
+   "vel": 0.4
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 86,
+   "vel": 0.35
+  },
+  {
+   "t": 4.0,
+   "dur": 5.0,
+   "note": 84,
+   "vel": 0.35
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 91,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Grain rate",
+   "min": 2.0,
+   "max": 40.0,
+   "value": 11.0,
+   "unit": "x"
+  },
+  {
+   "label": "Bell ring",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Float",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Cloud size",
+   "min": 0.0,
+   "max": 0.85,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

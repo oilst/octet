@@ -1,0 +1,151 @@
+{
+ "title": "Still Chapel",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "lydian"
+ },
+ "voice": "aenv linsegr 0, iK1, 1, 0.9, 0\na1 oscili 0.1, iFreq\na2 oscili 0.06, iFreq * 2\na3 oscili 0.07 * kK2, iFreq * 3\na4 oscili 0.06 * kK2, iFreq * 4\na5 oscili 0.03 * kK2, iFreq * 6\na6 oscili 0.025 * kK2, iFreq * 8\nasig = (a1 + a2 + a3 + a4 + a5 + a6) * aenv * iVel\naL = asig\naR = asig",
+ "fx": "aL vdelay3 aL, 5 + 0.7 * oscili(1, kK3), 20\naR vdelay3 aR, 5 + 0.7 * oscili(1, kK3 * 1.13, -1, 0.3), 20\naL butterlp aL, 4500\naR butterlp aR, 4500\naWL, aWR reverbsc aL, aR, 0.9, 5000\naL = aL * (1 - kK4 * 0.3) + aWL * kK4\naR = aR * (1 - kK4 * 0.3) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 57,
+   "vel": 0.65
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 60,
+   "vel": 0.65
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 55,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 59,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 57,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 60,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 2.0,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 10.0,
+   "dur": 2.0,
+   "note": 65,
+   "vel": 0.55
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 55,
+   "vel": 0.65
+  },
+  {
+   "t": 12.0,
+   "dur": 3.0,
+   "note": 59,
+   "vel": 0.65
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 15.0,
+   "dur": 1.0,
+   "note": 60,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Swell",
+   "min": 0.05,
+   "max": 2.0,
+   "value": 0.5,
+   "unit": "s"
+  },
+  {
+   "label": "Drawbars",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Chorale",
+   "min": 0.3,
+   "max": 7.0,
+   "value": 0.9,
+   "unit": "Hz"
+  },
+  {
+   "label": "Nave",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

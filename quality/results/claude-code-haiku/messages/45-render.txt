@@ -1,0 +1,3 @@
+Main                     peak 0.3566 (-9.0 dB), rms 0.0720 (-22.8 dB)
+Track 1, Wind and thunder peak 0.4458 (-7.0 dB), rms 0.0901 (-20.9 dB)
+4 bars, 16.00 s of audio at 48000 Hz, rendered in 0.049 s (329 times real time)

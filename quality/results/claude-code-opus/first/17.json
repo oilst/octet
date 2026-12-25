@@ -1,0 +1,163 @@
+{
+ "title": "Verandah Bass",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "kbend linseg -1 * iK4, 0.07, 0, 1, 0\nkf = iFreq * semitone(kbend)\naenv linsegr 0, 0.012, 1, 0.25, 0.72, iK3, 0\na1 oscili 0.42, kf\na2 vco2 0.3, kf, 12\na3 oscili 0.12, kf * 2\nasig = a1 + a2 * 0.5 + a3 * iVel\nasig = tanh(asig * (1 + 4 * kK2)) / (1 + 1.5 * kK2)\nkcut limit kK1 * (0.6 + 0.6 * iVel), 50, 8000\nasig butterlp asig, kcut\naL = asig * aenv * (0.4 + 0.6 * iVel)\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.07,
+   "dur": 1.1,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 1.58,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.6
+  },
+  {
+   "t": 2.08,
+   "dur": 0.55,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 2.75,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 3.57,
+   "dur": 0.4,
+   "note": 45,
+   "vel": 0.9
+  },
+  {
+   "t": 4.08,
+   "dur": 0.9,
+   "note": 45,
+   "vel": 0.95
+  },
+  {
+   "t": 5.57,
+   "dur": 0.35,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 6.08,
+   "dur": 0.6,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 7.08,
+   "dur": 0.35,
+   "note": 40,
+   "vel": 0.65
+  },
+  {
+   "t": 7.58,
+   "dur": 0.4,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 8.07,
+   "dur": 1.1,
+   "note": 38,
+   "vel": 1.0
+  },
+  {
+   "t": 9.58,
+   "dur": 0.3,
+   "note": 38,
+   "vel": 0.6
+  },
+  {
+   "t": 10.08,
+   "dur": 0.55,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 10.75,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 11.57,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.85
+  },
+  {
+   "t": 12.08,
+   "dur": 0.8,
+   "note": 47,
+   "vel": 0.9
+  },
+  {
+   "t": 13.08,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 13.6,
+   "dur": 0.9,
+   "note": 45,
+   "vel": 0.9
+  },
+  {
+   "t": 15.08,
+   "dur": 0.4,
+   "note": 33,
+   "vel": 0.8
+  },
+  {
+   "t": 15.58,
+   "dur": 0.38,
+   "note": 36,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tone",
+   "min": 80.0,
+   "max": 2500.0,
+   "value": 420.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Warmth",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Release",
+   "min": 0.02,
+   "max": 0.8,
+   "value": 0.09,
+   "unit": "s"
+  },
+  {
+   "label": "Slide",
+   "min": 0.0,
+   "max": 7.0,
+   "value": 1.0,
+   "unit": ""
+  }
+ ]
+}

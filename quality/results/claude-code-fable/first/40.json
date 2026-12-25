@@ -1,0 +1,145 @@
+{
+ "title": "Reed Bank Flute",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "iatt = 0.07\nkvd linseg 0, 0.25, 0, 0.3, 1, 1, 1\nkvr jspline 0.5, 0.3, 1\nkvib lfo 1, 5 + kvr\nkf = iFreq * (1 + 0.012 * kK2 * kvd * kvib)\nkbr linseg 0, iatt + 0.1, 0, 0.1, 0.1, 1, 0.1\nasig wgflute 0.5 * iVel, kf, 0.34, iatt, 0.1, kbr, 5, 0, -1, 20\nasig dcblock asig\naenv linseg 0, 0.04, 1, 0.15, 0.5, p3, 0.5\naend linseg 1, p3 - 0.06, 1, 0.06, 0\nanz noise iVel, 0\nanz butterbp anz, iFreq * 2.2, iFreq * 1.5\nktv = 1 + 0.25 * kK2 * kvd * kvib\nktn limit kK3, 200, 15000\nasig butterlp asig * ktv + anz * aenv * kK1 * 0.8, ktn\naL = asig * aend\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.8, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.45,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 1.4,
+   "note": 77,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 5.5,
+   "dur": 2.0,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 8.0,
+   "dur": 0.75,
+   "note": 74,
+   "vel": 0.8
+  },
+  {
+   "t": 8.75,
+   "dur": 0.75,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 9.5,
+   "dur": 1.5,
+   "note": 81,
+   "vel": 0.95
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 1.0,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 14.0,
+   "dur": 1.9,
+   "note": 74,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Breath",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 500,
+   "max": 8000,
+   "value": 3600,
+   "unit": "Hz"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

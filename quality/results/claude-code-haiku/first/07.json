@@ -1,0 +1,24 @@
+{
+  "title": "Reggaeton dembow",
+  "pitched": false,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "asig = 0\nif iNote == 36 then\np3 = 0.1 + iK1\naenv linseg 1, 0.01, 0.5, p3 - 0.01, 0\napitch expseg 2.4, 0.02, 1, 1, 1\nasig oscili 0.9 * aenv * (0.4 + kK3), 52 * apitch\nelseif iNote == 37 then\np3 = 0.05\naenv linseg 1, p3, 0\naring oscili 0.3 * aenv, 1900\nanz noise 0.3, 0\nasig = aring + butterbp(anz * aenv, 2600, 1200)\nelseif iNote == 82 then\np3 = 0.09\naenv linseg 1, p3, 0\nanz noise 0.4 * kK2, 0\nasig butterhp anz * aenv, 7000\nelse\nasig = 0\nendif\naL = asig * iVel\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.4, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":0.5,"note":36,"vel":0.95},{"t":0,"dur":0.25,"note":82,"vel":0.5},{"t":0.5,"dur":0.25,"note":82,"vel":0.3},{"t":0.75,"dur":0.25,"note":37,"vel":0.8},{"t":1,"dur":0.25,"note":82,"vel":0.5},{"t":1.5,"dur":0.25,"note":82,"vel":0.3},
+    {"t":2,"dur":0.25,"note":82,"vel":0.5},{"t":2.25,"dur":0.25,"note":37,"vel":0.8},{"t":2.5,"dur":0.5,"note":36,"vel":0.95},{"t":3,"dur":0.25,"note":82,"vel":0.3},{"t":3.5,"dur":0.25,"note":82,"vel":0.5},
+    {"t":4,"dur":0.5,"note":36,"vel":0.95},{"t":4.5,"dur":0.25,"note":82,"vel":0.3},{"t":4.75,"dur":0.25,"note":37,"vel":0.8},{"t":5,"dur":0.25,"note":82,"vel":0.5},{"t":5.5,"dur":0.25,"note":82,"vel":0.3},
+    {"t":6,"dur":0.25,"note":82,"vel":0.5},{"t":6.25,"dur":0.25,"note":37,"vel":0.8},{"t":6.5,"dur":0.5,"note":36,"vel":0.95},{"t":7,"dur":0.25,"note":82,"vel":0.3},{"t":7.5,"dur":0.25,"note":82,"vel":0.5},
+    {"t":8,"dur":0.5,"note":36,"vel":0.95},{"t":8.5,"dur":0.25,"note":82,"vel":0.3},{"t":8.75,"dur":0.25,"note":37,"vel":0.8},{"t":9,"dur":0.25,"note":82,"vel":0.5},{"t":9.5,"dur":0.25,"note":82,"vel":0.3},
+    {"t":10,"dur":0.25,"note":82,"vel":0.5},{"t":10.25,"dur":0.25,"note":37,"vel":0.8},{"t":10.5,"dur":0.5,"note":36,"vel":0.95},{"t":11,"dur":0.25,"note":82,"vel":0.3},{"t":11.5,"dur":0.25,"note":82,"vel":0.5},
+    {"t":12,"dur":0.5,"note":36,"vel":0.95},{"t":12.5,"dur":0.25,"note":82,"vel":0.3},{"t":12.75,"dur":0.25,"note":37,"vel":0.8},{"t":13,"dur":0.25,"note":82,"vel":0.5},{"t":13.5,"dur":0.25,"note":82,"vel":0.3},
+    {"t":14,"dur":0.25,"note":82,"vel":0.5},{"t":14.25,"dur":0.25,"note":37,"vel":0.8},{"t":14.5,"dur":0.5,"note":36,"vel":0.95},{"t":15,"dur":0.25,"note":82,"vel":0.3},{"t":15.5,"dur":0.25,"note":82,"vel":0.5}
+  ],
+  "knobs": [
+    { "label": "Kick", "min": 0.05, "max": 0.4, "value": 0.15, "unit": "s" },
+    { "label": "Shaker", "min": 0, "max": 1, "value": 0.6, "unit": "%" },
+    { "label": "Punch", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.4, "value": 0.08, "unit": "%" }
+  ]
+}

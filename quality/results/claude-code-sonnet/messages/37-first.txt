@@ -1,0 +1,7 @@
+Attic Ballerina: pitched, 4 bars, 28 notes, D major
+The check passed.
+peak 0.2918, rms 0.0591, gain 1.524, processor load 0.4 %
+knob 1, Out of tune: changes the sound
+knob 2, Tine ring: changes the sound
+knob 3, Wind clicks: changes the sound
+knob 4, Lid space: changes the sound

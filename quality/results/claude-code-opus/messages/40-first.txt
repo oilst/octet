@@ -1,0 +1,7 @@
+Reed by the River: pitched, 4 bars, 17 notes, D minor
+The check passed.
+peak 0.5446, rms 0.1924, gain 0.468, processor load 0.2 %
+knob 1, Breath: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Valley: changes the sound

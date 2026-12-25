@@ -1,0 +1,187 @@
+{
+ "title": "Squirrel Business",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "major"
+ },
+ "voice": "kscoop linseg -0.4, 0.05, 0, 1, 0\nkf = iFreq * semitone(kscoop)\na1 wgclar 0.5 + 0.15 * iVel, kf, -0.3, 0.05, 0.05, 0.12, 5, 0.03\na1 dcblock a1\naenv linseg 0, 0.02, 1, 1, 1\naend linseg 1, p3 - 0.045, 1, 0.045, 0\nkdr = 1 + 7 * kK1\na1 = tanh(a1 * kdr) / (1 + 2.2 * kK1)\nab1 butterbp a1, 1500, 500\nab2 butterbp a1, 420, 180\nasig = a1 * 0.7 + ab1 * 0.35 + ab2 * 0.35\nkcut limit kK2 * (0.5 + 0.6 * iVel), 300, 14000\nasig butterlp asig, kcut\nanz noise 1, 0\nabr butterbp anz, 2600, 2600\nkch expseg 1, 0.05, 0.3, 1, 0.3\nasig = asig + abr * kch * kK3 * 0.3\nasig = asig * aenv * aend * (0.35 + 0.65 * iVel)\naL = asig\naR = asig",
+ "fx": "ae1 delay aL, 0.017\nae2 delay aR, 0.026\naWL, aWR reverbsc aL * 0.7 + ae1 * 0.4, aR * 0.7 + ae2 * 0.4, 0.74, 6500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.9
+  },
+  {
+   "t": 1.0,
+   "dur": 0.5,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.95
+  },
+  {
+   "t": 3.0,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.9
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.85
+  },
+  {
+   "t": 7.0,
+   "dur": 0.5,
+   "note": 59,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.5,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 9.0,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 1.0
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.85
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.95
+  },
+  {
+   "t": 15.0,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Reed",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 500.0,
+   "max": 9000.0,
+   "value": 3600.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Breath",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.12,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.22,
+   "unit": "%"
+  }
+ ]
+}

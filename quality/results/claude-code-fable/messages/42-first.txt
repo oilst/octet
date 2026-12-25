@@ -1,0 +1,7 @@
+Three Horns: pitched, 4 bars, 71 notes, F major
+The check passed.
+peak 1.1287, rms 0.1355, gain 0.664, processor load 0.2 %
+knob 1, Bright: changes the sound
+knob 2, Swell: changes the sound
+knob 3, Section: changes the sound
+knob 4, Room: changes the sound

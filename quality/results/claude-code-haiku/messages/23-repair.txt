@@ -1,0 +1,7 @@
+Church organ calm: pitched, 4 bars, 14 notes, F lydian
+The check passed.
+peak 1.2833, rms 0.3525, gain 0.255, processor load 0.2 %
+knob 1, Upper: changes the sound
+knob 2, Swell: changes the sound
+knob 3, Vibrato: changes the sound
+knob 4, Room: changes the sound

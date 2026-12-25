@@ -1,0 +1,7 @@
+Prism Stairs: pitched, 4 bars, 39 notes, C minor
+The check passed.
+peak 0.4899, rms 0.0912, gain 0.987, processor load 0.5 %
+knob 1, Ring: changes the sound
+knob 2, Glass: changes the sound
+knob 3, Reverb: changes the sound
+knob 4, Tail tone: changes the sound

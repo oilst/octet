@@ -1,0 +1,17 @@
+{
+  "title": "Floating bell cloud",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "iwave ftgenonce 0, 0, 8192, 9, 1, 1, 0, 2.76, 0.4, 0, 5.4, 0.2, 0\niwin ftgenonce 0, 0, 8192, 20, 2, 1\naenv linsegr 0, 0.3, 1, 1.2, 0\nagr grain 0.15 * iVel, iFreq, kK2, 0, kK3, kK1, iwave, iwin, 0.4\naL = agr * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.85, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":8,"note":60,"vel":0.8},{"t":0,"dur":8,"note":67,"vel":0.6},{"t":8,"dur":8,"note":63,"vel":0.8},{"t":8,"dur":8,"note":70,"vel":0.6}
+  ],
+  "knobs": [
+    { "label": "Grain size", "min": 0.02, "max": 0.3, "value": 0.1, "unit": "s" },
+    { "label": "Density", "min": 4, "max": 60, "value": 20, "unit": "" },
+    { "label": "Scatter", "min": 0, "max": 50, "value": 5, "unit": "Hz" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.35, "unit": "%" }
+  ]
+}

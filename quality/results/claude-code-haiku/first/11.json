@@ -1,0 +1,85 @@
+{
+  "title": "Deep taiko hits",
+  "pitched": false,
+  "bars": 4,
+  "key": {
+    "root": 0,
+    "mode": "minor"
+  },
+  "voice": "asig = 0\nif iNote == 36 then\np3 = 0.8 + iK1\napitch expseg 1.8, 0.08, 1, 1, 1\naenv linseg 1, 0.01, 0.7, p3 - 0.01, 0\nabody oscili 0.9 * aenv * kK2, 58 * apitch\nanz noise 0.25 * aenv, 0\nasig = abody + butterlp(anz, 500)\nelseif iNote == 41 then\np3 = 0.5 + iK1 * 0.5\napitch expseg 1.5, 0.05, 1, 1, 1\naenv linseg 1, 0.01, 0.6, p3 - 0.01, 0\nasig oscili 0.7 * aenv * kK2, 82 * apitch * kK3\nelse\np3 = 1.2 + iK1\naenv linseg 1, 0.02, 0.5, p3 - 0.02, 0\nasig oscili 0.6 * aenv * kK2, 46 * kK3\nendif\naL = asig * iVel\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.8, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {
+      "t": 0,
+      "dur": 3,
+      "note": 36,
+      "vel": 0.95
+    },
+    {
+      "t": 3,
+      "dur": 0.5,
+      "note": 41,
+      "vel": 0.5
+    },
+    {
+      "t": 6,
+      "dur": 2,
+      "note": 38,
+      "vel": 0.7
+    },
+    {
+      "t": 8.5,
+      "dur": 1,
+      "note": 41,
+      "vel": 0.6
+    },
+    {
+      "t": 10,
+      "dur": 3,
+      "note": 36,
+      "vel": 0.95
+    },
+    {
+      "t": 13.5,
+      "dur": 0.5,
+      "note": 41,
+      "vel": 0.4
+    },
+    {
+      "t": 14,
+      "dur": 1.5,
+      "note": 38,
+      "vel": 0.8
+    }
+  ],
+  "knobs": [
+    {
+      "label": "Ring",
+      "min": 0.3,
+      "max": 2,
+      "value": 0.8,
+      "unit": "s"
+    },
+    {
+      "label": "Size",
+      "min": 0,
+      "max": 1,
+      "value": 0.7,
+      "unit": "%"
+    },
+    {
+      "label": "Tone",
+      "min": 0.5,
+      "max": 1.5,
+      "value": 1,
+      "unit": "x"
+    },
+    {
+      "label": "Room",
+      "min": 0,
+      "max": 0.6,
+      "value": 0.2,
+      "unit": "%"
+    }
+  ]
+}

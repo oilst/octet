@@ -1,0 +1,79 @@
+{
+ "title": "Bell Dust",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 2, 1, 2.5, 0\nkdn jspline 0.5, 0.05, 0.3\nkdens limit kK1 * (1 + kdn), 0.2, 80\nadrop dust iVel, kdens\nkj randomh 0, 4, 6, 3\nkmul = (kj < 1 ? 1 : (kj < 2 ? 2 : (kj < 3 ? 3 : 4)))\nkfq limit iFreq * kmul, 100, 9000\nkfq2 limit kfq * 2.76, 100, 11000\na1 mode adrop, kfq, 40 + 500 * kK2\na2 mode adrop, kfq2, 30 + 200 * kK2\nkpn randomi 0.1, 0.9, 0.7, 3\nasig = (a1 + a2 * kK3) * aenv * 0.4\naL, aR pan2 asig, kpn",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.9, 10000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 1.0,
+   "dur": 6.0,
+   "note": 86,
+   "vel": 0.45
+  },
+  {
+   "t": 2.0,
+   "dur": 10.0,
+   "note": 75,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 12.0,
+   "note": 79,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 82,
+   "vel": 0.5
+  },
+  {
+   "t": 10.0,
+   "dur": 6.0,
+   "note": 84,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Density",
+   "min": 1,
+   "max": 40,
+   "value": 8,
+   "unit": ""
+  },
+  {
+   "label": "Ring",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Sparkle",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.5,
+   "unit": "%"
+  }
+ ]
+}

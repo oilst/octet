@@ -1,0 +1,17 @@
+{
+  "title": "Dark opening pad",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 0, "mode": "minor" },
+  "voice": "aenv linsegr 0, 0.5, 1, 1.5, 0\nkopen linseg 0, iDur, 1\nkdrift jspline kK3 * 0.003, 0.05, 0.2\nkcut = kK1 * (0.2 + kopen)\nasaw1 vco2 0.2 * iVel, iFreq * (1 + kdrift)\nasaw2 vco2 0.2 * iVel, iFreq * cent(7) * (1 - kdrift)\nasig = asaw1 + asaw2\nasig moogladder asig, kcut, kK2\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.7, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":16,"note":48,"vel":0.8},{"t":0,"dur":16,"note":51,"vel":0.7},{"t":0,"dur":16,"note":55,"vel":0.7},{"t":0,"dur":16,"note":60,"vel":0.5}
+  ],
+  "knobs": [
+    { "label": "Cutoff", "min": 200, "max": 6000, "value": 1200, "unit": "Hz" },
+    { "label": "Reso", "min": 0, "max": 0.9, "value": 0.2, "unit": "%" },
+    { "label": "Drift", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.3, "unit": "%" }
+  ]
+}

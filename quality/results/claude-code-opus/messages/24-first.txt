@@ -1,0 +1,7 @@
+Palm on Strings: pitched, 4 bars, 94 notes, E minor
+The check passed.
+peak 0.7146, rms 0.0358, gain 1.190, processor load 0.4 %
+knob 1, Mute: changes the sound
+knob 2, Pick: changes the sound
+knob 3, Auto wah: changes the sound
+knob 4, Amp room: changes the sound

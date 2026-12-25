@@ -1,0 +1,103 @@
+{
+ "title": "Last Letter",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "p3 = iDur + 0.08\naenv linseg 0, 0.22, 0.8, iDur * 0.4, 1, p3 - iDur * 0.4 - 0.34, 0.75, 0.12, 0\nkvib linseg 0, 0.4, 0, 0.6, 1\nkvl lfo 1, 5.3\niF = sr / (sr / iFreq + 1)\nasig wgbow 0.5, iF * (1 + 0.007 * kvib * kvl), kK1, 0.127, 5, 0.004\nasig dcblock asig\nab1 butterbp asig, 230, 70\nab2 butterbp asig, 410, 110\nab3 butterbp asig, 1500, 500\nasig butterlp asig + (ab1 + ab2 + ab3 * 0.6) * kK2, kK3\naL = asig * aenv * (0.4 + iVel * 0.7)\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.85, 5500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 2.5,
+   "note": 50,
+   "vel": 0.75
+  },
+  {
+   "t": 2.5,
+   "dur": 1.5,
+   "note": 51,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 3.0,
+   "note": 48,
+   "vel": 0.8
+  },
+  {
+   "t": 7.0,
+   "dur": 1.0,
+   "note": 46,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 2.0,
+   "note": 55,
+   "vel": 0.9
+  },
+  {
+   "t": 10.0,
+   "dur": 1.0,
+   "note": 53,
+   "vel": 0.75
+  },
+  {
+   "t": 11.0,
+   "dur": 1.0,
+   "note": 51,
+   "vel": 0.7
+  },
+  {
+   "t": 12.0,
+   "dur": 1.5,
+   "note": 50,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 43,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Bow weight",
+   "min": 0.5,
+   "max": 2.0,
+   "value": 1.1,
+   "unit": "x"
+  },
+  {
+   "label": "Body",
+   "min": 0.0,
+   "max": 3.0,
+   "value": 1.2,
+   "unit": "x"
+  },
+  {
+   "label": "Tone",
+   "min": 400.0,
+   "max": 8000.0,
+   "value": 2600.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Chapel",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

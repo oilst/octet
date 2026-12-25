@@ -1,0 +1,7 @@
+Floor Weight: pitched, 4 bars, 4 notes, A minor
+The check passed.
+peak 0.3336, rms 0.1762, gain 0.511, processor load 0.0 %
+knob 1, Attack: changes the sound
+knob 2, Release: changes the sound
+knob 3, Drop: changes the sound
+knob 4, Level swell: changes the sound

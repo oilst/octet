@@ -1,0 +1,7 @@
+Dubstep stab grit: pitched, 4 bars, 24 notes, C phrygian
+The check passed.
+peak 0.9106, rms 0.3126, gain 0.288, processor load 0.2 %
+knob 1, Drive: changes the sound
+knob 2, Cutoff: changes the sound
+knob 3, Growl: changes the sound
+knob 4, Room: changes the sound

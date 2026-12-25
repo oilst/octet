@@ -1,0 +1,67 @@
+{
+ "title": "Four Floors Down",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "kdrop expseg semitone(iK3), 0.09, 1, 1, 1\naenv linsegr 0, iK1 + 0.004, 1, 0.6, 0.88, iK2, 0\nafund oscili 0.34, iFreq * kdrop\nawarm vco2 0.4, iFreq * kdrop, 12\nawarm butterlp awarm, 420\namix = afund * (1 - kK4 * 0.6) + awarm * kK4\naL = amix * aenv * (0.6 + 0.4 * iVel)\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.6,
+   "note": 33,
+   "vel": 0.95
+  },
+  {
+   "t": 4.0,
+   "dur": 3.6,
+   "note": 29,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 3.6,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 12.0,
+   "dur": 3.75,
+   "note": 31,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Attack",
+   "min": 0.002,
+   "max": 0.8,
+   "value": 0.02,
+   "unit": "s"
+  },
+  {
+   "label": "Release",
+   "min": 0.04,
+   "max": 1.0,
+   "value": 0.12,
+   "unit": "s"
+  },
+  {
+   "label": "Drop",
+   "min": 0.0,
+   "max": 12.0,
+   "value": 0.0,
+   "unit": ""
+  },
+  {
+   "label": "Warmth",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.0,
+   "unit": "%"
+  }
+ ]
+}

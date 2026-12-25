@@ -1,0 +1,295 @@
+{
+ "title": "Wood Circle",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\niF = 0\nif iNote >= 75 then\n  p3 = 0.12 + iK1 * 0.2\n  iF = (iNote == 76 ? 830 : 620) * iK2\n  kex expseg 1, 0.003, 0.001, 1, 0.001\n  anz rand iVel, rnd(1)\n  aex butterlp anz * kex, 5000\n  a1 mode aex, iF, 25 + 40 * iK1\n  a2 mode aex, iF * 2.57, 15\n  asig = (a1 + a2 * 0.35) * 0.18\nelse\n  p3 = 0.2 + iK1 * 0.9\n  if iNote >= 60 then\n    iF = (iNote == 62 ? 290 : 235) * iK2\n  else\n    iF = (iNote == 41 ? 82 : (iNote == 45 ? 118 : 165)) * iK2\n  endif\n  kex expseg 1, 0.006, 0.001, 1, 0.001\n  anz rand iVel, rnd(1)\n  aex butterlp anz * kex, iK3 * (0.4 + iVel)\n  kbend expseg 1.14, 0.03, 1, 1, 1\n  a1 mode aex, iF * kbend, 14 + 45 * iK1\n  a2 mode aex, iF * 1.59, 10 + 18 * iK1\n  a3 mode aex, iF * 2.14, 8 + 10 * iK1\n  asig = (a1 + a2 * 0.5 + a3 * 0.25) * 0.25\nendif\naend linseg 1, p3 - 0.02, 1, 0.02, 0\nipan = (iNote == 41 ? 0.5 : (iNote == 45 ? 0.38 : (iNote == 48 ? 0.65 : (iNote >= 75 ? 0.8 : 0.3))))\naL, aR pan2 asig * aend, ipan",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.55, 4500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.55
+  },
+  {
+   "t": 1.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 2.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.7
+  },
+  {
+   "t": 3.0,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.6
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.35
+  },
+  {
+   "t": 3.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 4.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.55
+  },
+  {
+   "t": 5.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 5.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.3
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.7
+  },
+  {
+   "t": 6.75,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.5
+  },
+  {
+   "t": 7.0,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.65
+  },
+  {
+   "t": 7.5,
+   "dur": 0.25,
+   "note": 77,
+   "vel": 0.55
+  },
+  {
+   "t": 7.75,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.45
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 8.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.55
+  },
+  {
+   "t": 9.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 9.75,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.45
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.7
+  },
+  {
+   "t": 11.0,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.6
+  },
+  {
+   "t": 11.25,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.35
+  },
+  {
+   "t": 11.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 12.5,
+   "dur": 0.25,
+   "note": 77,
+   "vel": 0.5
+  },
+  {
+   "t": 12.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.55
+  },
+  {
+   "t": 13.0,
+   "dur": 0.25,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.8
+  },
+  {
+   "t": 14.0,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.9
+  },
+  {
+   "t": 14.5,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.6
+  },
+  {
+   "t": 14.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.65
+  },
+  {
+   "t": 15.0,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 0.75
+  },
+  {
+   "t": 15.5,
+   "dur": 0.25,
+   "note": 41,
+   "vel": 0.85
+  },
+  {
+   "t": 15.75,
+   "dur": 0.25,
+   "note": 63,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Ring",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Tune",
+   "min": 0.6,
+   "max": 1.6,
+   "value": 1.0,
+   "unit": "x"
+  },
+  {
+   "label": "Slap",
+   "min": 400.0,
+   "max": 6000.0,
+   "value": 1800.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Hut size",
+   "min": 0.0,
+   "max": 0.6,
+   "value": 0.12,
+   "unit": "%"
+  }
+ ]
+}

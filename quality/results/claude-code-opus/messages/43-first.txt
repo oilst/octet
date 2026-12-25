@@ -1,0 +1,7 @@
+Squirrel Business: pitched, 4 bars, 24 notes, C major
+The check passed.
+peak 0.6883, rms 0.1804, gain 0.499, processor load 0.2 %
+knob 1, Reed: changes the sound
+knob 2, Tone: changes the sound
+knob 3, Breath: changes the sound
+knob 4, Room: changes the sound

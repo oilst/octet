@@ -1,0 +1,7 @@
+Slow Harbour Dub: pitched, 4 bars, 16 notes, D dorian
+The check passed.
+peak 0.2738, rms 0.1096, gain 0.821, processor load 0.2 %
+knob 1, Warmth: changes the sound
+knob 2, Lazy: changes the sound
+knob 3, Growl: changes the sound
+knob 4, Spring: changes the sound

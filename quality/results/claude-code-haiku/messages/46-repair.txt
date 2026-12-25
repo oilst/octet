@@ -1,0 +1,7 @@
+Vinyl crackle bed: drums, 4 bars, 1 notes, C minor
+The check passed.
+peak 0.0790, rms 0.0054, gain 10.753, processor load 0.2 %
+knob 1, Crackle: changes the sound
+knob 2, Pops: changes the sound
+knob 3, Hiss: changes the sound
+knob 4, Room: changes the sound

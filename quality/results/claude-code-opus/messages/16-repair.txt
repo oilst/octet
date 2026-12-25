@@ -1,0 +1,7 @@
+Thumb and Pop: pitched, 4 bars, 39 notes, E minor pentatonic
+The check passed.
+peak 0.3892, rms 0.1039, gain 0.866, processor load 0.1 %
+knob 1, Bite: changes the sound
+knob 2, Length: changes the sound
+knob 3, Slap: changes the sound
+knob 4, Wah: changes the sound

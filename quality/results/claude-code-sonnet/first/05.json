@@ -1,0 +1,319 @@
+{
+ "title": "Dry Machine",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote == 36 then\n  p3 = iK1\n  kbend expseg 5, 0.012, 1.8, 0.05, 1, 1, 1\n  aenv expseg 1, p3, 0.003\n  aend linseg 1, p3 - 0.01, 1, 0.01, 0\n  asig oscili aenv, 53 * kbend\n  asig = tanh(asig * iK2) * 0.45 * aend\nelseif iNote == 37 then\n  p3 = 0.05\n  aenv expseg 1, p3, 0.001\n  a1 oscili 0.25, iK4\n  a2 oscili 0.15, iK4 * 0.29\n  anz noise 0.3, 0\n  anz butterbp anz, iK4 * 1.5, iK4\n  asig = (a1 + a2 + anz) * aenv\nelse\n  p3 = iK3\n  aenv expseg 1, p3, 0.004\n  anz noise 0.22, 0\n  asig butterhp anz * aenv, 8000\nendif\naL = asig * iVel\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 1.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 2.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 3.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 4.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 5.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 7.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 8.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 9.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 10.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 11.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 13.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 14.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 15.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 15.75,
+   "dur": 0.2,
+   "note": 36,
+   "vel": 0.6
+  },
+  {
+   "t": 0.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 3.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 5.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 7.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 7.75,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.45
+  },
+  {
+   "t": 8.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 10.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 12.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 13.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 14.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.8
+  },
+  {
+   "t": 15.5,
+   "dur": 0.1,
+   "note": 42,
+   "vel": 0.9
+  },
+  {
+   "t": 0.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.7
+  },
+  {
+   "t": 2.25,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 3.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.6
+  },
+  {
+   "t": 4.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.7
+  },
+  {
+   "t": 6.25,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 8.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.7
+  },
+  {
+   "t": 10.25,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 11.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.65
+  },
+  {
+   "t": 12.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.7
+  },
+  {
+   "t": 13.25,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.4
+  },
+  {
+   "t": 14.25,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.6
+  },
+  {
+   "t": 14.75,
+   "dur": 0.1,
+   "note": 37,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Kick len",
+   "min": 0.08,
+   "max": 0.5,
+   "value": 0.2,
+   "unit": "s"
+  },
+  {
+   "label": "Punch",
+   "min": 1.5,
+   "max": 8.0,
+   "value": 4.0,
+   "unit": "x"
+  },
+  {
+   "label": "Hat len",
+   "min": 0.01,
+   "max": 0.3,
+   "value": 0.05,
+   "unit": "s"
+  },
+  {
+   "label": "Rim tune",
+   "min": 600.0,
+   "max": 2600.0,
+   "value": 1700.0,
+   "unit": "Hz"
+  }
+ ]
+}

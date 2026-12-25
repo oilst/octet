@@ -1,0 +1,7 @@
+Hopscotch Reed: pitched, 4 bars, 29 notes, C major
+The check passed.
+peak 0.2967, rms 0.0791, gain 1.137, processor load 0.2 %
+knob 1, Reed breath: changes the sound
+knob 2, Brightness: changes the sound
+knob 3, Cheek pop: changes the sound
+knob 4, Room: changes the sound

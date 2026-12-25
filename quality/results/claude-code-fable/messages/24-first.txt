@@ -1,0 +1,7 @@
+Chicken Scratch: pitched, 4 bars, 108 notes, E minor
+The check passed.
+peak 0.7886, rms 0.0490, gain 1.078, processor load 0.3 %
+knob 1, Bright: changes the sound
+knob 2, Mute: changes the sound
+knob 3, Wah: changes the sound
+knob 4, Room: changes the sound

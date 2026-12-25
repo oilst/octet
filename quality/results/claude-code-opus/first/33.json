@@ -1,0 +1,295 @@
+{
+ "title": "Lantern Street",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "harmonic minor"
+ },
+ "voice": "ilong = (iDur > 0.3 ? 1 : 0)\nkbend linseg -0.9 * ilong, 0.07, 0, 1, 0\nkvd linseg 0, 0.12, 0, 0.18, 1, 1, 1\nkvib = lfo(0.7, 6.4) * kvd * kK2\nkf = iFreq * semitone(kbend + kvib)\naenv linsegr 0, 0.012, 1, 0.12, 0.7, 1, 0.6, 0.05, 0\na1 vco2 0.3, kf, 2, 0.13\na1 dcblock a1\na2 vco2 0.14, kf * 1.003\nasrc = a1 + a2\nan1 butterbp asrc, 1050, 260\nan2 butterbp asrc, 2300, 420\nan3 butterbp asrc, 3400, 600\nadry butterlp asrc, 2600\nasig = adry * (1 - 0.75 * kK1) + (an1 * 2 + an2 * 1.7 + an3 * 0.9) * kK1 * 1.6\nkcut limit kK3 * (0.5 + 0.7 * iVel), 300, 15000\nasig butterlp asig, kcut\naL = asig * aenv * (0.35 + 0.65 * iVel)\naR = aL",
+ "fx": "ktime portk kBeat * 0.5, 0.05, 0.23\nadum delayr 3\nat1 deltapi ktime\nat2 deltapi ktime * 1.5\ndelayw aL + at2 * 0.3\naWL, aWR reverbsc aL, aR, 0.85, 6000\naL = aL + (aWL * 0.7 + at1 * 0.4) * kK4\naR = aR + (aWR * 0.7 + at2 * 0.4) * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 1.0,
+   "dur": 0.12,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 1.125,
+   "dur": 0.12,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 1.25,
+   "dur": 0.22,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.95,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 2.5,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 2.75,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.85
+  },
+  {
+   "t": 3.0,
+   "dur": 0.9,
+   "note": 74,
+   "vel": 1.0
+  },
+  {
+   "t": 4.0,
+   "dur": 0.12,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 4.125,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 4.25,
+   "dur": 0.45,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 4.75,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 5.0,
+   "dur": 0.7,
+   "note": 73,
+   "vel": 0.95
+  },
+  {
+   "t": 5.75,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.7
+  },
+  {
+   "t": 6.0,
+   "dur": 1.6,
+   "note": 69,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.22,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 8.75,
+   "dur": 0.22,
+   "note": 77,
+   "vel": 0.8
+  },
+  {
+   "t": 9.0,
+   "dur": 0.12,
+   "note": 79,
+   "vel": 0.9
+  },
+  {
+   "t": 9.125,
+   "dur": 0.12,
+   "note": 77,
+   "vel": 0.75
+  },
+  {
+   "t": 9.25,
+   "dur": 0.45,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 9.75,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 10.0,
+   "dur": 0.22,
+   "note": 77,
+   "vel": 0.9
+  },
+  {
+   "t": 10.25,
+   "dur": 0.22,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 10.5,
+   "dur": 0.22,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 10.75,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.8
+  },
+  {
+   "t": 11.0,
+   "dur": 0.22,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 11.25,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.45,
+   "note": 74,
+   "vel": 0.95
+  },
+  {
+   "t": 12.0,
+   "dur": 0.22,
+   "note": 73,
+   "vel": 0.9
+  },
+  {
+   "t": 12.25,
+   "dur": 0.12,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 12.375,
+   "dur": 0.12,
+   "note": 73,
+   "vel": 0.7
+  },
+  {
+   "t": 12.5,
+   "dur": 0.45,
+   "note": 70,
+   "vel": 0.85
+  },
+  {
+   "t": 13.0,
+   "dur": 0.45,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 13.5,
+   "dur": 0.22,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 13.75,
+   "dur": 0.22,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 14.0,
+   "dur": 0.22,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 14.25,
+   "dur": 0.22,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 14.5,
+   "dur": 0.22,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 14.75,
+   "dur": 0.12,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 14.875,
+   "dur": 0.12,
+   "note": 64,
+   "vel": 0.65
+  },
+  {
+   "t": 15.0,
+   "dur": 0.9,
+   "note": 62,
+   "vel": 0.95
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Nasal",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.65,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 800.0,
+   "max": 12000.0,
+   "value": 5500.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Courtyard",
+   "min": 0.0,
+   "max": 0.9,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

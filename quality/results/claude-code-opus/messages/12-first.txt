@@ -1,0 +1,7 @@
+Four Floors Down: pitched, 4 bars, 4 notes, A minor
+The check passed.
+peak 0.3327, rms 0.1755, gain 0.513, processor load 0.1 %
+knob 1, Attack: changes the sound
+knob 2, Release: changes the sound
+knob 3, Drop: changes the sound
+knob 4, Warmth: changes the sound

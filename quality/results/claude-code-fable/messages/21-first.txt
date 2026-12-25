@@ -1,0 +1,7 @@
+Sunday Tape Keys: pitched, 4 bars, 34 notes, D major
+The check passed.
+peak 0.6445, rms 0.1375, gain 0.655, processor load 0.4 %
+knob 1, Tremolo: changes the sound
+knob 2, Rate: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Wow: changes the sound

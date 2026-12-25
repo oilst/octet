@@ -1,0 +1,7 @@
+Moss Garden: pitched, 4 bars, 25 notes, A minor pentatonic
+The check passed.
+peak 0.4150, rms 0.0374, gain 2.048, processor load 0.6 %
+knob 1, Ring: changes the sound
+knob 2, Plectrum: changes the sound
+knob 3, Press bend: changes the sound
+knob 4, Echo: changes the sound

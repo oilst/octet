@@ -1,0 +1,2 @@
+Clockwork Bells: drums, 4 bars, 44 notes, C minor
+The check failed. The code does not compile: Unable to find opcode entry for 'foscili' with matching argument types, voice line 6 columns 4-10; Found: a foscili c, i, c, c, a; Candidates: a foscili x, k, x, x, k, j, o

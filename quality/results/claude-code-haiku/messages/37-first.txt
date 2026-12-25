@@ -1,0 +1,7 @@
+Music box melody: pitched, 4 bars, 18 notes, D major
+The check passed.
+peak 0.4053, rms 0.0873, gain 1.031, processor load 0.2 %
+knob 1, Out of tune: changes the sound
+knob 2, Sparkle: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Room: changes the sound

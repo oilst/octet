@@ -1,0 +1,2 @@
+Thumb and Pop: pitched, 4 bars, 39 notes, E minor pentatonic
+The check failed. voice line 8: argument 2 of 'mpulse' is 100, but it must be from 0.001 to 60

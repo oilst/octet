@@ -1,0 +1,7 @@
+Dusty Couch: drums, 4 bars, 50 notes, C minor
+The check passed.
+peak 0.3735, rms 0.0524, gain 1.719, processor load 0.2 %
+knob 1, Dust tone: changes the sound
+knob 2, Swing hat: changes the sound
+knob 3, Kick boom: changes the sound
+knob 4, Crackle: changes the sound

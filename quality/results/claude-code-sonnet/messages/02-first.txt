@@ -1,0 +1,7 @@
+Splinter Break: drums, 4 bars, 61 notes, C minor
+The check passed.
+peak 0.4209, rms 0.0536, gain 1.680, processor load 0.2 %
+knob 1, Kick len: changes the sound
+knob 2, Snare tune: changes the sound
+knob 3, Ghosts: changes the sound
+knob 4, Crunch: changes the sound

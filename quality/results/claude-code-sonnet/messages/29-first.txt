@@ -1,0 +1,7 @@
+Vowel Cathedral: pitched, 4 bars, 17 notes, G mixolydian
+The check passed.
+peak 0.5049, rms 0.0810, gain 1.111, processor load 0.6 %
+knob 1, Vowel: changes the sound
+knob 2, Morph: changes the sound
+knob 3, Breath: changes the sound
+knob 4, Hall: changes the sound

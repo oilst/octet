@@ -31,8 +31,13 @@ constexpr const char* kHelp = R"(octet_render [session.octet] -o out.wav [option
     --rate N      sample rate (default: 48000)
     --block N     block size (default: 512)
     --stems       writes one more file for each track
-octet_render --check part.json
+octet_render --part part.json -o out.wav [options]
+    Checks a part in the JSON answer format and renders it alone, in its own scale. The options are the same.
+    --tempo N     beats per minute, 60 to 180 (default: 120)
+octet_render --check part.json [--tempo N]
     Reads a part in the JSON answer format, checks it and prints the result.
+octet_render --reference
+    Prints the text that teaches a model to write a part for the sound engine.
 octet_render --write-example file.octet
     Writes the example session.
 )";
@@ -42,11 +47,12 @@ struct WrongUse : std::runtime_error {
 };
 
 struct Arguments {
-    enum class Mode { render, check, writeExample, help };
+    enum class Mode { render, renderPart, check, reference, writeExample, help };
     Mode mode = Mode::render;
     fs::path input;
     fs::path output;
     OfflineOptions options;
+    int tempo = 120; // of a part; a session has its own tempo
     bool stems = false;
 };
 
@@ -61,6 +67,7 @@ int readNumber(std::string_view name, std::string_view text, int low, int high) 
 
 Arguments readArguments(int argc, char** argv) {
     Arguments result;
+    bool hasTempo = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view argument = argv[i];
         const auto next = [&]() -> std::string_view {
@@ -78,6 +85,15 @@ Arguments readArguments(int argc, char** argv) {
             result.options.blockSizes = {readNumber(argument, next(), 1, 65536)};
         } else if (argument == "--stems") {
             result.stems = true;
+        } else if (argument == "--tempo") {
+            result.tempo =
+                readNumber(argument, next(), static_cast<int>(kMinTempo), static_cast<int>(kMaxTempo));
+            hasTempo = true;
+        } else if (argument == "--reference") {
+            result.mode = Arguments::Mode::reference;
+        } else if (argument == "--part") {
+            result.mode = Arguments::Mode::renderPart;
+            result.input = next();
         } else if (argument == "--check") {
             result.mode = Arguments::Mode::check;
             result.input = next();
@@ -95,7 +111,11 @@ Arguments readArguments(int argc, char** argv) {
             throw WrongUse("Give only one session file.");
         }
     }
-    if (result.mode == Arguments::Mode::render && result.output.empty())
+    const bool isPart = result.mode == Arguments::Mode::renderPart || result.mode == Arguments::Mode::check;
+    if (hasTempo && !isPart)
+        throw WrongUse("--tempo is only for --part and --check. A session has its own tempo.");
+    if ((result.mode == Arguments::Mode::render || result.mode == Arguments::Mode::renderPart) &&
+        result.output.empty())
         throw WrongUse("Give an output file with -o.");
     return result;
 }
@@ -123,6 +143,30 @@ Session openSession(BackendRegistry& registry, const fs::path& path) {
     if (!loaded.session)
         throw std::runtime_error("Cannot open " + path.string() + ". " + loaded.error);
     return std::move(*loaded.session);
+}
+
+Part readPart(const fs::path& path) {
+    PartImportResult parsed = parsePart(readFile(path));
+    if (!parsed.part)
+        throw std::runtime_error("The part is not usable. " + parsed.error);
+    return std::move(*parsed.part);
+}
+
+/// A session with only this part, imported in the same way as in the app. It has the scale and the length of
+/// the part, so the notes do not change.
+Session partSession(BackendRegistry& registry, const fs::path& path, int tempo) {
+    const Part part = readPart(path);
+    Engine engine;
+    SessionController controller(registry, engine);
+    controller.setTempo(tempo);
+    controller.setScale(part.scale);
+    controller.setBars(part.bars);
+    const std::uint64_t track = controller.session().tracks.front().id;
+    controller.importPart(track, readFile(path));
+    controller.waitUntilIdle();
+    if (const TrackStatus status = controller.status(track); status.failed)
+        throw std::runtime_error(status.message);
+    return controller.session();
 }
 
 struct Level {
@@ -170,8 +214,7 @@ fs::path stemPath(const fs::path& output, int slot) {
     return result;
 }
 
-int render(BackendRegistry& registry, const Arguments& arguments) {
-    const Session session = openSession(registry, arguments.input);
+int render(BackendRegistry& registry, const Session& session, const Arguments& arguments) {
     const int bars = arguments.options.bars > 0 ? arguments.options.bars : session.bars;
     if (bars * kBeatsPerBar * 60.0 / session.tempo * arguments.options.sampleRate >
         static_cast<double>(WavFile::kMaxFrames))
@@ -217,17 +260,12 @@ int render(BackendRegistry& registry, const Arguments& arguments) {
     return result.problems.empty() ? 0 : kFailure;
 }
 
-int check(Backend& backend, const fs::path& path) {
-    const PartImportResult parsed = parsePart(readFile(path));
-    if (!parsed.part) {
-        std::cerr << "The part is not usable. " << parsed.error << "\n";
-        return kFailure;
-    }
-    const Part& part = *parsed.part;
+int check(Backend& backend, const fs::path& path, int tempo) {
+    const Part part = readPart(path);
     std::printf("%s: %s, %d bars, %zu notes, %s\n", part.title.c_str(), part.pitched ? "pitched" : "drums",
                 part.bars, part.notes.size(), displayName(part.scale).c_str());
 
-    const CheckResult result = backend.check({part, 120.0, 48000.0, nullptr});
+    const CheckResult result = backend.check({part, static_cast<double>(tempo), 48000.0, nullptr});
     if (!result.ok) {
         std::cerr << "The check failed. " << result.error << "\n";
         return kFailure;
@@ -261,11 +299,16 @@ int run(const Arguments& arguments) {
         throw std::runtime_error("The Csound backend cannot start. " + reason);
     switch (arguments.mode) {
     case Arguments::Mode::check:
-        return check(backend, arguments.input);
+        return check(backend, arguments.input, arguments.tempo);
+    case Arguments::Mode::reference:
+        std::cout << backend.referenceText();
+        return 0;
+    case Arguments::Mode::renderPart:
+        return render(registry, partSession(registry, arguments.input, arguments.tempo), arguments);
     case Arguments::Mode::writeExample:
         return writeExample(registry, arguments.output);
     default:
-        return render(registry, arguments);
+        return render(registry, openSession(registry, arguments.input), arguments);
     }
 }
 

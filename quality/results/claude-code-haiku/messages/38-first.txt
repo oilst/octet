@@ -1,0 +1,7 @@
+Filter pluck sweep: pitched, 4 bars, 32 notes, B minor
+The check passed.
+peak 0.1077, rms 0.0191, gain 4.719, processor load 0.3 %
+knob 1, Sweep: changes the sound
+knob 2, Reso: changes the sound
+knob 3, Level: changes the sound
+knob 4, Room: changes the sound

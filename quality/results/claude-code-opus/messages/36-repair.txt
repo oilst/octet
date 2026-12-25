@@ -1,0 +1,7 @@
+Rosewood Steps: pitched, 4 bars, 43 notes, E minor
+The check passed.
+peak 0.5288, rms 0.0610, gain 1.476, processor load 0.2 %
+knob 1, Ring: changes the sound
+knob 2, Mallet: changes the sound
+knob 3, Wood: changes the sound
+knob 4, Room: changes the sound

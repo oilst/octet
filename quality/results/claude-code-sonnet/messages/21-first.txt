@@ -1,0 +1,7 @@
+Rainy Window Rhode: pitched, 4 bars, 25 notes, D major
+The check passed.
+peak 0.4624, rms 0.0614, gain 1.466, processor load 0.4 %
+knob 1, Trem depth: changes the sound
+knob 2, Trem rate: changes the sound
+knob 3, Tine: changes the sound
+knob 4, Muffle: changes the sound

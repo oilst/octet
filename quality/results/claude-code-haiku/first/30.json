@@ -1,0 +1,21 @@
+{
+  "title": "Catchy synth hook",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 9, "mode": "minor" },
+  "voice": "kbend linseg -2, 0.08, 0\nkpitch = iFreq * semitone(kbend * kK2)\nasig vco2 0.3 * iVel, kpitch\naenv linsegr 0, 0.01, 1, 0.1, 0\nasig moogladder asig, kK1, kK3\naL = asig * aenv\naR = aL",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.4, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":1,"note":69,"vel":0.9},{"t":1,"dur":0.5,"note":72,"vel":0.8},{"t":1.5,"dur":0.5,"note":74,"vel":0.8},{"t":2,"dur":1.5,"note":76,"vel":0.9},
+    {"t":3.5,"dur":0.5,"note":74,"vel":0.7},{"t":4,"dur":1,"note":72,"vel":0.8},{"t":5,"dur":2,"note":69,"vel":0.9},
+    {"t":7,"dur":1,"note":67,"vel":0.8},{"t":8,"dur":1,"note":69,"vel":0.9},{"t":9,"dur":0.5,"note":72,"vel":0.8},{"t":9.5,"dur":0.5,"note":74,"vel":0.8},
+    {"t":10,"dur":1.5,"note":76,"vel":0.9},{"t":11.5,"dur":0.5,"note":79,"vel":0.7},{"t":12,"dur":1,"note":76,"vel":0.8},{"t":13,"dur":1,"note":74,"vel":0.8},
+    {"t":14,"dur":0.5,"note":72,"vel":0.8},{"t":14.5,"dur":1.5,"note":69,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Cutoff", "min": 500, "max": 6000, "value": 2500, "unit": "Hz" },
+    { "label": "Porta", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Reso", "min": 0, "max": 0.9, "value": 0.2, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.5, "value": 0.15, "unit": "%" }
+  ]
+}

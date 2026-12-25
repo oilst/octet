@@ -1,0 +1,115 @@
+{
+ "title": "Letter Unsent",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "iF = sr / (sr / iFreq + 1)\nkvd linseg 0, 0.35, 0, 0.7, 1, 1, 1\nkvb = lfo(1, 5.1) * kvd * kK2\nkfr = iF * semitone(kvb * 0.35)\nimid = iDur * 0.45\nkswell linseg 0.34, imid, 0.5, iDur * 0.55, 0.38, 1, 0.38\na1 wgbow kswell, kfr, kK1, 0.127, 5, 0\na1 dcblock a1\nab1 butterbp a1, 215, 60\nab2 butterbp a1, 430, 110\nab3 butterbp a1, 980, 260\nacut butterlp a1, 2600\nasig = acut * 0.8 + (ab1 * 0.8 + ab2 * 0.9 + ab3 * 0.6) * kK3\naenv cosseg 0, 0.16, 1, 1, 1\naend linseg 1, p3 - 0.12, 1, 0.12, 0\nkdyn linseg 0.65, imid, 1, iDur * 0.55, 0.7, 1, 0.7\nasig = asig * aenv * aend * a(kdyn) * (0.4 + 0.6 * iVel)\naL = asig\naR = asig",
+ "fx": "ae1 delay aL, 0.027\nae2 delay aR, 0.039\naWL, aWR reverbsc aL + ae1 * 0.3, aR + ae2 * 0.3, 0.9, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 1.95,
+   "note": 50,
+   "vel": 0.8
+  },
+  {
+   "t": 1.97,
+   "dur": 1.98,
+   "note": 58,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 1.45,
+   "note": 57,
+   "vel": 0.8
+  },
+  {
+   "t": 5.47,
+   "dur": 0.53,
+   "note": 55,
+   "vel": 0.65
+  },
+  {
+   "t": 6.0,
+   "dur": 1.95,
+   "note": 53,
+   "vel": 0.75
+  },
+  {
+   "t": 8.0,
+   "dur": 0.97,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 8.97,
+   "dur": 1.03,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 10.0,
+   "dur": 1.95,
+   "note": 63,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 1.45,
+   "note": 62,
+   "vel": 0.9
+  },
+  {
+   "t": 13.47,
+   "dur": 0.5,
+   "note": 58,
+   "vel": 0.7
+  },
+  {
+   "t": 14.0,
+   "dur": 0.97,
+   "note": 57,
+   "vel": 0.75
+  },
+  {
+   "t": 14.97,
+   "dur": 0.95,
+   "note": 55,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Bow",
+   "min": 0.5,
+   "max": 2.5,
+   "value": 1.1,
+   "unit": "x"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Body",
+   "min": 0.0,
+   "max": 3.0,
+   "value": 1.1,
+   "unit": "x"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

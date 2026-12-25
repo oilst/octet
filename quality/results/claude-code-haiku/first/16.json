@@ -1,0 +1,23 @@
+{
+  "title": "Funky slap synth",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 4, "mode": "minor pentatonic" },
+  "voice": "p3 = 0.2 + iK1\naenv linseg 1, 0.005, 0.8, p3 - 0.005, 0\nasig pluck 0.6 * iVel, iFreq, iFreq, 0, 1\nasig dcblock asig\nanz noise 0.2 * iVel * kK2, 0\nasnap butterbp anz * aenv, 2200, 1500\nasig = (asig + asnap) * aenv\nasig butterlp asig, kK3\naL = asig\naR = asig",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.35, 4000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":0.4,"note":40,"vel":0.9},{"t":0.75,"dur":0.25,"note":52,"vel":0.7},{"t":1.5,"dur":0.25,"note":40,"vel":0.8},{"t":2,"dur":0.4,"note":43,"vel":0.9},
+    {"t":3,"dur":0.25,"note":47,"vel":0.7},{"t":3.5,"dur":0.25,"note":45,"vel":0.6},
+    {"t":4,"dur":0.4,"note":40,"vel":0.9},{"t":4.75,"dur":0.25,"note":52,"vel":0.7},{"t":5.5,"dur":0.25,"note":50,"vel":0.6},{"t":6,"dur":0.5,"note":43,"vel":0.9},
+    {"t":7,"dur":0.25,"note":45,"vel":0.7},{"t":7.5,"dur":0.25,"note":47,"vel":0.6},
+    {"t":8,"dur":0.4,"note":40,"vel":0.9},{"t":8.75,"dur":0.25,"note":52,"vel":0.7},{"t":9.5,"dur":0.25,"note":40,"vel":0.8},{"t":10,"dur":0.4,"note":43,"vel":0.9},
+    {"t":11,"dur":0.25,"note":50,"vel":0.7},{"t":11.5,"dur":0.25,"note":47,"vel":0.6},
+    {"t":12,"dur":0.4,"note":40,"vel":0.9},{"t":12.75,"dur":0.25,"note":52,"vel":0.7},{"t":13.5,"dur":0.25,"note":45,"vel":0.6},{"t":14,"dur":0.4,"note":43,"vel":0.9},{"t":15,"dur":0.5,"note":40,"vel":0.8}
+  ],
+  "knobs": [
+    { "label": "Length", "min": 0.1, "max": 0.6, "value": 0.25, "unit": "s" },
+    { "label": "Slap", "min": 0, "max": 1, "value": 0.6, "unit": "%" },
+    { "label": "Tone", "min": 300, "max": 4000, "value": 2000, "unit": "Hz" },
+    { "label": "Room", "min": 0, "max": 0.3, "value": 0.08, "unit": "%" }
+  ]
+}

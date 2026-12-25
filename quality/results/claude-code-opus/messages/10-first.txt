@@ -1,0 +1,2 @@
+Watchmaker: drums, 4 bars, 85 notes, C minor
+The check failed. voice line 25: argument 2 of 'mpulse' is 100, but it must be from 0.001 to 60

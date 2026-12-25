@@ -1,0 +1,3 @@
+Main                     peak 0.1967 (-14.1 dB), rms 0.0836 (-21.6 dB)
+Track 1, Skipping Home   peak 0.2458 (-12.2 dB), rms 0.1045 (-19.6 dB)
+4 bars, 9.14 s of audio at 48000 Hz, rendered in 0.019 s (471 times real time)

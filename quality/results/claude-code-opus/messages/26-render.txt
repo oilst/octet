@@ -1,0 +1,3 @@
+Main                     peak 0.3873 (-8.2 dB), rms 0.0797 (-22.0 dB)
+Track 1, Amber Strings   peak 0.4841 (-6.3 dB), rms 0.0996 (-20.0 dB)
+4 bars, 12.63 s of audio at 48000 Hz, rendered in 0.093 s (135 times real time)

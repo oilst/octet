@@ -1,0 +1,283 @@
+{
+ "title": "Attic Dancer",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "major"
+ },
+ "voice": "ioff = birnd(1)\niF = iFreq * cent(14 * iK2 * ioff * 2)\nilen = iK1 * pow(2, (80 - iNote) / 24)\np3 = ilen + 0.05\naenv expseg 1, ilen, 0.001, 1, 0.001\naenv2 expseg 1, ilen * 0.22, 0.001, 1, 0.001\naenv3 expseg 1, 0.05, 0.001, 1, 0.001\naatt linseg 0, 0.001, 1, 1, 1\na1 oscili 0.3 * aenv, iF\na2 oscili 0.07 * aenv, iF * cent(9 * iK2 + 1)\na3 oscili 0.1 * aenv2 * (0.4 + iVel), iF * 2.98\na4 oscili 0.06 * aenv3 * iVel, iF * 5.93\naex mpulse 1, 50\natk1 mode aex, 2650, 9\natk2 mode aex, 4900, 12\namech = (atk1 * 0.3 + atk2 * 0.25) * kK3 * (0.6 + rnd(0.4))\nasig = (a1 + a2 + a3 + a4) * aatt + amech\naend linseg 1, p3 - 0.02, 1, 0.02, 0\nasig = asig * aend * (0.3 + 0.7 * iVel)\naL, aR pan2 asig, 0.5 + (iNote - 80) * 0.012",
+ "fx": "abL butterbp aL, 1500, 900\nabR butterbp aR, 1500, 900\naL = aL + abL * 0.3\naR = aR + abR * 0.3\naWL, aWR reverbsc aL, aR, 0.83, 6500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 0.0,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.4
+  },
+  {
+   "t": 1.0,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 0.5
+  },
+  {
+   "t": 1.02,
+   "dur": 0.5,
+   "note": 90,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.4
+  },
+  {
+   "t": 2.0,
+   "dur": 0.5,
+   "note": 85,
+   "vel": 0.75
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.6
+  },
+  {
+   "t": 3.0,
+   "dur": 0.5,
+   "note": 88,
+   "vel": 0.85
+  },
+  {
+   "t": 3.02,
+   "dur": 0.5,
+   "note": 73,
+   "vel": 0.4
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.4
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 0.5,
+   "note": 83,
+   "vel": 0.85
+  },
+  {
+   "t": 4.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.4
+  },
+  {
+   "t": 5.0,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.5
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.75
+  },
+  {
+   "t": 6.0,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.5,
+   "note": 73,
+   "vel": 0.4
+  },
+  {
+   "t": 7.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.45
+  },
+  {
+   "t": 7.5,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 0.5
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 8.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.4
+  },
+  {
+   "t": 9.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.5
+  },
+  {
+   "t": 9.02,
+   "dur": 0.5,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.65
+  },
+  {
+   "t": 10.0,
+   "dur": 0.5,
+   "note": 88,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.6
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 11.02,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.4
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.85
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 73,
+   "vel": 0.4
+  },
+  {
+   "t": 13.0,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.45
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 85,
+   "vel": 0.7
+  },
+  {
+   "t": 14.03,
+   "dur": 0.5,
+   "note": 86,
+   "vel": 0.85
+  },
+  {
+   "t": 14.05,
+   "dur": 0.5,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 14.57,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.4
+  },
+  {
+   "t": 15.12,
+   "dur": 0.5,
+   "note": 78,
+   "vel": 0.4
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Ring",
+   "min": 0.15,
+   "max": 4.0,
+   "value": 1.5,
+   "unit": "s"
+  },
+  {
+   "label": "Out of tune",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Clockwork",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.22,
+   "unit": "%"
+  },
+  {
+   "label": "Attic",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.2,
+   "unit": "%"
+  }
+ ]
+}

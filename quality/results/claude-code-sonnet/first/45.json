@@ -1,0 +1,61 @@
+{
+ "title": "Far Storm Ridge",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\nif iNote > 45 then\n  aenv linsegr 0, 1.2, 1, 1.2, 0\n  kg1 jspline 1, 0.15, 0.6\n  kg2 jspline 1, 0.15, 0.6\n  kc1 = kK1 * (1 + 0.8 * kK2 * kg1)\n  kc2 = kK1 * (1.2 + 0.8 * kK2 * kg2)\n  a1 noise 0.6, 0\n  a2 noise 0.6, 0\n  a1 butterbp a1, limit(kc1, 60, 6000), kc1 * 0.35\n  a2 butterbp a2, limit(kc2, 60, 6000), kc2 * 0.35\n  aL = a1 * aenv * (1 + 0.8 * kK2 * kg1) * iVel\n  aR = a2 * aenv * (1 + 0.8 * kK2 * kg2) * iVel\nelse\n  aenv linsegr 0, 0.08, 1, 0.5, 0.45, 0.4, 0.8, 2.5, 0, 0.5, 0\n  anz noise 2.5, 0.8\n  anz2 noise 2.5, 0.8\n  anz butterlp anz, 130\n  anz2 butterlp anz2, 190\n  krol randomi 0.15, 1, 7, 3\n  aroll a krol\n  aL = tanh(anz * aroll * 2) * aenv * iVel * kK3 * 0.8\n  aR = tanh(anz2 * aroll * 2) * aenv * iVel * kK3 * 0.8\nendif",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.85, 2500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 16.0,
+   "note": 57,
+   "vel": 0.8
+  },
+  {
+   "t": 1.0,
+   "dur": 6.0,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 6.0,
+   "note": 33,
+   "vel": 0.65
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Wind pitch",
+   "min": 150.0,
+   "max": 2000.0,
+   "value": 550.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Gusts",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.7,
+   "unit": "%"
+  },
+  {
+   "label": "Thunder",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.6,
+   "unit": "%"
+  },
+  {
+   "label": "Distance",
+   "min": 0.0,
+   "max": 0.85,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

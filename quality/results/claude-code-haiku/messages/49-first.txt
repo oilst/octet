@@ -1,0 +1,7 @@
+Warm driving techn: pitched, 4 bars, 32 notes, A minor
+The check passed.
+peak 0.4163, rms 0.1499, gain 0.600, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Reso: changes the sound
+knob 3, Sub: changes the sound
+knob 4, Drive: changes the sound

@@ -1,0 +1,67 @@
+{
+ "title": "Floor Weight",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, iK1 + 0.003, 1, iK2, 0\nkbend expseg 1 + iK3 * 0.12, 0.09, 1, 1, 1\nkmove lfo 1, 2 / kBeat, 0\nktrem = 1 - kK4 * 0.6 * (0.5 + 0.5 * kmove)\nasig oscili 0.35 * iVel, iFreq * kbend\naL = asig * aenv * a(ktrem)\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.7,
+   "note": 33,
+   "vel": 0.9
+  },
+  {
+   "t": 4.0,
+   "dur": 3.7,
+   "note": 29,
+   "vel": 0.9
+  },
+  {
+   "t": 8.0,
+   "dur": 3.7,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 12.0,
+   "dur": 3.7,
+   "note": 31,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Attack",
+   "min": 0.003,
+   "max": 0.5,
+   "value": 0.03,
+   "unit": "s"
+  },
+  {
+   "label": "Release",
+   "min": 0.05,
+   "max": 1.2,
+   "value": 0.25,
+   "unit": "s"
+  },
+  {
+   "label": "Drop",
+   "min": 0.0,
+   "max": 12.0,
+   "value": 2.0,
+   "unit": "x"
+  },
+  {
+   "label": "Level swell",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

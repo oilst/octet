@@ -1,0 +1,7 @@
+Lo-fi Rhodes chord: pitched, 4 bars, 16 notes, D major
+The check passed.
+peak 1.2412, rms 0.1399, gain 0.643, processor load 0.2 %
+knob 1, Bell: changes the sound
+knob 2, Tone: changes the sound
+knob 3, Tremolo: changes the sound
+knob 4, Room: changes the sound

@@ -1,0 +1,97 @@
+{
+ "title": "Thousand Fireflies",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "iwave ftgenonce 0, 0, 8192, 9, 5, 1, 0, 14, 0.45, 0, 27, 0.22, 0, 41, 0.08, 0\niwin ftgenonce 0, 0, 8192, 5, 0.001, 48, 1, 8144, 0.001\nkenv linsegr 0, 0.8, 1, 1.6, 0\nkbreathe oscili 0.35, 0.09 + rnd(0.08), -1, rnd(1)\nkdens = kK1 * (0.65 + kbreathe)\nkjmp randomh 0, 3, 7, 3\nkmul = (kjmp < 1.4 ? 0.2 : (kjmp < 2.4 ? 0.4 : 0.1))\na1 grain 0.12, iFreq * kmul, kdens, 0.1, 0, kK2, iwave, iwin, 1.5\na2 grain 0.12, iFreq * kmul * 1.002, kdens * 0.83, 0.1, 0, kK2, iwave, iwin, 1.5\naL = (a1 + a2 * 0.25) * kenv * iVel\naR = (a2 + a1 * 0.25) * kenv * iVel",
+ "fx": "kcut limit kK3, 800, 16000\naL butterlp aL, kcut\naR butterlp aR, kcut\naL butterhp aL, 250\naR butterhp aR, 250\nktime portk kBeat * 0.75, 0.05, 0.45\nadum delayr 3\natp deltap3 ktime * (1 + 0.006 * lfo(1, 0.2))\ndelayw (aL + aR) * 0.5 + atp * 0.4\naWL, aWR reverbsc aL + atp * 0.3, aR + atp * 0.3, 0.93, 9000\naL = aL * (1 - 0.4 * kK4) + aWL * kK4\naR = aR * (1 - 0.4 * kK4) + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 9.0,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 9.0,
+   "note": 79,
+   "vel": 0.7
+  },
+  {
+   "t": 2.0,
+   "dur": 6.0,
+   "note": 87,
+   "vel": 0.5
+  },
+  {
+   "t": 5.0,
+   "dur": 6.0,
+   "note": 74,
+   "vel": 0.55
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 68,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 8.0,
+   "note": 75,
+   "vel": 0.7
+  },
+  {
+   "t": 9.0,
+   "dur": 6.0,
+   "note": 84,
+   "vel": 0.5
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 70,
+   "vel": 0.55
+  },
+  {
+   "t": 12.5,
+   "dur": 3.0,
+   "note": 91,
+   "vel": 0.4
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Density",
+   "min": 1.0,
+   "max": 24.0,
+   "value": 5.0,
+   "unit": ""
+  },
+  {
+   "label": "Grain ring",
+   "min": 0.03,
+   "max": 1.2,
+   "value": 0.4,
+   "unit": "s"
+  },
+  {
+   "label": "Bright",
+   "min": 1000.0,
+   "max": 15000.0,
+   "value": 8500.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Float",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

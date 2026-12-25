@@ -1,0 +1,145 @@
+{
+ "title": "Vowel Cathedral",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "mixolydian"
+ },
+ "voice": "aenv linsegr 0, 0.45, 1, 0.9, 0\nkvib lfo 0.006, 4.8 + rnd(0.8)\nkf = iFreq * (1 + kvib)\na1 vco2 0.15, kf\na2 vco2 0.12, kf * 1.006\nanz noise 0.6, 0.2\nasrc = a1 + a2 + anz * kK3 * 0.5\nklf lfo 0.5, 0.25 / kBeat, 1\nkv limit kK1 + kK2 * klf, 0, 1\nkf1 = 350 + 450 * kv\nkf2 = 800 + 800 * kv\naf1 butterbp asrc, kf1, 100\naf2 butterbp asrc, kf2, 130\naf3 butterbp asrc, 2800, 250\nasig = (af1 * 1.6 + af2 * 1.1 + af3 * 0.4) * aenv * iVel\naL, aR pan2 asig, 0.2 + rnd(0.6)",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.88, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 55,
+   "vel": 0.8
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 62,
+   "vel": 0.65
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 67,
+   "vel": 0.65
+  },
+  {
+   "t": 0.0,
+   "dur": 4.0,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 53,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 60,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 65,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 4.0,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 48,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 64,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 67,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 4.0,
+   "note": 72,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 55,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 62,
+   "vel": 0.65
+  },
+  {
+   "t": 12.0,
+   "dur": 2.0,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 2.0,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 4.0,
+   "note": 74,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Vowel",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Morph",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Breath",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.25,
+   "unit": "%"
+  },
+  {
+   "label": "Hall",
+   "min": 0.0,
+   "max": 0.85,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

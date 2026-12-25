@@ -1,0 +1,151 @@
+{
+ "title": "Skipping Home",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "major pentatonic"
+ },
+ "voice": "kscoop linseg -1.4, 0.05, 0.1, 0.05, 0, 1, 0\nkvd linseg 0, 0.18, 0, 0.2, 1, 1, 1\nkvib = lfo(0.35, 5.5) * kvd * kK2 * 2\nkdrift jitter 0.05, 1, 3\nkf = iFreq * semitone(kscoop + kvib + kdrift)\naenv linsegr 0, 0.03, 1, 0.1, 0.85, 0.07, 0\na1 oscili 0.36, kf\na2 oscili 0.025, kf * 2\nanz noise 1, 0\nabr butterbp anz, kf, 220\nabr2 butterbp anz, kf * 1.6, 1500\nkch expseg 1, 0.05, 0.25, 1, 0.25\nasig = a1 + a2 + (abr * 0.9 + abr2 * 0.25 * kch) * kK1\naL = asig * aenv * (0.45 + 0.55 * iVel)\naR = aL",
+ "fx": "kcut limit kK3, 500, 14000\naL butterlp aL, kcut\naR butterlp aR, kcut\nae1 delay aL, 0.023\nae2 delay aR, 0.037\naWL, aWR reverbsc aL + ae1 * 0.3, aR + ae2 * 0.3, 0.8, 7500\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.85,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 1.0,
+   "dur": 0.42,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 0.42,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 2.0,
+   "dur": 0.85,
+   "note": 86,
+   "vel": 0.95
+  },
+  {
+   "t": 3.0,
+   "dur": 0.75,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 0.42,
+   "note": 88,
+   "vel": 0.95
+  },
+  {
+   "t": 4.5,
+   "dur": 0.42,
+   "note": 88,
+   "vel": 0.8
+  },
+  {
+   "t": 5.0,
+   "dur": 0.85,
+   "note": 86,
+   "vel": 0.9
+  },
+  {
+   "t": 6.0,
+   "dur": 1.5,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 0.85,
+   "note": 81,
+   "vel": 0.85
+  },
+  {
+   "t": 9.0,
+   "dur": 0.42,
+   "note": 81,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.42,
+   "note": 83,
+   "vel": 0.8
+  },
+  {
+   "t": 10.0,
+   "dur": 0.85,
+   "note": 81,
+   "vel": 0.85
+  },
+  {
+   "t": 11.0,
+   "dur": 0.75,
+   "note": 79,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 0.42,
+   "note": 76,
+   "vel": 0.75
+  },
+  {
+   "t": 12.5,
+   "dur": 0.42,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 13.0,
+   "dur": 0.85,
+   "note": 81,
+   "vel": 0.9
+  },
+  {
+   "t": 14.0,
+   "dur": 1.5,
+   "note": 79,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Breath",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 600.0,
+   "max": 12000.0,
+   "value": 6000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Open air",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.22,
+   "unit": "%"
+  }
+ ]
+}

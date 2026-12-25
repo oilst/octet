@@ -1,0 +1,2 @@
+Round sub bass: pitched, 4 bars, 4 notes, A minor
+The check failed. the instrument compiled but produced silence: check that aL and aR are assigned and that the envelope and gain are not zero

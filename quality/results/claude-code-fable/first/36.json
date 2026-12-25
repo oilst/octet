@@ -1,0 +1,289 @@
+{
+ "title": "Rosewood Loop",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "p3 = iK2 + 0.08\naex expseg 1, 0.003, 0.001, 1, 0.001\nanz noise iVel, 0.1\naexc butterlp anz * aex, 400 + 7000 * iK1 * (0.3 + 0.7 * iVel)\niq1 = iK2 * iFreq / 2.2\niq2 = iq1 * 0.25 + 2\niq3 = iq1 * 0.08 + 2\nihi = (iFreq * 9.2 < 11000 ? iFreq * 9.2 : 11000)\na1 mode aexc, iFreq, iq1 + 2\na2 mode aexc, iFreq * 3.98, iq2\na3 mode aexc, ihi, iq3\nig = 150 / iFreq\nkwd = 0.4 + 1.6 * kK3\naend linseg 1, p3 - 0.03, 1, 0.03, 0\nasig = (a1 + (a2 * 0.08 + a3 * 0.02) * kwd) * ig * aend\nipan = 0.5 + 0.25 * sin(iNote * 0.9)\naL, aR pan2 asig, ipan",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.5, 7000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 52,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.3,
+   "note": 59,
+   "vel": 0.6
+  },
+  {
+   "t": 0.75,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 1.25,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 1.5,
+   "dur": 0.3,
+   "note": 59,
+   "vel": 0.5
+  },
+  {
+   "t": 2.0,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 2.5,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 2.75,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 3.25,
+   "dur": 0.3,
+   "note": 71,
+   "vel": 0.85
+  },
+  {
+   "t": 3.5,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 0.3,
+   "note": 48,
+   "vel": 0.9
+  },
+  {
+   "t": 4.5,
+   "dur": 0.3,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 4.75,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 5.25,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.75
+  },
+  {
+   "t": 5.5,
+   "dur": 0.3,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 6.0,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 6.5,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 6.75,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 7.25,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.85
+  },
+  {
+   "t": 7.5,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 50,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.6
+  },
+  {
+   "t": 8.75,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 9.25,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.3,
+   "note": 57,
+   "vel": 0.5
+  },
+  {
+   "t": 10.0,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.8
+  },
+  {
+   "t": 10.5,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 10.75,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 11.25,
+   "dur": 0.3,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 11.5,
+   "dur": 0.3,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 47,
+   "vel": 0.9
+  },
+  {
+   "t": 12.5,
+   "dur": 0.3,
+   "note": 54,
+   "vel": 0.6
+  },
+  {
+   "t": 12.75,
+   "dur": 0.3,
+   "note": 59,
+   "vel": 0.7
+  },
+  {
+   "t": 13.25,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 13.5,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 14.0,
+   "dur": 0.3,
+   "note": 71,
+   "vel": 0.9
+  },
+  {
+   "t": 14.25,
+   "dur": 0.3,
+   "note": 69,
+   "vel": 0.6
+  },
+  {
+   "t": 14.5,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 14.75,
+   "dur": 0.3,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 15.0,
+   "dur": 0.3,
+   "note": 59,
+   "vel": 0.75
+  },
+  {
+   "t": 15.5,
+   "dur": 0.3,
+   "note": 64,
+   "vel": 0.65
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Hardness",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Ring",
+   "min": 0.05,
+   "max": 1.2,
+   "value": 0.35,
+   "unit": "s"
+  },
+  {
+   "label": "Wood",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 0.6,
+   "value": 0.04,
+   "unit": "%"
+  }
+ ]
+}

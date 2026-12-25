@@ -1,0 +1,7 @@
+Breathy flute solo: pitched, 4 bars, 16 notes, D minor
+The check passed.
+peak 0.4341, rms 0.1978, gain 0.455, processor load 0.2 %
+knob 1, Breath: changes the sound
+knob 2, Vibrato: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Room: changes the sound

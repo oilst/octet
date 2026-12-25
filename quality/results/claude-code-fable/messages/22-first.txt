@@ -1,0 +1,7 @@
+Gated Supersaw: pitched, 4 bars, 25 notes, A minor
+The check passed.
+peak 0.9599, rms 0.1159, gain 0.776, processor load 0.4 %
+knob 1, Cutoff: changes the sound
+knob 2, Detune: changes the sound
+knob 3, Gate: changes the sound
+knob 4, Reverb: changes the sound

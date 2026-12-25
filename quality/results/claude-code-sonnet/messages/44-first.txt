@@ -1,0 +1,7 @@
+Drifting Chimes: pitched, 4 bars, 9 notes, C minor
+The check passed.
+peak 0.5764, rms 0.0534, gain 1.475, processor load 0.4 %
+knob 1, Grain rate: changes the sound
+knob 2, Bell ring: changes the sound
+knob 3, Float: changes the sound
+knob 4, Cloud size: changes the sound

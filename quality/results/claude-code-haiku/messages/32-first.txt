@@ -1,0 +1,2 @@
+Blues mono solo: pitched, 4 bars, 14 notes, C blues
+The check failed. the output is too quiet: increase the level in the code by a factor of about 34

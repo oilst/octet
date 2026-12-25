@@ -1,0 +1,7 @@
+Odaiko: drums, 4 bars, 22 notes, C minor
+The check passed.
+peak 1.3179, rms 0.1700, gain 0.529, processor load 0.3 %
+knob 1, Decay: changes the sound
+knob 2, Tune: changes the sound
+knob 3, Stick: changes the sound
+knob 4, Hall: changes the sound

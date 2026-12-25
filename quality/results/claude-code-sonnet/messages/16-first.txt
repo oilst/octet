@@ -1,0 +1,7 @@
+Thumb Pocket: pitched, 4 bars, 33 notes, E minor pentatonic
+The check passed.
+peak 0.3879, rms 0.0778, gain 1.157, processor load 0.1 %
+knob 1, Pop: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Quack: changes the sound
+knob 4, Slap click: changes the sound

@@ -1,0 +1,2 @@
+Brass horn stabs: pitched, 4 bars, 35 notes, F major
+The check failed. no audible difference between the minimum and the maximum of knob 3 (kK3, "Air"): use each knob in the code so that it clearly changes the sound

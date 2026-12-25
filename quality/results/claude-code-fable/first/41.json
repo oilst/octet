@@ -1,0 +1,97 @@
+{
+ "title": "Grey Cello",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "iF = sr / (sr / iFreq + 1)\nkvd linseg 0, 0.35, 0, 0.5, 1, 1, 1\nkvib lfo 1, 5.2\nkf = iF * (1 + 0.01 * kK2 * kvd * kvib)\nasig wgbow 0.5, kf, kK1, 0.127, 5.2, 0.012 * kK2 * kvd\nasig dcblock asig\nab1 butterbp asig, 175, 60\nab2 butterbp asig, 290, 90\nab3 butterbp asig, 520, 140\nktn limit kK3, 100, 15000\nasig butterlp asig + (ab1 + ab2 + ab3) * 1.2, ktn\naenv linseg 0, 0.18, 0.8, iDur * 0.5, 1, iDur * 0.4, 0.75\naend linseg 1, p3 - 0.08, 1, 0.08, 0\naL = asig * aenv * aend * iVel\naR = aL",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.85, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.0,
+   "note": 55,
+   "vel": 0.85
+  },
+  {
+   "t": 3.0,
+   "dur": 1.0,
+   "note": 58,
+   "vel": 0.8
+  },
+  {
+   "t": 4.0,
+   "dur": 2.0,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 6.0,
+   "dur": 2.0,
+   "note": 50,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 3.0,
+   "note": 51,
+   "vel": 0.9
+  },
+  {
+   "t": 11.0,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 48,
+   "vel": 0.75
+  },
+  {
+   "t": 12.0,
+   "dur": 2.0,
+   "note": 50,
+   "vel": 0.85
+  },
+  {
+   "t": 14.0,
+   "dur": 1.95,
+   "note": 43,
+   "vel": 0.9
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Bow",
+   "min": 0.5,
+   "max": 2,
+   "value": 1.1,
+   "unit": ""
+  },
+  {
+   "label": "Vibrato",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 300,
+   "max": 6000,
+   "value": 1700,
+   "unit": "Hz"
+  },
+  {
+   "label": "Hall",
+   "min": 0,
+   "max": 0.8,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

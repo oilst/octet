@@ -1,0 +1,20 @@
+{
+  "title": "Music box melody",
+  "pitched": true,
+  "bars": 4,
+  "key": { "root": 2, "mode": "major" },
+  "voice": "aenv linsegr 0, 0.003, 1, 0.4, 0\nasig oscili 0.3 * aenv, iFreq * cent(kK1 * 30)\nasig2 oscili 0.08 * aenv * kK2, iFreq * 4\nasig = asig + asig2\nasig butterhp asig, kK3\nal = asig * iVel\naL = al * 1\naR = al",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.5, 6000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":1,"note":74,"vel":0.9},{"t":1,"dur":0.5,"note":78,"vel":0.8},{"t":1.5,"dur":0.5,"note":81,"vel":0.8},{"t":2,"dur":1,"note":83,"vel":0.9},{"t":3,"dur":1,"note":81,"vel":0.7},
+    {"t":4,"dur":1,"note":74,"vel":0.9},{"t":5,"dur":1,"note":78,"vel":0.8},{"t":6,"dur":1,"note":76,"vel":0.8},{"t":7,"dur":1,"note":73,"vel":0.7},
+    {"t":8,"dur":1,"note":74,"vel":0.9},{"t":9,"dur":0.5,"note":78,"vel":0.8},{"t":9.5,"dur":0.5,"note":81,"vel":0.8},{"t":10,"dur":1,"note":83,"vel":0.9},{"t":11,"dur":1,"note":86,"vel":0.7},
+    {"t":12,"dur":1,"note":83,"vel":0.9},{"t":13,"dur":1,"note":81,"vel":0.8},{"t":14,"dur":1,"note":78,"vel":0.8},{"t":15,"dur":1,"note":74,"vel":0.7}
+  ],
+  "knobs": [
+    { "label": "Out of tune", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Sparkle", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Tone", "min": 200, "max": 6000, "value": 1000, "unit": "Hz" },
+    { "label": "Room", "min": 0, "max": 0.6, "value": 0.2, "unit": "%" }
+  ]
+}

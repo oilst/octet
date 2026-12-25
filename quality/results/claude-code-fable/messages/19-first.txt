@@ -1,0 +1,7 @@
+Fog Stabs: pitched, 4 bars, 40 notes, C minor
+The check passed.
+peak 0.7952, rms 0.0449, gain 1.069, processor load 0.2 %
+knob 1, Cutoff: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Feedback: changes the sound
+knob 4, Echo: changes the sound

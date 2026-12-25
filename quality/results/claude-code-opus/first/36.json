@@ -1,0 +1,301 @@
+{
+ "title": "Rosewood Steps",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "iT = iK1 * pow(2, (60 - iNote) / 20)\np3 = iT + 0.03\nihard = 700 + 9000 * iK2 * (0.25 + iVel)\naex mpulse 1, 100\naex butterlp aex, ihard\naenv expseg 1, iT, 0.001, 1, 0.001\naenv2 expseg 1, iT * 0.28, 0.001, 1, 0.001\naatt linseg 0, 0.0015, 1, 1, 1\na1 oscili 0.55 * aenv, iFreq\na2 oscili 0.13 * aenv2 * (0.4 + iVel) * (0.4 + 1.2 * iK2), iFreq * 3.93\na3 mode aex, iFreq * 9.2, 16\naw1 mode aex, 410, 5\naw2 mode aex, 1130, 7\nasig = (a1 + a2) * aatt + a3 * 0.2 * iK2 + (aw1 * 0.35 + aw2 * 0.4) * kK3\naend linseg 1, p3 - 0.015, 1, 0.015, 0\nasig = asig * aend * (0.2 + 0.8 * iVel)\naL, aR pan2 asig, 0.5 + (iNote - 64) * 0.014",
+ "fx": "aWL, aWR reverbsc aL, aR, 0.55, 5000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.3,
+   "note": 52,
+   "vel": 0.95
+  },
+  {
+   "t": 0.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 0.75,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 1.25,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 1.5,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.95
+  },
+  {
+   "t": 2.0,
+   "dur": 0.2,
+   "note": 59,
+   "vel": 0.75
+  },
+  {
+   "t": 2.25,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.55
+  },
+  {
+   "t": 2.75,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 3.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 3.5,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.65
+  },
+  {
+   "t": 4.0,
+   "dur": 0.3,
+   "note": 52,
+   "vel": 0.9
+  },
+  {
+   "t": 4.5,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 4.75,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 5.25,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 5.5,
+   "dur": 0.2,
+   "note": 78,
+   "vel": 0.95
+  },
+  {
+   "t": 6.0,
+   "dur": 0.2,
+   "note": 57,
+   "vel": 0.75
+  },
+  {
+   "t": 6.5,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 6.75,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 7.25,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 7.5,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 7.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 0.3,
+   "note": 48,
+   "vel": 0.95
+  },
+  {
+   "t": 8.5,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.7
+  },
+  {
+   "t": 8.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 9.25,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.6
+  },
+  {
+   "t": 9.5,
+   "dur": 0.2,
+   "note": 76,
+   "vel": 0.95
+  },
+  {
+   "t": 10.0,
+   "dur": 0.2,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 10.25,
+   "dur": 0.2,
+   "note": 64,
+   "vel": 0.55
+  },
+  {
+   "t": 10.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 11.0,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 11.5,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.65
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 50,
+   "vel": 0.95
+  },
+  {
+   "t": 12.5,
+   "dur": 0.2,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 13.25,
+   "dur": 0.2,
+   "note": 66,
+   "vel": 0.6
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 14.0,
+   "dur": 0.15,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 14.25,
+   "dur": 0.15,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 14.5,
+   "dur": 0.15,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 14.75,
+   "dur": 0.15,
+   "note": 62,
+   "vel": 0.75
+  },
+  {
+   "t": 15.0,
+   "dur": 0.3,
+   "note": 59,
+   "vel": 0.85
+  },
+  {
+   "t": 15.5,
+   "dur": 0.2,
+   "note": 59,
+   "vel": 0.6
+  },
+  {
+   "t": 15.5,
+   "dur": 0.2,
+   "note": 71,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Ring",
+   "min": 0.06,
+   "max": 1.2,
+   "value": 0.34,
+   "unit": "s"
+  },
+  {
+   "label": "Mallet",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Wood",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Room",
+   "min": 0.0,
+   "max": 0.8,
+   "value": 0.06,
+   "unit": "%"
+  }
+ ]
+}

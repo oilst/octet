@@ -1,0 +1,17 @@
+{
+  "title": "Wind and thunder",
+  "pitched": false,
+  "bars": 4,
+  "key": { "root": 9, "mode": "minor" },
+  "voice": "aenv linsegr 0, 1, 1, 1, 0\nkth linseg 0.05, 4, 0.3, 4, 0.9, 4, 0.1, 4, 0.05\nkgust jspline kK2, 0.1, 0.5\nkwc limit 400 + 800 * (0.5 + kgust), 100, 4000\nanl noise 1, 0\nanr noise 1, 0\nawl butterbp anl, kwc, kwc * 0.5\nawr butterbp anr, kwc * 1.05, kwc * 0.5\nathund noise kK1 * kth, 0\nathund butterlp athund, 90\nadust dust2 kK3 * 5, 2\nacrack butterbp adust, 1500, 1000\naL = (awl * 0.6 + athund * 2 + acrack) * aenv\naR = (awr * 0.6 + athund * 2 + acrack) * aenv",
+  "fx": "aWL, aWR reverbsc aL, aR, 0.8, 3000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+  "notes": [
+    {"t":0,"dur":16,"note":36,"vel":0.9}
+  ],
+  "knobs": [
+    { "label": "Thunder", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Gust", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+    { "label": "Crackle", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+    { "label": "Room", "min": 0, "max": 0.8, "value": 0.4, "unit": "%" }
+  ]
+}

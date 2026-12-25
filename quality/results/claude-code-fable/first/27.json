@@ -1,0 +1,121 @@
+{
+ "title": "Ice Window",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "aenv linsegr 0, 1.2, 1, 1.8, 0\niph = rnd(1)\nks1 = 0.5 + 0.5 * oscili:k(1, kK2, -1, iph)\nks2 = 0.5 + 0.5 * oscili:k(1, kK2 * 1.37, -1, frac(iph + 0.4))\nks3 = 0.5 + 0.5 * oscili:k(1, kK2 * 0.61, -1, frac(iph + 0.7))\na1 foscili 0.2, iFreq, 1, 2, 0.4 + 1.2 * kK3\na2 oscili 0.1, iFreq * 3.004\na3 oscili 0.08, iFreq * 4.012\na4 oscili 0.05, iFreq * 6.03\nah2 = a2 * a(1 - kK1 + kK1 * ks1)\nah3 = a3 * a(1 - kK1 + kK1 * ks2)\nah4 = a4 * a(1 - kK1 + kK1 * ks3)\nkgl = 0.4 + 1.6 * kK3\naL = (a1 * 0.7 + (ah2 + ah4 * 0.5) * kgl) * aenv * iVel\naR = (a1 * 0.7 + (ah3 + ah4 * 0.5) * kgl) * aenv * iVel",
+ "fx": "aL butterhp aL, 250\naR butterhp aR, 250\naWL, aWR reverbsc aL, aR, 0.9, 12000\naL = aL + aWL * kK4\naR = aR + aWR * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 7.8,
+   "note": 50,
+   "vel": 0.6
+  },
+  {
+   "t": 0.0,
+   "dur": 7.8,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 7.8,
+   "note": 69,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 7.8,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 0.0,
+   "dur": 7.8,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 4.0,
+   "dur": 3.6,
+   "note": 83,
+   "vel": 0.35
+  },
+  {
+   "t": 8.0,
+   "dur": 7.8,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 8.0,
+   "dur": 7.8,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 7.8,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 7.8,
+   "note": 71,
+   "vel": 0.65
+  },
+  {
+   "t": 8.0,
+   "dur": 3.8,
+   "note": 74,
+   "vel": 0.6
+  },
+  {
+   "t": 12.0,
+   "dur": 3.8,
+   "note": 76,
+   "vel": 0.55
+  },
+  {
+   "t": 13.0,
+   "dur": 2.8,
+   "note": 81,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Shimmer",
+   "min": 0,
+   "max": 1,
+   "value": 0.7,
+   "unit": "%"
+  },
+  {
+   "label": "Speed",
+   "min": 0.05,
+   "max": 4,
+   "value": 0.6,
+   "unit": "Hz"
+  },
+  {
+   "label": "Glass",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 0.85,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

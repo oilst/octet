@@ -1,0 +1,91 @@
+{
+ "title": "Slow Reese",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.03, 1, 0.12, 0\nkdet = kK2\na1 vco2 0.3, iFreq * 2 * cent(-kdet)\na2 vco2 0.3, iFreq * 2 * cent(kdet)\na3 vco2 0.22, iFreq * 2 * cent(kdet * 0.31), 0, 0.5, 0.4\nasub oscili 0.35, iFreq\naL = (a1 + a3 * 0.7 + asub) * aenv * iVel\naR = (a2 + a3 * 0.7 + asub) * aenv * iVel",
+ "fx": "kmv lfo 1, kK3\nkmv2 jspline 0.3, 0.05, 0.3\nkcut limit kK1 * octave(0.9 * kmv + kmv2), 40, 12000\naL moogladder aL, kcut, 0.3\naR moogladder aR, kcut * 1.07, 0.3\nkd = 1 + 5 * kK4\naL = tanh(aL * kd) / (0.5 + 0.5 * kd)\naR = tanh(aR * kd) / (0.5 + 0.5 * kd)",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 3.4,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 3.5,
+   "dur": 0.45,
+   "note": 31,
+   "vel": 0.7
+  },
+  {
+   "t": 4.0,
+   "dur": 2.45,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 6.5,
+   "dur": 1.45,
+   "note": 34,
+   "vel": 0.8
+  },
+  {
+   "t": 8.0,
+   "dur": 2.95,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 11.0,
+   "dur": 0.95,
+   "note": 29,
+   "vel": 0.8
+  },
+  {
+   "t": 12.0,
+   "dur": 2.45,
+   "note": 27,
+   "vel": 0.9
+  },
+  {
+   "t": 14.5,
+   "dur": 1.45,
+   "note": 26,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 120,
+   "max": 2500,
+   "value": 450,
+   "unit": "Hz"
+  },
+  {
+   "label": "Detune",
+   "min": 2,
+   "max": 45,
+   "value": 16,
+   "unit": ""
+  },
+  {
+   "label": "Move",
+   "min": 0.05,
+   "max": 3,
+   "value": 0.18,
+   "unit": "Hz"
+  },
+  {
+   "label": "Drive",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

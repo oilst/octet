@@ -1,0 +1,187 @@
+{
+ "title": "Two Cigarettes",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "blues"
+ },
+ "voice": "ilong = (iDur > 0.55 ? 1 : 0)\nkbend linseg -2 * iK2 * ilong - 0.35, 0.05 + 0.17 * ilong, -1.2 * iK2 * ilong, 0.1 + 0.12 * ilong, 0, 1, 0\nkvd linseg 0, 0.35, 0, 0.35, 1, 1, 1\nkvib = lfo(0.38, 5.3) * kvd * kK3 * 2\nkf = iFreq * semitone(kbend + kvib)\naenv linsegr 0, 0.012, 1, 0.25, 0.75, 1.5, 0.5, 0.09, 0\nkfe linsegr 0.35, 0.05, 1, 0.5, 0.5, 0.12, 0.2\na1 vco2 0.34, kf\na2 vco2 0.2, kf * 0.997, 10\nasub vco2 0.12, kf * 0.5, 12\nkcut limit kK1 * (0.35 + 0.9 * iVel) * kfe + iFreq, 100, 14000\napre = tanh((a1 + a2 + asub) * 1.4)\nasig moogladder apre, kcut, 0.42\naL = asig * aenv * (0.35 + 0.65 * iVel)\naR = aL",
+ "fx": "aL = tanh(aL * 1.6) * 0.65\nktime portk kBeat * 0.6667, 0.05, 0.43\nadum delayr 3\natp deltapi ktime\nafb butterlp atp, 1800\ndelayw aL + afb * 0.35\naWL, aWR reverbsc aL + atp * 0.4, aL + atp * 0.4, 0.84, 5000\naR = aL + (atp * 0.5 + aWR * 0.7) * kK4\naL = aL + (atp * 0.35 + aWL * 0.7) * kK4",
+ "notes": [
+  {
+   "t": 0.67,
+   "dur": 0.28,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 1.0,
+   "dur": 1.25,
+   "note": 70,
+   "vel": 0.95
+  },
+  {
+   "t": 2.33,
+   "dur": 0.3,
+   "note": 67,
+   "vel": 0.7
+  },
+  {
+   "t": 2.67,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.65
+  },
+  {
+   "t": 3.0,
+   "dur": 0.28,
+   "note": 63,
+   "vel": 0.6
+  },
+  {
+   "t": 3.33,
+   "dur": 0.6,
+   "note": 60,
+   "vel": 0.8
+  },
+  {
+   "t": 5.67,
+   "dur": 0.28,
+   "note": 58,
+   "vel": 0.6
+  },
+  {
+   "t": 6.0,
+   "dur": 1.3,
+   "note": 60,
+   "vel": 0.85
+  },
+  {
+   "t": 8.33,
+   "dur": 0.3,
+   "note": 63,
+   "vel": 0.7
+  },
+  {
+   "t": 8.67,
+   "dur": 0.3,
+   "note": 65,
+   "vel": 0.75
+  },
+  {
+   "t": 9.0,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.8
+  },
+  {
+   "t": 9.33,
+   "dur": 1.2,
+   "note": 67,
+   "vel": 0.95
+  },
+  {
+   "t": 10.67,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 11.0,
+   "dur": 0.9,
+   "note": 72,
+   "vel": 1.0
+  },
+  {
+   "t": 12.0,
+   "dur": 0.3,
+   "note": 75,
+   "vel": 0.95
+  },
+  {
+   "t": 12.33,
+   "dur": 0.3,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 12.67,
+   "dur": 0.3,
+   "note": 70,
+   "vel": 0.75
+  },
+  {
+   "t": 13.0,
+   "dur": 0.15,
+   "note": 72,
+   "vel": 0.6
+  },
+  {
+   "t": 13.17,
+   "dur": 0.15,
+   "note": 70,
+   "vel": 0.6
+  },
+  {
+   "t": 13.33,
+   "dur": 0.6,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 14.33,
+   "dur": 0.3,
+   "note": 66,
+   "vel": 0.7
+  },
+  {
+   "t": 14.67,
+   "dur": 0.28,
+   "note": 65,
+   "vel": 0.7
+  },
+  {
+   "t": 15.0,
+   "dur": 0.28,
+   "note": 63,
+   "vel": 0.7
+  },
+  {
+   "t": 15.33,
+   "dur": 0.6,
+   "note": 60,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Growl",
+   "min": 300.0,
+   "max": 8000.0,
+   "value": 2000.0,
+   "unit": "Hz"
+  },
+  {
+   "label": "Bend",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 1.0,
+   "unit": "x"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0.0,
+   "max": 1.0,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Smoke",
+   "min": 0.0,
+   "max": 0.9,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

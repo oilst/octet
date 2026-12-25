@@ -1,0 +1,7 @@
+Latin congas shake: drums, 4 bars, 49 notes, C minor
+The check passed.
+peak 0.6039, rms 0.1034, gain 0.870, processor load 0.2 %
+knob 1, Ring: changes the sound
+knob 2, Pitch: changes the sound
+knob 3, Shaker: changes the sound
+knob 4, Room: changes the sound

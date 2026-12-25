@@ -1,0 +1,7 @@
+Jelly Antenna: pitched, 4 bars, 38 notes, D minor
+The check passed.
+peak 0.1708, rms 0.0329, gain 2.733, processor load 0.2 %
+knob 1, Wobble: changes the sound
+knob 2, Alien: changes the sound
+knob 3, Boing: changes the sound
+knob 4, Slime echo: changes the sound

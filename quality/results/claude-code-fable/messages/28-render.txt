@@ -1,0 +1,3 @@
+Main                     peak 0.4012 (-7.9 dB), rms 0.0836 (-21.6 dB)
+Track 1, Under The Floor peak 0.5015 (-6.0 dB), rms 0.1045 (-19.6 dB)
+4 bars, 15.00 s of audio at 48000 Hz, rendered in 0.323 s (46 times real time)
