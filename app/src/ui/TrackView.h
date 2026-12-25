@@ -14,7 +14,7 @@ struct StepView {
 };
 
 /// What the Generate button of a track does.
-enum class GenerateAction { connectModel, generate, generateAgain };
+enum class GenerateAction { connectModel, generate, generateAgain, adapt, adaptAgain };
 juce::String name(GenerateAction);
 
 struct TrackView {
@@ -26,6 +26,10 @@ struct TrackView {
     double pan = 0.0;
     bool mute = false;
     bool solo = false;
+    bool matchHarmony = true;      // F2
+    bool canAdapt = false;         // F4: the checkbox is enabled
+    bool isAdaptOn = false;        // F4: it is enabled and has a tick
+    bool keepsComposition = false; // F4: the saved state, also while its checkbox is hidden
     bool hasPart = false;
     std::array<Knob, kKnobCount> knobs;
     int pages = 1;               // of 16 steps, up to the global length

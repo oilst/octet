@@ -89,6 +89,13 @@ public:
     void undoRemove();
     void moveTrack(std::uint64_t id, int newIndex); // slots do not change (T2)
     void setPrompt(std::uint64_t id, std::string);
+    /// If it is on, the next requests have the notes of the other tracks that the user hears (F2).
+    void setMatchHarmony(std::uint64_t id, bool);
+    /// If it is on, the next generations change the current version and do not write a new sound (F4). The
+    /// first sound of a track that is not an example sets it to on, if the user did not choose before.
+    void setAdapt(std::uint64_t id, bool);
+    /// If it is on, such a change keeps the notes and the settings of the steps.
+    void setKeepComposition(std::uint64_t id, bool);
     void toggleStep(std::uint64_t id, int step); // T8, as an edit of the current version
     /// Changes the notes or the steps of the current version. If the action changes nothing, nothing occurs.
     /// Before the first change of a note, the version stores its notes for resetNotes(). The instrument
@@ -125,7 +132,9 @@ public:
     /// Writes a new version from the prompt of the track, with the model (G1 to G7, G10, G11). The steps are:
     /// 1. The model replaces names in the prompt (G2). A text without a change since the last time does not
     ///    need this step. The track then shows the new text.
-    /// 2. The model writes the part.
+    /// 2. The model writes the part. If isAdaptOn() is true at this call, it changes the version that is
+    ///    current now (F4). If the notes stay, the new version also gets the edits that the user makes until
+    ///    it plays.
     /// 3. The part goes through the same steps as in importPart(). If it fails, the model gets the reason and
     ///    corrects the part one time (G6).
     /// 4. If a knob of the first part does nothing (K7), the part plays and the model repairs it at the same

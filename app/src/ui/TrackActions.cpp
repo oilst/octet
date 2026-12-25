@@ -117,6 +117,18 @@ void TrackActions::setPrompt(std::uint64_t id, const juce::String& text) {
     edit([&](SessionController& c) { c.setPrompt(id, text.toStdString()); });
 }
 
+void TrackActions::setMatchHarmony(std::uint64_t id, bool isOn) {
+    edit([&](SessionController& c) { c.setMatchHarmony(id, isOn); });
+}
+
+void TrackActions::setAdapt(std::uint64_t id, bool isOn) {
+    edit([&](SessionController& c) { c.setAdapt(id, isOn); });
+}
+
+void TrackActions::setKeepComposition(std::uint64_t id, bool isOn) {
+    edit([&](SessionController& c) { c.setKeepComposition(id, isOn); });
+}
+
 void TrackActions::generate(std::uint64_t id) {
     if (onBeforeGenerate)
         onBeforeGenerate();

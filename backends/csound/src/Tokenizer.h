@@ -28,4 +28,9 @@ struct Token {
 /// Throws RejectedCode.
 std::vector<Token> tokenize(std::string_view text);
 
+/// The text without its comments. The tokens stay the same. A line comment goes up to its line break, and a
+/// block comment becomes a space. A block comment without an end goes up to the end of the text. The code can
+/// have errors: this function does not reject it.
+std::string removeComments(std::string_view text);
+
 } // namespace octet::csound

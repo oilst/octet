@@ -2,6 +2,7 @@
 // directly, run its timers, and send mouse events to the components. No window and no audio device opens.
 #pragma once
 #include "FakeConnection.h"
+#include "RunMessages.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -15,11 +16,6 @@ namespace octet::test {
 
 inline constexpr double kSampleRate = 48000.0;
 inline constexpr int kBlockSize = 256;
-
-/// Runs the timers and the messages of the plugin.
-inline void runMessages(double seconds) {
-    CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false);
-}
 
 /// Runs the timers until the condition is true. False after 20 seconds.
 template <typename Condition> bool runUntil(Condition condition) {

@@ -6,9 +6,11 @@
 // the model. The connection to the model is a fake: the program never uses the network, the keychain or the
 // settings of the user.
 #include "FakeConnection.h"
+#include "FakeWindow.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/SidePanel.h"
+#include "ui/Theme.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <functional>
 #include <iostream>
@@ -21,6 +23,7 @@ using octet::TrackPhase;
 using octet::test::FakeApi;
 using octet::test::FakeConnection;
 using octet::test::FakeRouter;
+using octet::test::FakeWindow;
 using Route = octet::ModelConnection::Route;
 
 constexpr int kBlockSize = 512;
@@ -28,7 +31,7 @@ constexpr double kSampleRate = 48000.0;
 constexpr int kBlocks = 330; // about 3.5 seconds, so that the play line and the meters show something
 constexpr double kPatienceSeconds = 20.0;
 constexpr juce::Point<int> kSmallest{800, 512};
-constexpr juce::Point<int> kDefault{1180, 760};
+constexpr juce::Point<int> kDefault{octet::theme::defaultWidth, octet::theme::defaultHeight};
 constexpr juce::Point<int> kLargest{1600, 1024};
 
 /// Without a shell, the editor hides the buttons "Session" and "Record" of the standalone app.
@@ -59,6 +62,7 @@ public:
         processor->setShell(&shell);
     }
     ~Stage() {
+        window_ = nullptr;
         if (editor_ != nullptr)
             processor->editorBeingDeleted(editor_.get());
         editor_ = nullptr;
@@ -67,7 +71,7 @@ public:
     Stage(const Stage&) = delete;
     Stage& operator=(const Stage&) = delete;
 
-    void runTimers(double seconds) const { CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false); }
+    void runTimers(double seconds) const { octet::test::runMessages(seconds); }
     /// Runs the timers until the condition is true.
     template <typename Condition> void waitFor(Condition condition) {
         const double end = CFAbsoluteTimeGetCurrent() + kPatienceSeconds;
@@ -99,6 +103,24 @@ public:
     }
     void answerPart(const std::string& model = "fake-model-2") {
         fake.agent->answer(octet::writePart(session().tracks.front().versions.front().part, ""), model);
+    }
+    /// The first track has a version of the model and a mute, and both checkboxes for Adapt have a tick (F4).
+    void adapt() {
+        answerPart();
+        generate();
+        waitFor([&] { return session().tracks.front().versions.size() == 2; });
+        waitForPhase(TrackPhase::ready);
+        setPrompt("darker, less reverb");
+        processor->editSession([id = firstTrack()](auto& c) { c.toggleStep(id, 0); });
+        editor();
+        runTimers(0.1);
+        click("Keep composition");
+    }
+    void answerNewNotes() {
+        auto part = session().tracks.front().current()->part;
+        part.notes.pop_back();
+        answerNames("darker, less reverb", false);
+        fake.agent->answer(octet::writePart(part, ""), "fake-model-2");
     }
     /// Knob 4 of the part does nothing (K7).
     void answerPartWithSilentKnob() {
@@ -139,6 +161,16 @@ public:
             button->triggerClick(); // and not onClick, because a button can have a state
         runTimers(0.2);
     }
+    /// Gives the keyboard focus to the button with this text or accessible name.
+    void focus(const juce::String& name) {
+        auto* button = findButton(editor(), name);
+        if (window_ == nullptr)
+            window_ = std::make_unique<FakeWindow>(editor());
+        window_->activate();
+        if (button != nullptr)
+            button->grabKeyboardFocus();
+        hasFailed |= button == nullptr || !button->hasKeyboardFocus(false);
+    }
     /// In the smallest window, the version list is below the visible part.
     void scrollSidePanelToEnd() {
         editor().setSize(kSmallest.x, kSmallest.y);
@@ -176,6 +208,7 @@ private:
     }
 
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
+    std::unique_ptr<FakeWindow> window_; // only for the keyboard focus
 };
 
 struct Scene {
@@ -255,6 +288,60 @@ std::vector<Scene> makeScenes() {
              stage.click("Show all");
          }},
         {"model-none", true, [](Stage& stage) { stage.openModelScreen("Work without a model"); }},
+        {"harmony-off", true,
+         [](Stage& stage) {
+             stage.click("Match harmony to existing tracks");
+             stage.focus("Match harmony to existing tracks");
+         },
+         {kSmallest, kDefault, kLargest}},
+        {"adapt", true, [](Stage& stage) { stage.adapt(); }, {kSmallest, kDefault, kLargest}},
+        {"adapt-empty-prompt", true,
+         [](Stage& stage) {
+             stage.adapt();
+             stage.setPrompt("");
+             stage.focus("Adapt current sound");
+         },
+         {kSmallest, kDefault, kLargest}},
+        {"adapt-off", true,
+         [](Stage& stage) {
+             stage.adapt();
+             stage.click("Adapt current sound");
+         },
+         {kSmallest, kDefault}},
+        {"adapt-lost-steps", true,
+         [](Stage& stage) {
+             stage.adapt();
+             stage.click("Keep composition");
+             stage.answerNewNotes();
+             stage.generate();
+             stage.waitForPhase(TrackPhase::ready);
+         },
+         {kSmallest, kDefault}},
+        {"adapt-disabled", true,
+         [](Stage& stage) {
+             stage.editor();
+             stage.runTimers(0.1);
+             stage.click("Add track");
+         },
+         {kSmallest, kDefault, kLargest}},
+        {"adapt-other-backend", true,
+         [](Stage& stage) {
+             auto session = stage.session();
+             session.tracks.front().adapt = true;
+             session.tracks.front().versions.front().backendId = "faust";
+             stage.hasFailed |= !stage.processor->loadSessionText(octet::saveSession(session));
+             stage.editor();
+             stage.runTimers(0.1);
+         },
+         {kSmallest, kDefault}},
+        {"no-track", true,
+         [](Stage& stage) {
+             for (const auto& track : stage.session().tracks)
+                 stage.processor->editSession([id = track.id](auto& c) { c.removeTrack(id); });
+             stage.editor();
+             stage.runTimers(0.1);
+         },
+         {kSmallest, kDefault}},
         {"reading", true,
          [](Stage& stage) {
              stage.setPrompt("bass like Somebody");

@@ -2,6 +2,7 @@
 #include "json_io.h"
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,15 @@ OrderedJson writeVersion(const TrackVersion& version) {
                        {"part", writeSessionPart(version.part)}};
     if (version.modelNotes) // optional: only after a change of a note
         object["modelNotes"] = writeNoteSet(*version.modelNotes);
+    if (version.adaptedFrom) // optional: only an adapted version
+        object["adaptedFrom"] = *version.adaptedFrom;
     return object;
+}
+
+/// True if a version is not an example. It is possible that no such version played, because its load failed.
+bool hasOwnSound(const std::vector<TrackVersion>& versions) {
+    return std::any_of(versions.begin(), versions.end(),
+                       [](const TrackVersion& v) { return v.origin != VersionOrigin::example; });
 }
 
 OrderedJson writeTrack(const Track& track) {
@@ -35,6 +44,14 @@ OrderedJson writeTrack(const Track& track) {
                        {"prompt", track.prompt}, {"volume", track.volume},
                        {"pan", track.pan},       {"mute", track.mute},
                        {"solo", track.solo},     {"currentVersion", track.currentVersion}};
+    if (!track.matchHarmony) // optional: only the choice of the user
+        object["matchHarmony"] = false;
+    if (track.adapt) // optional: a track before its first sound has no value
+        object["adapt"] = *track.adapt;
+    else if (hasOwnSound(track.versions)) // without this null, the reader thinks that the file is old
+        object["adapt"] = nullptr;
+    if (track.keepComposition) // optional: only the choice of the user
+        object["keepComposition"] = true;
     auto versions = OrderedJson::array();
     for (const TrackVersion& version : track.versions)
         versions.push_back(writeVersion(version));
@@ -69,6 +86,8 @@ TrackVersion readVersion(const Json& object, const Session& session, int formatV
     version.part = readSessionPart(member(object, "part"), formatVersion, session.bars, session.scale);
     if (const Json& notes = member(object, "modelNotes"); notes.is_object() && formatVersion >= 2)
         version.modelNotes = readNoteSet(notes, version.part);
+    if (const Json& prompt = member(object, "adaptedFrom"); prompt.is_string())
+        version.adaptedFrom = readPrompt(prompt);
     return version;
 }
 
@@ -131,6 +150,16 @@ std::uint64_t readId(const Json& value) {
     return id <= kMaxTrackId ? id : 0;
 }
 
+/// null tells that the track had no first sound yet. A file from before F4 does not have the member. Its
+/// track had its first sound if it has a version that is not an example.
+std::optional<bool> readAdapt(const Json& track, const std::vector<TrackVersion>& versions) {
+    const Json& value = member(track, "adapt");
+    if (value.is_boolean())
+        return value.get<bool>();
+    const bool isUnset = value.is_null() && track.contains("adapt");
+    return !isUnset && hasOwnSound(versions) ? std::optional(true) : std::nullopt;
+}
+
 /// Sets id 0 or slot -1 if the value is bad or an earlier track has it. assignMissing() repairs them.
 Track readTrack(const Json& object, const Session& session, int formatVersion) {
     Track track;
@@ -149,7 +178,10 @@ Track readTrack(const Json& object, const Session& session, int formatVersion) {
     track.pan = readNumber(member(object, "pan"), 0.0, -1.0, 1.0);
     track.mute = member(object, "mute") == true;
     track.solo = member(object, "solo") == true;
+    track.matchHarmony = member(object, "matchHarmony") != false;
+    track.keepComposition = member(object, "keepComposition") == true;
     readVersions(track, object, session, formatVersion);
+    track.adapt = readAdapt(object, track.versions);
     readShownVersions(track, member(object, "shown"));
     return track;
 }

@@ -51,13 +51,17 @@ juce::String stateText(const Track& track, const TrackStatus& status) {
     return (track.mute ? juce::String("muted") : toText(name(version->origin))) + number;
 }
 
-GenerateAction generateActionOf(const Track& track, bool hasModel) {
+GenerateAction generateActionOf(const Session& session, const Track& track, bool hasModel) {
     if (!hasModel)
         return GenerateAction::connectModel;
     const auto* version = track.current();
     const bool isPromptOfVersion =
         version != nullptr && !track.prompt.empty() && version->prompt == track.prompt;
-    return isPromptOfVersion ? GenerateAction::generateAgain : GenerateAction::generate;
+    // "Again" is only for the same kind of work: "darker" alone does not describe a new sound (F4).
+    const bool isAdapted = version != nullptr && version->adaptedFrom;
+    if (isAdaptOn(session, track))
+        return isPromptOfVersion && isAdapted ? GenerateAction::adaptAgain : GenerateAction::adapt;
+    return isPromptOfVersion && !isAdapted ? GenerateAction::generateAgain : GenerateAction::generate;
 }
 
 TrackView makeTrackView(const SessionController& controller, const Track& track, bool hasModel) {
@@ -71,11 +75,15 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
     view.pan = track.pan;
     view.mute = track.mute;
     view.solo = track.solo;
+    view.matchHarmony = track.matchHarmony;
+    view.canAdapt = canAdapt(controller.session(), track);
+    view.isAdaptOn = isAdaptOn(controller.session(), track);
+    view.keepsComposition = track.keepComposition;
     view.state = stateText(track, status);
     view.message = toText(status.message);
     view.failed = status.failed;
     view.working = isWorking(status.phase);
-    view.generateAction = generateActionOf(track, hasModel);
+    view.generateAction = generateActionOf(controller.session(), track, hasModel);
     view.title = "Empty track";
     if (const auto* version = track.current()) {
         const auto& part = version->part;
@@ -136,6 +144,10 @@ juce::String name(GenerateAction action) {
         return "Generate";
     case GenerateAction::generateAgain:
         return "Generate again";
+    case GenerateAction::adapt:
+        return "Adapt";
+    case GenerateAction::adaptAgain:
+        return "Adapt again";
     }
     return {};
 }

@@ -145,7 +145,13 @@ for a prompt that is equal to the prompt of a version.
 
 `writingRequest(const Session&, const Track&, std::string_view prompt)` keeps its signature and reads
 `track.matchHarmony`. Only `describeOtherTracks` and `describeNotes` change. The system text, the schema,
-`describeLockedKnobs` and `repairRequest` do not change.
+`describeLockedKnobs` and `repairRequest` do not change. A second pure function gives the tracks for the message about
+the limit. Both functions use the same internal list of the other tracks, so they cannot disagree:
+
+```cpp
+/// The numbers of the tracks (slot + 1, ascending) whose notes are not in this request because of the limit.
+std::vector<int> tracksAboveHarmonyLimit(const Session&, const Track&);
+```
 
 **The summary line.** `describeNotes` uses `makeNoteCycle` for the count, the length and the pitches. A length in full
 bars gives "in 4 bars". A different length gives the steps, for example "in 12 steps". A version without examined text
@@ -209,6 +215,34 @@ session loses its line first. The summary line of the track stays. The entries o
 so one track always fits. The entries of "Disco bass" need 790 bytes. In the 149 pitched first answers in
 `quality/results`, the median is 230 bytes and the maximum is 1,442 bytes.
 
+The controller calls `tracksAboveHarmonyLimit` together with `writingRequest`, and keeps the message in `Generation`.
+The message shows with the new version, also with a repaired version, because a repair has the same request. It does not
+show during the work or after a failure.
+
+### The size of a request
+
+This is a calculation without a provider. The request has 15 other tracks with the longest titles and prompts, a prompt
+of 2,000 bytes, four locked knobs and 11,881 bytes of notes. All sizes contain the system text (33,760 bytes) and the
+schema (753 bytes). The high estimate counts each digit, each punctuation mark and each group of four letters as one
+token. The usual estimate is one token for 3 bytes. The answer has 32,000 tokens at most, so the input can have 32,000
+tokens in a context of 64,000.
+
+| Request | Bytes | Tokens, usual estimate | Tokens, high estimate |
+|---|---|---|---|
+| First request | 54,248 | 18,100 | 25,200 |
+| Repair of the longest first answer in `quality/results` (16,795 bytes) | 71,626 | 23,900 | 34,000 |
+| The same repair without the lines with notes | 59,235 | 19,700 | 24,100 |
+| Repair of an answer with the most code and 400 notes (33,200 bytes) | 90,731 | 30,200 | 47,500 |
+| The same repair without the lines with notes | 78,340 | 26,100 | 37,600 |
+
+In this table, each other track has one prompt. A track with an adapted sound has two (F4). If all 15 tracks are
+adapted, each request has 3,330 bytes more. These are 1,100 tokens with the usual estimate and 900 with the high
+estimate.
+
+All requests fit with the usual estimate. With the high estimate, the first request fits, but the repairs of long
+answers do not. The last repair does not fit without the notes either. The limit thus stays at 12,000 bytes until a
+provider gives real numbers.
+
 ### The state
 
 - `Track` gets the member `bool matchHarmony = true;`.
@@ -226,7 +260,8 @@ so one track always fits. The entries of "Disco bass" need 790 bytes. In the 149
 
 - `OctetLookAndFeel` gets `drawToggleButton`. It draws a box with a tick, the text in `theme::typeSmall`, a weaker
   colour if the checkbox is disabled, and `drawFocus`. The tick shows the state, not only a colour. F4 uses the same
-  drawing.
+  drawing. `changeToggleButtonWidthToFitText` gives the width for this drawing, so the frame of the focus is directly
+  around the text.
 - [PromptSection](../../app/src/ui/PromptSection.h) gets a `juce::ToggleButton` below the text field with the height
   `theme::smallControlHeight`, the function `setMatchHarmony(bool)` and the callback
   `std::function<void(bool)> onMatchHarmonyChange`. `setTrackName` also sets the accessible name.
@@ -283,15 +318,17 @@ In `tests/core`:
 | | With the checkbox off, the text has the introduction of today and no notes. It is the same text as with the checkbox on if no track gives its notes |
 | | A pasted part gives its notes. Its title and its prompt are not in the text, for both states of the checkbox |
 | | 15 tracks with 400 notes: the lines with notes have 12,000 bytes at most, each line is complete, and all 15 summary lines are there. Two calls give the same text |
+| | The longest line goes first, and of two equal lines the later one. `tracksAboveHarmonyLimit` gives the numbers of these tracks |
 | `generation_test.cpp` | The request for a second track has the notes of the first track. After `setMatchHarmony(id, false)`, it does not |
 | | A mute while the model reads the prompt counts. A mute after the start of the writing step does not change the repair |
+| | The new version has the message about the limit for one, two and three tracks, also after a repair. There is no message if all notes fit |
 
-Three present tests change:
+Three older tests change:
 
 - `generation_prompt_test.cpp`: the function `makeTrack` must set the backend id `fake`. The test "The summary does not
-  have the prompt of an imported part (G2)" expects the text without the title.
-- `generation_test.cpp`: the test "The names in the prompt of a pasted part do not go to the model (G2)" expects that
-  the title "Lead" is not in the request.
+  have the title and the prompt of an imported part (G2)" expects the text without the title.
+- `generation_test.cpp`: the test "The names in the title and the prompt of a pasted part do not go to the model (G2)"
+  expects that the title "Lead" is not in the request.
 - `app/tests/ModelSetupTests.cpp`: the test "The screen tells which data goes to whom before the user selects a route"
   has the new sentence.
 
@@ -303,7 +340,8 @@ In `app/tests/GenerateViewTests.cpp`:
 - Generate on the pad and in the side panel sends the notes only if the checkbox is on.
 - At 800 x 512, the checkbox has space for its full text.
 
-`app/tools/UiSnapshot.cpp` gets the state `harmony-off`. It shows the checkbox without a tick and with the focus.
+`app/tools/UiSnapshot.cpp` gets the state `harmony-off`. It shows the checkbox without a tick and with the focus. The
+state `no-track` shows the disabled checkbox.
 
 ## Work steps
 
@@ -327,12 +365,13 @@ In `app/tests/GenerateViewTests.cpp`:
   tells the model what to do with the notes of its own track.
 - A change of the labels of locked knobs. They can come from a pasted part (G2). F4 also sends knobs.
 
-## To examine first
+## Open facts
 
-| Fact that is not verified | How to examine it |
+These facts are not verified. They need a real model or a person.
+
+| Fact | How to examine it |
 |---|---|
 | A model follows the chords better with these notes | The owner starts a small run with a real model, because it costs money. Use ten prompts for a bass, a pad and a lead with "Dub chords" and "Glass bells", with the checkbox on and off. For each note on a beat with a chord, count if its pitch class is in the chord. `octet_generate` has no other tracks today, so it needs an option for a session file |
 | A new part does not copy the other track, and drums do not get worse | Listen to the results of the same run |
-| 12,000 bytes fit with the reference text, a repair and the answer in a context of 64,000 tokens, the minimum in `OpenRouterProvider.cpp` | Read the number of input tokens in the answer of the provider for a request at the limit. If it is too large, lower `kMaxHarmonyBytes` |
-| The text of the checkbox fits the side panel at 800 pixels | The test for this size, and the picture of `octet_ui_snapshot` |
+| 12,000 bytes fit with the reference text, a repair and the answer in a context of 64,000 tokens, the minimum in `OpenRouterProvider.cpp` | There is only a [calculation](#the-size-of-a-request). Read the number of input tokens in the answer of the provider for a request at the limit. If it is too large, lower `kMaxHarmonyBytes` |
 | A screen reader tells the state of the checkbox | Test with VoiceOver. The test of U6 with a screen reader is still open |

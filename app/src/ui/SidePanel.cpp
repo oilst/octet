@@ -31,6 +31,22 @@ std::optional<double> percentFromText(const juce::String& text) {
     return number ? std::optional(*number / 100.0) : std::nullopt;
 }
 
+const char* generateTooltip(GenerateAction action) {
+    switch (action) {
+    case GenerateAction::connectModel:
+        return "Opens the model settings. Paste track and Examples work without a model.";
+    case GenerateAction::generate:
+    case GenerateAction::generateAgain:
+        return "The model writes a new version from the prompt (Command and Return in the prompt field). The "
+               "other versions stay in the list.";
+    case GenerateAction::adapt:
+    case GenerateAction::adaptAgain:
+        return "The model changes the sound that plays now, as the prompt tells (Command and Return in the "
+               "prompt field). The result is a new version.";
+    }
+    return "";
+}
+
 } // namespace
 
 // --- banner ---
@@ -105,6 +121,18 @@ void SidePanel::Content::connectButtons() {
         if (hasTrack_)
             actions_.setPrompt(view_.id, text);
     };
+    prompt_.onMatchHarmonyChange = [this](bool isOn) {
+        if (hasTrack_)
+            actions_.setMatchHarmony(view_.id, isOn);
+    };
+    prompt_.onAdaptChange = [this](bool isOn) {
+        if (hasTrack_)
+            actions_.setAdapt(view_.id, isOn);
+    };
+    prompt_.onKeepCompositionChange = [this](bool isOn) {
+        if (hasTrack_)
+            actions_.setKeepComposition(view_.id, isOn);
+    };
     prompt_.onGenerate = [this] { generate(); };
     actions_.onBeforeGenerate = [this] { prompt_.sendText(); };
     generate_.onClick = [this] { generate(); };
@@ -124,10 +152,7 @@ void SidePanel::Content::generate() {
 
 void SidePanel::Content::showGenerate() {
     generate_.setButtonText(name(view_.generateAction));
-    generate_.setTooltip(view_.generateAction == GenerateAction::connectModel
-                             ? "Opens the model settings. Paste track and Examples work without a model."
-                             : "The model writes a new version from the prompt (Command and Return in the "
-                               "prompt field). The other versions stay in the list.");
+    generate_.setTooltip(generateTooltip(view_.generateAction));
     generate_.setEnabled(hasTrack_);
     auto& shown = view_.working ? cancel_ : generate_;
     auto& hidden = view_.working ? generate_ : cancel_;
@@ -183,6 +208,8 @@ void SidePanel::Content::setView(const TrackView* track, const std::vector<Versi
     prompt_.setEnabled(hasTrack_);
     prompt_.setPrompt(view_.id, view_.prompt);
     prompt_.setTrackName(trackName);
+    prompt_.setMatchHarmony(view_.matchHarmony);
+    prompt_.setAdapt(view_);
     showGenerate();
     paste_.setEnabled(hasTrack_);
     examples_.setEnabled(hasTrack_);
@@ -223,7 +250,7 @@ void SidePanel::Content::layout(int width, int availableHeight) {
     const int versionHeight = versions_.preferredHeight();
     const int fixedHeight =
         theme::controlHeight + theme::spaceM + (bannerHeight > 0 ? bannerHeight + theme::spaceM : 0) +
-        PromptSection::kMinimumHeight + theme::spaceM + 2 * (theme::controlHeight + theme::spaceS) +
+        prompt_.preferredHeight() + theme::spaceM + 2 * (theme::controlHeight + theme::spaceS) +
         theme::spaceS + theme::labelHeight + theme::spaceXs + kKnobHeight + theme::spaceM +
         2 * (theme::smallControlHeight + theme::spaceS) + theme::spaceM + theme::smallControlHeight +
         theme::spaceS + theme::spaceM + theme::labelHeight + theme::spaceS + versionHeight;
@@ -241,7 +268,7 @@ void SidePanel::Content::layout(int width, int availableHeight) {
         banner_.setBounds(area.removeFromTop(bannerHeight));
         area.removeFromTop(theme::spaceM);
     }
-    prompt_.setBounds(area.removeFromTop(PromptSection::kMinimumHeight));
+    prompt_.setBounds(area.removeFromTop(prompt_.preferredHeight()));
     area.removeFromTop(theme::spaceM);
 
     const auto work = area.removeFromTop(theme::controlHeight);

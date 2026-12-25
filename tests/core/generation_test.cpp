@@ -1,8 +1,11 @@
-// The generation steps of the controller, with a fake model and a fake backend (G1 to G7, G10, G11, K4, K7).
+// The generation steps of the controller, with a fake model and a fake backend (G1 to G7, G10, G11, K4,
+// K7), and the adaptation of the current sound (F4).
 #include "FakeBackend.h"
 #include "FakeProvider.h"
+#include "octet/core/SessionCodec.h"
 #include "octet/core/SessionController.h"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <nlohmann/json.hpp>
 #include <thread>
@@ -16,6 +19,10 @@ namespace {
 bool contains(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
 }
+
+/// The notes of FakeBackend::makePart() in the request for a different track (F2).
+constexpr const char* kNotesOfFakePart =
+    "\n  Notes, repeated every 4 beats: 0 0.25 60, 1 0.25 63, 2 0.25 67, 3 0.25 70\n";
 
 struct Rig {
     Rig() {
@@ -699,7 +706,7 @@ TEST_CASE("The request has the locked knobs of the version at the start of the g
     CHECK_FALSE(contains(text, "- Knob 3 (kK3)"));
 }
 
-TEST_CASE("The names in the prompt of a pasted part do not go to the model (G2)") {
+TEST_CASE("The names in the title and the prompt of a pasted part do not go to the model (G2)") {
     Rig rig;
     rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("Lead"), "lead like Somebody"));
     rig.controller->waitUntilIdle();
@@ -708,8 +715,85 @@ TEST_CASE("The names in the prompt of a pasted part do not go to the model (G2)"
     rig.answerNames("bass");
     rig.controller->generate(rig.id(1));
     REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
-    CHECK(contains(rig.provider->lastRequest().prompt, "\"Lead\""));
+    CHECK(contains(rig.provider->lastRequest().prompt, "- A track without a title: 4 notes"));
+    CHECK(contains(rig.provider->lastRequest().prompt, kNotesOfFakePart));
+    CHECK_FALSE(contains(rig.provider->lastRequest().prompt, "Lead"));
     CHECK_FALSE(contains(rig.provider->lastRequest().prompt, "Somebody"));
+}
+
+TEST_CASE("The request for a second track has the notes of the first one (F2)") {
+    Rig rig;
+    rig.playVersion("First");
+    rig.controller->addTrack();
+    rig.controller->setPrompt(rig.id(1), "bass");
+    const bool matches = GENERATE(true, false);
+    rig.controller->setMatchHarmony(rig.id(1), matches);
+    rig.controller->setMatchHarmony(rig.id(), !matches); // only the track that the model writes counts
+    rig.answerNames("bass");
+    rig.controller->generate(rig.id(1));
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    CHECK(contains(rig.provider->lastRequest().prompt, kNotesOfFakePart) == matches);
+    CHECK_FALSE(contains(rig.provider->requests()[0].prompt, "Notes, "));
+}
+
+TEST_CASE("The tracks that the user hears at the start of the writing step count (F2)") {
+    Rig rig;
+    rig.playVersion("First");
+    rig.controller->addTrack();
+    rig.controller->setPrompt(rig.id(1), "bass");
+    rig.controller->generate(rig.id(1));
+    const bool mutesEarly = GENERATE(true, false);
+    rig.controller->setMute(rig.id(), mutesEarly); // while the model reads the prompt
+    rig.answerNames("bass");
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    const std::string request = rig.provider->lastRequest().prompt;
+    CHECK(contains(request, kNotesOfFakePart) != mutesEarly);
+
+    rig.controller->setMute(rig.id(), !mutesEarly);
+    rig.provider->answer("nothing");
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    CHECK(rig.provider->lastRequest().prompt.starts_with(request)); // the repair (G6)
+}
+
+TEST_CASE("The new version tells which notes did not go to the model (F2)") {
+    Rig rig;
+    Part part = FakeBackend::makePart("Long");
+    part.bars = 4;
+    part.steps = 64;
+    part.notes.clear();
+    for (int i = 0; i < static_cast<int>(kMaxNotes); ++i)
+        part.notes.push_back({10.111 + i * 0.013, 1.111 + i * 0.001, 100 + i % 12, 0.8});
+    const int numLong = GENERATE(1, 2, 3, 4);
+    Session session = rig.controller->session();
+    for (int slot = 1; slot <= numLong; ++slot) {
+        Track track;
+        track.id = static_cast<std::uint64_t>(slot) + 10;
+        track.slot = slot;
+        track.versions.resize(1);
+        track.versions[0].backendId = "fake";
+        track.versions[0].part = part;
+        track.currentVersion = 0;
+        session.tracks.push_back(track);
+    }
+    rig.controller->replaceSession(session);
+    rig.controller->waitUntilIdle();
+    rig.answerNames();
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::writing; }));
+    CHECK(rig.status().message.empty());
+    const bool needsRepair = GENERATE(false, true);
+    if (needsRepair)
+        rig.provider->answer("nothing");
+    rig.provider->answer(Rig::json("New"));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "New");
+    const char* const lists[] = {"", "track 3", "the tracks 3 and 4", "the tracks 3, 4 and 5"};
+    const std::string list = lists[numLong - 1];
+    CHECK(rig.status().message ==
+          (list.empty() ? ""
+                        : "The notes of " + list +
+                              " did not go to the model, because the other tracks have too many notes."));
+    CHECK_FALSE(rig.status().failed);
 }
 
 TEST_CASE("Cancel stops each step and leaves the version (G10)") {
@@ -799,7 +883,13 @@ TEST_CASE("Generate tells why it cannot start") {
     SECTION("no prompt") {
         rig.controller->setPrompt(rig.id(), " \n");
         rig.controller->generate(rig.id());
-        CHECK(contains(rig.status().message, "The prompt is empty"));
+        CHECK(rig.status().message == "The prompt is empty. Describe the track, then generate it.");
+    }
+    SECTION("no prompt for an adaptation (F4)") {
+        rig.playVersion("Pad");
+        rig.controller->setPrompt(rig.id(), "");
+        rig.controller->generate(rig.id());
+        CHECK(rig.status().message == "The prompt is empty. Describe the change, then adapt the track.");
     }
     CHECK(rig.status().failed);
     CHECK_FALSE(rig.controller->hasPendingChange());
@@ -939,4 +1029,816 @@ TEST_CASE("Without a provider, the changes of the user continue") {
     rig.backend->checkGate.open();
     REQUIRE(rig.finish());
     CHECK(rig.title() == "Pasted");
+}
+
+// --- F4: adapt the current sound ---
+
+namespace {
+
+constexpr const char* kCurrentSound = "THE CURRENT SOUND\n";
+
+/// The user text of a request is the object of the current sound and the lines before and after it.
+nlohmann::json soundIn(const ModelRequest& request) {
+    const std::size_t section = request.prompt.find(kCurrentSound);
+    REQUIRE(section != std::string::npos);
+    const std::size_t start = request.prompt.find("\n{", section) + 1;
+    return nlohmann::json::parse(request.prompt.substr(start, request.prompt.find('\n', start) - start));
+}
+
+int countOf(const std::string& text, std::string_view part) {
+    int count = 0;
+    for (std::size_t at = text.find(part); at != std::string::npos; at = text.find(part, at + 1))
+        ++count;
+    return count;
+}
+
+struct AdaptRig : Rig {
+    /// An answer with these notes and the code "voice of <title>".
+    static std::string answerWith(const std::string& title, const std::vector<Note>& notes) {
+        Part part = FakeBackend::makePart(title);
+        part.code[0].text = "voice of " + title;
+        part.notes = notes;
+        auto json = nlohmann::json::parse(writePart(part, ""));
+        json.erase("bars"); // the answer format does not have this member
+        json.erase("steps");
+        return json.dump();
+    }
+    static std::string keepNotes(const std::string& title) { return answerWith(title, {}); }
+
+    /// 12 of 16 steps, with a mute, a shift and a value of knob 2. The first two notes play.
+    static Part makeSource(const std::string& title = "Source") {
+        Part part = FakeBackend::makePart(title);
+        part.steps = 12;
+        part.mutedSteps = {8};
+        StepSettings settings;
+        settings.step = 4;
+        settings.shift = 0.25;
+        settings.values[1] = 0.75;
+        part.stepSettings = {settings};
+        return part;
+    }
+    void playPart(const Part& part) {
+        controller->importPart(id(), writePart(part, ""));
+        controller->waitUntilIdle();
+        REQUIRE(title() == part.title);
+    }
+    /// Starts a generation and runs it up to the writing step.
+    void startWriting(const std::string& prompt) {
+        const std::size_t before = provider->requests().size();
+        controller->setPrompt(id(), prompt);
+        controller->generate(id());
+        if (phase() == TrackPhase::reading)
+            answerNames(prompt);
+        REQUIRE(runUntil([&] { return phase() == TrackPhase::writing; }));
+        REQUIRE(runUntil([&] {
+            const auto requests = provider->requests();
+            return requests.size() > before && !requests.back().isSimple;
+        }));
+    }
+    void generateWith(const std::string& prompt, const std::string& answer) {
+        startWriting(prompt);
+        provider->answer(answer);
+        REQUIRE(finish());
+        REQUIRE_FALSE(status().failed);
+    }
+    const Part& part() const { return track().current()->part; }
+    std::string lastPrompt() const { return provider->lastRequest().prompt; }
+
+    /// The pitches that the instrument of the current version gets in the next bar.
+    std::vector<int> playBar() {
+        FakeInstrument& instrument = *backend->lastLoad(title())->instrument;
+        const std::size_t before = instrument.heard().size();
+        std::vector<float> left(512), right(512);
+        for (int done = 0; done < 96000; done += 512) {
+            Transport transport;
+            transport.playing = true;
+            transport.beat = done * 2.0 / 48000.0;
+            OutputBuffers buffers;
+            buffers.main = {left.data(), right.data()};
+            engine.process(transport, buffers, 512);
+        }
+        std::vector<int> pitches;
+        const auto heard = instrument.heard();
+        for (std::size_t i = before; i < heard.size(); ++i)
+            pitches.push_back(heard[i].pitch);
+        return pitches;
+    }
+};
+
+const std::vector<Note> kNewNotes{{0.0, 0.5, 50, 0.9}, {2.5, 0.5, 53, 0.9}, {3.5, 0.5, 55, 0.9}};
+
+} // namespace
+
+TEST_CASE("Adapt is off for the first sound and on after it (F4)") {
+    AdaptRig rig;
+    SECTION("an empty track") {}
+    SECTION("an example, also with changes of the user") {
+        rig.controller->loadExample(rig.id(), 0);
+        rig.controller->waitUntilIdle();
+        rig.controller->setKnobPosition(rig.id(), 0, 0.9, false);
+        rig.controller->toggleStep(rig.id(), 0);
+        CHECK(canAdapt(rig.controller->session(), rig.track()));
+    }
+    CHECK_FALSE(rig.track().adapt);
+    rig.generateWith("new pad", Rig::json("Pad"));
+    CHECK_FALSE(contains(rig.lastPrompt(), kCurrentSound));
+    CHECK_FALSE(rig.track().current()->adaptedFrom);
+    CHECK(rig.track().adapt == true);
+}
+
+TEST_CASE("The first sound can come from the clipboard, and the choice of the user stays (F4)") {
+    AdaptRig rig;
+    SECTION("the user did not choose") {
+        rig.playVersion("Pasted");
+        CHECK(rig.track().adapt == true);
+        rig.controller->setAdapt(rig.id(), false);
+    }
+    SECTION("the user chose before the first sound") {
+        rig.controller->setAdapt(rig.id(), false);
+    }
+    rig.generateWith("new pad", Rig::json("Pad"));
+    CHECK_FALSE(contains(rig.lastPrompt(), kCurrentSound));
+    CHECK(rig.track().adapt == false);
+    rig.playVersion("Pasted again");
+    CHECK(rig.track().adapt == false);
+}
+
+TEST_CASE("The user can adapt an example (F4)") {
+    AdaptRig rig;
+    rig.controller->loadExample(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    rig.controller->setAdapt(rig.id(), true);
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    CHECK(rig.title() == "Dark");
+    CHECK(rig.track().current()->adaptedFrom == "example prompt 1");
+    CHECK(rig.part().notes == rig.track().versions[0].part.notes);
+}
+
+TEST_CASE("A sound that did not play is not the first sound (F4)") {
+    AdaptRig rig;
+    SECTION("the check fails") {
+        rig.backend->setCheckError("silence");
+    }
+    SECTION("the load fails") {
+        rig.backend->setLoadError("no memory");
+    }
+    rig.controller->importPart(rig.id(), Rig::json("Bad"));
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.status().failed);
+    CHECK_FALSE(rig.track().adapt);
+    const auto loaded = loadSession(saveSession(rig.controller->session()));
+    REQUIRE(loaded.session);
+    CHECK_FALSE(loaded.session->tracks[0].adapt);
+}
+
+TEST_CASE("A second click with the same prompt adapts the sound that plays now (F4)") {
+    AdaptRig rig;
+    rig.generateWith("warm pad", AdaptRig::answerWith("Pad", kNewNotes));
+    rig.controller->setKnobPosition(rig.id(), 0, 0.25, false);
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    auto sound = soundIn(rig.provider->lastRequest());
+    CHECK(sound["voice"] == "voice of Pad");
+    CHECK(sound["title"] == "Pad");
+    CHECK(sound["notes"].size() == 3);
+    CHECK(sound["knobs"][0]["value"] == 0.25); // what the user hears
+    CHECK(contains(rig.lastPrompt(), "It was written for the request \"warm pad\".\n"));
+    CHECK(rig.track().current()->adaptedFrom == "warm pad");
+    CHECK(rig.track().current()->prompt == "darker");
+
+    rig.generateWith("darker", AdaptRig::keepNotes("Darker"));
+    sound = soundIn(rig.provider->lastRequest());
+    CHECK(sound["voice"] == "voice of Dark");
+    CHECK(contains(rig.lastPrompt(), "It was written for the request \"warm pad\" and then changed with the "
+                                     "request \"darker\".\n"));
+    CHECK(rig.track().current()->adaptedFrom == "warm pad");
+    CHECK(rig.track().versions.size() == 3);
+}
+
+TEST_CASE("The notes and the steps stay if the answer has no new notes (F4)") {
+    AdaptRig rig;
+    rig.controller->setScale({2, ScaleType::minor});
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->editPattern({rig.id(), 1}, 0, addNoteToStep1); // so there are notes of the model
+    rig.controller->setScale({4, ScaleType::dorian});
+    const PatternData before = patternOf(*rig.track().current());
+    REQUIRE(before.modelNotes);
+    REQUIRE(before.scale != rig.controller->session().scale);
+    rig.startWriting("darker");
+    const nlohmann::json sent = soundIn(rig.provider->lastRequest())["notes"];
+    REQUIRE(sent.size() == 3);
+    auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Dark"));
+    SECTION("an empty list") {
+        answer["pitched"] = false; // the flag belongs to the notes
+    }
+    SECTION("the same notes") {
+        answer["notes"] = sent;
+    }
+    SECTION("nearly the same notes in a different order") {
+        answer["notes"] = nlohmann::json::array({sent[2], sent[1], sent[0]});
+        answer["notes"][0]["vel"] = sent[2]["vel"].get<double>() + 0.009;
+    }
+    rig.provider->answer(answer.dump());
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(patternOf(*rig.track().current()) == before);
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("New notes get the length of the source, but not its mutes and step settings (F4)") {
+    AdaptRig rig;
+    rig.controller->setBars(4);
+    rig.playPart(FakeBackend::makePart("Old"));
+    Part source = AdaptRig::makeSource();
+    std::string message = "The model wrote new notes. The muted steps and the step settings of version 2 are "
+                          "not in this version.";
+    SECTION("with a mute and a step setting") {}
+    SECTION("with a mute") {
+        source.stepSettings.clear();
+    }
+    SECTION("with a step setting") {
+        source.mutedSteps.clear();
+    }
+    SECTION("without both") {
+        source.stepSettings.clear();
+        source.mutedSteps.clear();
+        message.clear();
+    }
+    rig.playPart(source);
+    rig.controller->setScale({7, ScaleType::minor});
+    rig.generateWith("busier", AdaptRig::answerWith("Busy", kNewNotes));
+    CHECK(rig.part().bars == 1);
+    CHECK(rig.part().steps == 12); // the note at beat 3.5 stays after the end
+    CHECK(rig.part().notes == kNewNotes);
+    CHECK(rig.part().scale == rig.controller->session().scale);
+    CHECK(rig.part().mutedSteps.empty());
+    CHECK(rig.part().stepSettings.empty());
+    CHECK_FALSE(rig.track().current()->modelNotes);
+    CHECK(rig.status().message == message);
+    CHECK(rig.playBar() == std::vector<int>{50, 53, 50});
+}
+
+TEST_CASE("The message about lost steps has the state of the source when the new version plays (F4)") {
+    AdaptRig rig;
+    Part source = AdaptRig::makeSource();
+    source.stepSettings.clear();
+    const bool hasMute = GENERATE(false, true);
+    if (!hasMute)
+        source.mutedSteps.clear();
+    rig.playPart(source);
+    rig.startWriting("busier");
+    rig.backend->checkGate.close();
+    rig.backend->loadGate.close();
+    rig.provider->answer(AdaptRig::answerWith("Busy", kNewNotes));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::checking; }));
+    const bool isDuringCheck = GENERATE(true, false);
+    if (isDuringCheck)
+        rig.controller->toggleStep(rig.id(), 8);
+    rig.backend->checkGate.open();
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    if (!isDuringCheck)
+        rig.controller->toggleStep(rig.id(), 8);
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Busy");
+    CHECK(rig.part().mutedSteps.empty());
+    CHECK(rig.status().message == (hasMute ? "" // the user removed the only mute
+                                           : "The model wrote new notes. The muted steps and the step "
+                                             "settings of version 1 are not in this version."));
+}
+
+TEST_CASE("New notes that all start after the end of the track get a repair (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.startWriting("busier");
+    rig.provider->answer(AdaptRig::answerWith("Late", {{3.5, 0.5, 55, 0.9}}));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::repairing; }));
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    CHECK(contains(rig.lastPrompt(), "The track has no usable notes in its 12 steps."));
+    rig.provider->answer(AdaptRig::answerWith("Good", kNewNotes));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Good");
+}
+
+TEST_CASE("Keep composition keeps the notes, also if the answer has notes (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    const PatternData before = patternOf(*rig.track().current());
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.startWriting("darker");
+    CHECK(contains(rig.lastPrompt(), "- The musician keeps the notes."));
+    rig.controller->setKeepComposition(rig.id(), false); // this is for the next click
+    auto answer = nlohmann::json::parse(AdaptRig::answerWith("Dark", kNewNotes));
+    SECTION("notes") {}
+    SECTION("no list") {
+        answer.erase("notes");
+    }
+    rig.provider->answer(answer.dump());
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(patternOf(*rig.track().current()) == before);
+    CHECK(rig.status().message.empty());
+    CHECK(rig.playBar() == std::vector<int>{60, 63, 60});
+}
+
+TEST_CASE("Keep composition acts only with Adapt (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.controller->setAdapt(rig.id(), false);
+    rig.generateWith("new", AdaptRig::answerWith("New", kNewNotes));
+    CHECK(rig.part().notes == kNewNotes);
+    CHECK(rig.part().steps == 64); // the global length
+    CHECK_FALSE(rig.track().current()->adaptedFrom);
+}
+
+TEST_CASE("The new version has the edits of the user during the generation (F4, F6)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->toggleStep(rig.id(), 8); // no mute
+    const int checks = rig.backend->checks();
+    const int loads = rig.backend->loadCalls();
+    rig.backend->checkGate.close();
+    rig.backend->loadGate.close();
+    rig.startWriting("darker");
+    const auto edit = [&] {
+        if (rig.track().current()->modelNotes) // the second edit
+            rig.controller->toggleStep(rig.id(), 4);
+        else
+            rig.controller->editPattern({rig.id(), 1}, 0, addNoteToStep1);
+    };
+    int edited = 0;
+    SECTION("during the writing") {
+        edit();
+        edited = 1;
+    }
+    SECTION("during the check") {
+        edited = 2;
+    }
+    SECTION("during the load") {
+        edited = 3;
+    }
+    rig.provider->answer(AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::checking; }));
+    REQUIRE(rig.backend->checkGate.waitForArrivals(1));
+    if (edited == 2)
+        edit();
+    rig.backend->checkGate.open();
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    REQUIRE(rig.backend->loadGate.waitForArrivals(1));
+    if (edited == 3)
+        edit();
+    edit(); // a mute during the load, in each section
+    const PatternData after = patternOf(*rig.track().current());
+    REQUIRE(after.notes.size() == 5);
+    REQUIRE((edited == 0 || after.mutedSteps.size() == 1));
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(patternOf(*rig.track().current()) == after);
+    CHECK(rig.backend->checks() == checks + 1);
+    CHECK(rig.backend->loadCalls() == loads + 1);
+    CHECK_FALSE(rig.status().failed);
+    CHECK(rig.playBar() == std::vector<int>{60, 72, 67, 60, 72}); // not 63, because its step has a mute
+
+    // The processor load is measured as after each edit.
+    FakeClock::moveSeconds(2.1);
+    rig.controller->update();
+    rig.controller->waitUntilIdle();
+    CHECK(rig.backend->loadCalls() == loads + 2);
+    CHECK(rig.backend->lastLoad("Dark")->settings.measureLoad);
+    FakeClock::moveSeconds(2.1);
+    rig.controller->update();
+    CHECK_FALSE(rig.controller->isBusy());
+}
+
+TEST_CASE("Without an edit, an adapted version is not measured again (F4, F6)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    const int loads = rig.backend->loadCalls();
+    FakeClock::moveSeconds(2.1);
+    rig.controller->update();
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK(rig.backend->loadCalls() == loads);
+}
+
+TEST_CASE("An edit during the check does not refuse an adapted version with a high load (F4, F6)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.backend->setCpuLoad(1.2);
+    rig.backend->checkGate.close();
+    rig.startWriting("darker");
+    rig.provider->answer(AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::checking; }));
+    REQUIRE(rig.backend->checkGate.waitForArrivals(1));
+    rig.controller->toggleStep(rig.id(), 4);
+    rig.backend->checkGate.open();
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Dark");
+    CHECK(contains(rig.status().message, "After your changes, the track needs 120 percent"));
+}
+
+TEST_CASE("The model gets the version of the click (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource("A"));
+    rig.playPart(FakeBackend::makePart("B"));
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    const PatternData before = patternOf(rig.track().versions[0]);
+    rig.controller->setPrompt(rig.id(), "darker");
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.phase() == TrackPhase::reading);
+    rig.controller->selectVersion(rig.id(), 1);
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "B");
+    rig.controller->toggleStep(rig.id(), 4); // an edit of B is not for the new version
+    rig.controller->setAdapt(rig.id(), false); // this is for the next click
+    rig.answerNames("darker");
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    CHECK(soundIn(rig.provider->lastRequest())["notes"].size() == 2); // A has 12 steps and a mute
+    rig.provider->answer(AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Dark");
+    CHECK(patternOf(*rig.track().current()) == before);
+}
+
+TEST_CASE("A locked knob keeps its last value and its step values in an adapted version (F4, K4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKnobLocked(rig.id(), 1, true);
+    rig.startWriting("darker");
+    CHECK(rig.lastPrompt().find(kCurrentSound) < rig.lastPrompt().find("LOCKED KNOBS"));
+    CHECK(contains(rig.lastPrompt(), "- Knob 2 (kK2): label \"Knob B\", min 0, max 1, value 0.5"));
+    rig.backend->loadGate.close();
+    Part part = FakeBackend::makePart("Dark");
+    part.notes.clear();
+    for (Knob& knob : part.knobs)
+        knob.label = "Other";
+    rig.provider->answer(writePart(part, ""));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    rig.controller->setKnobPosition(rig.id(), 1, 0.2, true); // during the load
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.part().knobs[1].label == "Knob B");
+    CHECK(rig.part().knobs[1].value == 0.2);
+    REQUIRE(rig.part().stepSettings.size() == 1);
+    CHECK(rig.part().stepSettings[0].values[1] == 0.75);
+    CHECK(rig.part().stepSettings[0].shift == 0.25);
+}
+
+TEST_CASE("A knob with a new meaning loses its step values in an adapted version (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Dark"));
+    SECTION("the same meaning") {
+        rig.generateWith("darker", answer.dump());
+        CHECK(rig.part().stepSettings[0].values[1] == 0.75);
+    }
+    SECTION("a new range") {
+        answer["knobs"][1]["max"] = 2;
+        rig.generateWith("darker", answer.dump());
+        CHECK_FALSE(rig.part().stepSettings[0].values[1]);
+    }
+    CHECK(rig.part().stepSettings[0].shift == 0.25);
+}
+
+TEST_CASE("A knob keeps a unit that the model cannot write (F4)") {
+    AdaptRig rig;
+    Part source = AdaptRig::makeSource();
+    source.knobs[1] = {"Level", -24.0, 6.0, 0.0, 0.0, "dB", false};
+    source.knobs[0].unit = "%";
+    source.stepSettings[0].values[1] = -10.0;
+    rig.playPart(source);
+    REQUIRE(rig.part().knobs[1].unit == "dB");
+    rig.startWriting("darker");
+    auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Dark"));
+    answer["knobs"] = soundIn(rig.provider->lastRequest())["knobs"];
+    REQUIRE(answer["knobs"][1]["unit"] == "none");
+    std::string unit = "dB";
+    std::optional<double> value = -10.0;
+    SECTION("the same knob") {}
+    SECTION("a knob with a new meaning") {
+        answer["knobs"][1]["label"] = "Drive";
+        unit.clear();
+        value.reset();
+    }
+    SECTION("a unit that the model selected") {
+        answer["knobs"][1]["unit"] = "x";
+        unit = "x";
+        value.reset();
+    }
+    SECTION("a unit that the model removed") {
+        answer["knobs"][0]["unit"] = "none";
+    }
+    rig.provider->answer(answer.dump());
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.part().knobs[0].unit == (answer["knobs"][0]["unit"] == "%" ? "%" : ""));
+    CHECK(rig.part().knobs[1].unit == unit);
+    REQUIRE(rig.part().stepSettings.size() == 1);
+    CHECK(rig.part().stepSettings[0].values[1] == value);
+}
+
+TEST_CASE("A repair with Keep composition does not ask for notes (F4, G6)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.startWriting("darker");
+    rig.backend->setCheckError("too loud");
+    rig.provider->answer(AdaptRig::answerWith("Bad", kNewNotes));
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    CHECK(contains(rig.lastPrompt(), "- The musician keeps the notes."));
+    CHECK(rig.lastPrompt().ends_with("Answer with \"notes\": [], also if your previous answer had notes.\n"));
+    CHECK_FALSE(contains(rig.lastPrompt(), "write all of them again"));
+}
+
+TEST_CASE("The repair of an adapted sound has the current sound one time (F4, G6)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    const PatternData before = patternOf(*rig.track().current());
+    rig.startWriting("darker");
+    const std::string first = rig.lastPrompt();
+    CHECK_FALSE(contains(first, "Correct your previous answer."));
+    SECTION("the answer has no structure") {
+        rig.provider->answer("nothing");
+    }
+    SECTION("the list is missing") {
+        auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Bad"));
+        answer.erase("notes");
+        rig.provider->answer(answer.dump());
+    }
+    SECTION("the check fails") {
+        rig.backend->setCheckError("too loud");
+        rig.provider->answer(AdaptRig::keepNotes("Bad"));
+    }
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    const std::string repair = rig.lastPrompt();
+    CHECK(repair.starts_with(first));
+    CHECK(countOf(repair, kCurrentSound) == 1);
+    CHECK(repair.find(kCurrentSound) < repair.find("YOUR PREVIOUS ANSWER"));
+    CHECK(contains(repair, "Correct your previous answer. The rules of THE CURRENT SOUND still apply."));
+    rig.backend->setCheckError("");
+    rig.provider->answer(AdaptRig::keepNotes("Good"));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Good");
+    CHECK(rig.track().current()->origin == VersionOrigin::repaired);
+    CHECK(rig.track().current()->adaptedFrom == "");
+    CHECK(patternOf(*rig.track().current()) == before);
+}
+
+TEST_CASE("The source continues if the repair of an adapted sound fails (F4, G7)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.startWriting("darker");
+    rig.provider->answer("nothing");
+    rig.provider->answer("nothing");
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Source");
+    CHECK(rig.track().versions.size() == 1);
+    CHECK(rig.status().failed);
+    CHECK(contains(rig.status().message, "Version 1 continues."));
+    CHECK(rig.track().adapt == true);
+    CHECK(rig.track().keepComposition);
+}
+
+TEST_CASE("The repair of a silent knob keeps the notes of the first adapted version (F4, K7)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.backend->setKnobAudible({true, false, true, true});
+    rig.startWriting("busier");
+    PatternData expected = patternOf(*rig.track().current());
+    const bool hasNewNotes = GENERATE(false, true);
+    if (hasNewNotes) {
+        expected.notes = kNewNotes;
+        expected.mutedSteps.clear();
+        expected.stepSettings.clear();
+    }
+    rig.provider->answer(hasNewNotes ? AdaptRig::answerWith("First", kNewNotes)
+                                     : AdaptRig::keepNotes("First"));
+    REQUIRE(rig.runUntil([&] { return rig.title() == "First"; }));
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    CHECK(patternOf(*rig.track().current()) == expected);
+    CHECK(countOf(rig.lastPrompt(), kCurrentSound) == 1);
+    CHECK(contains(rig.lastPrompt(), "write all of them again"));
+    const std::string lostSteps =
+        "The model wrote new notes. The muted steps and the step settings of version ";
+    const std::string message = hasNewNotes ? lostSteps + "1 are not in this version." : "";
+    CHECK(contains(rig.status().message, "The model wrote new notes.") == hasNewNotes);
+    CHECK(rig.status().message.starts_with(message));
+    rig.backend->setKnobAudible({true, true, true, true});
+
+    SECTION("no edit") {
+        rig.provider->answer(AdaptRig::keepNotes("Second"));
+        REQUIRE(rig.finish());
+        CHECK(rig.title() == "Second");
+        CHECK(patternOf(*rig.track().current()) == expected);
+        CHECK(rig.track().current()->adaptedFrom == "");
+        CHECK(rig.status().message == message); // the repaired version also does not have the steps
+    }
+    SECTION("new notes in the repair") {
+        const std::vector<Note> notes{{0.0, 0.5, 48, 0.9}, {1.0, 0.5, 51, 0.9}};
+        rig.provider->answer(AdaptRig::answerWith("Second", notes));
+        REQUIRE(rig.finish());
+        CHECK(rig.title() == "Second");
+        CHECK(rig.part().notes == notes);
+        // The first adapted version still had the steps if it had the old notes.
+        CHECK(rig.status().message == lostSteps + (hasNewNotes ? "1" : "2") + " are not in this version.");
+    }
+    SECTION("an edit") {
+        rig.backend->checkGate.close();
+        const int checks = rig.backend->checks();
+        rig.provider->answer(AdaptRig::keepNotes("Second"));
+        REQUIRE(rig.runUntil([&] { return rig.backend->checks() == checks + 1; }));
+        rig.controller->toggleStep(rig.id(), 0);
+        rig.backend->checkGate.open();
+        REQUIRE(rig.finish());
+        CHECK(rig.title() == "First");
+        REQUIRE(rig.track().versions.size() == 3);
+        const TrackVersion& second = rig.track().versions.back();
+        CHECK(second.part.title == "Second");
+        CHECK(patternOf(second) == patternOf(*rig.track().current()));
+    }
+}
+
+TEST_CASE("A version of a different backend is not a source (F4, S3)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKeepComposition(rig.id(), true);
+    Session session = rig.controller->session();
+    session.tracks[0].versions[0].backendId = "other";
+    rig.controller->replaceSession(session);
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.track().current() != nullptr);
+    CHECK_FALSE(isAdaptOn(rig.controller->session(), rig.track()));
+    rig.generateWith("darker", AdaptRig::answerWith("New", kNewNotes));
+    CHECK_FALSE(contains(rig.lastPrompt(), kCurrentSound));
+    CHECK(rig.part().notes == kNewNotes);
+    CHECK(rig.track().adapt == true);
+    CHECK(rig.track().keepComposition);
+    CHECK(isAdaptOn(rig.controller->session(), rig.track()));
+}
+
+TEST_CASE("The texts of a pasted part do not go to the model with an adaptation (F4, G2)") {
+    AdaptRig rig;
+    Part part = AdaptRig::makeSource("Lead of Somebody");
+    part.code[0].text = "; like Somebody\na voice";
+    rig.controller->importPart(rig.id(), writePart(part, "lead like Somebody"));
+    rig.controller->waitUntilIdle();
+    REQUIRE(contains(rig.track().prompt, "Somebody"));
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    CHECK(soundIn(rig.provider->lastRequest())["voice"] == "a voice\n");
+    CHECK(contains(rig.lastPrompt(), "- Write a new title."));
+    CHECK(rig.track().current()->adaptedFrom == "");
+    rig.generateWith("brighter", AdaptRig::keepNotes("Bright"));
+    CHECK(contains(rig.lastPrompt(), "It was changed with the request \"darker\"."));
+    CHECK(rig.track().current()->adaptedFrom == "");
+    rig.controller->addTrack();
+    rig.controller->setPrompt(rig.id(1), "bass");
+    rig.controller->generate(rig.id(1));
+    rig.answerNames("bass");
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 6; }));
+    CHECK(contains(rig.lastPrompt(), ", changed with \"brighter\""));
+    for (const ModelRequest& request : rig.provider->requests())
+        CHECK_FALSE(contains(request.prompt + request.system, "Somebody"));
+}
+
+TEST_CASE("The source stays in a full list during the generation (F4, G9)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource("V1"));
+    for (int i = 2; i <= kMaxVersions; ++i)
+        rig.playVersion("V" + std::to_string(i));
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    const PatternData before = patternOf(*rig.track().current());
+    rig.startWriting("darker");
+    rig.controller->selectVersion(rig.id(), 1);
+    rig.controller->waitUntilIdle();
+    rig.playVersionNow("Pasted");
+    CHECK(rig.track().versions.front().part.title == "V1");
+    rig.provider->answer(AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.track().versions.size() == kMaxVersions);
+    CHECK(patternOf(*rig.track().current()) == before);
+}
+
+TEST_CASE("A duplicate and a track that comes back have the states for Adapt (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.controller->setAdapt(rig.id(), false);
+    REQUIRE(rig.controller->duplicateTrack(rig.id()));
+    CHECK(rig.track(1).adapt == false);
+    CHECK(rig.track(1).keepComposition);
+    rig.controller->setAdapt(rig.id(1), true); // each track has its own states
+    CHECK(rig.track().adapt == false);
+    rig.controller->removeTrack(rig.id());
+    CHECK(rig.track().adapt == true);
+    rig.controller->undoRemove();
+    CHECK(rig.track().adapt == false);
+    CHECK(rig.track().keepComposition);
+}
+
+TEST_CASE("The check of an adapted sound without notes gets a test pattern (F4)") {
+    AdaptRig rig;
+    rig.controller->setScale({3, ScaleType::minor});
+    Part source = AdaptRig::makeSource();
+    const bool pitched = GENERATE(true, false);
+    source.pitched = pitched;
+    rig.playPart(source);
+    for (const int step : {0, 4, 8})
+        rig.controller->editPattern({rig.id(), 1}, 0, [&](PatternData& data, const Scale&) {
+            return removeNotes(data, step);
+        });
+    REQUIRE(countNotes(rig.part()) == 0);
+    const PatternData before = patternOf(*rig.track().current());
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    CHECK(soundIn(rig.provider->lastRequest())["notes"].empty());
+    const Part checked = rig.backend->lastCheckedPart();
+    CHECK(checked.title == "Dark");
+    CHECK(checked.notes.size() == (pitched ? 4 : 12));
+    CHECK(checked.notes[0].pitch == (pitched ? 51 : 36));
+    CHECK(checked.mutedSteps.empty());
+    CHECK(checked.steps == 16);
+    CHECK(patternOf(*rig.track().current()) == before);
+    CHECK(rig.playBar().empty());
+}
+
+TEST_CASE("An adaptation in an old session with 8 bars keeps all of its notes (F4)") {
+    AdaptRig rig;
+    Session session = rig.controller->session();
+    session.bars = kLegacyBars;
+    TrackVersion version;
+    version.backendId = "fake";
+    version.origin = VersionOrigin::generated;
+    version.part = FakeBackend::makePart("Long");
+    version.part.bars = kLegacyBars;
+    version.part.steps = 128;
+    version.part.scale = session.scale;
+    version.part.notes = {{0.0, 1.0, 60, 0.8}, {17.0, 1.0, 63, 0.8}, {31.0, 1.0, 67, 0.8}};
+    version.part.mutedSteps = {68};
+    session.tracks[0].versions = {version};
+    session.tracks[0].currentVersion = 0;
+    session.tracks[0].adapt = true;
+    rig.controller->replaceSession(session);
+    rig.controller->waitUntilIdle();
+    rig.startWriting("darker");
+    CHECK(contains(rig.lastPrompt(), "- The notes repeat after 32 beats."));
+    CHECK(contains(rig.lastPrompt(), "Each note starts before beat 32."));
+    auto notes = soundIn(rig.provider->lastRequest())["notes"];
+    REQUIRE(notes.size() == 2); // without the muted one
+    auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Dark"));
+    answer["notes"] = notes;
+    SECTION("the same notes") {
+        rig.provider->answer(answer.dump());
+        REQUIRE(rig.finish());
+        REQUIRE(rig.title() == "Dark");
+        CHECK(patternOf(*rig.track().current()) == patternOf(version));
+    }
+    SECTION("a new note in bar 6") {
+        answer["notes"].push_back({{"t", 20}, {"dur", 1}, {"note", 65}, {"vel", 0.5}});
+        answer["notes"].push_back({{"t", 32}, {"dur", 1}, {"note", 65}, {"vel", 0.5}});
+        rig.provider->answer(answer.dump());
+        REQUIRE(rig.finish());
+        REQUIRE(rig.title() == "Dark");
+        REQUIRE(rig.part().notes.size() == 3);
+        CHECK(rig.part().notes[1].start == 20.0);
+        CHECK(rig.part().steps == 128);
+        CHECK(rig.part().bars == 8);
+        CHECK(contains(rig.status().message, "The model wrote new notes."));
+        CHECK(contains(rig.status().message, "1 of the notes start after bar 8"));
+    }
+}
+
+TEST_CASE("Notes that the user changed stay, also if the model wrote new ones (F4)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.startWriting("busier");
+    rig.controller->toggleStep(rig.id(), 0);
+    const PatternData edited = patternOf(*rig.track().current());
+    rig.provider->answer(AdaptRig::answerWith("Busy", kNewNotes));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Busy");
+    CHECK(rig.part().notes == kNewNotes);
+    CHECK(rig.part().mutedSteps.empty());
+    CHECK(patternOf(rig.track().versions[0]) == edited);
+}
+
+TEST_CASE("The version of an adapted sound that did not load has the last edits (F4, G7)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.backend->setLoadError("no memory");
+    rig.backend->loadGate.close();
+    rig.startWriting("darker");
+    rig.provider->answer(AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    REQUIRE(rig.backend->loadGate.waitForArrivals(1));
+    rig.controller->toggleStep(rig.id(), 0);
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Source");
+    REQUIRE(rig.track().versions.size() == 2);
+    CHECK(patternOf(rig.track().versions[1]) == patternOf(rig.track().versions[0]));
 }

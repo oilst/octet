@@ -9,9 +9,9 @@ Tick the checkbox when the feature is built and an automatic test covers it. Thi
 Each feature has a spec. The [common rules of the specs](specs/README.md) apply to all of them.
 
 - [x] **F1** [Record to a WAV file](#f1-record-to-a-wav-file)
-- [ ] **F2** [Match the harmony of the other tracks](#f2-match-the-harmony-of-the-other-tracks)
+- [x] **F2** [Match the harmony of the other tracks](#f2-match-the-harmony-of-the-other-tracks)
 - [ ] **F3** [Store a track as a preset](#f3-store-a-track-as-a-preset)
-- [ ] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
+- [x] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
 - [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
 - [ ] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
 
@@ -45,9 +45,9 @@ Spec: [F2](specs/F2-match-harmony.md)
 - If it is on, Octet adds the exact notes of the other harmonic tracks to the prompt.
 - Octet does not add drum tracks. It does not add tracks that the user cannot hear because of mute or solo.
 
-Today, the request has only a summary of each other track: the title, the prompt, the number of notes, the lowest note
-and the highest note. The model does not see the notes. The field `pitched` of a part already separates harmonic tracks
-from drums and sounds without a pitch.
+Each other track also has a summary in the request: the title, the prompt, the number of notes, the lowest note and the
+highest note. The field `pitched` of a part separates harmonic tracks from drums and sounds without a pitch. A test with
+a real model is still open. See [Status](status.md#match-the-harmony-of-the-other-tracks-f2).
 
 ## F3: Store a track as a preset
 

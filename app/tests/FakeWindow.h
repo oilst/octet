@@ -1,7 +1,8 @@
 // A window that exists only for JUCE. Nothing comes on the screen, but its components can have the keyboard
 // focus, and a key goes the same way as in a real window.
 #pragma once
-#include "ShellTestSupport.h"
+#include "RunMessages.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace octet::test {
 

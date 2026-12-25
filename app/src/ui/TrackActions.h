@@ -29,7 +29,11 @@ public:
 
     void toggleStep(const TrackView&, int step);
     void setPrompt(std::uint64_t id, const juce::String&);
-    /// Writes a new version from the prompt (G1). Without a provider, it calls onModelNeeded.
+    void setMatchHarmony(std::uint64_t id, bool);
+    void setAdapt(std::uint64_t id, bool);           // F4
+    void setKeepComposition(std::uint64_t id, bool); // F4
+    /// Writes a new version from the prompt (G1), or adapts the current one (F4). Without a provider, it
+    /// calls onModelNeeded.
     void generate(std::uint64_t id);
     std::function<void()> onModelNeeded;
     /// Called before a generation, so that the session gets text that the user typed at the last moment.

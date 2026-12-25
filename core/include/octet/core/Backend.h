@@ -136,6 +136,9 @@ public:
     virtual std::string referenceText() const = 0;
     /// At least four parts with their prompts (B3).
     virtual std::vector<TrackVersion> examples() const = 0;
+    /// The same code without its comments. Nobody examined the comments of a pasted part for names of
+    /// artists, so they must not go to a model (G2). The code can have errors. The function never throws.
+    virtual TrackCode withoutComments(const TrackCode&) const = 0;
 
     // Worker threads only. Both functions can run at the same time as each other and as playback.
     virtual CheckResult check(const CheckRequest&) = 0;

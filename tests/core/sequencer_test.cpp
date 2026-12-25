@@ -433,9 +433,10 @@ TEST_CASE("A pattern has 4096 events at most, and each note has its first hit") 
                          [](const auto& a, const auto& b) { return a.beat < b.beat; }));
 }
 
-TEST_CASE("A note cycle has the shifts and no repeats") {
+TEST_CASE("A note cycle has the shifts and the steps with a condition, but no repeats") {
     Part part = makePart(1, {note(0.0, 1), note(1.0, 2), note(3.9375, 3)});
     part.stepSettings = {settingsOf(0, -0.5), settingsOf(4, 0.25, Retrig{}), settingsOf(15, 0.5)};
+    part.stepSettings[1].condition = StepCondition{StepCondition::Kind::probability, 1};
     CHECK(makeNoteCycle(part, {}, 4).notes ==
           std::vector<Note>{note(0.0625, 3), note(1.0625, 2), note(3.875, 1)});
 }

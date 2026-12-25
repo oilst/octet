@@ -1,5 +1,6 @@
 // The built-in examples (B3) and the reference text for the model (B2, C6, C7).
 #include "../../backends/csound/src/ReferenceText.h"
+#include "../../core/src/composition.h"
 #include "CsoundTestSupport.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -84,6 +85,16 @@ TEST_CASE("All examples pass the check with four audible knobs and the stored ga
         CHECK(result.knobAudible == std::array{true, true, true, true});
         CHECK(version.part.gain == Catch::Approx(result.gain).epsilon(0.03));
         CHECK(result.cpuLoad < 0.2);
+    }
+}
+
+TEST_CASE("The sounds of the examples pass the check with the test pattern (F4)", "[csound][examples]") {
+    for (TrackVersion& version : backend().examples()) {
+        setPattern(version, makeTestPattern(version.part.pitched, version.part.scale));
+        const CheckResult result = backend().check({.part = version.part});
+        INFO(version.part.title << ": " << result.error);
+        CHECK(result.ok);
+        CHECK(result.knobAudible == std::array{true, true, true, true});
     }
 }
 

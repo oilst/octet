@@ -1,10 +1,11 @@
 #include "ui/PromptSection.h"
-#include "ui/Theme.h"
 
 namespace octet {
 namespace {
 
 constexpr int kMaximumPromptLength = 500;
+constexpr int kHeightWithoutCheckboxes = 96;
+constexpr int kCheckboxRow = theme::spaceS + theme::smallControlHeight;
 
 const juce::StringArray& styles() {
     static const juce::StringArray words{"house",     "techno",  "dub techno",    "acid",    "disco",
@@ -39,6 +40,17 @@ bool PromptSection::Field::keyPressed(const juce::KeyPress& key) {
     return true;
 }
 
+/// As in JUCE, but the text of the empty field can have two lines. If not, the smallest window cuts it.
+void PromptSection::Field::paintOverChildren(juce::Graphics& g) {
+    if (isEmpty() && !hasKeyboardFocus(false)) {
+        g.setColour(theme::dim);
+        g.setFont(getFont());
+        const auto area = getLocalBounds().reduced(getLeftIndent(), getTopIndent());
+        g.drawFittedText(getTextToShowWhenEmpty(), area, juce::Justification::topLeft, 2, 1.0f);
+    }
+    getLookAndFeel().drawTextEditorOutline(g, getWidth(), getHeight(), *this);
+}
+
 PromptSection::PromptSection() {
     addPicker(style_, "Style", styles());
     addPicker(element_, "Element", elements());
@@ -50,14 +62,30 @@ PromptSection::PromptSection() {
     editor_.setInputRestrictions(kMaximumPromptLength);
     editor_.setFont(theme::font(theme::typeBody));
     editor_.setIndents(theme::spaceM, theme::spaceS + 2);
-    editor_.setTextToShowWhenEmpty("Describe an instrument and what it plays", theme::dim);
-    editor_.setTooltip("Command and Return generate the track.");
+    editor_.setTooltip("Command and Return generate or adapt the track.");
     editor_.onTextChange = [this] { sendText(); };
     editor_.onGenerate = [this] {
         if (onGenerate)
             onGenerate();
     };
     addAndMakeVisible(editor_);
+
+    matchHarmony_.setTooltip(
+        "Sends the notes of the other tracks that you hear now to the model, but no drums.");
+    addCheckbox(matchHarmony_, onMatchHarmonyChange);
+    addCheckbox(adapt_, onAdaptChange);
+    keepComposition_.setTooltip("On: the notes and the settings of the steps stay the same. Off: the model "
+                                "can change the notes.");
+    addCheckbox(keepComposition_, onKeepCompositionChange);
+    setAdapt({});
+}
+
+void PromptSection::addCheckbox(juce::ToggleButton& box, std::function<void(bool)>& onChange) {
+    box.onClick = [&box, &onChange] {
+        if (onChange)
+            onChange(box.getToggleState());
+    };
+    addAndMakeVisible(box);
 }
 
 void PromptSection::addPicker(juce::ComboBox& box, const juce::String& name, const juce::StringArray& words) {
@@ -108,6 +136,35 @@ void PromptSection::setPrompt(std::uint64_t trackId, const juce::String& prompt)
 
 void PromptSection::setTrackName(const juce::String& name) {
     editor_.setTitle("Prompt of " + name);
+    for (auto* box : {&matchHarmony_, &adapt_, &keepComposition_})
+        box->setTitle(box->getButtonText() + ", " + name);
+}
+
+void PromptSection::setMatchHarmony(bool isOn) {
+    matchHarmony_.setToggleState(isOn, juce::dontSendNotification);
+}
+
+void PromptSection::setAdapt(const TrackView& track) {
+    adapt_.setEnabled(track.canAdapt);
+    adapt_.setToggleState(track.isAdaptOn, juce::dontSendNotification);
+    adapt_.setTooltip(
+        track.canAdapt
+            ? "On: the model changes the sound that plays now. Off: the model writes a new sound."
+        : track.hasPart ? "The current version needs a different backend. Generate a new sound first."
+                        : "This track has no sound that the model can adapt.");
+    keepComposition_.setToggleState(track.keepsComposition, juce::dontSendNotification);
+    editor_.setTextToShowWhenEmpty(track.isAdaptOn ? "Describe the change, for example: darker, less reverb"
+                                                   : "Describe an instrument and what it plays",
+                                   theme::dim);
+    if (keepComposition_.isVisible() == track.isAdaptOn)
+        return;
+    keepComposition_.setVisible(track.isAdaptOn);
+    editor_.repaint(); // the text of the empty field
+    resized();
+}
+
+int PromptSection::preferredHeight() const {
+    return kHeightWithoutCheckboxes + (keepComposition_.isVisible() ? 3 : 2) * kCheckboxRow;
 }
 
 void PromptSection::resized() {
@@ -120,6 +177,13 @@ void PromptSection::resized() {
     row.removeFromLeft(theme::spaceS);
     mood_.setBounds(row);
     area.removeFromTop(theme::spaceS);
+    for (auto* box : {&keepComposition_, &adapt_, &matchHarmony_}) { // from the bottom
+        if (!box->isVisible())
+            continue;
+        box->setBounds(area.removeFromBottom(theme::smallControlHeight));
+        box->changeWidthToFitText();
+        area.removeFromBottom(theme::spaceS);
+    }
     editor_.setBounds(area);
 }
 

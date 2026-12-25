@@ -140,9 +140,9 @@ TEST_CASE("The screen tells which data goes to whom before the user selects a ro
         CAPTURE(route);
         click(setup, route);
         const auto text = shownText(setup);
-        CHECK(text.contains("Octet sends your prompts, the code of the tracks and facts about the session "
-                            "(tempo, scale, other tracks) to the provider that you select. Octet never "
-                            "sends audio."));
+        CHECK(text.contains("Octet sends your prompts, the code, the knobs and the notes of the tracks, and "
+                            "facts about the session (tempo, scale, other tracks) to the provider that you "
+                            "select. Octet never sends audio."));
         CHECK(text.contains("With the Claude API and with OpenRouter, a small Claude model (Haiku 5.5) reads "
                             "each new prompt first and replaces the names of artists and songs, also if you "
                             "select a different model."));

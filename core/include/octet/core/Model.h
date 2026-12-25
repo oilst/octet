@@ -60,6 +60,8 @@ struct Knob {
     bool isLogarithmic() const;
     double toNormalised(double nativeValue) const; // limited to 0..1
     double fromNormalised(double position) const;  // limited to min..max
+    /// True if the label, the unit and the range are equal, so that a step value of one knob fits the other.
+    bool hasSameMeaning(const Knob&) const;
     /// For example "520 Hz", "1.2 kHz", "160 ms", "45 %".
     std::string displayValue() const;
 };
@@ -179,8 +181,15 @@ struct TrackVersion {
     Part part;
     /// The notes from before the first change of a note by the user, or empty if there was no change.
     std::optional<NoteSet> modelNotes;
+    /// F4: the prompt of the sound from which the adaptations started. No value: this version is not adapted.
+    /// Empty: that sound had no prompt that can go to a model (G2).
+    std::optional<std::string> adaptedFrom;
     bool operator==(const TrackVersion&) const = default;
 };
+
+/// False if nobody looked for names of artists in the title and the prompt of this version. These texts must
+/// then not go to a model (G2).
+bool hasExaminedText(const TrackVersion&);
 
 struct Track {
     std::uint64_t id = 0; // unique in the session, never used again
@@ -190,6 +199,10 @@ struct Track {
     double pan = 0.0;     // -1..1
     bool mute = false;
     bool solo = false;
+    bool matchHarmony = true; // a request for this track has the notes of the other tracks (F2)
+    /// F4: the model changes the current version. No value: no choice of the user and no first sound.
+    std::optional<bool> adapt;
+    bool keepComposition = false; // F4: such a change keeps the notes
     std::vector<TrackVersion> versions; // ascending by number, at most kMaxVersions for each backend
     int currentVersion = -1;            // index in versions, or -1 if the track shows no version
     /// Backend id to the version number that the track showed with that backend, or -1 for none (S4).
@@ -214,6 +227,15 @@ struct Session {
     /// Lowest slot without a track, or -1.
     int freeSlot() const;
 };
+
+/// True if the user can hear the track: the rule of the mixer in the engine (Engine::Impl::readMix) for mute,
+/// solo and the volume 0. The solo of an empty track counts also.
+bool isAudible(const Session&, const Track&);
+
+/// True if the model can change the current version (F4): it belongs to the backend of the session.
+bool canAdapt(const Session&, const Track&);
+/// True if the button of the track adapts the current version. If not, the model writes a new sound.
+bool isAdaptOn(const Session&, const Track&);
 
 /// The length of a part without its own length, for example a new part of a model: the global length, but not
 /// the 8 bars of an old session.

@@ -436,11 +436,28 @@ int barsForNotes(const std::vector<Note>& notes, int lowest) {
     return kBarChoices.back();
 }
 
-/// The answer of a model has 4 bars at most.
+/// The answer of a model has 4 bars at most, except for PartImportOptions::hasLegacyBars.
 int readBarsOfText(const Json& object, const std::vector<Note>& allNotes, const PartImportOptions& options) {
+    if (options.hasLegacyBars)
+        return kLegacyBars;
     const int bars = barsForNotes(allNotes, readBars({}, options.defaultBars));
     const int result = readBars(member(object, "bars"), bars);
     return result == kLegacyBars && !options.acceptsSteps ? bars : result;
+}
+
+/// F4: true if the track keeps its notes. The text cannot have an error in its list then.
+bool keepsNotes(const Json& notes, NotesRule rule) {
+    return rule == NotesRule::ignored ||
+           (rule == NotesRule::emptyKeeps && notes.is_array() && notes.empty());
+}
+
+/// Returns the problem, or an empty text.
+std::string findNotesProblem(const Json& notes, const Part& part, NotesRule rule) {
+    if (rule == NotesRule::emptyKeeps && !notes.is_array())
+        return "The member \"notes\" must be a list. An empty list keeps the notes.";
+    if (countNotes(part) == 0)
+        return "The track has no usable notes in its " + displayLength(part.steps) + ".";
+    return {};
 }
 
 PartImportResult parsePartText(std::string_view text, const PartImportOptions& options) {
@@ -462,7 +479,8 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
         return failure(error);
 
     // With the notes that no part can have, because they start too late.
-    const auto allNotes = readNotes(member(*object, "notes"), std::numeric_limits<double>::infinity());
+    const Json& notes = member(*object, "notes");
+    const auto allNotes = readNotes(notes, std::numeric_limits<double>::infinity());
     const bool hasOwnSteps = options.acceptsSteps && member(*object, "steps").is_number();
     const LengthRules rules = hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars;
     Part part =
@@ -475,14 +493,19 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
         return failure("The track has no voice code.");
     if (std::string problem = findStructureProblem(*object); !problem.empty())
         return failure(std::move(problem));
-    if (countNotes(part) == 0)
-        return failure("The track has no usable notes in its " + displayLength(part.steps) + ".");
+    PartImportResult result;
+    result.lastBar = hasOwnSteps ? kLegacyBars : part.bars;
+    result.keepsNotes = keepsNotes(notes, options.notes);
+    if (result.keepsNotes) {
+        part.notes.clear();
+    } else if (std::string problem = findNotesProblem(notes, part, options.notes); !problem.empty()) {
+        return failure(std::move(problem));
+    } else {
+        result.removedNotes = static_cast<int>(allNotes.size() - part.notes.size());
+        result.hasTooManyNotes = notes.size() > kMaxNotes;
+    }
     applyLockedKnobs(part, options);
     nameUnnamed(part);
-    PartImportResult result;
-    result.removedNotes = static_cast<int>(allNotes.size() - part.notes.size());
-    result.lastBar = hasOwnSteps ? kLegacyBars : part.bars;
-    result.hasTooManyNotes = member(*object, "notes").size() > kMaxNotes;
     result.prompt = readPrompt(member(*object, "prompt"));
     result.part = std::move(part);
     return result;

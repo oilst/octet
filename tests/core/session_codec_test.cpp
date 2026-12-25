@@ -74,6 +74,8 @@ Track makeTrack(std::uint64_t id, int slot, int versions) {
     for (int i = 1; i <= versions; ++i)
         track.versions.push_back(makeVersion(i));
     track.currentVersion = versions - 1;
+    if (versions > 0)
+        track.adapt = true; // it had its first sound (F4)
     return track;
 }
 
@@ -150,6 +152,83 @@ TEST_CASE("Saving and loading a session loses nothing (D4, H6)") {
 TEST_CASE("New and empty sessions round trip") {
     CHECK(loadSession(saveSession(makeNewSession("csound"))).session == makeNewSession("csound"));
     CHECK(loadSession(saveSession(Session{})).session == Session{});
+}
+
+TEST_CASE("The file has the checkbox for the harmony only if it is off (F2)") {
+    Session session = makeSession();
+    session.tracks[1].matchHarmony = false;
+    Json json = toJson(session);
+    CHECK_FALSE(json["tracks"][0].contains("matchHarmony"));
+    CHECK(json["tracks"][1]["matchHarmony"] == false);
+    CHECK(load(json) == session);
+    for (const Json& wrong : {Json(true), Json(nullptr), Json(0), Json("false"), Json::array()}) {
+        json["tracks"][1]["matchHarmony"] = wrong;
+        CHECK(load(json).tracks[1].matchHarmony);
+    }
+}
+
+TEST_CASE("The states for Adapt survive a save and a load (F4)") {
+    Session session = makeSession();
+    session.tracks[0].adapt = false;
+    session.tracks[0].keepComposition = true;
+    session.tracks[0].versions[0].adaptedFrom = "";
+    session.tracks[0].versions[1].adaptedFrom = "warm analog pad";
+    session.tracks[2].adapt = std::nullopt;
+    Json json = toJson(session);
+    CHECK(json["tracks"][0]["adapt"] == false);
+    CHECK(json["tracks"][1]["adapt"] == true);
+    CHECK_FALSE(json["tracks"][2].contains("adapt"));
+    CHECK_FALSE(json["tracks"][1].contains("keepComposition"));
+    CHECK(json["tracks"][0]["versions"][0]["adaptedFrom"] == "");
+    CHECK_FALSE(json["tracks"][0]["versions"][2].contains("adaptedFrom"));
+    CHECK(load(json) == session);
+
+    for (const Json& wrong : {Json(1), Json(nullptr), Json("true"), Json::array({"a"})}) {
+        json["tracks"][0]["keepComposition"] = wrong;
+        json["tracks"][0]["versions"][1]["adaptedFrom"] = wrong == "true" ? Json(1) : wrong;
+        CHECK_FALSE(load(json).tracks[0].keepComposition);
+        CHECK_FALSE(load(json).tracks[0].versions[1].adaptedFrom);
+    }
+}
+
+TEST_CASE("In a session from before F4, Adapt is on after the first sound of a track") {
+    using enum VersionOrigin;
+    struct Row {
+        std::vector<VersionOrigin> origins;
+        std::optional<bool> adapt;
+    };
+    for (const Row& row :
+         {Row{{}, std::nullopt}, Row{{example}, std::nullopt}, Row{{example, example}, std::nullopt},
+          Row{{imported}, true}, Row{{generated}, true}, Row{{repaired}, true},
+          Row{{example, generated, example}, true}}) {
+        Session session = makeSession();
+        session.tracks = {makeTrack(1, 0, static_cast<int>(row.origins.size()))};
+        for (std::size_t i = 0; i < row.origins.size(); ++i)
+            session.tracks[0].versions[i].origin = row.origins[i];
+        Json json = toJson(session);
+        json["tracks"][0].erase("adapt");
+        CHECK(load(json).tracks[0].adapt == row.adapt);
+        for (const Json& wrong : {Json(0), Json("false")}) {
+            json["tracks"][0]["adapt"] = wrong;
+            CHECK(load(json).tracks[0].adapt == row.adapt);
+        }
+        json["tracks"][0]["adapt"] = false;
+        CHECK(load(json).tracks[0].adapt == false);
+        json["tracks"][0]["adapt"] = nullptr; // a file with F4, and no version of the user played
+        CHECK_FALSE(load(json).tracks[0].adapt);
+    }
+}
+
+TEST_CASE("The file tells if no version of the user played before (F4)") {
+    Session session = makeSession();
+    session.tracks[0].adapt = std::nullopt;
+    session.tracks[1].adapt = std::nullopt;
+    session.tracks[1].versions[0].origin = VersionOrigin::example;
+    const Json json = toJson(session);
+    REQUIRE(json["tracks"][0].contains("adapt"));
+    CHECK(json["tracks"][0]["adapt"].is_null());
+    CHECK_FALSE(json["tracks"][1].contains("adapt")); // only examples
+    CHECK(load(json) == session);
 }
 
 TEST_CASE("The file starts with the format and has a stable order") {

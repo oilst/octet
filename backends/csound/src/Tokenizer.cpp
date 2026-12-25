@@ -196,4 +196,25 @@ std::vector<Token> tokenize(std::string_view text) {
     return Tokenizer(text).run();
 }
 
+std::string removeComments(std::string_view text) {
+    const auto isLineBreak = [](char c) { return c == '\n' || c == '\r'; };
+    std::string result;
+    result.reserve(text.size());
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const std::string_view rest = text.substr(i);
+        if (rest.starts_with(';') || rest.starts_with("//")) {
+            while (i < text.size() && !isLineBreak(text[i]))
+                ++i;
+        } else if (rest.starts_with("/*")) {
+            const std::size_t end = text.find("*/", i + 2);
+            result += ' '; // without the line breaks of the comment, because they do not end a statement
+            i = end == text.npos ? text.size() : end + 2;
+        } else {
+            result += text[i++];
+        }
+    }
+    return result;
+}
+
 } // namespace octet::csound

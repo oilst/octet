@@ -22,6 +22,7 @@ public:
     std::string unavailableReason() const override { return {}; }
     std::string referenceText() const override { return {}; }
     std::vector<TrackVersion> examples() const override { return {}; }
+    TrackCode withoutComments(const TrackCode& code) const override { return code; }
     CheckResult check(const CheckRequest&) override { return {}; }
     LoadResult load(const Part&, double, const PlaybackSettings&) override { return {}; }
 
@@ -174,6 +175,67 @@ TEST_CASE("The current version is null if the index is out of range") {
     CHECK(track.current()->number == 2);
     track.currentVersion = 2;
     CHECK(track.current() == nullptr);
+}
+
+TEST_CASE("A track is audible as in the mixer: mute, solo and volume 0 (F2)") {
+    Session session = makeNewSession("csound"); // the first track is empty
+    session.tracks.resize(3);
+    const auto audible = [&] {
+        std::vector<bool> result;
+        for (const Track& track : session.tracks)
+            result.push_back(isAudible(session, track));
+        return result;
+    };
+    CHECK(audible() == std::vector<bool>{true, true, true});
+    session.tracks[1].volume = 0.0;
+    CHECK(audible() == std::vector<bool>{true, false, true});
+    session.tracks[1].volume = 0.001;
+    session.tracks[2].mute = true;
+    CHECK(audible() == std::vector<bool>{true, true, false});
+    session.tracks[2].solo = true; // a muted track with solo silences all tracks
+    CHECK(audible() == std::vector<bool>{false, false, false});
+    session.tracks[1].solo = true;
+    CHECK(audible() == std::vector<bool>{false, true, false});
+    session.tracks[1].solo = session.tracks[2].solo = false;
+    session.tracks[0].solo = true;
+    CHECK(audible() == std::vector<bool>{true, false, false});
+}
+
+TEST_CASE("Nobody examined the texts of an imported version (G2)") {
+    TrackVersion version;
+    for (const auto& [origin, isExamined] :
+         {std::pair(VersionOrigin::example, true), std::pair(VersionOrigin::imported, false),
+          std::pair(VersionOrigin::generated, true), std::pair(VersionOrigin::repaired, true)}) {
+        version.origin = origin;
+        CHECK(hasExaminedText(version) == isExamined);
+    }
+}
+
+TEST_CASE("Adapt needs a version of the backend of the session (F4)") {
+    Session session = makeNewSession("one");
+    Track& track = session.tracks.front();
+    track.adapt = true;
+    CHECK_FALSE(canAdapt(session, track)); // no version
+    CHECK_FALSE(isAdaptOn(session, track));
+
+    track.versions.emplace_back().backendId = "two";
+    track.currentVersion = 0;
+    CHECK_FALSE(canAdapt(session, track));
+    CHECK_FALSE(isAdaptOn(session, track));
+
+    track.versions.front().backendId = "one"; // also for an example
+    CHECK(canAdapt(session, track));
+    CHECK(isAdaptOn(session, track));
+    track.adapt = false;
+    CHECK(canAdapt(session, track));
+    CHECK_FALSE(isAdaptOn(session, track));
+    track.adapt.reset();
+    CHECK(canAdapt(session, track));
+    CHECK_FALSE(isAdaptOn(session, track));
+
+    track.adapt = true;
+    track.currentVersion = -1; // the backend changed (S3)
+    CHECK_FALSE(canAdapt(session, track));
 }
 
 TEST_CASE("A new session has one empty track (T1)") {

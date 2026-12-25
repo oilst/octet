@@ -1,4 +1,5 @@
 #include "octet/core/SessionController.h"
+#include "composition.h"
 #include "controller_requests.h"
 #include "controller_versions.h"
 #include "controller_worker.h"
@@ -100,6 +101,47 @@ std::string describeSilentKnobs(const Part& part, const std::array<bool, kKnobCo
     return text;
 }
 
+/// F2: the user must know that the model did not see the notes of these tracks.
+std::string describeMissingHarmony(const std::vector<int>& trackNumbers) {
+    if (trackNumbers.empty())
+        return {};
+    std::string list = std::to_string(trackNumbers.front());
+    for (std::size_t i = 1; i < trackNumbers.size(); ++i)
+        list += (i + 1 < trackNumbers.size() ? ", " : " and ") + std::to_string(trackNumbers[i]);
+    return (trackNumbers.size() == 1 ? "The notes of track " : "The notes of the tracks ") + list +
+           " did not go to the model, because the other tracks have too many notes.";
+}
+
+/// F4: the mutes and the step settings belong to the notes, so they do not fit new notes.
+std::string describeLostSteps(const TrackVersion& source) {
+    if (source.part.mutedSteps.empty() && source.part.stepSettings.empty())
+        return {};
+    return "The model wrote new notes. The muted steps and the step settings of version " +
+           std::to_string(source.number) + " are not in this version.";
+}
+
+/// F4: the answer has "none" for a unit that the model cannot write. The knob keeps the unit of the source,
+/// so that its step values also stay.
+void restoreUnits(Part& part, const Part& source) {
+    for (std::size_t i = 0; i < part.knobs.size(); ++i) {
+        const Knob& old = source.knobs[i];
+        Knob restored = part.knobs[i];
+        restored.unit = old.unit;
+        if (part.knobs[i].unit.empty() && !isUnitOfAnswer(old.unit) && restored.hasSameMeaning(old))
+            part.knobs[i] = std::move(restored);
+    }
+}
+
+std::string describeRemovedNotes(const PartImportResult& parsed, int bars) {
+    if (parsed.removedNotes == 0)
+        return {};
+    return std::to_string(parsed.removedNotes) + " of the notes start after bar " +
+           std::to_string(parsed.lastBar) +
+           (parsed.lastBar > bars ? ". Octet cannot store later notes."
+                                  : ", which is the last bar of the part.") +
+           " The part does not have these notes.";
+}
+
 /// The session codec already repairs files. This protects the engine from a session that code made.
 void repair(Session& session) {
     auto& tracks = session.tracks;
@@ -140,16 +182,28 @@ struct FirstVersion {
     std::uint64_t edits = 0; // TrackState::edits when it started
 };
 
+/// The model changes the version that also gives the locked knobs (F4). The values are those of the start of
+/// the writing step.
+struct Adaptation {
+    bool keepsComposition = false; // the checkbox at the click
+    std::string adaptedFrom;       // of the new version
+    std::vector<Note> sentNotes;   // of the request
+    int steps = kMaxSteps;         // the length for new notes
+    int bars = kBarChoices.back();
+};
+
 /// What a change needs if a model writes it.
 struct Generation {
     std::shared_ptr<ModelProvider> provider;
     std::string model;     // of the request
     std::int64_t deadline; // G10, of the clock
     std::string userPrompt;
-    std::string prompt;     // without names (G2)
-    std::string promptNote; // for the user: names were replaced
-    std::string request;    // of step 2, without the locked knobs
-    int bars = 4;           // of the request, because the user can change the session during the generation
+    std::string prompt;        // without names (G2)
+    std::string promptNote;    // for the user: names were replaced
+    std::string harmonyNote;   // for the user: the notes of some tracks did not fit in the request (F2)
+    std::string lostStepsNote; // for the user: the new notes have no mutes and no step settings (F4)
+    std::string request;       // of step 2, without the locked knobs
+    int bars = 4; // of the request, because the user can change the session during the generation
     Scale scale;
     std::string answer;
     bool isRepair = false;             // the model already got the reason of a failure (G6)
@@ -157,6 +211,7 @@ struct Generation {
     std::ptrdiff_t silentKnobs = 0;    // of the part that loads; more than 0: it needs a repair after that
     std::string knobProblem;           // the same, for the model
     std::optional<FirstVersion> first; // only during the repair of a version that already plays
+    std::optional<Adaptation> adaptation; // empty: the model writes a new sound
 };
 
 /// A version on its way to become the current one. The session does not change before the instrument is
@@ -179,6 +234,7 @@ struct Change {
     bool keepsLocks = false;                    // K4 is for new parts, not for examples and old versions
     int lockVersion = 0;                        // the number of the version that gives the locked knobs, or 0
     std::array<bool, kKnobCount> lockedKnobs{}; // they came from that version (K4)
+    bool keepsNotes = false;                    // the composition also comes from that version (F4)
     std::optional<KnownLoad> load;
     std::string importNote;             // for the user, after the change: from the text of the part
     std::string checkNote;              // the same, from the check
@@ -316,6 +372,9 @@ struct SessionController::Impl {
     std::vector<int> versionsInUse(const Track&) const;
     static const TrackVersion* lockSource(const Track&, const Change&);
     static bool addNewLocks(const Track&, Change&);
+    static void copyEdits(const Track&, Change&);
+    static void noteLostSteps(const Track&, Change&);
+    Part partForCheck(const Change&) const;
     void finishCheck(Track&, Change, const JobResult&);
     void finishChange(Track&, Change, JobResult);
     void switchVersion(Track&, Change, std::unique_ptr<Instrument>);
@@ -330,8 +389,11 @@ struct SessionController::Impl {
     void applyAnswer(RequestResult);
     void finishReading(Track&, Change, const ModelAnswer&);
     void finishWriting(const Track&, Change, ModelAnswer);
+    void describeSource(const Track&, Change&) const;
+    static PartImportOptions answerFormat(const Generation&);
     bool readPart(const Track&, Change&, const std::string& json, const PartImportOptions&,
                   std::string& error) const;
+    static std::string useNotes(Change&, const TrackVersion& source, const PartImportResult&);
     void repairOrFail(const Track&, Change, const std::string& error, const std::string& message);
     void startKnobRepair(const Track&, Generation);
     bool canReplaceFirst(const Track&, const Change&) const;
@@ -754,16 +816,19 @@ bool SessionController::Impl::tellLoadProblem(const Track& track, std::string pr
     return assign(state.loadProblem, std::move(problem)) || hidesProblem;
 }
 
-/// True if the version of the job played, and the user edited it after its last measurement. Such a version
-/// plays on, also if it needs too much time: only the user can decide what to change.
+/// True if the user edited the version of the job after its last measurement. Such a version plays on, also
+/// if it needs too much time: only the user can decide what to change. An adapted version gets the edits of
+/// its source (F4).
 bool SessionController::Impl::wasEdited(const Track& track, const JobResult& result) const {
     const TrackState& state = states.at(track.id);
     if (state.reload == result.generation) {
         const auto known = knownLoad(track, track.current()->number);
         return known && known->isOld && !state.stopped;
     }
-    const bool isSelected = state.change && state.change->generation == result.generation;
-    return isSelected && state.change->load && state.change->load->isOld;
+    for (const std::optional<Change>* change : {&state.change, &state.modelChange})
+        if (*change && (*change)->generation == result.generation)
+            return (*change)->load && (*change)->load->isOld;
+    return false;
 }
 
 /// The track plays on with its instrument, also if the load is too high. The instrument of the measurement
@@ -795,7 +860,7 @@ void SessionController::Impl::startChange(const Track& track, Change change) {
     std::optional<Change>& target = place(state, change);
     stop(target);
     if (change.stage == Change::Stage::check)
-        change.generation = submit(makeJob(Job::Kind::check, track, change.version.part));
+        change.generation = submit(makeJob(Job::Kind::check, track, partForCheck(change)));
     else if (change.stage == Change::Stage::load)
         change.generation = submit(makeChangeLoad(track, change));
     else
@@ -922,6 +987,35 @@ bool SessionController::Impl::addNewLocks(const Track& track, Change& change) {
     return found;
 }
 
+/// F4: the user can edit the source until the new version plays. An edit has no check, as in the source, so
+/// the load is measured again (F6).
+void SessionController::Impl::copyEdits(const Track& track, Change& change) {
+    const TrackVersion* source = change.keepsNotes ? lockSource(track, change) : nullptr;
+    if (source != nullptr && copyComposition(change.version, *source) && change.load)
+        change.load->isOld = true;
+}
+
+/// F4: the state of the source when the new version plays counts, because the user can edit it until then. In
+/// the repair of a silent knob (K7), the source is the first adapted version. It already lost the settings of
+/// the original source, so the text about them stays.
+void SessionController::Impl::noteLostSteps(const Track& track, Change& change) {
+    if (!change.model || !change.model->adaptation || change.keepsNotes)
+        return;
+    const TrackVersion* source = lockSource(track, change);
+    if (std::string note = source != nullptr ? describeLostSteps(*source) : std::string(); !note.empty())
+        change.model->lostStepsNote = std::move(note);
+}
+
+/// The check needs notes. If the source of an adaptation has none, a test pattern shows how the sound works.
+/// Only the check gets this pattern.
+Part SessionController::Impl::partForCheck(const Change& change) const {
+    if (!change.keepsNotes || countNotes(change.version.part) > 0)
+        return change.version.part;
+    TrackVersion version = change.version;
+    setPattern(version, makeTestPattern(version.part.pitched, session.scale));
+    return version.part;
+}
+
 void SessionController::Impl::finishCheck(Track& track, Change change, const JobResult& result) {
     // After an edit, the repaired part goes only into the list, so new locks are not for it.
     const bool isForList = change.model && change.model->first && !canReplaceFirst(track, change);
@@ -953,6 +1047,7 @@ void SessionController::Impl::finishCheck(Track& track, Change change, const Job
         change.model->silentKnobs = silentKnobs;
         change.model->knobProblem = change.checkNote;
     }
+    copyEdits(track, change);
     change.stage = Change::Stage::load;
     startChange(track, std::move(change));
 }
@@ -971,6 +1066,7 @@ void SessionController::Impl::finishChange(Track& track, Change change, JobResul
     if (result.load.instrument) {
         if (result.settings.measureLoad)
             change.load = {result.settings.sampleRate, result.load.cpuLoad};
+        noteLostSteps(track, change);
         if (isKnobRepair) {
             change.stage = Change::Stage::wait;
             change.loaded = std::move(result.load.instrument);
@@ -990,6 +1086,7 @@ void SessionController::Impl::finishChange(Track& track, Change change, JobResul
     if (change.isNew) {
         TrackState& state = states[track.id];
         ++versionChanges;
+        copyEdits(track, change);
         const int index = addVersion(track, std::move(change.version), versionsInUse(track));
         change.version = track.versions[static_cast<std::size_t>(index)];
         if (change.load)
@@ -1023,6 +1120,7 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
         for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i)
             if (change.lockedKnobs[i])
                 replaceKnob(change.version.part, i, source->part.knobs[i]);
+    copyEdits(track, change); // after the knobs, because a locked knob keeps its step values
     // The prompt follows the version, but text that the user typed must not get lost.
     if (const TrackVersion* old = track.current();
         old != nullptr && !change.newPrompt && track.prompt == old->prompt)
@@ -1031,14 +1129,19 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
         track.prompt = *change.newPrompt;
     track.currentVersion = change.isNew ? addVersion(track, std::move(change.version), versionsInUse(track))
                                         : indexOfVersion(track, number);
-    if (change.load)
+    if (change.load) {
         state.loads[track.current()->number] = *change.load;
+        if (change.load->isOld) // an edit during the load
+            state.measuresAt = clock() + kMeasureDelay;
+    }
     std::erase_if(state.loads, [&](const auto& entry) { return indexOfVersion(track, entry.first) < 0; });
     state.failedLoads.clear();
     state.instrument = std::move(loaded);
     state.stopped = false;
     state.soundProblem.clear();
     state.loadProblem.clear();
+    if (!track.adapt && track.current()->origin != VersionOrigin::example)
+        track.adapt = true; // F4: the first sound. From now on, only the user changes the choice
 
     Engine::Program program = makeProgram(track, state);
     engine.clearProgram(track.slot);
@@ -1048,6 +1151,10 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     program.knobChange->to = engine.knobPositions(track.slot);
     engine.setProgram(track.slot, std::move(program));
     std::string note = change.model ? std::move(change.model->promptNote) : std::string();
+    if (change.model) {
+        append(note, change.model->harmonyNote);
+        append(note, change.model->lostStepsNote);
+    }
     append(note, change.importNote);
     append(note, change.checkNote);
     append(note, workNote(track)); // a generation can continue after the user selected a version
@@ -1118,7 +1225,7 @@ bool SessionController::Impl::needsNameCheck(const Track& track) const {
     if (states.at(track.id).cleanPrompt == track.prompt)
         return false;
     return std::none_of(track.versions.begin(), track.versions.end(), [&](const TrackVersion& version) {
-        return version.origin != VersionOrigin::imported && version.prompt == track.prompt;
+        return hasExaminedText(version) && version.prompt == track.prompt;
     });
 }
 
@@ -1147,17 +1254,43 @@ std::string SessionController::Impl::partRequest(const Track& track, const Chang
     std::string text = generation.request;
     if (const TrackVersion* source = lockSource(track, change))
         text += describeLockedKnobs(source->part);
-    return generation.isRepair ? repairRequest(text, generation.repairReason, generation.answer) : text;
+    if (!generation.isRepair)
+        return text;
+    return repairRequest(text, generation.repairReason, generation.answer, answerFormat(generation).notes);
 }
 
 /// The session at this moment counts: the user can change it while the model reads the prompt.
 void SessionController::Impl::startWriting(const Track& track, Change change) {
     Generation& generation = *change.model;
     generation.request = writingRequest(session, track, generation.prompt);
+    generation.harmonyNote = describeMissingHarmony(tracksAboveHarmonyLimit(session, track));
     generation.bars = newPartBars(session);
     generation.scale = session.scale;
+    if (generation.adaptation)
+        describeSource(track, change);
     change.stage = Change::Stage::write;
     startChange(track, std::move(change));
+}
+
+/// F4: adds the current sound to the request. versionsInUse() keeps the source in the list.
+void SessionController::Impl::describeSource(const Track& track, Change& change) const {
+    Generation& generation = *change.model;
+    const TrackVersion* source = lockSource(track, change);
+    if (source == nullptr) {
+        generation.adaptation.reset();
+        return;
+    }
+    const bool isExamined = hasExaminedText(*source);
+    const Part& part = source->part;
+    NoteCycle cycle = makeNoteCycle(part, session.scale, session.bars);
+    Adaptation& adaptation = *generation.adaptation;
+    adaptation.sentNotes = cycle.notes;
+    adaptation.steps = playedSteps(part, session.bars);
+    adaptation.bars = std::min(part.bars, session.bars);
+    adaptation.adaptedFrom = isExamined ? source->adaptedFrom.value_or(source->prompt) : std::string();
+    generation.request +=
+        describeCurrentSound({*source, isExamined ? part.code : backend->withoutComments(part.code),
+                              std::move(cycle), adaptation.keepsComposition});
 }
 
 /// An answer is out of date if no track waits for it.
@@ -1206,9 +1339,10 @@ void SessionController::Impl::finishWriting(const Track& track, Change change, M
     change.version.provider = generation.provider->name();
     change.version.model = answer.model.empty() ? generation.model : std::move(answer.model);
     change.version.origin = generation.isRepair ? VersionOrigin::repaired : VersionOrigin::generated;
+    if (generation.adaptation)
+        change.version.adaptedFrom = generation.adaptation->adaptedFrom;
     std::string error;
-    if (!readPart(track, change, generation.answer, {generation.bars, generation.scale, std::nullopt, false},
-                  error)) {
+    if (!readPart(track, change, generation.answer, answerFormat(generation), error)) {
         repairOrFail(track, std::move(change), error,
                      "Octet cannot use the answer of the model. Reason: " + error);
         return;
@@ -1217,12 +1351,22 @@ void SessionController::Impl::finishWriting(const Track& track, Change change, M
     startChange(track, std::move(change));
 }
 
+PartImportOptions SessionController::Impl::answerFormat(const Generation& generation) {
+    PartImportOptions format{generation.bars, generation.scale, std::nullopt, false};
+    if (const auto& adaptation = generation.adaptation) {
+        format.notes = adaptation->keepsComposition ? NotesRule::ignored : NotesRule::emptyKeeps;
+        format.hasLegacyBars = adaptation->steps > kMaxSteps;
+    }
+    return format;
+}
+
 /// Puts the part from the JSON text and the locked knobs of the track (K4) into the change.
 bool SessionController::Impl::readPart(const Track& track, Change& change, const std::string& json,
                                        const PartImportOptions& format, std::string& error) const {
     PartImportOptions options = format;
     change.lockedKnobs = {};
-    if (const TrackVersion* version = lockSource(track, change)) {
+    const TrackVersion* version = lockSource(track, change);
+    if (version != nullptr) {
         options.currentKnobs = version->part.knobs;
         for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i)
             change.lockedKnobs[i] = version->part.knobs[i].locked;
@@ -1238,16 +1382,41 @@ bool SessionController::Impl::readPart(const Track& track, Change& change, const
     if (!change.model && !parsed.prompt.empty()) // a part from the clipboard brings its prompt
         change.newPrompt = change.version.prompt = parsed.prompt;
     change.importNote.clear();
-    if (parsed.removedNotes > 0)
-        change.importNote =
-            std::to_string(parsed.removedNotes) + " of the notes start after bar " +
-            std::to_string(parsed.lastBar) +
-            (parsed.lastBar > change.version.part.bars ? ". Octet cannot store later notes."
-                                                       : ", which is the last bar of the part.") +
-            " The part does not have these notes.";
+    if (change.model && change.model->adaptation && version != nullptr) {
+        error = useNotes(change, *version, parsed);
+        if (!error.empty() || change.keepsNotes)
+            return error.empty();
+    }
+    append(change.importNote, describeRemovedNotes(parsed, change.version.part.bars));
     if (parsed.hasTooManyNotes)
         append(change.importNote, "The text has more than 400 notes. Octet uses only the first 400.");
     return true;
+}
+
+/// F4: the adapted version gets the composition of its source, or it keeps the new notes of the answer and
+/// gets only the length of its source. A model that repeats the notes did not want to change them. Returns
+/// the problem, or an empty text.
+std::string SessionController::Impl::useNotes(Change& change, const TrackVersion& source,
+                                              const PartImportResult& parsed) {
+    const Generation& generation = *change.model;
+    const Adaptation& adaptation = *generation.adaptation;
+    Part& part = change.version.part;
+    change.version.modelNotes.reset();
+    restoreUnits(part, source.part);
+    change.keepsNotes =
+        parsed.keepsNotes || (parsed.removedNotes == 0 && !parsed.hasTooManyNotes &&
+                              hasSameNotes(part.notes, adaptation.sentNotes));
+    if (change.keepsNotes) {
+        copyComposition(change.version, source);
+        return {};
+    }
+    part.scale = generation.scale;
+    part.bars = adaptation.bars;
+    part.steps = adaptation.steps;
+    part.mutedSteps.clear(); // the answer format has no mutes
+    if (countNotes(part) == 0)
+        return "The track has no usable notes in its " + displayLength(part.steps) + ".";
+    return {};
 }
 
 /// G6: the model gets the reason one time. `error` is for the model, `message` for the user.
@@ -1294,6 +1463,7 @@ bool SessionController::Impl::canReplaceFirst(const Track& track, const Change& 
 
 void SessionController::Impl::addToList(Track& track, Change change) {
     ++versionChanges;
+    copyEdits(track, change);
     const int index = addVersion(track, std::move(change.version), versionsInUse(track));
     const TrackVersion& version = track.versions[static_cast<std::size_t>(index)];
     if (change.load)
@@ -1617,6 +1787,24 @@ void SessionController::setPrompt(std::uint64_t id, std::string prompt) {
         impl_->touch();
 }
 
+/// Not an edit of the version: a repaired part (K7) must still replace the first part.
+void SessionController::setMatchHarmony(std::uint64_t id, bool matches) {
+    if (Track* track = impl_->session.find(id); track != nullptr && assign(track->matchHarmony, matches))
+        impl_->touch();
+}
+
+/// Not an edit of the version, as setMatchHarmony().
+void SessionController::setAdapt(std::uint64_t id, bool adapts) {
+    if (Track* track = impl_->session.find(id);
+        track != nullptr && assign(track->adapt, std::optional(adapts)))
+        impl_->touch();
+}
+
+void SessionController::setKeepComposition(std::uint64_t id, bool keeps) {
+    if (Track* track = impl_->session.find(id); track != nullptr && assign(track->keepComposition, keeps))
+        impl_->touch();
+}
+
 void SessionController::toggleStep(std::uint64_t id, int step) {
     const Track* track = impl_->session.find(id);
     const TrackVersion* version = track != nullptr ? track->current() : nullptr;
@@ -1766,11 +1954,13 @@ void SessionController::generate(std::uint64_t id) {
     const Track* track = impl_->session.find(id);
     if (track == nullptr || !impl_->backendProblem.empty())
         return;
+    const bool adapts = isAdaptOn(impl_->session, *track);
     if (impl_->provider == nullptr || isBlank(track->prompt)) {
         impl_->stop(impl_->states[id].modelChange);
         impl_->tell(*track,
                     impl_->provider == nullptr ? "Octet is not connected to a model. Open the model settings."
-                                               : "The prompt is empty. Describe the track, then generate it.",
+                    : adapts ? "The prompt is empty. Describe the change, then adapt the track."
+                             : "The prompt is empty. Describe the track, then generate it.",
                     true);
         return;
     }
@@ -1780,6 +1970,8 @@ void SessionController::generate(std::uint64_t id) {
     generation.model = impl_->model;
     generation.deadline = impl_->clock() + static_cast<std::int64_t>(kGenerationTimeoutSeconds * 1e9);
     generation.userPrompt = generation.prompt = track->prompt;
+    if (adapts)
+        generation.adaptation.emplace().keepsComposition = track->keepComposition;
     change.keepsLocks = true;
     change.lockVersion = track->current() != nullptr ? track->current()->number : 0;
     if (!impl_->needsNameCheck(*track)) {

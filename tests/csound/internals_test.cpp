@@ -2,16 +2,36 @@
 #include "../../backends/csound/src/Arena.h"
 #include "../../backends/csound/src/CsoundInstrument.h"
 #include "../../backends/csound/src/LargeStack.h"
+#include "../../backends/csound/src/Tokenizer.h"
 #include "CsoundTestSupport.h"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <stdexcept>
+#include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 using namespace octet;
 using namespace octet::test;
 using octet::csound::Arena;
 using octet::csound::CsoundInstrument;
+
+namespace {
+
+std::string withoutComments(const std::string& voice) {
+    return codeSection(backend().withoutComments({{"voice", voice}}), "voice");
+}
+
+/// The kind and the text of each token.
+std::vector<std::pair<int, std::string>> tokensOf(const std::string& code) {
+    std::vector<std::pair<int, std::string>> list;
+    for (const csound::Token& token : csound::tokenize(code))
+        list.emplace_back(static_cast<int>(token.kind), token.text);
+    return list;
+}
+
+} // namespace
 
 TEST_CASE("The arena opens its reserve only on request", "[csound][internals]") {
     Arena arena(4096, 4096);
@@ -130,4 +150,36 @@ TEST_CASE("The large stack is larger than the stack of a thread", "[csound][inte
     std::thread([&] { csound::runOnLargeStack([&] { levels = useStack(4000); }); }).join();
     CHECK(levels == 4001);
     CHECK_THROWS_AS(csound::runOnLargeStack([] { throw std::runtime_error("test"); }), std::runtime_error);
+}
+
+TEST_CASE("The comments of the code go away, and the rest stays (F4, G2)", "[csound][internals]") {
+    CHECK(withoutComments("a1 = 1 ; like Somebody\na2 = 2") == "a1 = 1 \na2 = 2");
+    CHECK(withoutComments("a1 = 1 // like Somebody\r\na2 = 2") == "a1 = 1 \r\na2 = 2");
+    CHECK(withoutComments("a1 = 1 /* like\nSomebody\n*/ + 2") == "a1 = 1   + 2");
+    CHECK(withoutComments("a1/**/a2") == "a1 a2");
+    CHECK(withoutComments("a1 = 1 /* like\nSomebody") == "a1 = 1  ");
+    CHECK(withoutComments("a1 = 1 /*/ Somebody") == "a1 = 1  ");
+    CHECK(withoutComments("a1 = 4 / 2 * 3") == "a1 = 4 / 2 * 3");
+    CHECK(withoutComments("; /* Somebody\na1 = 1") == "\na1 = 1");
+    CHECK(withoutComments("/* ; */ a1 = 1") == "  a1 = 1");
+    CHECK(withoutComments("a1 = \\ ; Somebody\n 2") == "a1 = \\ \n 2");
+    CHECK(withoutComments("").empty());
+    CHECK(withoutComments(";").empty());
+    for (const char* code : {"a1 = 1 ; x\na2 = 2 /* y\nz */ + 3 // w\na3 = 3", "a1 = \\ ; x\n 2\na2 = 3"})
+        CHECK(tokensOf(withoutComments(code)) == tokensOf(code));
+}
+
+TEST_CASE("The examples load without their comments (F4)", "[csound][internals]") {
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        Part part = version.part;
+        part.code = backend().withoutComments(part.code);
+        for (const CodeSection& section : part.code) {
+            CHECK(section.text.find(';') == std::string::npos);
+            CHECK(tokensOf(section.text) == tokensOf(codeSection(version.part.code, section.name)));
+        }
+        const LoadResult result = backend().load(part, 120.0, {48000.0, 512});
+        CHECK(result.error.empty());
+        CHECK(result.instrument);
+    }
 }

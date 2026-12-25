@@ -33,16 +33,19 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
-    /// Generates the track again. While the track works, it cancels the work (U2, G10).
+    /// Generates the track again, or adapts its sound (F4). While the track works, it cancels the work (U2,
+    /// G10). The picture shows which of the three it does.
     class GenerateButton final : public juce::Button {
     public:
         GenerateButton() : Button("generate") {}
-        void setWorking(bool);
+        void setAction(bool working, bool adapts);
         bool isWorking() const noexcept { return working_; }
+        bool adapts() const noexcept { return adapts_; }
         void paintButton(juce::Graphics&, bool isOver, bool isDown) override;
 
     private:
         bool working_ = false;
+        bool adapts_ = false;
     };
 
     void connectControls();

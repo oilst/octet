@@ -27,7 +27,8 @@ meanings:
 |---|---|---|
 | T1, T2 | Tested | |
 | T3 | Tested | The control of the standalone app is locked during a recording |
-| T4 to T8 | Tested | |
+| T4 to T7 | Tested | |
+| T8 | Tested | The muted steps also stay in an adapted sound, if the notes stay (F4) |
 | T9 | Tested | Also for a slot that gets a new track |
 | T10 | Partial | The meter shows the peak, and the engine tests cover its value. It was not compared with the meter of a host |
 
@@ -35,8 +36,10 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| G1, G2, G3 | Tested | With test providers. No request went to a real model |
-| G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason |
+| G1 | Tested | With test providers. No request went to a real model |
+| G2 | Tested | As G1. The title, the prompt and the code comments of a pasted part do not go to the model, because nobody looked for names in them |
+| G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4) |
+| G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason. With Adapt, an empty list of notes is correct (F4) |
 | G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
 | G6 | Tested | |
 | G7, G8, G9 | Tested | The interface has no A and B switch. The user selects a version in the list |
@@ -49,7 +52,7 @@ meanings:
 |---|---|---|
 | K1 | Tested | |
 | K2, K3, K6 | Tested | |
-| K4 | Tested | Also for a knob that the user touches while a new part is in its check |
+| K4 | Tested | Also for a knob that the user touches while a new part is in its check, and for an adapted sound (F4) |
 | K5 | Partial | The parameters have fixed identities. Recorded automation was not tested in a host |
 | K7 | Tested | The part plays while the model repairs the knob |
 
@@ -101,7 +104,7 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Cancel and the state of the model |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), Cancel and the state of the model |
 | U6 | Partial | Tests cover the keys of the pads, the knobs, the transport and the record button. It was not tested with a screen reader |
 | U7 | Tested | |
 | U9 | Partial | The first run, the model settings, the view for a missing backend and the standalone transport exist. The other screens are open |
@@ -113,10 +116,36 @@ meanings:
 | Q1 | Partial | Eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. Not measured on an M1 |
 | Q2 | Partial | The checks of four examples took 0.04 to 0.18 seconds on an Apple M5 Max. Dropouts were not measured with a device |
 | Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
-| Q8 | Built | The first run and the model settings show the text |
+| Q8 | Built | The first run and the model settings show the text. It also names the knobs and the notes |
 | Q5 | Built | Checks run on a worker thread |
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
+
+## Match the harmony of the other tracks (F2)
+
+[F2](specs/F2-match-harmony.md) is complete, and automatic tests cover it. These facts need a real model or a person:
+
+| Fact | State | Note |
+|---|---|---|
+| A model follows the chords better with the notes | Open | No request went to a real model |
+| A new part does not copy a different track, and drums do not get worse | Open | |
+| A request with the most notes fits in a context of 64,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request) |
+| A screen reader tells the state of the checkbox | Open | |
+
+## Adapt the current sound (F4)
+
+[F4](specs/F4-adapt.md) is complete, and automatic tests cover it. No request with a current sound went to a real model.
+A test costs money, so the owner starts it. These facts need a real model or a person:
+
+| Fact | State | Note |
+|---|---|---|
+| A model gives an empty list of notes if the prompt does not ask for different notes | Open | See [To examine first](specs/F4-adapt.md#to-examine-first) |
+| A model changes only what the prompt needs, and the user hears the change | Open | |
+| A model keeps the position, the label and the range of the knobs | Open | If not, step values and host automation lose their meaning (K5) |
+| Adapted parts pass the check as often as new parts | Open | |
+| Each provider accepts an empty list of notes with the present schema | Open | |
+| A request with a very long sound fits in a context of 64,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
+| A screen reader tells the state of the two checkboxes | Open | |
 
 ## Step sequencer (F6)
 
@@ -148,8 +177,14 @@ them. **The interface of the sequencer comes later**, so the user cannot use it 
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
 - If Octet Companion or the standalone app stops without its normal quit, for example after Force Quit, a running agent
   tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
-- The title of a pasted track goes to the model with the summary of the other tracks. Octet does not look for names of
-  artists in it (G2).
+- If the user locks a knob of a pasted track and generates this track again, the label of the knob goes to the model.
+  Octet does not look for names of artists in it (G2).
+- If the user adapts a pasted track, the labels of its knobs and the names of the variables in its code go to the model.
+  Octet does not look for names of artists in them (G2, F4).
+- If the notes of the other tracks need more than 12,000 bytes, the notes of some tracks do not go to the model. The new
+  version then tells which tracks (F2).
+- Tracks that generate at the same time do not match each other, because each request has only the notes of the current
+  versions (F2).
 - A recording has full bars, but it is not always a loop without a break: it has no tail after the last bar, and a
   recording from bar 1 has no tail of a bar before it. Tracks with different lengths also do not start again together
   after each full bar.

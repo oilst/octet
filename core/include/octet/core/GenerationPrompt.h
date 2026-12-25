@@ -1,14 +1,18 @@
 // The texts that Octet sends to a model, and the schemas of the answers (requirements G2, G3, G4, G6, K4).
 // Pure functions: the same input always gives the same text.
 #pragma once
-#include "octet/core/Model.h"
+#include "octet/core/PartJson.h"
+#include "octet/core/Sequencer.h"
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace octet {
 
 /// Longer prompts are cut before they go to the model.
 inline constexpr std::size_t kMaxPromptBytes = 2000;
+/// For the notes of all other tracks together (F2). The 400 notes of one track always fit.
+inline constexpr std::size_t kMaxHarmonyBytes = 12'000;
 
 // --- step 1: replace the names of artists, bands, songs and albums (G2) ---
 
@@ -30,14 +34,39 @@ std::string writingInstructions(std::string_view referenceText);
 /// The request for one track: the prompt, the session and the other tracks. The session must contain the
 /// track. Other tracks count only if they show a version. The locked knobs are a separate text, because the
 /// user can lock a knob before the repair. In an old session with 8 bars, the request asks for 4 bars.
+///
+/// If Track::matchHarmony is on, the request also has the exact notes of the other pitched tracks that the
+/// user hears (F2). A track gives all of its notes or none. Above kMaxHarmonyBytes, the longest list goes
+/// first.
 std::string writingRequest(const Session&, const Track&, std::string_view prompt);
+/// The numbers of the tracks (slot + 1, ascending) whose notes are not in this request because of the limit.
+std::vector<int> tracksAboveHarmonyLimit(const Session&, const Track&);
+
+/// The version that the model changes (F4).
+struct CurrentSound {
+    const TrackVersion& version;
+    TrackCode code;  // without comments if hasExaminedText(version) is false (G2)
+    NoteCycle cycle; // from makeNoteCycle()
+    bool keepsComposition = false; // the model cannot change the notes
+};
+/// The text to add after writingRequest() if the model changes a sound and does not write a new one. An
+/// answer with an empty list of notes is then correct. The text does not have the title and the prompt of an
+/// imported version.
+std::string describeCurrentSound(const CurrentSound&);
+
 /// The text to add for the locked knobs of the part, or an empty text (K4).
 std::string describeLockedKnobs(const Part&);
 std::string partSchema();
+/// False for a unit that partSchema() does not permit, for example "dB". Only a pasted part or a session file
+/// can have such a unit. The request then has "none", because the answer cannot have the unit.
+bool isUnitOfAnswer(std::string_view unit);
 
 // --- step 3: repair (G6, K7) ---
 
 /// `request` is the text of step 2 with the locked knobs. `error` has the problem that the check found.
-std::string repairRequest(std::string_view request, std::string_view error, std::string_view previousAnswer);
+/// `notes` is the rule for the answer. Only a request with the text of describeCurrentSound() has a rule that
+/// is not `required` (F4).
+std::string repairRequest(std::string_view request, std::string_view error, std::string_view previousAnswer,
+                          NotesRule notes = NotesRule::required);
 
 } // namespace octet

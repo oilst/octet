@@ -37,6 +37,10 @@ double Knob::fromNormalised(double position) const {
     return limit(v, min, max);
 }
 
+bool Knob::hasSameMeaning(const Knob& other) const {
+    return label == other.label && unit == other.unit && min == other.min && max == other.max;
+}
+
 std::string Knob::displayValue() const {
     if (unit == "%" && max <= 1.5)
         return format("%.0f %%", value * 100.0);
@@ -144,8 +148,7 @@ int countNotes(const Part& part) {
 
 void replaceKnob(Part& part, std::size_t index, const Knob& knob) {
     Knob& old = part.knobs[index];
-    const bool keepsValues =
-        old.label == knob.label && old.unit == knob.unit && old.min == knob.min && old.max == knob.max;
+    const bool keepsValues = old.hasSameMeaning(knob);
     old = knob;
     if (keepsValues)
         return;
@@ -174,6 +177,19 @@ std::string_view name(VersionOrigin origin) {
     return "example";
 }
 
+/// Without `default`, so that the compiler finds a new origin.
+bool hasExaminedText(const TrackVersion& version) {
+    switch (version.origin) {
+    case VersionOrigin::imported:
+        return false;
+    case VersionOrigin::example:
+    case VersionOrigin::generated:
+    case VersionOrigin::repaired:
+        return true;
+    }
+    return false;
+}
+
 const TrackVersion* Track::current() const {
     const bool valid = currentVersion >= 0 && currentVersion < static_cast<int>(versions.size());
     return valid ? &versions[static_cast<std::size_t>(currentVersion)] : nullptr;
@@ -197,6 +213,21 @@ int Session::freeSlot() const {
         if (std::none_of(tracks.begin(), tracks.end(), [&](const Track& t) { return t.slot == slot; }))
             return slot;
     return -1;
+}
+
+bool isAudible(const Session& session, const Track& track) {
+    const bool anySolo = std::any_of(session.tracks.begin(), session.tracks.end(),
+                                     [](const Track& other) { return other.solo; });
+    return !track.mute && track.volume > 0.0 && (track.solo || !anySolo);
+}
+
+bool canAdapt(const Session& session, const Track& track) {
+    const TrackVersion* version = track.current();
+    return version != nullptr && version->backendId == session.backendId;
+}
+
+bool isAdaptOn(const Session& session, const Track& track) {
+    return track.adapt.value_or(false) && canAdapt(session, track);
 }
 
 int newPartBars(const Session& session) {

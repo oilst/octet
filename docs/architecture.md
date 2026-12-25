@@ -79,8 +79,8 @@ other, and there is no common restart. The notes after the end of a track stay i
 the retrigs, but not the muted steps. A shift can move a note across the start of the track. The note then still belongs
 to its own cycle, and a note of the first cycle never sounds before beat 0. If the host loops over full cycles of such a
 track, its notes do not stop at the end of the loop, because this would remove the early note. `makeNoteCycle` gives the
-notes of one cycle for the summary of the other tracks. It uses the same function as the playback, but each note comes
-only one time.
+notes of one cycle for the text about the other tracks in a request. It uses the same function as the playback, but each
+note comes only one time.
 
 A step can have a condition. The sequencer calculates it for each cycle of the track, from the number of the cycle since
 beat 0. A probability is not a random generator: it is a fixed function of the track, the step and the cycle. Two
@@ -128,9 +128,11 @@ restores a removed track. The other edits and the history exist only in `core`.
 1. **Reading the prompt.** The model replaces the names of artists, bands, songs and albums with a description of their
    sound (G2). The track then shows the new text. A text that the model already examined does not need this step.
 2. **Writing.** The request has the prompt, the tempo, the scale, the length of the session, a summary of the other
-   tracks and the locked knobs (G3, K4). The new part gets the length of the session, but 4 bars at most. The
-   instructions have the answer format and the reference text of the backend. They are the same for each track, so a
-   provider can keep them in a cache.
+   tracks and the locked knobs (G3, K4). If the checkbox "Match harmony to existing tracks" is on, it also has the
+   exact notes of the other pitched tracks that the user hears at this moment (F2). The new part gets the length of the
+   session, but 4 bars at most. The instructions have the answer format and the reference text of the backend. They are
+   the same for each track, so a provider can keep them in a cache. If "Adapt current sound" is on, the request also has
+   the code, the notes and the knobs of the version that was current at the click (F4).
 3. **Checking.** The part goes through the steps of the next section.
 4. **Repairing.** If the answer has a wrong structure or if the check fails, the model gets the reason and its last
    answer one time (G6). The new part goes through the check again.
@@ -150,7 +152,36 @@ generation started (K4). The version list has 10 versions at most for each backe
 one goes, but never the current one or one that a change still needs.
 
 [GenerationPrompt.cpp](../core/src/GenerationPrompt.cpp) has all texts that go to a model. The texts of the user are in
-JSON quotes, and the instructions tell the model to read them as data.
+JSON quotes, and the instructions tell the model to read them as data. The title and the prompt of a pasted part do not
+go to the model, because nobody looked for names in them (`hasExaminedText`, G2).
+
+The notes of the other tracks come from `makeNoteCycle`, the common source for playback and for the request (see
+[Time](#time)). `isAudible` in [Model.h](../core/include/octet/core/Model.h) has the rule of the mixer for mute, solo
+and the volume 0, and a test compares it with the engine. All notes together have 12,000 bytes at most. If they need
+more, the longest list goes first, and the new version tells the user which tracks are missing. A repair uses the text
+of the first request again. The checkbox belongs to the track (`Track::matchHarmony`). It is in the session, but it is
+not a host parameter.
+
+With "Adapt current sound" (F4), `describeCurrentSound` adds the section "THE CURRENT SOUND" to the request. It has the
+source in the format of the answer. `isAdaptOn` in [Model.h](../core/include/octet/core/Model.h) decides at the click,
+and the interface uses the same function. The two checkboxes belong to the track (`Track::adapt` and
+`Track::keepComposition`).
+`switchVersion` sets `adapt` one time, when the first sound of the track plays that is not an example.
+
+- An empty list of notes in the answer keeps the notes. A list that repeats the sent notes has the same meaning. With
+  "Keep composition", Octet ignores the list of the answer (`NotesRule`).
+- If the notes stay, `copyComposition` in [composition.h](../core/src/composition.h) copies the notes, the scale, the
+  length, the mutes and the step settings from the source. It never uses the text of the request. The controller copies
+  them again directly before the version plays, so the edits of the user during the generation do not get lost. Such an
+  edit gives a new measurement of the load, as each edit.
+- If the notes are new, the version gets the length of the source, but no mutes and no step settings. If the source has
+  such settings when the version starts to play, the track tells it (`Generation::lostStepsNote`).
+- The answer can have only some units of a knob. The request has "none" for each other unit (`isUnitOfAnswer`), and the
+  knob gets its unit again if it is still the same knob.
+- The check needs notes. If the source has none, only the check gets a test pattern (`makeTestPattern`).
+- Nobody examined the comments in the code of a pasted part, so `Backend::withoutComments` removes them (G2).
+- The version keeps the prompt of the original sound in `TrackVersion::adaptedFrom`. The other tracks get this prompt
+  and the last one, because "darker" alone does not describe a sound.
 
 ## Model access
 

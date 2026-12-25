@@ -432,7 +432,7 @@ TEST_CASE("Only a part that did not pass a check here is measured when it loads"
 TEST_CASE("A part from a file that needs more than the full processor time does not play (Q9)") {
     Rig rig;
     Session session = makeNewSession("fake");
-    session.tracks[0].versions.push_back({1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy"), {}});
+    session.tracks[0].versions.push_back({1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy"), {}, {}});
     session.tracks[0].currentVersion = 0;
     rig.fake->setCpuLoad(1.01);
     SECTION("the worker loads it") {
@@ -1624,6 +1624,9 @@ TEST_CASE("Calls for a track that does not exist do nothing") {
     c.removeTrack(none);
     c.moveTrack(none, 0);
     c.setPrompt(none, "text");
+    c.setMatchHarmony(none, false);
+    c.setAdapt(none, true);
+    c.setKeepComposition(none, true);
     c.toggleStep(none, 0);
     c.setVolume(none, 0.1);
     c.setPan(none, 0.1);
@@ -1661,6 +1664,9 @@ TEST_CASE("The revision increases only on real changes") {
     twice([&] { c.setScale({5, ScaleType::blues}); });
     twice([&] { c.setBars(2); });
     twice([&] { c.setPrompt(id, "text"); });
+    twice([&] { c.setMatchHarmony(id, false); });
+    twice([&] { c.setAdapt(id, false); });
+    twice([&] { c.setKeepComposition(id, true); });
     twice([&] { c.setVolume(id, 0.3); });
     twice([&] { c.setPan(id, 0.3); });
     twice([&] { c.setMute(id, true); });
@@ -1781,6 +1787,30 @@ TEST_CASE("Mix values go to the engine without a callback (T7, T9)") {
     rig.play(0, 4800);
     CHECK_FALSE(rig.sounds(0));
     CHECK(rig.changes.empty());
+}
+
+TEST_CASE("A track is audible in the session only if the engine gives its sound (F2, T7)") {
+    Rig rig;
+    rig.import("One");
+    rig.controller->addTrack();
+    rig.import("Two", 1);
+    rig.controller->addTrack(); // empty: its solo also silences the others
+    for (int bits = 0; bits < 128; ++bits) {
+        CAPTURE(bits);
+        const auto isOn = [&](int bit) { return (bits >> bit & 1) != 0; };
+        for (std::size_t i = 0; i < 2; ++i) {
+            const int first = static_cast<int>(i) * 3;
+            rig.controller->setMute(rig.id(i), isOn(first));
+            rig.controller->setSolo(rig.id(i), isOn(first + 1));
+            rig.controller->setVolume(rig.id(i), isOn(first + 2) ? 0.0 : 0.8);
+        }
+        rig.controller->setSolo(rig.id(2), isOn(6));
+        rig.finishTails(); // also the ramps of the mixer
+        for (std::size_t i = 0; i < 2; ++i) {
+            const Track& track = rig.track(i);
+            CHECK(rig.sounds(track.slot) == isAudible(rig.session(), track));
+        }
+    }
 }
 
 TEST_CASE("A locked knob stays through a new part (K4)") {
@@ -2128,6 +2158,7 @@ TEST_CASE("A duplicate has the same state, a new id and a new slot (T2)") {
     rig.controller->addTrack();
     rig.controller->setVolume(rig.id(), 0.25);
     rig.controller->setPan(rig.id(), -0.5);
+    rig.controller->setMatchHarmony(rig.id(), false);
     rig.controller->setKnobPosition(rig.id(), 3, 0.1, true);
     rig.changes.clear();
     const auto id = rig.controller->duplicateTrack(rig.id());
@@ -2135,6 +2166,7 @@ TEST_CASE("A duplicate has the same state, a new id and a new slot (T2)") {
     REQUIRE(rig.session().tracks.size() == 3);
     CHECK(rig.id(1) == *id);
     CHECK(rig.track(1).slot == 2);
+    CHECK_FALSE(rig.track(1).matchHarmony);
     Track copy = rig.track(1);
     copy.id = rig.track().id;
     copy.slot = rig.track().slot;
@@ -2160,6 +2192,7 @@ TEST_CASE("Undo brings a removed track back completely (T2)") {
     rig.controller->waitUntilIdle();
     rig.controller->setMute(rig.id(1), true);
     rig.controller->setSolo(rig.id(1), true);
+    rig.controller->setMatchHarmony(rig.id(1), false);
     rig.controller->setKnobPosition(rig.id(1), 0, 0.3, true);
     const Session before = rig.session();
     const int slot = rig.track(1).slot;

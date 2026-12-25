@@ -30,6 +30,18 @@ void drawAgainIcon(juce::Graphics& g, juce::Point<float> centre) {
     g.fillPath(head);
 }
 
+/// A pencil: "change this sound" (F4).
+void drawAdaptIcon(juce::Graphics& g, juce::Point<float> centre) {
+    constexpr float kHalfWidth = 1.7f, kTop = -6.0f, kEndOfCap = -4.0f, kStartOfBody = -3.0f;
+    constexpr float kEndOfBody = 2.6f, kPoint = 6.0f;
+    juce::Path pencil; // it points down
+    pencil.addRectangle(-kHalfWidth, kTop, 2.0f * kHalfWidth, kEndOfCap - kTop);
+    pencil.addRectangle(-kHalfWidth, kStartOfBody, 2.0f * kHalfWidth, kEndOfBody - kStartOfBody);
+    pencil.addTriangle(-kHalfWidth, kEndOfBody, kHalfWidth, kEndOfBody, 0.0f, kPoint);
+    g.fillPath(pencil, juce::AffineTransform::rotation(juce::MathConstants<float>::pi * 0.25f)
+                           .translated(centre));
+}
+
 void drawCancelIcon(juce::Graphics& g, juce::Point<float> centre) {
     const auto area = juce::Rectangle<float>(7.0f, 7.0f).withCentre(centre);
     g.drawLine({area.getTopLeft(), area.getBottomRight()}, kIconStroke);
@@ -42,8 +54,10 @@ juce::Font stateFont() {
 
 } // namespace
 
-void TrackPad::GenerateButton::setWorking(bool working) {
-    if (std::exchange(working_, working) != working)
+void TrackPad::GenerateButton::setAction(bool working, bool adapts) {
+    const bool hadWorking = std::exchange(working_, working);
+    const bool hadAdapts = std::exchange(adapts_, adapts);
+    if (hadWorking != working || hadAdapts != adapts)
         repaint();
 }
 
@@ -53,6 +67,8 @@ void TrackPad::GenerateButton::paintButton(juce::Graphics& g, bool isOver, bool 
     const auto centre = getLocalBounds().toFloat().getCentre();
     if (working_)
         drawCancelIcon(g, centre);
+    else if (adapts_)
+        drawAdaptIcon(g, centre);
     else
         drawAgainIcon(g, centre);
 }
@@ -197,7 +213,7 @@ void TrackPad::showView() {
 }
 
 void TrackPad::showGenerate(const juce::String& trackName) {
-    generate_.setWorking(view_.working);
+    generate_.setAction(view_.working, view_.isAdaptOn);
     if (view_.working) {
         generate_.setTitle("Cancel the work on " + trackName);
         generate_.setTooltip("Cancel. The version that plays does not change.");
@@ -213,6 +229,14 @@ void TrackPad::showGenerate(const juce::String& trackName) {
         break;
     case GenerateAction::generateAgain:
         generate_.setTooltip("Generate this track again with the same prompt");
+        break;
+    case GenerateAction::adapt:
+        generate_.setTitle("Adapt " + trackName);
+        generate_.setTooltip("Adapt the sound of this track with its prompt");
+        break;
+    case GenerateAction::adaptAgain:
+        generate_.setTitle("Adapt " + trackName + " again");
+        generate_.setTooltip("Adapt this track again with the same prompt");
         break;
     }
 }

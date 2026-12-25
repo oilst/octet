@@ -14,6 +14,12 @@ float buttonRadius(int height) {
 }
 
 constexpr int kArrowWidth = 18;
+constexpr int kTickBoxSize = 14;
+constexpr int kTickTextStart = theme::spaceS + kTickBoxSize + theme::spaceM; // of a checkbox
+
+juce::Font toggleFont() {
+    return theme::font(theme::typeSmall);
+}
 
 void drawDropdown(juce::Graphics& g, const juce::Component& component, juce::Colour fill) {
     const auto area = component.getLocalBounds().toFloat();
@@ -89,6 +95,40 @@ void OctetLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& butto
     const int margin = juce::jmin(theme::spaceM, button.getWidth() / 10);
     g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(margin, 0),
                      juce::Justification::centred, 1, 0.8f);
+}
+
+/// The tick shows the state, not only a colour (U6).
+void OctetLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button, bool isOver,
+                                        bool isDown) {
+    const float alpha = button.isEnabled() ? 1.0f : 0.45f;
+    const auto box = button.getLocalBounds()
+                         .withTrimmedLeft(theme::spaceS)
+                         .removeFromLeft(kTickBoxSize)
+                         .withSizeKeepingCentre(kTickBoxSize, kTickBoxSize)
+                         .toFloat()
+                         .reduced(0.5f);
+    g.setColour((isOver || isDown ? theme::field.brighter(0.12f) : theme::field).withMultipliedAlpha(alpha));
+    g.fillRoundedRectangle(box, theme::radiusS);
+    g.setColour(theme::dim.withMultipliedAlpha(alpha));
+    g.drawRoundedRectangle(box, theme::radiusS, 1.0f);
+    g.setColour(theme::text.withMultipliedAlpha(alpha));
+    if (button.getToggleState()) {
+        juce::Path tick;
+        tick.startNewSubPath(box.getRelativePoint(0.22f, 0.52f));
+        tick.lineTo(box.getRelativePoint(0.42f, 0.73f));
+        tick.lineTo(box.getRelativePoint(0.79f, 0.28f));
+        g.strokePath(tick, juce::PathStrokeType(1.8f, juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+    }
+    g.setFont(toggleFont());
+    g.drawText(button.getButtonText(), button.getLocalBounds().withTrimmedLeft(kTickTextStart),
+               juce::Justification::centredLeft, true);
+    drawFocus(g, button, buttonRadius(button.getHeight()));
+}
+
+void OctetLookAndFeel::changeToggleButtonWidthToFitText(juce::ToggleButton& button) {
+    const int textWidth = juce::GlyphArrangement::getStringWidthInt(toggleFont(), button.getButtonText());
+    button.setSize(kTickTextStart + textWidth + theme::spaceM, button.getHeight());
 }
 
 void OctetLookAndFeel::drawComboBox(juce::Graphics& g, int, int, bool, int, int, int, int,

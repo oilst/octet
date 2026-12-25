@@ -66,7 +66,8 @@ An empty field is never equal to the prompt of a version. A version from an audi
 - The pad has no checkboxes. While Adapt is on, its button shows a pencil and not the arrow, so the user sees the mode.
 - Command and Return in the prompt field do the same as the button. The tooltip of the field becomes `Command and
   Return generate or adapt the track.`
-- While Adapt is on, an empty prompt field shows `Describe the change, for example: darker, less reverb`.
+- While Adapt is on, an empty prompt field shows `Describe the change, for example: darker, less reverb`. The text can
+  have two lines, because the smallest window has no space for it on one line.
 - The names of the phases do not change ("reading the prompt", "writing", "checking", "repairing", "loading").
 
 ### Results and messages
@@ -75,7 +76,9 @@ An empty field is never equal to the prompt of a version. A version from an audi
 - The new version has the prompt of its request and the title from the answer.
 - If the notes stay, the mutes, shifts, retrigs and conditions also stay. The step values stay as the common rules tell.
 - If the model writes new notes and the source has muted steps or step settings, the track shows: `The model wrote new
-  notes. The muted steps and the step settings of version 2 are not in this version.`
+  notes. The muted steps and the step settings of version 2 are not in this version.` The state of the source when the
+  new version starts to play counts, because the user can edit the source until then. After the repair of a silent knob
+  (K7), the track shows the message again, because the repaired version also does not have these settings.
 - If the prompt is empty while Adapt is on, the track shows: `The prompt is empty. Describe the change, then adapt the
   track.` F5 changes this rule for a track with an audio file.
 - All other messages stay as today, for example the reason of a failed check with "Version 2 continues."
@@ -130,9 +133,12 @@ The controller and the interface use these two functions, so the button always t
 
 | Member | Written | Missing or wrong type |
 |---|---|---|
-| `"adapt"` of a track | If it has a value | `true` if a version of the track has an origin other than `example`. If not, no value |
+| `"adapt"` of a track | If it has a value. Also as `null` if it has no value and a version of the track has an origin other than `example` | `true` if a version of the track has an origin other than `example`. If not, no value |
 | `"keepComposition"` of a track | If it is `true` | `false` |
 | `"adaptedFrom"` of a version | If it has a value. Read it with `readPrompt` | No value |
+
+`null` gives no value. A version that passed its check but did not load is in the list, but it did not play. Without
+`null`, the reader cannot separate this track from a track of an old session, and Adapt goes on after a save and a load.
 
 `duplicateTrack` and `undoRemove` copy the full `Track`, so they keep the states without more code. A duplicate of an
 example track has no value until its own first sound. A generation that runs is not in the duplicate, as today.
@@ -187,8 +193,12 @@ Rules for the text:
 
 - The object has the members of `partSchema()` in the same order, and no other members. A knob without a unit has
   `"none"`. A part without an effect has `"fx":""`. The JSON text is made in the same way as in `quote()`.
+- A pasted part can have a unit that the schema does not permit, for example `dB`. The model gets `"none"` in its place
+  (`isUnitOfAnswer`), also in the text about the locked knobs. If a knob of the answer has `none`, and the label, `min`
+  and `max` of the source, Octet gives it the unit of the source again. Its step values thus stay.
 - `value`, `t`, `dur` and `vel` have 6 digits, as in `number()`. `min` and `max` are exact, because the step values stay
-  only if the range is the same.
+  only if the range is the same. If the rounding moves `t` to the end of the cycle, `t` is exact also. If not, the
+  parser can remove this note from an answer that repeats it. A whole number has no `.0`.
 - The line "It was written for" has three forms. Each prompt has `kMaxPromptBytes` at most.
   - `adaptedFrom` has text: as in the example.
   - `adaptedFrom` is empty: `It was changed with the request "slower attack".`
@@ -199,8 +209,27 @@ Rules for the text:
 `core` does not know the language of the code. [Backend](../../core/include/octet/core/Backend.h) thus gets
 `virtual TrackCode withoutComments(const TrackCode&) const = 0;`. It is pure, so a new backend cannot forget it. The
 Csound backend uses the rules of [Tokenizer.cpp](../../backends/csound/src/Tokenizer.cpp): `;` and `//` to the end of
-the line, and `/* */`. It keeps the line breaks and puts a space in the place of a block comment. An open block comment
-goes up to the end of the text. The function never throws.
+the line, and `/* */`. The line break after a line comment stays. A space replaces a block comment with all of its line
+breaks, because these line breaks do not end a statement. The tokens thus stay the same. An open block comment goes up
+to the end of the text. The function never throws.
+
+### The size of a request
+
+This is a calculation without a provider, with the same rules as in
+[F2](F2-match-harmony.md#the-size-of-a-request). Each section has two prompts of 2,000 bytes.
+
+| Section THE CURRENT SOUND | Bytes | Tokens, usual estimate | Tokens, high estimate |
+|---|---|---|---|
+| Middle value of the 229 parts in `quality/results` | 7,200 | 2,400 | 2,800 |
+| The longest of these parts | 15,690 | 5,200 | 9,900 |
+| 400 notes and 14,000 bytes of code | 41,929 | 14,000 | 27,500 |
+
+The longest first request of F2 has 54,248 bytes. If the 15 other tracks are adapted, each summary has two prompts, and
+the request has 3,330 bytes more: 57,578 bytes. With the sections of the table, it has 64,778, 73,268 or 99,507 bytes.
+These are 21,600, 24,400 or 33,200 tokens with the usual estimate, and 28,900, 36,000 or 53,600 with the high estimate.
+A context of 64,000 tokens has space for 32,000. With the usual estimate, the usual parts thus fit, but the largest
+possible part does not. With the high estimate, only the middle value fits. A request with the notes and the prompts of
+15 other tracks at their limits is rare, so Octet does not cut the section.
 
 ### The description for the other tracks
 
@@ -266,26 +295,35 @@ The copy has all notes with their original scale, also hidden and muted notes. I
 4. `finishWriting` calls `readPart` with the correct `NotesRule` and sets `adaptedFrom` in the version.
 5. `readPart` sets `Change::keepsNotes` if `PartImportResult::keepsNotes` is true, or if the list is equal to
    `sentNotes`. Equal means: the same number of notes, the same pitches, and a difference of 0.01 at most in start,
-   length and velocity. Sort both lists by start and pitch first.
+   length and velocity. Sort both lists by pitch and then by start first. The pitch comes first, because the small
+   differences can change the sequence of the starts in a chord.
    - The notes stay: call `copyComposition` with `lockSource`. `"pitched"` of the answer does not count.
    - The notes are new: the part has the session scale from step 2, `steps` and `bars` from `adaptation`, and no mutes,
-     step settings or step values. "12 / 16" thus stays "12 / 16". If the source has some of these settings,
-     `importNote` gets the message of "Results and messages".
+     step settings or step values. "12 / 16" thus stays "12 / 16".
    - The source plays more than 64 steps (only in an old session with 8 bars): `readPart` gives the parser 8 bars as the
-     limit for this answer, before the comparison with `sentNotes`. This is the only exception to the 4 bars of F6. If
-     not, the notes of the bars 5 to 8 go away.
+     limit for this answer (`PartImportOptions::hasLegacyBars`), before the comparison with `sentNotes`. This is the
+     only exception to the 4 bars of F6. If not, the notes of the bars 5 to 8 go away.
 6. If `keepsNotes` is true, call `copyComposition` again in `finishCheck` before the load, in `finishChange`, and before
    each `addVersion`. If it returns true in `finishChange`, `makeProgram` uses the new notes with the loaded instrument.
    There is no second load and no second check, because an edit of the current version has none either (F6). The known
    load gets the mark "old", so that Octet measures the processor load again, as after an edit in F6.
-7. `switchVersion` sets `Track::adapt` to `true` if it has no value and the new current version is not an example. A
+7. If the notes are new and the load is good, `finishChange` puts the message about the muted steps and the step
+   settings into `Generation::lostStepsNote`, and `switchVersion` shows it. The text stays there for the repair of a
+   silent knob. In this repair, the source is the first adapted version. If this version still had the settings, and the
+   repaired part has new notes, the message names this version.
+8. `switchVersion` sets `Track::adapt` to `true` if it has no value and the new current version is not an example. A
    version from the list counts also. `versionChanges` already increases here, so the host knows it (H6).
 
 **Repair (G6, K7).** The stored request goes into the repair, so THE CURRENT SOUND is there again. `repairRequest` gets
-the parameter `bool adapts = false`. If it is true, the text ends with: `Correct your previous answer. The rules of THE
-CURRENT SOUND still apply. If your previous answer had new notes, write all of them again.` "Keep composition" also
-applies in a repair, so the model must use simpler code if the notes are the problem. In the repair of a silent knob,
-`lockSource` is the first adapted version. An empty list thus keeps the notes of the version that plays.
+the parameter `NotesRule notes = NotesRule::required`. With the two other rules, the text ends with: `Correct your
+previous answer. The rules of THE CURRENT SOUND still apply.` The last sentence is then:
+
+- `emptyKeeps`: `If your previous answer had new notes, write all of them again.`
+- `ignored`: `Answer with "notes": [], also if your previous answer had notes.`
+
+"Keep composition" also applies in a repair, so the model must use simpler code if the notes are the problem. In the
+repair of a silent knob, `lockSource` is the first adapted version. An empty list thus keeps the notes of the version
+that plays.
 
 ### The interface
 
@@ -323,7 +361,8 @@ and the notes.
 | The answer is equal to the source | Octet adds the version. It does not compare the code |
 | The check and the repair fail | The source continues, and the track shows the reason (G7). The checkboxes stay the same |
 | The list has 10 versions | The oldest one goes, also if it is the original sound. The source stays until the generation ends |
-| 400 notes and the longest code | About 35 KB of text. This is less than the 512 KB of the agent connection. Octet does not cut it |
+| 400 notes and the longest code | About 42 KB of text. This is less than the 512 KB of the agent connection. Octet does not cut it. See [the size of a request](#the-size-of-a-request) |
+| The user edits the source during the check, and the new version needs more than the full processor time | The version plays with the message of F6 about a high load, as after each edit. Octet does not refuse it |
 | An older Octet opens the session | It ignores the new members and removes them with the next save |
 
 ## Changes of requirements
@@ -343,11 +382,12 @@ and the notes.
 | File | Tests |
 |---|---|
 | `tests/core/model_test.cpp` | `canAdapt` and `isAdaptOn` without a version, with a different backend, and for each of the three values |
-| `tests/core/session_codec_test.cpp` | The three members survive a save and a load. An old file with only examples gives no value. An old file with an imported, generated or repaired version gives `true`. Wrong types |
+| `tests/core/session_codec_test.cpp` | The three members survive a save and a load. An old file with only examples gives no value. An old file with an imported, generated or repaired version gives `true`. `null` gives no value. Wrong types |
 | `tests/core/part_json_test.cpp` | Each cell of the table with `NotesRule`. All present tests pass without a change |
 | `tests/core/composition_test.cpp` (new) | All members are equal after the copy, also hidden notes and the scale. Step values stay only if label, unit, min and max are equal. The result is false for equal compositions |
-| `tests/core/generation_prompt_test.cpp` | The section is equal to a stored text, with and without "Keep composition". `parsePart` can read the object, also with quotes and line breaks in the code. The pitches are in the session scale. The three forms of the line about the prompt. An imported source gives no title and no prompt. The summary of an adapted version. `repairRequest` with `adapts` |
+| `tests/core/generation_prompt_test.cpp` | The section is equal to a stored text, with and without "Keep composition". `parsePart` can read the object, also with quotes and line breaks in the code. The pitches are in the session scale. The three forms of the line about the prompt. An imported source gives no title and no prompt. The summary of an adapted version. `repairRequest` with each `NotesRule`. A unit that the schema does not permit |
 | `tests/csound/internals_test.cpp` | `withoutComments` with `;`, `//`, a block over several lines, an open block, and `\` before a comment. The tokens stay the same. All examples compile after it |
+| `tests/csound/examples_test.cpp` | The sounds of the examples pass the check with the test pattern |
 | `app/tests/GenerateViewTests.cpp` | Text, name and tooltip for each row of the button table. The checkboxes: enabled, disabled, hidden, Return, "project changed". The text of an empty field. All rows fit at 800 x 512 |
 
 Tests in `tests/core/generation_test.cpp`, with `FakeProvider` and `FakeBackend`:
@@ -374,11 +414,17 @@ Tests in `tests/core/generation_test.cpp`, with `FakeProvider` and `FakeBackend`
 18. A source with 8 bars: an answer with all of its notes keeps the notes. An answer with a new note at beat 20 has this
     note and 128 steps.
 19. A source with 12 of 16 steps in a session of 4 bars, and new notes: the version has 12 of 16 steps.
+20. New notes, and a mute that the user sets or removes during the check and the load: the message has the last state.
+    It is there again after the repair of a silent knob.
+21. A knob with the unit `dB` keeps its unit and its step values.
+22. A repair with "Keep composition" does not ask for notes.
 
 Present tests that change: in `GenerateViewTests.cpp`, the button after a generated version is now `Adapt` or `Adapt
 again`. In `generation_test.cpp`, a test that pastes a part and then expects a new sound calls `setAdapt(id, false)`.
 
-`octet_ui_snapshot` gets the states `adapt` (both checkboxes with a tick) and `adapt-disabled` (an empty track).
+`octet_ui_snapshot` gets the states `adapt` (both checkboxes with a tick), `adapt-disabled` (an empty track), `adapt-off`,
+`adapt-empty-prompt`, `adapt-lost-steps` (the message about new notes) and `adapt-other-backend` (disabled, because the
+version needs a different backend).
 
 ## Work steps
 
@@ -391,11 +437,11 @@ The data and the engine of F6 come first. F6 gives `makeNoteCycle`. The steps 1 
 3. Add `copyComposition` and `makeTestPattern`.
 4. Add `withoutComments` to `Backend`, to the Csound backend and to `FakeBackend`.
 5. Add `describeCurrentSound`, the summary of adapted versions and the parameter of `repairRequest`.
-6. Add `setAdapt`, `setKeepComposition` and the adaptation to the controller, without rule 7. No code of the app calls
+6. Add `setAdapt`, `setKeepComposition` and the adaptation to the controller, without rule 8. No code of the app calls
    the two functions, so nothing changes for the user.
 7. Add the checkboxes, the texts of the button, the pencil and the states of `octet_ui_snapshot`. The privacy text of F2
    must be there before this step.
-8. Add rule 7 of the controller and the rule for old sessions. Correct the present tests, status.md, architecture.md,
+8. Add rule 8 of the controller and the rule for old sessions. Correct the present tests, status.md, architecture.md,
    features.md and the README.
 
 ## Not in this version

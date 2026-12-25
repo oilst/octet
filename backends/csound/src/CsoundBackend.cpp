@@ -3,6 +3,7 @@
 #include "Examples.h"
 #include "PartCheck.h"
 #include "ReferenceText.h"
+#include "Tokenizer.h"
 #include "csound.h"
 #include <exception>
 #include <utility>
@@ -31,6 +32,13 @@ public:
     std::string referenceText() const override { return csound::makeReferenceText(); }
 
     std::vector<TrackVersion> examples() const override { return csound::exampleTracks(); }
+
+    TrackCode withoutComments(const TrackCode& code) const override {
+        TrackCode result = code;
+        for (CodeSection& section : result)
+            section.text = csound::removeComments(section.text);
+        return result;
+    }
 
     CheckResult check(const CheckRequest& request) override {
         CheckResult result;

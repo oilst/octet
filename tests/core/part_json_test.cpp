@@ -1,6 +1,7 @@
 #include "octet/core/PartJson.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -401,6 +402,91 @@ TEST_CASE("An answer of a model has no length and no step settings (G4)") {
     CHECK(parseWith("bars", 8, options).bars == 4);
     CHECK(parseWith("bars", 2, options).steps == 32);
     CHECK(parseValid(track).stepSettings.size() == 1); // a pasted part has them
+}
+
+TEST_CASE("An empty list of notes can keep the notes of the track (F4)") {
+    using enum NotesRule;
+    const Json good = makeTrack()["notes"];
+    const Json late = Json::parse(R"([{"t": 100, "dur": 1, "note": 60, "vel": 1}])");
+    const Json none; // the member is missing
+    const std::string notList = "The member \"notes\" must be a list. An empty list keeps the notes.";
+    const std::string notUsable = "The track has no usable notes in its 4 bars.";
+    struct Row {
+        Json notes;
+        NotesRule rule;
+        std::string error;
+        bool keeps;
+    };
+    const auto row = GENERATE_COPY(values<Row>({
+        {Json::array(), required, notUsable, false},
+        {Json::array(), emptyKeeps, "", true},
+        {Json::array(), ignored, "", true},
+        {none, required, notUsable, false},
+        {none, emptyKeeps, notList, false},
+        {none, ignored, "", true},
+        {"later", emptyKeeps, notList, false},
+        {Json::object(), emptyKeeps, notList, false},
+        {"later", ignored, "", true},
+        {late, required, notUsable, false},
+        {late, emptyKeeps, notUsable, false},
+        {late, ignored, "", true},
+        {Json::array({1, "x"}), emptyKeeps, notUsable, false},
+        {good, required, "", false},
+        {good, emptyKeeps, "", false},
+        {good, ignored, "", true},
+    }));
+    Json track = makeTrack();
+    track.erase("notes");
+    if (!row.notes.is_null())
+        track["notes"] = row.notes;
+    PartImportOptions options{4, {}, std::nullopt, false};
+    options.notes = row.rule;
+    const PartImportResult result = parsePart(track.dump(), options);
+    INFO(track["notes"].dump() << " " << static_cast<int>(row.rule));
+    CHECK(result.error == row.error);
+    CHECK(result.part.has_value() == row.error.empty());
+    CHECK(result.keepsNotes == row.keeps);
+    CHECK(result.removedNotes == 0);
+    if (result.part)
+        CHECK(result.part->notes.size() == (row.keeps ? 0u : 2u));
+}
+
+TEST_CASE("An answer that keeps the notes has all other rules (F4, G4)") {
+    PartImportOptions options;
+    options.notes = NotesRule::ignored;
+    for (const char* member : {"pitched", "voice", "knobs"}) {
+        Json track = makeTrack();
+        track.erase(member);
+        CHECK_FALSE(parsePart(track.dump(), options).part);
+    }
+    Json track = makeTrack();
+    track["notes"] = Json::array();
+    for (int i = 0; i < 500; ++i)
+        track["notes"].push_back({{"t", i / 10.0}, {"dur", 0.1}, {"note", 60}, {"vel", 0.5}});
+    const PartImportResult result = parsePart(track.dump(), options);
+    REQUIRE(result.part);
+    CHECK(result.keepsNotes);
+    CHECK(result.removedNotes == 0);
+    CHECK_FALSE(result.hasTooManyNotes);
+}
+
+TEST_CASE("Only the answer for an old part of 8 bars can have notes after bar 4 (F4)") {
+    Json track = makeTrack();
+    track["notes"].push_back({{"t", 20}, {"dur", 1}, {"note", 60}, {"vel", 0.5}});
+    track["notes"].push_back({{"t", 32}, {"dur", 1}, {"note", 60}, {"vel", 0.5}});
+    PartImportOptions options{4, {}, std::nullopt, false};
+    const PartImportResult usual = parsePart(track.dump(), options);
+    REQUIRE(usual.part);
+    CHECK(usual.part->bars == 4);
+    CHECK(usual.removedNotes == 2);
+    options.hasLegacyBars = true;
+    const PartImportResult legacy = parsePart(track.dump(), options);
+    REQUIRE(legacy.part);
+    CHECK(legacy.part->bars == 8);
+    CHECK(legacy.part->steps == 128);
+    CHECK(legacy.part->notes.size() == 3);
+    CHECK(legacy.removedNotes == 1);
+    CHECK(legacy.lastBar == 8);
 }
 
 TEST_CASE("Bad step settings are ignored, and numbers go into their ranges") {

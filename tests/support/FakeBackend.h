@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -131,6 +132,18 @@ public:
             list.push_back(std::move(version));
         }
         return list;
+    }
+
+    /// Removes each line that starts with ';'.
+    TrackCode withoutComments(const TrackCode& code) const override {
+        TrackCode result = code;
+        for (CodeSection& section : result) {
+            std::istringstream lines(std::exchange(section.text, {}));
+            for (std::string line; std::getline(lines, line);)
+                if (!line.starts_with(';'))
+                    section.text += line + '\n';
+        }
+        return result;
     }
 
     CheckResult check(const CheckRequest& request) override {

@@ -12,6 +12,8 @@ public:
     void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool isOver,
                               bool isDown) override;
     void drawButtonText(juce::Graphics&, juce::TextButton&, bool isOver, bool isDown) override;
+    void drawToggleButton(juce::Graphics&, juce::ToggleButton&, bool isOver, bool isDown) override;
+    void changeToggleButtonWidthToFitText(juce::ToggleButton&) override;
     void drawComboBox(juce::Graphics&, int width, int height, bool isDown, int buttonX, int buttonY,
                       int buttonWidth, int buttonHeight, juce::ComboBox&) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;

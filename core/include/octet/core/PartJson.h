@@ -7,6 +7,13 @@
 
 namespace octet {
 
+/// What the list "notes" of the text means.
+enum class NotesRule {
+    required,   // the part needs a note that plays
+    emptyKeeps, // an empty list keeps the notes that the track has (F4)
+    ignored     // the track keeps its notes, also if the text has a list (F4, "Keep composition")
+};
+
 struct PartImportOptions {
     int defaultBars = 4;
     Scale defaultScale;
@@ -16,6 +23,10 @@ struct PartImportOptions {
     /// False for an answer of a model: the length and the step settings belong to the user. Octet then
     /// ignores "steps" and "stepSettings", and the part has 4 bars at most.
     bool acceptsSteps = true;
+    NotesRule notes = NotesRule::required;
+    /// True if the model adapts a part that plays more than 4 bars. Only an old session has such a part. The
+    /// new part then always has 8 bars, so that no note goes away.
+    bool hasLegacyBars = false;
 };
 
 struct PartImportResult {
@@ -26,6 +37,8 @@ struct PartImportResult {
     int lastBar = 4;      // the part has no notes after this bar, counted from 1
     bool hasTooManyNotes =
         false; // the text has more than 400 notes; the part has only notes of the first 400
+    /// The caller must give the part the notes that the track has. Part::notes is then empty (see NotesRule).
+    bool keepsNotes = false;
 };
 
 /// Reads
@@ -37,7 +50,8 @@ struct PartImportResult {
 /// settings after the end of the part stay, up to beat 32. Without it, the part has all steps of its bars and
 /// nothing after them. Strings and lists are limited in length, numbers to their ranges, and bad notes are
 /// removed. The function never throws. It fails with a message if there is no JSON object, no voice code or
-/// no note that plays, if "pitched" is not true or false, or if "knobs" is not a list of four complete knobs.
+/// no note that plays (see NotesRule), if "pitched" is not true or false, or if "knobs" is not a list of four
+/// complete knobs.
 PartImportResult parsePart(std::string_view text, const PartImportOptions& = {});
 
 /// Writes the same format, so parsePart(writePart(p, prompt)) gives an equal part.
