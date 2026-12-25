@@ -6,6 +6,7 @@
 #include "ui/OctetLookAndFeel.h"
 #include "ui/PadGrid.h"
 #include "ui/SidePanel.h"
+#include "ui/TextBlock.h"
 
 namespace octet {
 
@@ -25,13 +26,16 @@ private:
     class NoticeBar final : public juce::Component {
     public:
         NoticeBar();
-        void setText(const juce::String&);
+        void setText(const juce::String& text) { text_.setText(text); }
+        const juce::String& text() const noexcept { return text_.text(); }
+        /// A narrow window needs more lines for the same text.
+        int heightFor(int width) const;
         void paint(juce::Graphics&) override;
         void resized() override;
         std::function<void()> onClose;
 
     private:
-        juce::Label text_;
+        TextBlock text_;
         juce::TextButton close_{"Close"};
     };
 

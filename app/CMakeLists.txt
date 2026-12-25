@@ -1,3 +1,10 @@
+# macOS shows this text if it asks the user for the access to one of these folders.
+set(folder_text "<string>Octet stores your recordings and opens your sessions in this folder.</string>")
+set(folder_plist "")
+foreach(folder DownloadsFolder DocumentsFolder DesktopFolder RemovableVolumes NetworkVolumes)
+    string(APPEND folder_plist "<key>NS${folder}UsageDescription</key>${folder_text}")
+endforeach()
+
 juce_add_plugin(Octet
     PRODUCT_NAME "Octet"
     PLUGIN_NAME "Octet"
@@ -17,6 +24,7 @@ juce_add_plugin(Octet
     NEEDS_CURL FALSE
     NEEDS_WEB_BROWSER FALSE
     MICROPHONE_PERMISSION_ENABLED FALSE
+    PLIST_TO_MERGE "<plist><dict>${folder_plist}</dict></plist>"
     COPY_PLUGIN_AFTER_BUILD ${OCTET_INSTALL_PLUGINS})
 
 file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS src/model/*.cpp src/plugin/*.cpp src/ui/*.cpp)
@@ -74,7 +82,9 @@ endif()
 if(OCTET_BUILD_TESTS)
     # The code of the shell in one program, without a window, a host or an audio device.
     add_executable(octet_app_tests
+        tests/BarCaptureTests.cpp
         tests/EditorTests.cpp
+        tests/FileCallGate.cpp
         tests/GenerateViewTests.cpp
         tests/HostPositionTests.cpp
         tests/InternalTransportTests.cpp
@@ -84,7 +94,11 @@ if(OCTET_BUILD_TESTS)
         tests/ModelSetupTests.cpp
         tests/ParameterTests.cpp
         tests/ProcessorTests.cpp
+        tests/RecorderTests.cpp
         tests/SessionDocumentTests.cpp
+        src/standalone/BarCapture.cpp
+        src/standalone/Recorder.cpp
+        src/standalone/RecordingWriter.cpp
         src/standalone/SessionDocument.cpp
         ${PROJECT_SOURCE_DIR}/tests/csound/LockWatch.cpp)
     octet_link_shell(octet_app_tests)

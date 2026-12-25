@@ -1,7 +1,8 @@
-// The standalone app (requirements D3, A1 to A3). It replaces the standard JUCE app, because that app has no
+// The standalone app (requirements D3, A1 to A4). It replaces the standard JUCE app, because that app has no
 // session files and does not ask before changes are lost. The JUCE class StandalonePluginHolder still
 // connects the plugin to the audio device and supplies the audio settings dialog.
 #include "plugin/PluginProcessor.h"
+#include "standalone/Recorder.h"
 #include "standalone/SelfTest.h"
 #include "standalone/SessionDocument.h"
 #include "ui/Theme.h"
@@ -18,6 +19,8 @@ enum Command : juce::CommandID {
     openSession,
     saveSessionFile,
     saveSessionAs,
+    record,
+    chooseRecordingsFolder,
     audioSettings
 };
 
@@ -100,6 +103,9 @@ public:
             return;
         }
         document_ = std::make_unique<SessionDocument>(*processor_, *settings);
+        recorder_ = std::make_unique<Recorder>(*processor_, *settings, [this] { return document_->name(); });
+        recorder_->onStateChange = [this] { commands_.commandStatusChanged(); };
+        document_->beforeSessionChange = [this] { recorder_->interrupt(CaptureEnd::sessionChanged); };
         processor_->setShell(this);
         commands_.registerAllCommandsForTarget(this);
 
@@ -126,12 +132,16 @@ public:
 
     void shutdown() override {
         stopTimer();
+        if (recorder_ != nullptr)
+            recorder_->close(); // first, because the file must be complete before the audio stops
         selfTest_ = nullptr;
 #if JUCE_MAC
         setMacMainMenu(nullptr);
 #endif
         window_ = nullptr;
+        chooser_ = nullptr;
         document_ = nullptr;
+        recorder_ = nullptr;
         if (processor_ != nullptr)
             processor_->setShell(nullptr);
         processor_ = nullptr;
@@ -149,8 +159,8 @@ public:
     // --- commands ---
     void getAllCommands(juce::Array<juce::CommandID>& commands) override {
         JUCEApplication::getAllCommands(commands);
-        commands.addArray(
-            {newSession, openExample, openSession, saveSessionFile, saveSessionAs, audioSettings});
+        commands.addArray({newSession, openExample, openSession, saveSessionFile, saveSessionAs, record,
+                           chooseRecordingsFolder, audioSettings});
     }
 
     void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override {
@@ -175,6 +185,18 @@ public:
             break;
         case saveSessionAs:
             describe("Save as...", "Saves the session in a new file", 'S', juce::ModifierKeys::shiftModifier);
+            break;
+        case record: {
+            const auto state = recording().state;
+            describe(state == RecordingView::State::ready     ? "Record"
+                     : state == RecordingView::State::waiting ? "Cancel recording"
+                                                              : "Stop recording",
+                     "Records full bars to a WAV file", 'R');
+            info.setActive(state != RecordingView::State::ending && state != RecordingView::State::saving);
+            break;
+        }
+        case chooseRecordingsFolder:
+            describe("Folder for recordings...", "Selects the folder for the next recordings", 0);
             break;
         case audioSettings:
             describe("Audio settings...", "Selects the audio device, sample rate and buffer size", ',');
@@ -202,6 +224,12 @@ public:
         case saveSessionAs:
             document_->saveAs();
             break;
+        case record:
+            toggleRecording();
+            break;
+        case chooseRecordingsFolder:
+            chooseFolder();
+            break;
         case audioSettings:
             holder_->showAudioSettingsDialog();
             break;
@@ -218,6 +246,24 @@ public:
 
 private:
     juce::PopupMenu createSessionMenu() override { return makeMenu(); }
+    RecordingView recording() const override {
+        return recorder_ != nullptr ? recorder_->view() : RecordingView();
+    }
+    void toggleRecording() override {
+        if (recorder_ != nullptr)
+            recorder_->toggle();
+    }
+
+    void chooseFolder() {
+        chooser_ =
+            std::make_unique<juce::FileChooser>("Select the folder for recordings", recorder_->folder());
+        chooser_->launchAsync(
+            juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+            [this](const juce::FileChooser& chooser) {
+                if (chooser.getResult() != juce::File() && recorder_ != nullptr)
+                    recorder_->setFolder(chooser.getResult());
+            });
+    }
 
     juce::PopupMenu makeMenu() {
         juce::PopupMenu menu;
@@ -228,6 +274,9 @@ private:
         menu.addSeparator();
         menu.addCommandItem(&commands_, saveSessionFile);
         menu.addCommandItem(&commands_, saveSessionAs);
+        menu.addSeparator();
+        menu.addCommandItem(&commands_, record);
+        menu.addCommandItem(&commands_, chooseRecordingsFolder);
         menu.addSeparator();
         menu.addCommandItem(&commands_, audioSettings);
         return menu;
@@ -264,7 +313,9 @@ private:
     juce::ApplicationCommandManager commands_;
     std::unique_ptr<juce::StandalonePluginHolder> holder_;
     PluginProcessor* processor_ = nullptr; // owned by holder_
+    std::unique_ptr<Recorder> recorder_;
     std::unique_ptr<SessionDocument> document_;
+    std::unique_ptr<juce::FileChooser> chooser_; // for the folder of the recordings
     std::unique_ptr<MainWindow> window_;
     std::unique_ptr<SelfTest> selfTest_;
 };

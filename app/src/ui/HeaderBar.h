@@ -1,4 +1,4 @@
-// The header of the window (requirements U1, S1, T3, M8).
+// The header of the window (requirements U1, S1, T3, M8, A4).
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/Chip.h"
@@ -6,6 +6,7 @@
 #include "ui/LevelMeter.h"
 #include "ui/ModelState.h"
 #include "ui/OctetLookAndFeel.h"
+#include "ui/RecordButton.h"
 #include "ui/TrackView.h"
 
 namespace octet {
@@ -29,6 +30,10 @@ private:
     void connectControls();
     void showEngineState();
     void showTransport();
+    bool isTempoLocked() const;
+    void showTempo();
+    void leaveTempo();
+    void showRecording();
     void showBackend();
     void showBackendMenu();
     void askToChangeBackend(const std::string& id, const juce::String& name);
@@ -47,6 +52,7 @@ private:
     juce::Label brand_;
     MenuButton session_{"Session"};
     juce::TextButton startStop_{"Start"};
+    RecordButton record_;
     Fader tempo_{Fader::Style::horizontal};
     juce::Label hostTempo_;
     juce::Label scaleLabel_;

@@ -71,7 +71,18 @@ double PluginProcessor::getTailLengthSeconds() const {
     return kEffectTailSeconds;
 }
 
+void PluginProcessor::setOutputTap(OutputTap* tap) {
+    const juce::ScopedLock lock(getCallbackLock());
+    outputTap_ = tap;
+}
+
+void PluginProcessor::interruptTap() noexcept {
+    if (outputTap_ != nullptr)
+        outputTap_->audioInterrupted();
+}
+
 void PluginProcessor::prepareToPlay(double sampleRate, int maximumBlockSize) {
+    interruptTap();
     const PlaybackSettings settings{sampleRate, std::max(1, maximumBlockSize)};
     int latency = 0;
     gate_.edit([&](SessionController& controller) {
@@ -137,6 +148,8 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         engine_.process(done == 0 ? start : movedOn(start, done, getSampleRate()), part, count);
         done += count;
     } while (done < total);
+    if (outputTap_ != nullptr && outputs.main.left != nullptr)
+        outputTap_->takeOutput(start, outputs.main, total);
 }
 
 std::string PluginProcessor::saveSessionText() {

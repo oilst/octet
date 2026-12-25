@@ -1,23 +1,16 @@
 // The session file of the standalone app (requirement A3). The tests answer the questions, so no dialog
 // opens.
 #include "ShellTestSupport.h"
+#include "TemporaryFolder.h"
 #include "octet/core/PartJson.h"
+#include "standalone/Recorder.h"
 #include "standalone/SessionDocument.h"
+#include <catch2/generators/catch_generators.hpp>
 
 using namespace octet;
 using namespace octet::test;
 
 namespace {
-
-struct TemporaryFolder {
-    TemporaryFolder()
-        : folder(juce::File::getSpecialLocation(juce::File::tempDirectory)
-                     .getNonexistentChildFile("octet-test", "")) {
-        REQUIRE(folder.createDirectory());
-    }
-    ~TemporaryFolder() { folder.deleteRecursively(); }
-    juce::File folder;
-};
 
 struct App : TemporaryFolder, Host {
     enum Button { cancel = 0, save = 1, discard = 2 };
@@ -124,4 +117,56 @@ TEST_CASE("The load of an opened session is not a change") {
     });
     CHECK(app.askToSave());
     CHECK(app.questions.isEmpty());
+}
+
+TEST_CASE("The document tells the app before a different session replaces the current one") { // A4
+    App app;
+    const auto file = app.folder.getChildFile("One.octet");
+    REQUIRE(file.replaceWithText(app.processor->saveSessionText()));
+    app.changePrompt("new text");
+    app.processor->transport().play();
+    int calls = 0;
+    app.document.beforeSessionChange = [&] {
+        ++calls;
+        CHECK(app.session().tracks[0].prompt == "new text");
+        CHECK(app.processor->transport().isPlaying());
+    };
+    const auto change = GENERATE(0, 1, 2);
+    const auto run = [&] {
+        if (change == 0)
+            app.document.createNew();
+        else if (change == 1)
+            app.document.openExample();
+        else
+            app.document.open(file);
+    };
+    run(); // Cancel
+    CHECK(app.questions.size() == 1);
+    CHECK(calls == 0);
+    app.button = App::discard;
+    run();
+    CHECK(calls == 1);
+    CHECK(app.session().tracks[0].prompt != "new text");
+    CHECK_FALSE(app.processor->transport().isPlaying());
+}
+
+TEST_CASE("A recording ends with its full bars when a different session opens") { // A4
+    App app;
+    Recorder recorder(*app.processor, app.settings, [&] { return app.document.name(); });
+    const auto recordings = app.folder.getChildFile("Recordings");
+    REQUIRE(recordings.createDirectory());
+    recorder.setFolder(recordings);
+    app.document.beforeSessionChange = [&] { recorder.interrupt(CaptureEnd::sessionChanged); };
+    recorder.toggle();
+    REQUIRE(runUntil([&] { return app.processor->transport().isPlaying(); }));
+    app.play(100000); // one bar has 96000 samples
+    const bool isSession = GENERATE(true, false);
+    const auto file = app.folder.getChildFile("One.octet");
+    REQUIRE(file.replaceWithText(isSession ? app.processor->saveSessionText() : "{}"));
+    app.document.open(file);
+    REQUIRE(runUntil([&] { return recorder.view().state == RecordingView::State::ready; }));
+    // The message stays, although the document clears the notice.
+    CHECK(app.processor->notice().startsWith(
+        "The session changed, so the recording ended. Recorded 1 bar: \"Untitled 120bpm "));
+    CHECK(app.document.name() == (isSession ? "One" : "Untitled"));
 }

@@ -31,9 +31,15 @@ constexpr juce::Point<int> kSmallest{800, 512};
 constexpr juce::Point<int> kDefault{1180, 760};
 constexpr juce::Point<int> kLargest{1600, 1024};
 
-/// Without a shell, the editor hides the button "Session" of the standalone app.
-class EmptyShell final : public octet::StandaloneShell {
+/// Without a shell, the editor hides the buttons "Session" and "Record" of the standalone app.
+class FakeShell final : public octet::StandaloneShell {
+public:
+    octet::RecordingView view;
+
+private:
     juce::PopupMenu createSessionMenu() override { return {}; }
+    octet::RecordingView recording() const override { return view; }
+    void toggleRecording() override {}
 };
 
 const std::string kLongModelId =
@@ -50,7 +56,7 @@ public:
         juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
         processor->setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
         processor->prepareToPlay(kSampleRate, kBlockSize);
-        processor->setShell(&shell_);
+        processor->setShell(&shell);
     }
     ~Stage() {
         if (editor_ != nullptr)
@@ -151,6 +157,7 @@ public:
     }
 
     FakeConnection fake;
+    FakeShell shell;
     std::unique_ptr<octet::PluginProcessor> processor;
     bool hasFailed = false;
 
@@ -168,7 +175,6 @@ private:
         return nullptr;
     }
 
-    EmptyShell shell_;
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
 };
 
@@ -176,7 +182,12 @@ struct Scene {
     juce::String name;
     bool isSetUp;
     std::function<void(Stage&)> prepare;
+    std::vector<juce::Point<int>> sizes{kSmallest, kLargest};
 };
+
+/// The widths at which the layout of the header changes, with one size on each side.
+const std::vector<juce::Point<int>> kHeaderSizes{kSmallest,   {878, 512},  {880, 512}, kDefault,
+                                                 {1420, 900}, {1539, 900}, {1540, 900}, kLargest};
 
 const std::string kLongError =
     "The Octet Companion app is not running. Open Octet Companion, then try again.";
@@ -313,6 +324,24 @@ std::vector<Scene> makeScenes() {
              stage.scrollSidePanelToEnd();
          }},
         {"no-model", true, [](Stage& stage) { stage.fake.connection->chooseRoute(Route::none); }},
+        {"recording-waiting", true,
+         [](Stage& stage) { stage.shell.view = {octet::RecordingView::State::waiting}; }},
+        {"recording", true,
+         [](Stage& stage) { stage.shell.view = {octet::RecordingView::State::recording, 128}; },
+         kHeaderSizes},
+        {"recording-ending", true,
+         [](Stage& stage) {
+             stage.shell.view = {octet::RecordingView::State::ending};
+             stage.processor->setNotice(
+                 "The audio device gave no more audio, so the recording ended. Recorded 8 bars: \"My session "
+                 "120bpm 2026-12-25 14.30.05.wav\". Folder: /Users/me/Downloads");
+         }},
+        {"recording-no-access", true,
+         [](Stage& stage) {
+             stage.processor->setNotice(
+                 "Octet cannot write in the folder /Users/me/Music/Recordings. Allow it in System Settings, "
+                 "Privacy & Security, Files and Folders, or select a different folder in the Session menu.");
+         }},
     };
 }
 
@@ -363,7 +392,7 @@ bool writeScene(const juce::File& folder, const Scene& scene) {
     if (stage.hasFailed)
         std::cerr << "The picture " << scene.name << " does not show its state.\n";
     bool isGood = !stage.hasFailed;
-    for (const auto size : {kSmallest, kLargest})
+    for (const auto size : scene.sizes)
         isGood &= writePicture(stage, size, folder.getChildFile(scene.name + "-" + sizeName(size)));
     return isGood;
 }

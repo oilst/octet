@@ -1,12 +1,14 @@
 #include "ui/HeaderBar.h"
 #include "plugin/KnobText.h"
+#include "plugin/TempoText.h"
 #include "ui/Theme.h"
 #include <cmath>
 
 namespace octet {
 namespace {
 
-constexpr int kOneRowWidth = 1400;
+constexpr int kOneRowWidth = 1520;
+constexpr int kNarrowWidth = 860; // below it, the record button and the tempo are smaller
 constexpr int kUpdatesUntilNoAudio = 15;
 constexpr double kTempoRange = kMaxTempo - kMinTempo;
 
@@ -15,8 +17,7 @@ double tempoAt(double position) {
 }
 
 juce::String tempoText(double tempo) {
-    const bool whole = std::abs(tempo - std::round(tempo)) < 0.05;
-    return juce::String(tempo, whole ? 0 : 1) + " BPM";
+    return tempoNumber(tempo) + " BPM";
 }
 
 juce::String capabilityText(const BackendCapabilities& capabilities) {
@@ -74,6 +75,7 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
 
     addChildComponent(session_);
     addChildComponent(startStop_);
+    addChildComponent(record_);
     addChildComponent(tempo_);
     addChildComponent(hostTempo_);
     juce::Component* const visible[] = {&brand_,   &scaleLabel_, &root_,  &scaleType_,   &barsLabel_, &bars_,
@@ -82,12 +84,14 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
         addAndMakeVisible(component);
     setModel({}, 0);
     session_.setVisible(processor_.shell() != nullptr);
+    record_.setVisible(processor_.shell() != nullptr);
     connectControls();
     showTransport();
+    showRecording();
 }
 
 void HeaderBar::connectControls() {
-    session_.setTooltip("New, Open, Save, recent sessions and audio settings");
+    session_.setTooltip("New, Open, Save, recent sessions, recording and audio settings");
     session_.onClick = [this] {
         auto* shell = processor_.shell();
         if (shell == nullptr)
@@ -99,21 +103,28 @@ void HeaderBar::connectControls() {
     startStop_.setColour(juce::TextButton::buttonColourId, theme::accent);
     startStop_.setColour(juce::TextButton::textColourOffId, theme::onLight);
     startStop_.onClick = [this] { toggleTransport(); };
+    record_.onClick = [this] {
+        if (auto* shell = processor_.shell())
+            shell->toggleRecording();
+        showTransport();
+        showRecording();
+    };
 
     tempo_.setTitle("Tempo");
-    tempo_.setTooltip("Tempo. Drag, use the arrow keys, or click the number to type it.");
     tempo_.setKeyStep(1.0 / kTempoRange);
     tempo_.textForPosition = [](double position) { return tempoText(tempoAt(position)); };
     tempo_.positionForText = [](const juce::String& text) -> std::optional<double> {
         const auto number = parseNumber(text.toStdString());
         return number ? std::optional((*number - kMinTempo) / kTempoRange) : std::nullopt;
     };
-    tempo_.onChange = [this](double position) {
-        processor_.editSession([&](SessionController& c) { c.setTempo(tempoAt(position)); });
+    const auto setTempo = [this](double tempo) {
+        if (isTempoLocked())
+            showTempo(); // the control shows the new value already
+        else
+            processor_.editSession([&](SessionController& c) { c.setTempo(tempo); });
     };
-    tempo_.onReset = [this] {
-        processor_.editSession([](SessionController& c) { c.setTempo(Session{}.tempo); });
-    };
+    tempo_.onChange = [setTempo](double position) { setTempo(tempoAt(position)); };
+    tempo_.onReset = [setTempo] { setTempo(Session{}.tempo); };
 
     root_.onChange = scaleType_.onChange = [this] {
         const Scale scale{root_.getSelectedId() - 1, static_cast<ScaleType>(scaleType_.getSelectedId() - 1)};
@@ -140,9 +151,39 @@ void HeaderBar::toggleTransport() {
     showTransport();
 }
 
+/// The user cannot change the tempo during a recording (A4).
+bool HeaderBar::isTempoLocked() const {
+    const auto* shell = processor_.shell();
+    return shell != nullptr && shell->recording().state != RecordingView::State::ready;
+}
+
+void HeaderBar::showTempo() {
+    tempo_.setPosition((view_.tempo - kMinTempo) / kTempoRange);
+}
+
+/// The user can hold the control or type a value while the lock starts. A disabled control also gives the
+/// focus to no component, and then no key goes to the editor (U6).
+void HeaderBar::leaveTempo() {
+    tempo_.cancelInteraction();
+    showTempo();
+    if (tempo_.hasKeyboardFocus(true))
+        record_.grabKeyboardFocus();
+}
+
+void HeaderBar::showRecording() {
+    if (const auto* shell = processor_.shell())
+        record_.setView(shell->recording());
+    const bool isLocked = isTempoLocked();
+    if (isLocked && tempo_.isEnabled())
+        leaveTempo();
+    tempo_.setEnabled(!isLocked);
+    tempo_.setTooltip(isLocked ? "The tempo is locked during a recording."
+                               : "Tempo. Drag, use the arrow keys, or click the number to type it.");
+}
+
 void HeaderBar::setView(const SessionView& view) {
     view_ = view;
-    tempo_.setPosition((view.tempo - kMinTempo) / kTempoRange);
+    showTempo();
     root_.setSelectedId(view.scale.root + 1, juce::dontSendNotification);
     scaleType_.setSelectedId(static_cast<int>(view.scale.type) + 1, juce::dontSendNotification);
     bars_.setSelectedId(view.bars, juce::dontSendNotification);
@@ -256,6 +297,7 @@ void HeaderBar::showPlayback(float mainPeak) {
     meter_.addPeak(mainPeak);
     showEngineState();
     showTransport();
+    showRecording();
 }
 
 int HeaderBar::heightFor(int width) {
@@ -263,6 +305,7 @@ int HeaderBar::heightFor(int width) {
 }
 
 void HeaderBar::layoutTransport(juce::Rectangle<int>& row) {
+    const bool isNarrow = getWidth() < kNarrowWidth;
     brand_.setBounds(row.removeFromLeft(66));
     if (session_.isVisible()) {
         session_.setBounds(row.removeFromLeft(84));
@@ -271,7 +314,12 @@ void HeaderBar::layoutTransport(juce::Rectangle<int>& row) {
     if (startStop_.isVisible()) {
         startStop_.setBounds(row.removeFromLeft(72));
         row.removeFromLeft(theme::spaceM);
-        tempo_.setBounds(row.removeFromLeft(202));
+        if (record_.isVisible()) {
+            record_.setBounds(
+                row.removeFromLeft(isNarrow ? RecordButton::kNarrowWidth : RecordButton::kWidth));
+            row.removeFromLeft(theme::spaceM);
+        }
+        tempo_.setBounds(row.removeFromLeft(isNarrow ? 168 : 202));
     } else {
         hostTempo_.setBounds(row.removeFromLeft(130));
     }

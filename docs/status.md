@@ -26,7 +26,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | T1, T2 | Tested | |
-| T3 | Tested | The tempo control of the standalone app is tested only below the interface |
+| T3 | Tested | The control of the standalone app is locked during a recording |
 | T4 to T8 | Tested | |
 | T9 | Tested | Also for a slot that gets a new track |
 | T10 | Partial | The meter shows the peak, and the engine tests cover its value. It was not compared with the meter of a host |
@@ -76,12 +76,12 @@ meanings:
 | H3 | Tested | Two passes with a reset between them are identical, in the VST3, the Audio Unit and the processor. No test in a DAW |
 | H4, H5 | Tested | With test hosts for the VST3 and the Audio Unit |
 | H6 | Tested | With a VST3 test host. The plugin gives a state that it cannot read back to the host |
-| H7 | Partial | A test plays 10 minutes of audio, with changes by the user, and finds no memory allocation and no mutex lock. It does not see other system calls, and it runs faster than real time |
+| H7 | Partial | A test plays 10 minutes of audio, with changes by the user, and finds no memory allocation and no mutex lock. A second test does the same during a recording of 5 minutes. They do not see other system calls, and they run faster than real time |
 | H8 | Tested | Two instances of the VST3 play different sessions in the test host |
-| A1 | Tested | |
+| A1 | Tested | The record button also starts the transport |
 | A2 | Built | |
 | A3 | Tested | Without the file dialogs |
-| A4 | Open | `octet_render` writes audio files from the command line. The app has no export, and there is no MIDI export |
+| A4 | Partial | The standalone app records full bars to a WAV file. The app has no offline export and no MIDI export. `octet_render` writes audio files from the command line. A recording in the running app works. The loss of an audio device during a recording was not tested, and the file was not opened in a DAW. The commands of the Session menu have no test |
 | A5 | Open | |
 
 ## Model access
@@ -102,7 +102,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Cancel and the state of the model |
-| U6 | Partial | Tests cover the keys of the pads, the knobs and the transport. It was not tested with a screen reader |
+| U6 | Partial | Tests cover the keys of the pads, the knobs, the transport and the record button. It was not tested with a screen reader |
 | U7 | Tested | |
 | U9 | Partial | The first run, the model settings, the view for a missing backend and the standalone transport exist. The other screens are open |
 
@@ -132,4 +132,6 @@ meanings:
   its own end. This should take 150 seconds at most and uses the plan of the user.
 - The title of a pasted track goes to the model with the summary of the other tracks. Octet does not look for names of
   artists in it (G2).
+- A recording has full bars, but it is not always a loop without a break: it has no tail after the last bar, and a
+  recording from bar 1 has no tail of a bar before it.
 - The plugin code runs only on an Apple silicon Mac in the tests. The universal build was not tested on an Intel Mac.

@@ -32,6 +32,9 @@ public:
     /// Shows a question or a message, and calls `onAnswer` with the value of the button. Tests replace it.
     std::function<void(const juce::MessageBoxOptions&, std::function<void(int)> onAnswer)> showMessageBox;
 
+    /// The app calls it directly before a different session replaces the current one (A4).
+    std::function<void()> beforeSessionChange;
+
     const juce::RecentlyOpenedFilesList& recentFiles() const noexcept { return recent_; }
 
 private:
@@ -44,6 +47,7 @@ private:
     void markSaved(std::string text);
     std::uint64_t revision() const;
     bool hasPendingChange();
+    void tellSessionChange();
     void showError(const juce::String& title, const juce::String& message);
 
     PluginProcessor& processor_;

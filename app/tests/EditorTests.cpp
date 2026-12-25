@@ -1,14 +1,17 @@
 // The editor, without a window (requirements U1 to U8, K3 to K5). The tests send the events of the mouse and
 // the keyboard directly to the components.
 #include "EditorTestSupport.h"
+#include "FakeWindow.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstdlib>
 
 using Catch::Approx;
 using namespace octet;
 using namespace octet::test;
 using Param = PluginProcessor::Param;
+using State = RecordingView::State;
 
 namespace {
 
@@ -25,6 +28,22 @@ void moveOn(ValueControl& control) {
 void release(ValueControl& control) {
     control.mouseUp(mouseAt(control, {10.0f, -30.0f}, kStart));
 }
+
+/// The tempo control of the header, after the header shows the session.
+Fader& tempoControl(juce::Component& editor) {
+    runMessages(0.1);
+    const auto faders = findAll<Fader>(*findAll<HeaderBar>(editor).front());
+    REQUIRE(faders.size() == 1);
+    return *faders.front();
+}
+
+struct FakeShell final : StandaloneShell {
+    juce::PopupMenu createSessionMenu() override { return {}; }
+    RecordingView recording() const override { return view; }
+    void toggleRecording() override { ++presses; }
+    RecordingView view;
+    int presses = 0;
+};
 
 } // namespace
 
@@ -295,6 +314,164 @@ TEST_CASE("The header shows the tempo of the host") { // T3
     host.playOneBlock();
     host.update();
     CHECK(shows("Host 97.5 BPM"));
+}
+
+TEST_CASE("The record button shows the state, and Return presses it") { // A4, U6
+    FakeShell shell;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.processor->setShell(&shell);
+    auto& editor = host.openEditor();
+    runMessages(0.1);
+    REQUIRE(findAll<RecordButton>(editor).size() == 1);
+    auto& button = *findAll<RecordButton>(editor).front();
+    const auto shows = [&](RecordingView view, const juce::String& text, const juce::String& title) {
+        shell.view = view;
+        runMessages(0.1);
+        CAPTURE(text);
+        CHECK(isVisibleIn(editor, button));
+        CHECK(button.getButtonText() == text);
+        CHECK(button.getTitle() == title);
+        CHECK(button.getTooltip() == title);
+    };
+    shows({}, "Record", "Record full bars to a WAV file");
+    CHECK(button.getWantsKeyboardFocus());
+    CHECK(pressKey(button, juce::KeyPress(juce::KeyPress::returnKey)));
+    runMessages(0.1);
+    CHECK(shell.presses == 1);
+    shows({State::waiting}, "Waits", "The recording starts at the next bar. Press to cancel.");
+    shows({State::recording, 4}, "Bar 4", "Octet records. Press to end at the next bar.");
+    shows({State::recording, 5}, "Bar 5", "Octet records. Press to end at the next bar.");
+    shows({State::ending}, "Ends", "The recording ends at the next bar.");
+    shows({State::saving}, "Saves", "Octet completes the file.");
+    host.closeEditor();
+    host.processor->setShell(nullptr);
+}
+
+TEST_CASE("The tempo is locked during a recording") { // A4, T3
+    FakeShell shell;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.processor->setShell(&shell);
+    constexpr double before = 97.0; // a double-click changes it to 120
+    host.processor->editSession([](SessionController& c) { c.setTempo(before); });
+    auto& tempo = tempoControl(host.openEditor());
+    const double position = tempo.position();
+    const auto type = [&](const juce::String& text) {
+        findAll<juce::TextEditor>(tempo).front()->setText(text, juce::dontSendNotification);
+        findAll<juce::TextEditor>(tempo).front()->onReturnKey();
+    };
+
+    tempo.showValueEditor(); // it is open when the recording starts
+    shell.view = {State::waiting};
+    CHECK(tempo.isEnabled()); // before the next timer call of the header
+    type("90");
+    CHECK(host.tempo() == before);
+    CHECK(tempo.position() == position); // the control shows the correct tempo
+    tempo.mouseDoubleClick(mouseAt(tempo, {5.0f, 5.0f}, {5.0f, 5.0f}));
+    CHECK(host.tempo() == before);
+    runMessages(0.1);
+    CHECK_FALSE(tempo.isEnabled());
+    CHECK(tempo.getTooltip() == "The tempo is locked during a recording.");
+    CHECK_FALSE(tempo.keyPressed(juce::KeyPress(juce::KeyPress::upKey)));
+    CHECK(host.tempo() == before);
+
+    shell.view = {};
+    runMessages(0.1);
+    CHECK(tempo.isEnabled());
+    CHECK(tempo.getTooltip().startsWith("Tempo. "));
+    tempo.showValueEditor();
+    type("90");
+    CHECK(host.tempo() == 90.0);
+    host.closeEditor();
+    host.processor->setShell(nullptr);
+}
+
+TEST_CASE("A recording starts while the user drags the tempo") { // A4, U7
+    FakeShell shell;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.processor->setShell(&shell);
+    auto& tempo = tempoControl(host.openEditor());
+    startDrag(tempo);
+    runMessages(0.1);
+    const double before = host.tempo();
+    const double position = tempo.position();
+    REQUIRE(before > 120.0);
+
+    shell.view = {State::waiting};
+    moveOn(tempo);
+    CHECK(host.tempo() == before);
+    runMessages(0.1);
+    CHECK(tempo.position() == Approx(position).margin(0.001)); // the session rounds to 0.1 BPM
+    release(tempo);
+    CHECK(host.tempo() == before);
+    CHECK(tempo.position() == Approx(position).margin(0.001));
+    host.closeEditor();
+    host.processor->setShell(nullptr);
+}
+
+TEST_CASE("The keyboard works after a recording locks the tempo") { // A4, U6
+    FakeShell shell;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.processor->setShell(&shell);
+    auto& editor = host.openEditor();
+    {
+        FakeWindow window(editor);
+        auto& tempo = tempoControl(editor);
+        tempo.grabKeyboardFocus();
+        REQUIRE(tempo.hasKeyboardFocus(false));
+        const double before = host.tempo();
+        SECTION("the control has the focus") {}
+        SECTION("the user types a value") {
+            window.press(juce::KeyPress::returnKey);
+            REQUIRE(findAll<juce::TextEditor>(tempo).size() == 1);
+            findAll<juce::TextEditor>(tempo).front()->setText("90", juce::dontSendNotification);
+        }
+        shell.view = {State::waiting};
+        runMessages(0.1);
+        CHECK(host.tempo() == before);
+        CHECK(findAll<juce::TextEditor>(tempo).empty());
+        CHECK(findAll<RecordButton>(editor).front()->hasKeyboardFocus(false));
+        window.press(juce::KeyPress::spaceKey);
+        CHECK(host.processor->transport().isPlaying());
+        window.press(juce::KeyPress::tabKey);
+        CHECK(editor.hasKeyboardFocus(true));
+        CHECK_FALSE(findAll<RecordButton>(editor).front()->hasKeyboardFocus(false));
+
+        shell.view = {State::recording, 1}; // a new state does not move the focus
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        runMessages(0.1);
+        CHECK(juce::Component::getCurrentlyFocusedComponent() == focused);
+    }
+    host.closeEditor();
+    host.processor->setShell(nullptr);
+}
+
+TEST_CASE("The notice shows a long message completely") { // A4: the message has the folder of the file
+    OpenEditor host;
+    host.editor.setSize(800, 512);
+    const auto show = [&](const juce::String& text) -> TextBlock& {
+        host.processor->setNotice(text);
+        host.update();
+        for (auto* block : findAll<TextBlock>(host.editor))
+            if (block->text() == text && isVisibleIn(host.editor, *block))
+                return *block;
+        FAIL("The notice is not visible.");
+        std::abort();
+    };
+    const int oneLine = show("Short").getHeight();
+    auto& notice = show(juce::String::repeatedString("A long message. ", 20));
+    CHECK(notice.getHeight() > oneLine);
+    CHECK(notice.getHeight() == notice.heightFor(notice.getWidth()));
+    CHECK(notice.getParentComponent()->getLocalBounds().contains(notice.getBounds()));
+    host.processor->setNotice({});
+    host.update();
+    CHECK_FALSE(isVisibleIn(host.editor, notice));
+}
+
+TEST_CASE("Without the standalone app there is no record button") { // A4
+    OpenEditor host;
+    for (auto* button : findAll<RecordButton>(host.editor))
+        CHECK_FALSE(button->isVisible());
+    CHECK(findButton(host.editor, "Record") == nullptr);
 }
 
 TEST_CASE("A picker adds its word to the prompt") { // G1

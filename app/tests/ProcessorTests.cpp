@@ -4,6 +4,7 @@
 #include "LockWatch.h"
 #include "ShellTestSupport.h"
 #include "octet/core/PartJson.h"
+#include "standalone/BarCapture.h"
 #include "ui/TrackActions.h"
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
@@ -380,6 +381,104 @@ TEST_CASE("In 10 minutes of playback, the processor does not allocate or lock") 
     CHECK(calls == 0);
     CHECK(locks == 0);
     CHECK(peak > 0.1f);
+}
+
+TEST_CASE("In 5 minutes of a recording, the processor does not allocate or lock") { // H7, A4
+    constexpr int kSections = 60; // each has 5 seconds
+    constexpr int kBlocks = 5 * 48000 / kBlockSize;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.prepare();
+    host.waitUntilIdle();
+    BarCapture capture;
+    capture.prepare(kSampleRate);
+    host.processor->setOutputTap(&capture);
+    capture.arm(host.processor->getLatencySamples());
+    host.processor->transport().play();
+    juce::AudioBuffer<float> audio(host.processor->getTotalNumOutputChannels(), kBlockSize);
+    juce::MidiBuffer midi;
+    REQUIRE(LockWatch::works());
+    int calls = 0;
+    int locks = 0;
+    float peak = 0.0f;
+    std::int64_t frames = 0;
+    for (int section = 0; section < kSections; ++section) {
+        if (section == kSections - 1)
+            capture.requestEnd();
+        {
+            const AllocationWatch allocations;
+            const LockWatch watch;
+            for (int i = 0; i < kBlocks; ++i)
+                host.processor->processBlock(audio, midi);
+            calls += AllocationWatch::calls();
+            locks += LockWatch::locks();
+        }
+        for (int count = 0; capture.readyFrames() > frames; frames += count) { // the work of the writer
+            const auto ready = capture.peek(count);
+            peak = std::max(peak, *std::max_element(ready.left, ready.left + count));
+            capture.consume(count);
+        }
+    }
+    host.processor->setOutputTap(nullptr);
+    CHECK(calls == 0);
+    CHECK(locks == 0);
+    CHECK(peak > 0.1f);
+    CHECK(capture.phase() == BarCapture::Phase::done);
+    CHECK(capture.end() == CaptureEnd::pressed);
+    CHECK(frames == 148 * 96000); // the press comes after 295 seconds, in bar 148
+}
+
+TEST_CASE("A recording does not change the output") { // A4
+    Host first(juce::AudioProcessor::wrapperType_Standalone);
+    Host second(juce::AudioProcessor::wrapperType_Standalone);
+    BarCapture capture;
+    capture.prepare(kSampleRate);
+    second.processor->setOutputTap(&capture);
+    for (Host* host : {&first, &second}) {
+        host->prepare();
+        host->waitUntilIdle();
+        host->processor->transport().play();
+    }
+    capture.arm(second.processor->getLatencySamples());
+    const auto expected = first.play(5 * 48000);
+    CHECK(expected.getMagnitude(0, 5 * 48000) > 0.1f);
+    CHECK(isEqual(expected, second.play(5 * 48000)));
+    CHECK(capture.bars() == 2);
+    second.processor->setOutputTap(nullptr);
+}
+
+TEST_CASE("The output tap gets each block with the transport of its first sample") { // A4
+    struct Tap final : OutputTap {
+        void takeOutput(const Transport& start, StereoBuffer main, int numSamples) noexcept override {
+            beats.push_back(start.beat);
+            samples += numSamples;
+            peak = std::max(peak, *std::max_element(main.left, main.left + numSamples));
+        }
+        void audioInterrupted() noexcept override { ++interruptions; }
+        std::vector<double> beats;
+        int samples = 0;
+        float peak = 0.0f;
+        int interruptions = 0;
+    } tap;
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    host.prepare();
+    host.waitUntilIdle();
+    host.processor->setOutputTap(&tap);
+    host.processor->transport().play();
+    host.play(4 * 4 * kBlockSize, 4 * kBlockSize); // the blocks are longer than announced
+    CHECK(tap.beats.size() == 4);
+    CHECK(tap.beats[1] == 4 * kBlockSize * host.tempo() / 60.0 / kSampleRate);
+    CHECK(tap.samples == 16 * kBlockSize);
+    CHECK(tap.peak > 0.0f);
+    CHECK(tap.interruptions == 0);
+    host.prepare();
+    CHECK(tap.interruptions == 1);
+    host.processor->releaseResources();
+    CHECK(tap.interruptions == 2);
+    host.processor->setOutputTap(nullptr);
+    host.play(kBlockSize);
+    host.prepare();
+    CHECK(tap.beats.size() == 4);
+    CHECK(tap.interruptions == 2);
 }
 
 TEST_CASE("The standalone app and the plugin open the sessions of each other") { // D4

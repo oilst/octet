@@ -1,9 +1,9 @@
 // octet_render: renders sessions, checks parts and writes the example session, without the app.
 #include "OfflineRenderer.h"
-#include "WavFile.h"
 #include "octet/core/PartJson.h"
 #include "octet/core/SessionCodec.h"
 #include "octet/core/SessionController.h"
+#include "octet/core/WavFile.h"
 #include "octet/csound/CsoundBackend.h"
 #include <algorithm>
 #include <array>
@@ -217,7 +217,7 @@ fs::path stemPath(const fs::path& output, int slot) {
 int render(BackendRegistry& registry, const Session& session, const Arguments& arguments) {
     const int bars = arguments.options.bars > 0 ? arguments.options.bars : session.bars;
     if (bars * kBeatsPerBar * 60.0 / session.tempo * arguments.options.sampleRate >
-        static_cast<double>(WavFile::kMaxFrames))
+        static_cast<double>(WavFile::maxFrames(WavFile::SampleFormat::float32)))
         throw std::runtime_error("The result is too long for a WAV file. Use fewer bars.");
 
     const int rate = static_cast<int>(arguments.options.sampleRate);

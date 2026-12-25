@@ -1,5 +1,5 @@
 # The integration tests use this library also.
-add_library(octet_offline STATIC OfflineRenderer.cpp ProviderMeasurement.cpp WavFile.cpp)
+add_library(octet_offline STATIC OfflineRenderer.cpp ProviderMeasurement.cpp)
 add_library(octet::offline ALIAS octet_offline)
 target_include_directories(octet_offline PUBLIC .)
 target_link_libraries(octet_offline PUBLIC octet::core octet::http PRIVATE octet::options nlohmann_json::nlohmann_json)

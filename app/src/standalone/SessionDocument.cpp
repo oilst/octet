@@ -52,8 +52,14 @@ bool SessionDocument::hasUnsavedChanges() {
     return hasChanges_;
 }
 
+void SessionDocument::tellSessionChange() {
+    if (beforeSessionChange)
+        beforeSessionChange();
+}
+
 void SessionDocument::startUntitled(std::function<void(SessionController&)> fill) {
     askToSaveThen([this, fill = std::move(fill)] {
+        tellSessionChange();
         processor_.transport().stop();
         processor_.editSession(fill);
         processor_.setNotice({});
@@ -99,6 +105,7 @@ void SessionDocument::openNow(const juce::File& file) {
                   "Octet could not read the file " + file.getFullPathName() + ".");
         return;
     }
+    tellSessionChange();
     if (!processor_.loadSessionText({static_cast<const char*>(data.getData()), data.getSize()})) {
         const auto reason = processor_.notice();
         processor_.setNotice({});

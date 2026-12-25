@@ -2,7 +2,7 @@
 
 ```
 app/                JUCE shell: VST3, Audio Unit, standalone; interface
-core/               session data, sequencer, mixer, engine, controller (no JUCE)
+core/               session data, sequencer, mixer, engine, controller, WAV files (no JUCE)
 backends/csound/    the Csound backend
 providers/http/     the common part of the providers with an API: the key, the status, the HTTPS contract (no JUCE)
 providers/claude/   the Claude API as a model provider (no JUCE)
@@ -29,6 +29,7 @@ A model provider uses only the contract in [ModelProvider.h](../core/include/oct
 | Worker (one) | `Backend::check`, `Backend::load` | Results go to the message thread in `update()` |
 | Load threads (temporary) | `Backend::load` in `prepare` | One for each processor core at most. `prepare` waits for them and takes the results directly |
 | Request threads (temporary) | `ModelProvider::send` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
+| Recording writer (temporary) | All file calls of a recording | Reads the ring buffer each 50 ms. The audio thread never waits for it or wakes it |
 | Connection (one for each program) | `ModelProvider::refresh`, the keychain, the settings file | Looks at the provider only while an editor is open |
 
 `Backend::load` can thus run on several threads at the same time, also at the same time as the worker.
@@ -43,6 +44,25 @@ waits for the message thread. The audio thread does not use this lock.
 A `TrackParameter` holds its value and the mark "the host changed it" in one atomic word. A host change and an update
 of the session at the same moment thus cannot remove each other. The host change wins. Before a new program goes to the
 engine, the controller writes the knob values of the new version into the parameters.
+
+## Recording
+
+The standalone app records its output to a WAV file with full bars (A4).
+
+```
+processBlock ── OutputTap ── BarCapture ── ring buffer ── RecordingWriter ── WavFile
+```
+
+- `PluginProcessor` gives each block to an `OutputTap`. The pointer is empty in a plugin.
+- `BarCapture` runs on the audio thread. It finds the bar lines and copies the samples to a ring buffer of 12 seconds.
+  It counts samples from the first block of the playback, so the length of a recording is exact.
+- The writer sees only full bars. After each bar, it writes the samples and the header, so the file is correct at any
+  time, also after a crash.
+- `Recorder` belongs to the message thread. It opens the file before the playback starts, because macOS can ask the user
+  for the access to a folder. It also looks for the ends that the audio thread does not see, for example a device that
+  gives no more audio.
+
+`WavFile` in `core` writes the files of the recorder (24 bits) and of `octet_render` (32-bit float).
 
 ## Time
 
@@ -196,7 +216,7 @@ than the action of the user.
 
 | Program | Contents |
 |---|---|
-| `octet_app_tests` | The processor, the parameters, the editor and the session file of the standalone app. The test calls the processor as a host does and sends events to the components |
+| `octet_app_tests` | The processor, the parameters, the editor, and the session file and the recorder of the standalone app. The test calls the processor as a host does and sends events to the components |
 | `octet_vst3_tests` | Loads the built VST3 in a JUCE host and compares its samples with an engine that has no plugin |
 | `octet_au_tests` | Loads the built Audio Unit through the system interface |
 

@@ -20,6 +20,11 @@ Octet asks for a provider when you open it the first time. Nothing goes to a pro
 Octet sends your prompts, the code of the tracks and facts about the session to the provider. It never sends audio. The
 keys are in the keychain of macOS. Without a provider, you can play the example tracks, or paste a track as JSON.
 
+## Record
+
+The standalone app has a record button. It writes full bars to a WAV file in your Downloads folder. You can select a
+different folder in the Session menu.
+
 ## Build
 
 You need macOS 12 or later, Xcode and CMake 3.28 or later. The first build downloads JUCE, Csound, Catch2 and

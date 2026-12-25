@@ -6,7 +6,8 @@ namespace octet {
 namespace {
 
 constexpr int kUpdatesPerSecond = 30;
-constexpr int kNoticeHeight = 34;
+constexpr int kNoticeHeight = 34; // with one line of text
+constexpr int kCloseWidth = 64;
 
 /// The step of the session loop at this position, or -1 if the transport is stopped.
 int stepAt(double beat, int bars) {
@@ -19,8 +20,6 @@ int stepAt(double beat, int bars) {
 } // namespace
 
 PluginEditor::NoticeBar::NoticeBar() {
-    text_.setFont(theme::font(theme::typeSmall));
-    text_.setMinimumHorizontalScale(0.9f);
     close_.onClick = [this] {
         if (onClose)
             onClose();
@@ -29,9 +28,9 @@ PluginEditor::NoticeBar::NoticeBar() {
     addAndMakeVisible(close_);
 }
 
-void PluginEditor::NoticeBar::setText(const juce::String& text) {
-    text_.setText(text, juce::dontSendNotification);
-    text_.setTooltip(text);
+int PluginEditor::NoticeBar::heightFor(int width) const {
+    const int textWidth = width - 2 * theme::spaceM - theme::spaceS - kCloseWidth;
+    return juce::jmax(kNoticeHeight, text_.heightFor(textWidth) + 2 * theme::spaceM);
 }
 
 void PluginEditor::NoticeBar::paint(juce::Graphics& g) {
@@ -44,8 +43,10 @@ void PluginEditor::NoticeBar::paint(juce::Graphics& g) {
 
 void PluginEditor::NoticeBar::resized() {
     auto area = getLocalBounds().reduced(theme::spaceS);
-    close_.setBounds(area.removeFromRight(64));
-    text_.setBounds(area);
+    const auto button = area.removeFromRight(kCloseWidth);
+    close_.setBounds(button.withSizeKeepingCentre(kCloseWidth, kNoticeHeight - 2 * theme::spaceS));
+    area = area.withTrimmedLeft(theme::spaceS).withTrimmedRight(theme::spaceM);
+    text_.setBounds(area.withSizeKeepingCentre(area.getWidth(), text_.heightFor(area.getWidth())));
 }
 
 PluginEditor::PluginEditor(PluginProcessor& processor)
@@ -135,9 +136,9 @@ void PluginEditor::refreshView() {
 
 void PluginEditor::showNotice() {
     const auto text = processor_.notice();
-    notice_.setText(text);
-    if (notice_.isVisible() == text.isNotEmpty())
+    if (notice_.text() == text)
         return;
+    notice_.setText(text);
     notice_.setVisible(text.isNotEmpty());
     resized();
 }
@@ -162,7 +163,7 @@ void PluginEditor::resized() {
     header_.setBounds(area.removeFromTop(HeaderBar::heightFor(area.getWidth())));
     area.removeFromTop(theme::spaceM);
     if (notice_.isVisible()) {
-        notice_.setBounds(area.removeFromTop(kNoticeHeight));
+        notice_.setBounds(area.removeFromTop(notice_.heightFor(area.getWidth())));
         area.removeFromTop(theme::spaceM);
     }
     side_.setBounds(area.removeFromRight(juce::jlimit(286, 400, area.getWidth() * 30 / 100)));

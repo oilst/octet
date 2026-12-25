@@ -3,6 +3,7 @@
 #include "model/ModelConnection.h"
 #include "octet/core/Engine.h"
 #include "plugin/InternalTransport.h"
+#include "plugin/OutputTap.h"
 #include "plugin/ParameterBank.h"
 #include "plugin/SessionGate.h"
 #include "plugin/StandaloneShell.h"
@@ -24,7 +25,7 @@ public:
     // --- juce::AudioProcessor ---
     const juce::String getName() const override { return "Octet"; }
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
-    void releaseResources() override {}
+    void releaseResources() override { interruptTap(); }
     /// Hosts call it between two passes, also on the audio thread. The next block starts from silence (H3).
     void reset() override { engine_.reset(); }
     using juce::AudioProcessor::processBlock;
@@ -101,12 +102,16 @@ public:
     void setShell(StandaloneShell* shell) noexcept { shell_ = shell; }
     StandaloneShell* shell() const noexcept { return shell_; }
 
+    /// Null removes the tap. After the return, no block uses the old tap (A4).
+    void setOutputTap(OutputTap*);
+
 private:
     static BusesProperties makeBuses();
     juce::AudioProcessorEditor* createEditor() override;
     void timerCallback() override;
     OutputBuffers mapOutputs(juce::AudioBuffer<float>&) const noexcept;
     Transport readTransport(int numSamples) noexcept;
+    void interruptTap() noexcept;
     bool openSession(std::string_view, std::string& error);
     void followHostTempo(SessionController&);
     void followConnection(SessionController&);
@@ -128,6 +133,7 @@ private:
     std::uint64_t seenVersionChanges_ = 0; // message thread
     bool projectChanged_ = false;          // message thread
     StandaloneShell* shell_ = nullptr;
+    OutputTap* outputTap_ = nullptr; // changes only with the callback lock, which JUCE holds in each block
 
     mutable juce::CriticalSection noticeLock_;
     juce::String notice_;
