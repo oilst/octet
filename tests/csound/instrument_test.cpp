@@ -565,3 +565,22 @@ TEST_CASE("The backend describes itself", "[csound]") {
     CHECK_FALSE(info.capabilities.samples);
     CHECK(backend().unavailableReason().empty());
 }
+
+TEST_CASE("The sound has no gap at the start of the release", "[csound]") {
+    for (const char* envelope : {"aenv linsegr 1, 0.005, 1, 0.2, 0", "aenv = a(madsr:k(0.001, 0.1, 1, 0.2))"})
+        for (const int length : {9600, 9601, 9608, 9616, 9631})
+            for (const int start : {0, 7}) {
+                INFO(envelope << ", " << length << " samples from " << start);
+                const Part part = makeTestPart(std::string(envelope) + "\naL = 0.3 * aenv\naR = aL");
+                const auto instrument = load(part);
+                REQUIRE(instrument);
+                const Stereo audio = render(*instrument, {{start, 60, 0.8F, length / 48000.0}}, 14400, {512},
+                                            startValues(part));
+                // The release goes from 0.3 to 0 in 9600 samples, so neighbours are almost equal.
+                float largestStep = 0.0F;
+                for (std::size_t i = 2400; i < 14400; ++i)
+                    largestStep = std::max(largestStep, std::abs(audio.left[i] - audio.left[i - 1]));
+                CHECK(largestStep < 0.002F);
+                CHECK(audio.left[14399] > 0.1F);
+            }
+}

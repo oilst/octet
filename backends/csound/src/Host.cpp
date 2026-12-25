@@ -210,6 +210,8 @@ int32_t limitVoiceLength(CSOUND*, VoiceOpcode* op) {
     const auto maxRelease = static_cast<int32_t>(kMaxReleaseSeconds * voice->ekr);
     voice->xtratim = std::clamp(voice->xtratim, 0, maxRelease);
     if (voice->xtratim > 0) {
+        // Csound cuts the last frame before the release at the end of the note, but the sound continues.
+        voice->no_end = 0;
         op->samplesLeft = std::numeric_limits<int64_t>::max();
         return OK;
     }
