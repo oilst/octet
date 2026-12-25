@@ -1,0 +1,85 @@
+{
+ "title": "Deep End",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "minor"
+ },
+ "voice": "; a sine with a short pitch drop, a little warmth, and a round low-pass\naenv transegr 0, 0.01, 0, 1, iK1, -2, 0.1, 0.12, 0, 0\nkdrop transeg 1, 0.09, -4, 0\nkfreq = iFreq * semitone(20 * kK3 * kdrop)\na1 oscili 1, kfreq\na2 oscili 0.45 * kK2, kfreq * 2\na3 oscili 0.3 * kK2 * iVel, kfreq * 3\nkdrive = 0.8 + 3 * kK2\nasig = tanh((a1 + a2 + a3) * kdrive) / tanh(kdrive)\nkcut limit kK4 * (0.7 + 0.4 * iVel), 40, 2000\nasig zdf_2pole asig, kcut, 0.7071\naL = asig * aenv * 0.32 * iVel\naR = aL",
+ "fx": "",
+ "notes": [
+  {
+   "t": 0.5,
+   "dur": 2.25,
+   "note": 29,
+   "vel": 0.9
+  },
+  {
+   "t": 3.5,
+   "dur": 0.4,
+   "note": 29,
+   "vel": 0.6
+  },
+  {
+   "t": 4.5,
+   "dur": 2.6,
+   "note": 29,
+   "vel": 0.85
+  },
+  {
+   "t": 8.5,
+   "dur": 2.25,
+   "note": 29,
+   "vel": 0.9
+  },
+  {
+   "t": 11.5,
+   "dur": 0.45,
+   "note": 27,
+   "vel": 0.65
+  },
+  {
+   "t": 12.5,
+   "dur": 1.1,
+   "note": 29,
+   "vel": 0.85
+  },
+  {
+   "t": 14.25,
+   "dur": 1.25,
+   "note": 32,
+   "vel": 0.72
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Decay",
+   "min": 0.1,
+   "max": 3,
+   "value": 1.3,
+   "unit": "s"
+  },
+  {
+   "label": "Warmth",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Thump",
+   "min": 0,
+   "max": 1,
+   "value": 0.15,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 50,
+   "max": 900,
+   "value": 220,
+   "unit": "Hz"
+  }
+ ]
+}

@@ -17,7 +17,7 @@ function(octet_add_test name)
 endfunction()
 
 octet_add_test(core octet::core)
-octet_add_test(csound octet::csound_backend octet::core)
+octet_add_test(csound octet::csound_backend octet::core octet::modules) # the tests compare with the originals
 octet_add_test(claude octet::claude)
 octet_add_test(openrouter octet::openrouter)
 octet_add_test(agent octet::agent)

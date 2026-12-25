@@ -1,0 +1,7 @@
+Velvet Organ: pitched, 4 bars, 105 notes, C minor
+The check passed.
+peak 0.6114, rms 0.0814, gain 1.105, processor load 0.8 %
+knob 1, Cutoff: changes the sound
+knob 2, Length: changes the sound
+knob 3, Percussion: changes the sound
+knob 4, Room: changes the sound

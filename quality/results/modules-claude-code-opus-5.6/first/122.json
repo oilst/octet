@@ -1,0 +1,121 @@
+{
+ "title": "Zone of Metal",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "aL = 0\naR = 0\nif iNote < 54 then\n  ; the drone: old analog oscillators behind a slow filter\n  aenv cossegr 0, 2, 1, 2.5, 0\n  kmove jspline 0.7, 0.05, 0.2\n  kcut = 330 * powoftwo(kmove)\n  a1 syn_analog 0.34 * iVel, iFreq * 1.002, 0.1, 0.45, 0.5\n  a2 syn_analog 0.34 * iVel, iFreq * 0.998, -0.12, 0.45, 0.5\n  a1 zdf_2pole a1, kcut, 1.1\n  a2 zdf_2pole a2, kcut * 1.12, 1.1\n  aL = a1 * aenv * kK3\n  aR = a2 * aenv * kK3\nelseif iNote > 84 then\n  ; a drop of water in an empty room\n  p3 = 0.3\n  krise expseg 0.7, 0.05, 1, 1, 1\n  adrop expseg 0.001, 0.003, 1, 0.12, 0.001, 1, 0.001\n  asig oscili 0.3 * iVel, iFreq * krise\n  asig = asig * adrop\n  aL, aR pan2 asig, 0.2 + 0.6 * frac(iNote * 0.37)\nelse\n  ; the bowed metal: it slides into the pitch and then sings\n  iatt = 0.35 + 0.12 * iDur\n  aenv cossegr 0, iatt, 0.8, 0.45 * iDur, 1, 0.4 * iDur, 0.7, 1.6, 0\n  kbend cosseg -0.8, 0.3 + 0.1 * iDur, 0, 1, 0\n  kvibenv linseg 0, 0.8, 0, 1.2, 1, 1, 1\n  kvib lfo 0.16, 4.1\n  kfreq = iFreq * semitone(kbend + kvib * kvibenv)\n  kslow jspline 0.05, 0.1, 0.35\n  kbow limit kK1 * (0.8 + 0.3 * iVel) + kslow, 0.02, 1\n  kbright limit 0.2 + 0.5 * kK1 + kslow, 0.05, 0.95\n  aL, aR syn_bowed 0.42 * iVel, kfreq, kbow, kK2 + kslow * 0.4, kbright, 0.84, 0.3 + kslow\n  aL = aL * aenv\n  aR = aR * aenv\nendif",
+ "fx": "aSL, aSR fx_space aL, aR, 0.82, 0.9, 0.4\naL = aL * 0.85 + aSL * kK4\naR = aR * 0.85 + aSR * kK4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 3.75,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 0,
+   "dur": 8,
+   "note": 50,
+   "vel": 0.5
+  },
+  {
+   "t": 0,
+   "dur": 16,
+   "note": 43,
+   "vel": 0.75
+  },
+  {
+   "t": 3.5,
+   "dur": 0.25,
+   "note": 91,
+   "vel": 0.45
+  },
+  {
+   "t": 4,
+   "dur": 3.25,
+   "note": 70,
+   "vel": 0.62
+  },
+  {
+   "t": 7.5,
+   "dur": 0.25,
+   "note": 98,
+   "vel": 0.35
+  },
+  {
+   "t": 7.75,
+   "dur": 0.25,
+   "note": 94,
+   "vel": 0.25
+  },
+  {
+   "t": 8,
+   "dur": 3.5,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 8,
+   "dur": 6,
+   "note": 51,
+   "vel": 0.5
+  },
+  {
+   "t": 11.5,
+   "dur": 2.25,
+   "note": 77,
+   "vel": 0.68
+  },
+  {
+   "t": 13.25,
+   "dur": 0.25,
+   "note": 86,
+   "vel": 0.4
+  },
+  {
+   "t": 14,
+   "dur": 1.9,
+   "note": 75,
+   "vel": 0.6
+  },
+  {
+   "t": 14,
+   "dur": 2,
+   "note": 50,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Bow",
+   "min": 0.05,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Metal",
+   "min": 0.25,
+   "max": 0.85,
+   "value": 0.62,
+   "unit": "none"
+  },
+  {
+   "label": "Drone",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 1.2,
+   "value": 0.6,
+   "unit": "x"
+  }
+ ]
+}

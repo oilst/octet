@@ -25,6 +25,7 @@ constexpr std::array kRanges = {
     ArgumentRange{'F', -20000.0, 20000.0}, // oscillator frequency
     ArgumentRange{'G', 1.0, 200.0},        // overlapping grains
     ArgumentRange{'H', 1.0, 500.0},        // harmonics or particles
+    ArgumentRange{'K', 0.0, 10.0},         // number of a chord
     ArgumentRange{'L', 0.01, 2000.0},      // grains per second
     ArgumentRange{'M', 0.05, 10000.0},     // delay in milliseconds
     ArgumentRange{'N', 1.0, 32.0},         // filter stages
@@ -301,6 +302,42 @@ constexpr std::array kRules = {
     OpcodeRule{"octave", math, "."},
     OpcodeRule{"mtof", math, ".."},
     OpcodeRule{"ftom", math, ".."},
+
+    OpcodeRule{"syn_analog", module, "AP.UU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_vcf", module, "AP.UU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_phase", module, "AP.UU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_fold", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_fm", module, "AP.US.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_sixfm", module, "AP.UU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_formant", module, "APP.U.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_additive", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_wave", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_terrain", module, "AP.UU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_chord", module, "APKUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_strings", module, "APKUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_chip", module, "APKVU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_vowel", module, "APUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_swarm", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_noise", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_dust", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_pluck", module, "APUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_bar", module, "APUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_kick", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_snare", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_hat", module, "APUUU.", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_struck", module, "APUUUUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_blown", module, "APUUUUUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"syn_bowed", module, "APUUUUU", {}, {}, CodeSections::voice},
+    OpcodeRule{"lpgate", module, ".TU", {}, {}, CodeSections::voice},
+    OpcodeRule{"res_modal", resonator, ".PUUUU"},
+    OpcodeRule{"res_string", resonator, ".PUUUU"},
+    OpcodeRule{"res_strings", resonator, ".PKUUU"},
+    OpcodeRule{"res_fm", resonator, ".P.UUS"},
+    OpcodeRule{"fx_grains", moduleEffect, "..UU.SUUU.", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_stretch", moduleEffect, "..UU.USU.", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_looper", moduleEffect, "..UU.USU.", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_spectral", moduleEffect, "..US.US.", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_space", moduleEffect, "..UUU", {}, {}, CodeSections::fx},
 };
 
 std::unordered_set<std::string> readCsoundOpcodes() {

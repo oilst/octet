@@ -204,6 +204,7 @@ load:  PresetStore ── menu of TrackActions ── SessionController::loadPre
   thread.
 - A save writes a hidden temporary file, compares its size and then moves it. The old file thus stays if the disk is
   full. A link stays a link: its file gets the preset.
+- The factory library is part of the program: `app/factory` has the files, and `FactoryPresets` gives them to the menu.
 - `TrackActions` makes one menu for the pad, the menu "..." and the side panel. `PresetNameWindow` is a component that
   covers the editor. A save does not change the session, so the host hears of no change (H6).
 
@@ -365,6 +366,28 @@ system calls, such as file access.
 
 The library contains the text `octet-csound-patch-1`. If you give your own Csound with `OCTET_CSOUND_ROOT` and the text
 is missing, CMake shows a warning.
+
+## Sound modules (F8)
+
+Some opcodes of Octet use open source sound code from hardware modules. `cmake/Modules.cmake` builds this code as the
+library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lpgate`, 4 resonators (`res_`) and
+5 effects (`fx_`).
+
+- `SynthModules.cpp`, `DrumModules.cpp`, `ObjectModules.cpp` and `CloudModules.cpp` have one small class for each opcode.
+  It sets the arguments of the original code. `Modules.cpp` registers them.
+- `ModuleRunner.h` has the common part: the memory, the blocks, the amplitude and the random numbers. All state is in
+  one block of memory of the note, so `octstart` removes it before a new note (H3).
+- `RateConverter.h` converts between the rate of the module (48 or 32 kHz) and the rate of the instrument. The load makes the
+  filters, so the audio thread only reads them (H7).
+- A source starts at the exact sample of its note. The output of an effect is late, always by the same time.
+- `ModuleLevelData.cpp` has the measured level of each source, so that `kamp` is the peak. After a change of a source,
+  make the file again with `octet_modules_map --levels`.
+- `OpcodeRule::sections` tells the guard in which section an opcode works.
+- `Backend::harmonyNote` tells "Match harmony" which chord a module plays, because the notes have only the root.
+
+`cmake/PatchModules.cmake` changes four things. The random numbers come from the state of the opcode, not from one
+variable for the program. The FM patches and the spoken words of the originals are removed. The stretch mode of the
+grain effect gets a line that the original lost. A table function does not read after the end of its table.
 
 ## Patch for JUCE
 

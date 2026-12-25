@@ -1,0 +1,7 @@
+Tin Roof Storm: drums, 4 bars, 16 notes, C minor
+The check passed.
+peak 0.8868, rms 0.0698, gain 0.958, processor load 1.8 %
+knob 1, Rain: changes the sound
+knob 2, Tin: changes the sound
+knob 3, Thunder: changes the sound
+knob 4, Space: changes the sound

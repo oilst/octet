@@ -1,0 +1,109 @@
+{
+ "title": "Black Reese",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 7,
+  "mode": "minor"
+ },
+ "voice": "aenv linsegr 0, 0.012, 1, 0.09, 0\n; short notes slide up into their pitch\niSlide = (iDur < 0.3 ? -2 : 0)\nkbend linseg iSlide, 0.07, 0, 1, 0\na1 vco2 0.15, iFreq * semitone(kbend + kK2)\na2 vco2 0.15, iFreq * semitone(kbend - kK2), 0, 0.5, 0.37\na3 vco2 0.11, iFreq * semitone(kbend), 0, 0.5, 0.71\nasub oscili 0.13, iFreq * semitone(kbend)\naL = (a1 + a2 * 0.5 + a3 + asub) * aenv * iVel\naR = (a2 + a1 * 0.5 + a3 + asub) * aenv * iVel\n",
+ "fx": "; the low end stays clean and in the centre\nasub = (aL + aR) * 0.5\nasub butterlp asub, 95\naHL butterhp aL, 95\naHR butterhp aR, 95\n; slow movement that continues over the notes\nkmove lfo 1, kK4\nkturn lfo 0.5, kK4 * 0.63\nkdrive = 1.5 + 12 * kK3\naHL = tanh(aHL * kdrive) * (0.55 - 0.2 * kK3)\naHR = tanh(aHR * kdrive) * (0.55 - 0.2 * kK3)\n; a throat peak that opens and closes\nkform = 330 * octave(1.2 * kmove + kturn)\naFL zdf_2pole aHL, kform, 4, 3\naFR zdf_2pole aHR, kform * 1.12, 4, 3\nkcut limit kK1 * octave(0.9 * kmove), 60, 12000\naHL zdf_2pole aHL, kcut, 1.2\naHR zdf_2pole aHR, kcut, 1.2\nktop limit kcut * 2.5, 100, 14000\naFL zdf_2pole aFL, ktop, 0.7071\naFR zdf_2pole aFR, ktop, 0.7071\naL = asub * 1.1 + aHL * (1 - 0.35 * kK3) + aFL * 1.5 * kK3\naR = asub * 1.1 + aHR * (1 - 0.35 * kK3) + aFR * 1.5 * kK3\n",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 3,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 3,
+   "dur": 0.45,
+   "note": 31,
+   "vel": 0.65
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 34,
+   "vel": 0.8
+  },
+  {
+   "t": 4,
+   "dur": 2.5,
+   "note": 31,
+   "vel": 0.88
+  },
+  {
+   "t": 6.5,
+   "dur": 1.5,
+   "note": 29,
+   "vel": 0.8
+  },
+  {
+   "t": 8,
+   "dur": 3,
+   "note": 27,
+   "vel": 0.92
+  },
+  {
+   "t": 11,
+   "dur": 0.9,
+   "note": 31,
+   "vel": 0.75
+  },
+  {
+   "t": 12,
+   "dur": 1.5,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 13.5,
+   "dur": 1,
+   "note": 38,
+   "vel": 0.82
+  },
+  {
+   "t": 14.5,
+   "dur": 0.7,
+   "note": 34,
+   "vel": 0.85
+  },
+  {
+   "t": 15.25,
+   "dur": 0.5,
+   "note": 33,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 120,
+   "max": 3000,
+   "value": 480,
+   "unit": "Hz"
+  },
+  {
+   "label": "Detune",
+   "min": 0.02,
+   "max": 0.7,
+   "value": 0.2,
+   "unit": "none"
+  },
+  {
+   "label": "Growl",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Movement",
+   "min": 0.05,
+   "max": 5,
+   "value": 0.27,
+   "unit": "Hz"
+  }
+ ]
+}

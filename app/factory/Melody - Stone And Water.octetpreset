@@ -1,0 +1,157 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Stone And Water",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a japanese koto, few notes, wide space, a zen garden",
+  "knobs": [
+   {
+    "label": "Pick",
+    "min": 0.15,
+    "max": 1.0,
+    "def": 0.62,
+    "value": 0.62,
+    "unit": "%"
+   },
+   {
+    "label": "Ring",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.65,
+    "value": 0.65,
+    "unit": "%"
+   },
+   {
+    "label": "Bend",
+    "min": 0.0,
+    "max": 3.0,
+    "def": 1.0,
+    "value": 1.0,
+    "unit": ""
+   },
+   {
+    "label": "Garden",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.45,
+    "value": 0.45,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "p3 = 0.6 + 4.2 * iK2\n; long notes: the left hand presses the string after the attack, then lets it go\nkpress linseg 0, 0.28, 0, 0.16, 1, 0.55, 1, 0.35, 0, 1, 0\n; all other notes: a small shake\nkshake linseg 0, 0.15, 0, 0.3, 1, 1.2, 0, 1, 0\nkvib lfo 1, 5.3\nilong = (iDur > 2.4 * iBeat ? 1 : 0)\nkbend = (ilong == 1 ? kpress : 0.35 * kshake * kvib)\nkfreq = iFreq * semitone(kbend * kK3)\nkbright limit kK1 * (0.55 + 0.55 * iVel), 0.05, 1\nasig syn_pluck 0.5 * iVel, kfreq, 0.27, kbright, 0.32 + 0.33 * iK2\n; the paulownia body\nasig pareq asig, 420, 1.5, 1.2\naend linseg 1, p3 * 0.75, 1, p3 * 0.25, 0\nipan limit 0.5 + (iNote - 62) * 0.018, 0.18, 0.82\naL, aR pan2 asig * aend, ipan"
+   },
+   {
+    "name": "fx",
+    "text": "; the wall of the garden answers late and on the other side\naFL delay aR, 0.13\naFR delay aL, 0.19\naFL butterlp aFL, 3000\naFR butterlp aFR, 3000\naSL, aSR fx_space aL * 0.7 + aFL * 0.6, aR * 0.7 + aFR * 0.6, 0.8, 0.85, 0.45\naL = aL + (aFL * 0.35 + aSL) * kK4\naR = aR + (aFR * 0.35 + aSR) * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 0,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 2.0,
+    "note": 48,
+    "vel": 0.62
+   },
+   {
+    "t": 0.5,
+    "dur": 3.0,
+    "note": 67,
+    "vel": 0.85
+   },
+   {
+    "t": 2.5,
+    "dur": 0.5,
+    "note": 63,
+    "vel": 0.42
+   },
+   {
+    "t": 3.0,
+    "dur": 3.0,
+    "note": 62,
+    "vel": 0.68
+   },
+   {
+    "t": 6.0,
+    "dur": 1.0,
+    "note": 60,
+    "vel": 0.45
+   },
+   {
+    "t": 6.5,
+    "dur": 1.5,
+    "note": 55,
+    "vel": 0.6
+   },
+   {
+    "t": 8.0,
+    "dur": 2.0,
+    "note": 43,
+    "vel": 0.6
+   },
+   {
+    "t": 8.75,
+    "dur": 1.25,
+    "note": 72,
+    "vel": 0.78
+   },
+   {
+    "t": 10.0,
+    "dur": 0.75,
+    "note": 75,
+    "vel": 0.7
+   },
+   {
+    "t": 10.75,
+    "dur": 0.5,
+    "note": 75,
+    "vel": 0.55
+   },
+   {
+    "t": 11.25,
+    "dur": 0.35,
+    "note": 75,
+    "vel": 0.42
+   },
+   {
+    "t": 11.6,
+    "dur": 0.25,
+    "note": 75,
+    "vel": 0.3
+   },
+   {
+    "t": 12.0,
+    "dur": 3.0,
+    "note": 74,
+    "vel": 0.8
+   },
+   {
+    "t": 13.5,
+    "dur": 0.5,
+    "note": 68,
+    "vel": 0.42
+   },
+   {
+    "t": 14.0,
+    "dur": 2.0,
+    "note": 67,
+    "vel": 0.55
+   }
+  ]
+ }
+}

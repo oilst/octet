@@ -1,0 +1,109 @@
+{
+ "title": "Night Cathedral",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "; three singers for each note, each with its own drift and vibrato\naenv cossegr 0, 1.2, 1, 2.6, 0\niP1 = rnd(1)\niP2 = rnd(1)\niP3 = rnd(1)\nkd1 jspline 7, 0.15, 0.7\nkd2 jspline 7, 0.15, 0.7\nkd3 jspline 7, 0.15, 0.7\nkv1 lfo 6, 4.7 + 0.5 * iP1\nkv2 lfo 6, 4.9 + 0.5 * iP2\nkv3 lfo 6, 5.1 + 0.5 * iP3\na1 vco2 0.11, iFreq * cent(-7 + kd1 + kv1), 0, 0.5, iP1\na2 vco2 0.11, iFreq * cent(kd2 + kv2), 0, 0.5, iP2\na3 vco2 0.11, iFreq * cent(7 + kd3 + kv3), 0, 0.5, iP3\naL = (a1 + a2 * 0.7 + a3 * 0.25) * aenv * iVel\naR = (a3 + a2 * 0.7 + a1 * 0.25) * aenv * iVel\n",
+ "fx": "; the mouth: three formants that move from u to a\nkdrift jspline 0.1, 0.05, 0.25\nkvow limit kK1 + kdrift, 0, 1\nkf1 = 340 + 460 * kvow\nkf2 = 720 + 480 * kvow\nkg2 = 0.25 + 0.6 * kvow\nkg3 = 0.12 + 0.5 * kvow\na1L zdf_2pole aL, kf1, 2.5, 3\na1R zdf_2pole aR, kf1 * 1.03, 2.5, 3\na2L zdf_2pole aL, kf2, 6, 3\na2R zdf_2pole aR, kf2 * 1.03, 6, 3\na3L zdf_2pole aL, 2800, 7, 3\na3R zdf_2pole aR, 2920, 7, 3\naVL = (a1L + a2L * kg2 + a3L * kg3) * 1.6\naVR = (a1R + a2R * kg2 + a3R * kg3) * 1.6\n; the smear freezes the consonants and the breaths\naML, aMR fx_spectral aVL, aVR, 0.3, 0, 0, 0.75, 0, 0\naVL = aVL * 0.5 + aML * 0.6\naVR = aVR * 0.5 + aMR * 0.6\n; a halo of grains, one octave higher\naGL, aGR fx_grains aVL, aVR, 0.5, 0.75, 12, 0.7, 0.8, 0.8, 0.35, 0\naVL = aVL + aGL * kK2\naVR = aVR + aGR * kK2\naSL, aSR fx_space aVL, aVR, 0.8, 0.9, 0.4\naL = aVL * (1 - 0.5 * kK4) + aSL * kK4 * 1.2\naR = aVR * (1 - 0.5 * kK4) + aSR * kK4 * 1.2\naL zdf_2pole aL, kK3, 0.7071\naR zdf_2pole aR, kK3, 0.7071\n",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 8,
+   "note": 40,
+   "vel": 0.75
+  },
+  {
+   "t": 0,
+   "dur": 12,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 0,
+   "dur": 16,
+   "note": 59,
+   "vel": 0.6
+  },
+  {
+   "t": 0,
+   "dur": 16,
+   "note": 66,
+   "vel": 0.42
+  },
+  {
+   "t": 1,
+   "dur": 4,
+   "note": 71,
+   "vel": 0.5
+  },
+  {
+   "t": 5,
+   "dur": 4,
+   "note": 74,
+   "vel": 0.52
+  },
+  {
+   "t": 8,
+   "dur": 4,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 9,
+   "dur": 4,
+   "note": 76,
+   "vel": 0.55
+  },
+  {
+   "t": 12,
+   "dur": 4,
+   "note": 50,
+   "vel": 0.68
+  },
+  {
+   "t": 12,
+   "dur": 4,
+   "note": 57,
+   "vel": 0.58
+  },
+  {
+   "t": 13,
+   "dur": 3,
+   "note": 69,
+   "vel": 0.45
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Vowel",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  },
+  {
+   "label": "Halo",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 400,
+   "max": 9000,
+   "value": 3400,
+   "unit": "Hz"
+  },
+  {
+   "label": "Cathedral",
+   "min": 0,
+   "max": 1,
+   "value": 0.6,
+   "unit": "%"
+  }
+ ]
+}

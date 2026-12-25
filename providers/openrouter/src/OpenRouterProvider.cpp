@@ -21,7 +21,7 @@ constexpr const char* kModelsUrl = "https://openrouter.ai/api/v1/models";
 constexpr const char* kSimpleModel = "anthropic/claude-haiku-5.5";
 constexpr int kMaxTokens = 32000;
 // The answer, the instructions with the reference text, and the request with a previous answer.
-constexpr int kMinContextTokens = 64000;
+constexpr int kMinContextTokens = 80000;
 constexpr auto kListLifetime = std::chrono::hours(1);
 /// Some models send one chunk of more than 300 bytes for each token, also for their thoughts.
 constexpr std::size_t kMaxAnswerBytes = 32'000'000;

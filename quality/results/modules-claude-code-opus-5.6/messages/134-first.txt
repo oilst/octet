@@ -1,0 +1,7 @@
+Rubber Disco: pitched, 4 bars, 32 notes, D minor
+The check passed.
+peak 0.5967, rms 0.1170, gain 0.769, processor load 0.2 %
+knob 1, Bright: changes the sound
+knob 2, Decay: changes the sound
+knob 3, Bend: changes the sound
+knob 4, Drive: changes the sound

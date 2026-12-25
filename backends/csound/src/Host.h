@@ -10,6 +10,7 @@
 #include <csetjmp>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 struct CSOUND_;
 
@@ -33,6 +34,7 @@ constexpr double minNoteSeconds(double sampleRate) {
 }
 
 class MessageLog;
+struct ModuleRates;
 
 /// The memory of a new Csound instance of one instrument: its variables and the state of its opcodes.
 struct InstanceImage {
@@ -59,6 +61,7 @@ struct Host {
     Channel outLeft{};
     Channel outRight{};
     std::array<InstanceImage, 2> images{}; // of the instruments 1 and 2
+    std::shared_ptr<const ModuleRates> moduleRates; // set it before the first note
 
     /// The target of a Csound error exit. Csound's own target is only valid during its first performance
     /// call.

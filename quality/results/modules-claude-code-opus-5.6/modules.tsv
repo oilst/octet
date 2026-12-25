@@ -1,0 +1,51 @@
+number	group	result	voice	fx
+101	melody	pass	syn_blown	fx_space
+102	chords	pass	syn_strings	fx_space
+103	percussion	pass	syn_struck	fx_space
+104	chords	pass	syn_chord	fx_space
+105	texture	pass	syn_strings	fx_grains fx_space
+106	melody	pass	syn_sixfm	fx_space
+107	percussion	pass	syn_struck	fx_space
+108	bass	pass	-	-
+109	chords	pass	syn_sixfm	fx_space
+110	texture	pass	syn_bowed	fx_space
+111	melody	pass	syn_additive	fx_space
+112	drums	pass	syn_hat syn_kick syn_snare	-
+113	melody	pass	syn_pluck	fx_space
+114	texture	pass	syn_dust syn_struck	fx_space
+115	chords	pass	-	fx_space
+116	texture	pass	-	fx_grains fx_space fx_spectral
+117	percussion	pass	syn_bar	-
+118	bass	pass	-	-
+119	melody	pass	syn_analog	fx_space
+120	chords	pass	syn_strings	fx_space
+121	drums	pass	syn_bar syn_dust syn_hat syn_kick syn_noise syn_snare	fx_space
+122	melody	pass	syn_analog syn_bowed	fx_space
+123	texture	pass	syn_dust	-
+124	bass	pass	-	-
+125	melody	pass	syn_fold syn_pluck	fx_space res_strings
+126	chords	pass	syn_bar	fx_space fx_spectral
+127	percussion	pass	syn_bar syn_struck	fx_space
+128	texture	pass	syn_noise syn_swarm syn_vcf	fx_space
+129	melody	pass	syn_vowel	-
+130	drums	pass	-	-
+131	chords	pass	-	fx_space
+132	melody	pass	syn_chip	-
+133	texture	pass	syn_swarm	fx_space fx_spectral
+134	bass	pass	syn_sixfm	-
+135	percussion	pass	syn_struck	-
+136	melody	pass	syn_pluck	fx_space
+137	chords	pass	syn_sixfm	fx_space
+138	texture	pass	syn_bar	fx_grains fx_space
+139	drums	pass	syn_bar syn_hat syn_kick syn_snare	fx_space
+140	melody	pass	syn_blown syn_formant	fx_space
+141	percussion	pass	-	fx_space
+142	texture	pass	syn_bowed	fx_grains fx_space
+143	chords	pass	syn_chord	fx_space
+144	melody	pass	syn_sixfm	fx_space
+145	bass	pass	syn_bar syn_pluck	fx_space
+146	drums	pass	syn_hat syn_kick syn_snare	-
+147	texture	pass	syn_bowed syn_noise syn_struck	fx_space
+148	melody	pass	-	-
+149	chords	pass	syn_pluck	fx_grains fx_space
+150	percussion	pass	syn_struck	fx_space

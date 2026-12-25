@@ -1,0 +1,7 @@
+Vowel Automat: pitched, 4 bars, 17 notes, D dorian
+The check passed.
+peak 0.4461, rms 0.0927, gain 0.971, processor load 0.4 %
+knob 1, Vowel: changes the sound
+knob 2, Throat: changes the sound
+knob 3, Robot: changes the sound
+knob 4, Low voice: changes the sound

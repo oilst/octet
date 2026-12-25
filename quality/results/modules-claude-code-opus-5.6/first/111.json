@@ -1,0 +1,283 @@
+{
+ "title": "Frost Reel",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "p3 = 1.4\naenv expseg 0.001, 0.004, 1, 1.35, 0.001, 1, 0.001\nkfall expseg 1, 0.5, 0.4, 1, 0.4\nkcen = kK1 * (0.5 + 0.5 * iVel) * kfall\n; two glass tones, one for each side, 14 cents apart\na1 syn_additive 0.24 * iVel, iFreq * cent(7), kcen, 0.25, 0.45\na2 syn_additive 0.24 * iVel, iFreq * cent(-7), kcen, 0.25, 0.45\n; a warm analog triangle, a little flat\nawarm vco2 0.16 * iVel, iFreq * cent(-4), 12\naL = (a1 + a2 * 0.3 + awarm) * aenv\naR = (a2 + a1 * 0.3 + awarm) * aenv",
+ "fx": "; worn tape: slow wow, random drift and a small flutter\nawow oscili 0.008, 0.55\nadrift jspline 0.004, 0.4, 2\naflut oscili 0.0002, 6.3\namove = (awow + adrift + aflut) * a(kK3)\nadum delayr 0.2\naTL deltap3 0.04 + amove\ndelayw aL\nadum delayr 0.2\naTR deltap3 0.043 + amove * 0.85\ndelayw aR\naTL = tanh(aTL * 1.6) * 0.6\naTR = tanh(aTR * 1.6) * 0.6\naTL zdf_2pole aTL, kK2, 0.7071\naTR zdf_2pole aTR, kK2, 0.7071\naL butterhp aTL, 110\naR butterhp aTR, 110\n; dark echo that crosses the sides\nktime portk kBeat * 0.75, 0.05, 0.4\naER init 0\nadum delayr 2\naEL deltapi ktime\naEL butterlp aEL, 2300\ndelayw aL + aER * 0.45\nadum delayr 2\naER deltapi ktime\naER butterlp aER, 1800\ndelayw aEL * 0.7 + aR * 0.3\naSL, aSR fx_space aL * 0.5 + aEL * 0.6, aR * 0.5 + aER * 0.6, 0.6, 0.9, 0.35\naL = aL + (aEL * 0.6 + aSL) * kK4\naR = aR + (aER * 0.6 + aSR) * kK4",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.5
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.62
+  },
+  {
+   "t": 1.25,
+   "dur": 0.25,
+   "note": 84,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.42
+  },
+  {
+   "t": 2.0,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.66
+  },
+  {
+   "t": 2.5,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.55
+  },
+  {
+   "t": 2.75,
+   "dur": 0.25,
+   "note": 88,
+   "vel": 0.74
+  },
+  {
+   "t": 3.25,
+   "dur": 0.25,
+   "note": 84,
+   "vel": 0.48
+  },
+  {
+   "t": 3.5,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.55
+  },
+  {
+   "t": 4.0,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.5
+  },
+  {
+   "t": 4.75,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.6
+  },
+  {
+   "t": 5.25,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.72
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.42
+  },
+  {
+   "t": 6.0,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.62
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.52
+  },
+  {
+   "t": 6.75,
+   "dur": 0.25,
+   "note": 88,
+   "vel": 0.72
+  },
+  {
+   "t": 7.25,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.48
+  },
+  {
+   "t": 7.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 8.0,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.78
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.5
+  },
+  {
+   "t": 8.75,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.6
+  },
+  {
+   "t": 9.25,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.42
+  },
+  {
+   "t": 10.0,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.64
+  },
+  {
+   "t": 10.5,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.5
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 86,
+   "vel": 0.74
+  },
+  {
+   "t": 11.25,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.48
+  },
+  {
+   "t": 11.5,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.55
+  },
+  {
+   "t": 12.0,
+   "dur": 0.25,
+   "note": 64,
+   "vel": 0.8
+  },
+  {
+   "t": 12.5,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.5
+  },
+  {
+   "t": 12.75,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.6
+  },
+  {
+   "t": 13.25,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.42
+  },
+  {
+   "t": 14.0,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.62
+  },
+  {
+   "t": 14.25,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.5
+  },
+  {
+   "t": 14.75,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 15.0,
+   "dur": 0.25,
+   "note": 86,
+   "vel": 0.6
+  },
+  {
+   "t": 15.5,
+   "dur": 0.25,
+   "note": 91,
+   "vel": 0.68
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Glass",
+   "min": 0.01,
+   "max": 0.5,
+   "value": 0.17,
+   "unit": "%"
+  },
+  {
+   "label": "Tone",
+   "min": 400,
+   "max": 9000,
+   "value": 3600,
+   "unit": "Hz"
+  },
+  {
+   "label": "Tape wobble",
+   "min": 0,
+   "max": 1,
+   "value": 0.28,
+   "unit": "%"
+  },
+  {
+   "label": "Haze",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

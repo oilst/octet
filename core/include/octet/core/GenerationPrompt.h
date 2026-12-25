@@ -3,6 +3,7 @@
 #pragma once
 #include "octet/core/PartJson.h"
 #include "octet/core/Sequencer.h"
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,14 +32,17 @@ NameAnswer parseNameAnswer(std::string_view answer, std::string_view userPrompt)
 
 /// The instructions that do not change: the task, the answer format and the reference text of the backend.
 std::string writingInstructions(std::string_view referenceText);
+/// Backend::harmonyNote of the backend of the session.
+using HarmonyNote = std::function<std::string(const TrackCode&)>;
 /// The request for one track: the prompt, the session and the other tracks. The session must contain the
 /// track. Other tracks count only if they show a version. The locked knobs are a separate text, because the
 /// user can lock a knob before the repair. In an old session with 8 bars, the request asks for 4 bars.
 ///
 /// If Track::matchHarmony is on, the request also has the exact notes of the other pitched tracks that the
 /// user hears (F2). A track gives all of its notes or none. Above kMaxHarmonyBytes, the longest list goes
-/// first.
-std::string writingRequest(const Session&, const Track&, std::string_view prompt);
+/// first. The sentence of `harmonyNote` comes after the notes.
+std::string writingRequest(const Session&, const Track&, std::string_view prompt,
+                           const HarmonyNote& harmonyNote = {});
 /// The numbers of the tracks (slot + 1, ascending) whose notes are not in this request because of the limit.
 std::vector<int> tracksAboveHarmonyLimit(const Session&, const Track&);
 

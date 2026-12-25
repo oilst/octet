@@ -1,0 +1,259 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Gilded Harp",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a harp that plays slow broken chords, dreamy and golden",
+  "knobs": [
+   {
+    "label": "Fingers",
+    "min": 0.12,
+    "max": 0.95,
+    "def": 0.42,
+    "value": 0.42,
+    "unit": "%"
+   },
+   {
+    "label": "Ring",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.72,
+    "value": 0.72,
+    "unit": "%"
+   },
+   {
+    "label": "Shimmer",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.25,
+    "value": 0.25,
+    "unit": "%"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.38,
+    "value": 0.38,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "; soft finger, long string. Low strings stay left, high strings go right\np3 = 0.6 + 3.4 * iK2\nkbright limit kK1 * (0.55 + 0.6 * iVel), 0.05, 0.95\nasig syn_pluck 0.45 * iVel, iFreq, 0.25, kbright, 0.33 + 0.35 * iK2\n; the wooden body gives warmth\nabody butterbp asig, 330, 220\nasig = asig * 0.85 + abody * 0.4\naend linseg 1, p3 - 0.4, 1, 0.4, 0\nipan = 0.28 + 0.44 * (iNote - 35) / 46\naL, aR pan2 asig * aend, ipan"
+   },
+   {
+    "name": "fx",
+    "text": "; a cloud one octave higher, then a long room for both\naGL, aGR fx_grains aL, aR, 0.35, 0.7, 12, 0.65, 0.7, 0.7, 0.25, 0\naGL butterlp aGL, 5000\naGR butterlp aGR, 5000\naGL = aGL * kK3\naGR = aGR * kK3\naSL, aSR fx_space aL * 0.7 + aGL, aR * 0.7 + aGR, 0.66, 0.9, 0.55\naL = aL + aGL * 0.6 + aSL * kK4\naR = aR + aGR * 0.6 + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 2,
+   "mode": "major"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 4.0,
+    "note": 38,
+    "vel": 0.66
+   },
+   {
+    "t": 0.5,
+    "dur": 3.0,
+    "note": 45,
+    "vel": 0.42
+   },
+   {
+    "t": 1.0,
+    "dur": 3.0,
+    "note": 50,
+    "vel": 0.46
+   },
+   {
+    "t": 1.5,
+    "dur": 2.0,
+    "note": 54,
+    "vel": 0.5
+   },
+   {
+    "t": 2.01,
+    "dur": 2.0,
+    "note": 57,
+    "vel": 0.52
+   },
+   {
+    "t": 2.52,
+    "dur": 2.0,
+    "note": 64,
+    "vel": 0.6
+   },
+   {
+    "t": 3.03,
+    "dur": 1.5,
+    "note": 66,
+    "vel": 0.7
+   },
+   {
+    "t": 4.0,
+    "dur": 4.0,
+    "note": 35,
+    "vel": 0.62
+   },
+   {
+    "t": 4.5,
+    "dur": 3.0,
+    "note": 42,
+    "vel": 0.42
+   },
+   {
+    "t": 5.0,
+    "dur": 3.0,
+    "note": 47,
+    "vel": 0.44
+   },
+   {
+    "t": 5.5,
+    "dur": 2.0,
+    "note": 50,
+    "vel": 0.48
+   },
+   {
+    "t": 6.01,
+    "dur": 2.0,
+    "note": 57,
+    "vel": 0.52
+   },
+   {
+    "t": 6.51,
+    "dur": 2.0,
+    "note": 62,
+    "vel": 0.58
+   },
+   {
+    "t": 7.02,
+    "dur": 1.0,
+    "note": 66,
+    "vel": 0.62
+   },
+   {
+    "t": 7.53,
+    "dur": 1.0,
+    "note": 73,
+    "vel": 0.72
+   },
+   {
+    "t": 8.0,
+    "dur": 4.0,
+    "note": 43,
+    "vel": 0.68
+   },
+   {
+    "t": 8.06,
+    "dur": 4.0,
+    "note": 50,
+    "vel": 0.44
+   },
+   {
+    "t": 8.5,
+    "dur": 3.0,
+    "note": 55,
+    "vel": 0.44
+   },
+   {
+    "t": 9.0,
+    "dur": 3.0,
+    "note": 59,
+    "vel": 0.5
+   },
+   {
+    "t": 9.5,
+    "dur": 2.0,
+    "note": 62,
+    "vel": 0.54
+   },
+   {
+    "t": 10.01,
+    "dur": 2.0,
+    "note": 66,
+    "vel": 0.6
+   },
+   {
+    "t": 10.52,
+    "dur": 2.0,
+    "note": 69,
+    "vel": 0.66
+   },
+   {
+    "t": 11.04,
+    "dur": 1.5,
+    "note": 74,
+    "vel": 0.8
+   },
+   {
+    "t": 11.55,
+    "dur": 1.0,
+    "note": 69,
+    "vel": 0.46
+   },
+   {
+    "t": 12.0,
+    "dur": 4.0,
+    "note": 45,
+    "vel": 0.62
+   },
+   {
+    "t": 12.5,
+    "dur": 3.0,
+    "note": 52,
+    "vel": 0.42
+   },
+   {
+    "t": 13.0,
+    "dur": 3.0,
+    "note": 57,
+    "vel": 0.46
+   },
+   {
+    "t": 13.5,
+    "dur": 2.0,
+    "note": 62,
+    "vel": 0.52
+   },
+   {
+    "t": 14.02,
+    "dur": 2.0,
+    "note": 64,
+    "vel": 0.56
+   },
+   {
+    "t": 14.55,
+    "dur": 1.4,
+    "note": 71,
+    "vel": 0.68
+   },
+   {
+    "t": 15.1,
+    "dur": 0.9,
+    "note": 69,
+    "vel": 0.54
+   },
+   {
+    "t": 15.6,
+    "dur": 0.4,
+    "note": 64,
+    "vel": 0.42
+   }
+  ]
+ }
+}

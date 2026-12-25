@@ -1,0 +1,223 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Warehouse 92",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a rave chord stab from 1992, hard and short",
+  "knobs": [
+   {
+    "label": "Cutoff",
+    "min": 300.0,
+    "max": 9000.0,
+    "def": 3200.0,
+    "value": 3200.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Length",
+    "min": 0.05,
+    "max": 0.6,
+    "def": 0.17,
+    "value": 0.17,
+    "unit": "s"
+   },
+   {
+    "label": "Drive",
+    "min": 1.0,
+    "max": 12.0,
+    "def": 4.0,
+    "value": 4.0,
+    "unit": "x"
+   },
+   {
+    "label": "Hall",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.14,
+    "value": 0.14,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "p3 = iK2 + 0.03\n; level: full, then a fast cut as in a short sample\naenv transeg 0, 0.002, 0, 1, iK2 * 0.55, -0.5, 0.6, iK2 * 0.45, -2, 0\nkopen expseg 1, 0.14, 0.25, 1, 0.25\nkbend expseg 1.06, 0.022, 1, 1, 1\n; minor chords: a saw chord on each side and a square chord one octave higher\na1 syn_chord 0.36 * iVel, iFreq * kbend * cent(8), 3, 0.4, 0.3\na2 syn_chord 0.36 * iVel, iFreq * kbend * cent(-8), 3, 0.4, 0.3\na3 syn_chord 0.2 * iVel, iFreq * 2 * kbend, 3, 0.4, 0.47\nkcut limit kK1 * (0.3 + 1.2 * iVel * kopen), 80, 16000\naL zdf_2pole a1 + a3, kcut, 0.6\naR zdf_2pole a2 + a3, kcut, 0.6\naL zdf_2pole aL, kcut, 1.4\naR zdf_2pole aR, kcut, 1.4\naL = aL * aenv\naR = aR * aenv"
+   },
+   {
+    "name": "fx",
+    "text": "aL = tanh(aL * kK3) * 0.5\naR = tanh(aR * kK3) * 0.5\naL butterhp aL, 110\naR butterhp aR, 110\naSL, aSR fx_space aL, aR, 0.05, 0.6, 0.7\naL = aL + aSL * kK4\naR = aR + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 11,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 1.0
+   },
+   {
+    "t": 0.75,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.75
+   },
+   {
+    "t": 1.5,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.88
+   },
+   {
+    "t": 2.5,
+    "dur": 0.25,
+    "note": 64,
+    "vel": 0.92
+   },
+   {
+    "t": 3.0,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.95
+   },
+   {
+    "t": 4.0,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 1.0
+   },
+   {
+    "t": 4.75,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.75
+   },
+   {
+    "t": 5.5,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.88
+   },
+   {
+    "t": 6.25,
+    "dur": 0.25,
+    "note": 71,
+    "vel": 0.8
+   },
+   {
+    "t": 6.75,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.78
+   },
+   {
+    "t": 7.5,
+    "dur": 0.25,
+    "note": 64,
+    "vel": 0.9
+   },
+   {
+    "t": 8.0,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 1.0
+   },
+   {
+    "t": 8.75,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.75
+   },
+   {
+    "t": 9.5,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.88
+   },
+   {
+    "t": 10.5,
+    "dur": 0.25,
+    "note": 64,
+    "vel": 0.92
+   },
+   {
+    "t": 11.0,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.95
+   },
+   {
+    "t": 11.75,
+    "dur": 0.25,
+    "note": 64,
+    "vel": 0.62
+   },
+   {
+    "t": 12.0,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 1.0
+   },
+   {
+    "t": 12.75,
+    "dur": 0.25,
+    "note": 59,
+    "vel": 0.75
+   },
+   {
+    "t": 13.5,
+    "dur": 0.25,
+    "note": 71,
+    "vel": 0.9
+   },
+   {
+    "t": 14.0,
+    "dur": 0.25,
+    "note": 71,
+    "vel": 0.65
+   },
+   {
+    "t": 14.5,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.9
+   },
+   {
+    "t": 14.75,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.6
+   },
+   {
+    "t": 15.0,
+    "dur": 0.25,
+    "note": 64,
+    "vel": 0.92
+   },
+   {
+    "t": 15.5,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.95
+   },
+   {
+    "t": 15.75,
+    "dur": 0.25,
+    "note": 66,
+    "vel": 0.68
+   }
+  ]
+ }
+}

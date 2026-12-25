@@ -1,0 +1,151 @@
+{
+ "title": "Slow Tide",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "iAtt = (iNote > 66 ? iK2 * 0.6 + 0.05 : iK2 + 0.05)\naenv cossegr 0, iAtt, 1, 3.5, 0\nkdrift jspline 0.06, 0.05, 0.2\naL = 0\naR = 0\nif iNote < 44 then\n  ; low drone: a soft triangle and two dark, slow beating saws\n  a1 vco2 0.24, iFreq, 12\n  a2 vco2 0.12, iFreq * 1.003\n  a3 vco2 0.12, iFreq * 0.998\n  a2 butterlp a2, 420\n  a3 butterlp a3, 420\n  aL = a1 + a2\n  aR = a1 + a3\nelseif iNote > 66 then\n  ; distant horn: the filter opens with the swell\n  kvib linseg 0, 1.2, 0, 1.5, 1, 1, 1\n  kf = iFreq * (1 + 0.002 * kvib * lfo(1, 4.3))\n  khorn linseg 380, iAtt + 0.8, 1500, 1, 1500\n  a1 vco2 0.17, kf * 1.002\n  a2 vco2 0.17, kf * 0.998\n  a1 zdf_2pole a1, khorn, 0.6\n  a2 zdf_2pole a2, khorn, 0.6\n  aL = a1 + a2 * 0.4\n  aR = a2 + a1 * 0.4\nelse\n  ; soft strings\n  aL, aR syn_strings 0.26, iFreq, 0, 0.2 + kdrift, 0.12 + kdrift\nendif\naL = aL * aenv * iVel\naR = aR * aenv * iVel",
+ "fx": "kmove lfo 0.3, 0.0625\nkcut limit kK1 * octave(kmove), 80, 15000\naL zdf_2pole aL, kcut, 0.6\naR zdf_2pole aR, kcut, 0.6\naGL, aGR fx_grains aL, aR, 0.4, 0.75, 12, 0.65, 0.8, 0.8, 0.35, 0\naGL = aGL * kK3\naGR = aGR * kK3\naSL, aSR fx_space aL * 0.5 + aGL * 0.9, aR * 0.5 + aGR * 0.9, 0.8, 0.9, 0.35\naL = aL * 0.65 + aGL * 0.45 + aSL * kK4\naR = aR * 0.65 + aGR * 0.45 + aSR * kK4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 6.8,
+   "note": 53,
+   "vel": 0.6
+  },
+  {
+   "t": 0,
+   "dur": 7.3,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 0.5,
+   "dur": 6.8,
+   "note": 45,
+   "vel": 0.45
+  },
+  {
+   "t": 1,
+   "dur": 6,
+   "note": 60,
+   "vel": 0.52
+  },
+  {
+   "t": 2,
+   "dur": 5.2,
+   "note": 64,
+   "vel": 0.46
+  },
+  {
+   "t": 3,
+   "dur": 3.4,
+   "note": 69,
+   "vel": 0.46
+  },
+  {
+   "t": 6.6,
+   "dur": 4,
+   "note": 67,
+   "vel": 0.42
+  },
+  {
+   "t": 7,
+   "dur": 4.8,
+   "note": 52,
+   "vel": 0.55
+  },
+  {
+   "t": 7.3,
+   "dur": 4.4,
+   "note": 33,
+   "vel": 0.68
+  },
+  {
+   "t": 7.5,
+   "dur": 4.3,
+   "note": 55,
+   "vel": 0.5
+  },
+  {
+   "t": 8,
+   "dur": 3.8,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 8.5,
+   "dur": 3.2,
+   "note": 64,
+   "vel": 0.42
+  },
+  {
+   "t": 11.3,
+   "dur": 4.5,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 11.4,
+   "dur": 2.4,
+   "note": 72,
+   "vel": 0.4
+  },
+  {
+   "t": 11.4,
+   "dur": 4.4,
+   "note": 48,
+   "vel": 0.48
+  },
+  {
+   "t": 11.6,
+   "dur": 4.2,
+   "note": 57,
+   "vel": 0.56
+  },
+  {
+   "t": 12,
+   "dur": 3.8,
+   "note": 64,
+   "vel": 0.5
+  },
+  {
+   "t": 13.6,
+   "dur": 2.3,
+   "note": 71,
+   "vel": 0.42
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Warmth",
+   "min": 250,
+   "max": 7000,
+   "value": 1500,
+   "unit": "Hz"
+  },
+  {
+   "label": "Swell",
+   "min": 0.3,
+   "max": 5,
+   "value": 2,
+   "unit": "s"
+  },
+  {
+   "label": "Halo",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 1,
+   "value": 0.55,
+   "unit": "%"
+  }
+ ]
+}

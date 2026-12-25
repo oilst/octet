@@ -1,0 +1,163 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Tin Roof Storm",
+  "pitched": false,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "rain on a tin roof with distant thunder",
+  "knobs": [
+   {
+    "label": "Rain",
+    "min": 0.25,
+    "max": 0.9,
+    "def": 0.58,
+    "value": 0.58,
+    "unit": "%"
+   },
+   {
+    "label": "Tin",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.45,
+    "value": 0.45,
+    "unit": "%"
+   },
+   {
+    "label": "Thunder",
+    "min": 0.0,
+    "max": 2.5,
+    "def": 1.0,
+    "value": 1.0,
+    "unit": "x"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.25,
+    "value": 0.25,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "aL = 0\naR = 0\nif iNote == 60 then\n  ; the rain: patter, ringing panels and air\n  aenv cossegr 0, 1.4, 1, 1.4, 0\n  kgust jspline 0.25, 0.08, 0.3\n  kdens limit kK1 + 0.12 * kgust, 0.1, 0.95\n  a1 syn_dust 0.4, 2100, kdens, 0.55, 0.45 + 0.3 * kK2\n  a2 syn_dust 0.4, 2900, kdens, 0.55, 0.45 + 0.3 * kK2\n  krate = 3 + 55 * kK1 * kK1\n  ad1 dust2 0.9, krate\n  ad2 dust2 0.9, krate\n  at1 mode ad1, 710, 24\n  at2 mode ad1, 1290, 30\n  at3 mode ad1, 2430, 34\n  at4 mode ad2, 830, 24\n  at5 mode ad2, 1510, 30\n  at6 mode ad2, 2780, 34\n  atL = at1 * 1.2 + at2 * 0.8 + at3 * 0.4\n  atR = at4 * 1.2 + at5 * 0.8 + at6 * 0.4\n  a3 noise 0.1, 0\n  a4 noise 0.1, 0\n  kair = 1700 * powoftwo(1.5 * kgust)\n  a3 zdf_2pole a3, kair, 0.8, 3\n  a4 zdf_2pole a4, kair * 1.15, 0.8, 3\n  kair2 = (0.3 + kK1) * (1 + kgust)\n  aL = (a1 * 0.7 + a2 * 0.25 + (atL + atR * 0.25) * kK2 * 1.8 + a3 * kair2) * aenv * iVel\n  aR = (a2 * 0.7 + a1 * 0.25 + (atR + atL * 0.25) * kK2 * 1.8 + a4 * kair2) * aenv * iVel\nelseif iNote < 48 then\n  ; the thunder: dark noise that rolls\n  aenv linsegr 0, 0.18, 1, 0.12 * iDur, 0.4, 0.12 * iDur, 0.8, 0.3 * iDur, 0.35, 0.4 * iDur, 0.12, 2.5, 0\n  kroll jspline 0.45, 1.5, 6\n  kfall expseg 1, 0.5 * iDur, 0.4, iDur, 0.25\n  kcut = (110 + 320 * iVel) * kfall\n  am noise 1, 0\n  as1 noise 0.6, 0\n  as2 noise 0.6, 0\n  a1 zdf_2pole am + as1, kcut, 0.7071\n  a2 zdf_2pole am + as2, kcut, 0.7071\n  a1 zdf_2pole a1, kcut * 1.6, 0.7071\n  a2 zdf_2pole a2, kcut * 1.6, 0.7071\n  aroll = a(0.75 + kroll)\n  aL = a1 * aroll * aenv * iVel * kK3 * 2.6\n  aR = a2 * aroll * aenv * iVel * kK3 * 2.6\nelse\n  ; one big drop on the gutter\n  p3 = 0.9\n  aL, aR syn_struck 0.28 * iVel, iFreq, 0.2, 0.55 + 0.3 * iVel, 0.6, 0.5, 0.3 + 0.35 * kK2, 0.3\n  aend linseg 1, p3 - 0.2, 1, 0.2, 0\n  aL = aL * aend * (iNote > 74 ? 0.5 : 1)\n  aR = aR * aend * (iNote > 74 ? 1 : 0.5)\nendif"
+   },
+   {
+    "name": "fx",
+    "text": "aSL, aSR fx_space aL, aR, 0.5, 0.85, 0.35\naL = aL + aSL * kK4\naR = aR + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": false,
+  "key": {
+   "root": 0,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 16.0,
+    "note": 60,
+    "vel": 0.8
+   },
+   {
+    "t": 0.75,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.5
+   },
+   {
+    "t": 1.5,
+    "dur": 6.0,
+    "note": 36,
+    "vel": 0.85
+   },
+   {
+    "t": 2.5,
+    "dur": 0.5,
+    "note": 77,
+    "vel": 0.35
+   },
+   {
+    "t": 3.25,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.6
+   },
+   {
+    "t": 4.75,
+    "dur": 0.5,
+    "note": 79,
+    "vel": 0.4
+   },
+   {
+    "t": 6.5,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.5
+   },
+   {
+    "t": 7.0,
+    "dur": 0.5,
+    "note": 77,
+    "vel": 0.3
+   },
+   {
+    "t": 8.25,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.55
+   },
+   {
+    "t": 9.5,
+    "dur": 0.5,
+    "note": 79,
+    "vel": 0.45
+   },
+   {
+    "t": 9.75,
+    "dur": 5.0,
+    "note": 33,
+    "vel": 0.55
+   },
+   {
+    "t": 11.25,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.4
+   },
+   {
+    "t": 12.75,
+    "dur": 0.5,
+    "note": 77,
+    "vel": 0.5
+   },
+   {
+    "t": 13.25,
+    "dur": 0.5,
+    "note": 79,
+    "vel": 0.35
+   },
+   {
+    "t": 13.5,
+    "dur": 0.5,
+    "note": 72,
+    "vel": 0.6
+   },
+   {
+    "t": 15.25,
+    "dur": 0.5,
+    "note": 75,
+    "vel": 0.4
+   }
+  ]
+ }
+}

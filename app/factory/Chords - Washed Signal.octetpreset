@@ -1,0 +1,127 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Washed Signal",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "deep dub techno chords, very washed out, with a slow filter movement",
+  "knobs": [
+   {
+    "label": "Cutoff",
+    "min": 150.0,
+    "max": 3500.0,
+    "def": 650.0,
+    "value": 650.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Echo",
+    "min": 0.0,
+    "max": 0.92,
+    "def": 0.74,
+    "value": 0.74,
+    "unit": "%"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.55,
+    "value": 0.55,
+    "unit": "%"
+   },
+   {
+    "label": "Tape hiss",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.3,
+    "value": 0.3,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "p3 = 0.6\naenv expseg 0.001, 0.005, 1, 0.55, 0.001, 1, 0.001\nkopen expseg 1, 0.2, 0.15, 1, 0.15\na1 syn_chord 0.7 * iVel, iFreq * 1.002, 5, 0.4, 0.3\na2 syn_chord 0.7 * iVel, iFreq * 0.998, 5, 0.4, 0.42\nkcut limit kK1 * (0.7 + 2.5 * iVel * kopen), 60, 15000\na1 zdf_2pole a1 * aenv, kcut, 1.1\na2 zdf_2pole a2 * aenv, kcut * 1.06, 1.1\naL = tanh((a1 + a2 * 0.35) * 1.6) * 0.6\naR = tanh((a2 + a1 * 0.35) * 1.6) * 0.6"
+   },
+   {
+    "name": "fx",
+    "text": "; slow filter movement: one wave over four bars\nkmove lfo 1, 1 / (kBeat * 16)\nkcut limit kK1 * 1.6 * octave(1.1 * kmove), 80, 15000\naL butterhp aL, 140\naR butterhp aR, 140\naL zdf_2pole aL, kcut, 1.4\naR zdf_2pole aR, kcut, 1.4\n; tape echo: the right side is one repeat later\nktime portk kBeat * 0.75, 0.05, 0.37\nkwow lfo 0.0011, 0.35\natime = a(ktime + 0.002 + kwow)\nadum delayr 4\naE1 deltap3 atime\naE2 deltap3 atime * 2\naback butterlp aE1, 2600\naback butterhp aback, 220\ndelayw (aL + aR) * 0.5 + tanh(aback * kK2)\naE1 = aE1 * kK2\naE2 = aE2 * kK2\n; hiss that swells when the chords fade into the echo\nalev follow2 aE1 + aE2, 0.08, 1.6\naH1 noise 1, 0\naH2 noise 1, 0\naH1 butterhp aH1, 1400\naH2 butterhp aH2, 1400\naH1 butterlp aH1, 6500\naH2 butterlp aH2, 6500\nahiss = (0.02 + alev * 0.35) * kK4 * 2.2\naSL, aSR fx_space aL * 0.45 + aE1 * 0.6, aR * 0.45 + aE2 * 0.6, 0.78, 0.9, 0.35\naL = aL * 0.8 + aE1 * 0.8 + aSL * kK3 + aH1 * ahiss\naR = aR * 0.8 + aE2 * 0.8 + aSR * kK3 + aH2 * ahiss"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 9,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 0.5,
+    "note": 57,
+    "vel": 0.95
+   },
+   {
+    "t": 1.5,
+    "dur": 0.25,
+    "note": 57,
+    "vel": 0.4
+   },
+   {
+    "t": 4.75,
+    "dur": 0.5,
+    "note": 57,
+    "vel": 0.8
+   },
+   {
+    "t": 7.5,
+    "dur": 0.25,
+    "note": 57,
+    "vel": 0.38
+   },
+   {
+    "t": 8.0,
+    "dur": 0.5,
+    "note": 57,
+    "vel": 0.92
+   },
+   {
+    "t": 9.5,
+    "dur": 0.25,
+    "note": 57,
+    "vel": 0.42
+   },
+   {
+    "t": 11.25,
+    "dur": 0.25,
+    "note": 57,
+    "vel": 0.58
+   },
+   {
+    "t": 12.75,
+    "dur": 0.5,
+    "note": 62,
+    "vel": 0.82
+   },
+   {
+    "t": 14.5,
+    "dur": 0.25,
+    "note": 62,
+    "vel": 0.45
+   },
+   {
+    "t": 15.5,
+    "dur": 0.25,
+    "note": 57,
+    "vel": 0.32
+   }
+  ]
+ }
+}

@@ -1,0 +1,235 @@
+{
+ "title": "Cobra Moon",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "phrygian"
+ },
+ "voice": "; the note E3 is the drone pipe: it does not bend\niMel = (iNote < 57 ? 0 : 1)\niAtt = (iMel == 1 ? 0.045 : 0.5)\naenv linsegr 0, iAtt, 1, 0.3, 0.85, 0.12, 0\n; each note bends up from below, and long notes start to shake\nkbend linseg -1.6, 0.11, 0, 1, 0\nkvib linseg 0, 0.18, 0, 0.35, 1, 1, 1\nkshake lfo 1, 5.6\nkpitch = iMel * kK3 * (kbend * iVel + 0.9 * kvib * kshake)\nkfreq = iFreq * semitone(kpitch)\n; the breath in the pipe\nkreed = 0.95 - 0.5 * kK2\nkair = 0.12 + 0.7 * kK2\naBL, aBR syn_blown 0.26 * iVel, kfreq, kreed, 0.4, kair, 0.25, 0.3 + 0.2 * iVel, 0.85, 0.3\n; the nasal tone of the double reed\nkslow jspline 0.12, 0.2, 0.8\nkform limit kK1 * (0.75 + 0.35 * iVel + kslow + 0.1 * kvib * kshake), 300, 6000\nareed syn_formant 0.2 * iVel, kfreq, kform, 9, 0.32\naL = (aBL + areed) * aenv\naR = (aBR + areed) * aenv\n",
+ "fx": "; the desert: a dark, long space and a soft echo from the dunes\nktime portk kBeat * 1.5, 0.05, 0.8\nadum delayr 4\natap deltapi ktime\natap butterlp atap, 1800\ndelayw (aL + aR) * 0.4 + atap * 0.35\naSL, aSR fx_space aL * 0.7 + atap * 0.6, aR * 0.7 + atap * 0.6, 0.65, 0.85, 0.35\naL = aL + (aSL + atap * 0.35) * kK4\naR = aR + (aSR + atap * 0.25) * kK4\n",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 1.5,
+   "note": 71,
+   "vel": 0.9
+  },
+  {
+   "t": 0,
+   "dur": 8,
+   "note": 52,
+   "vel": 0.42
+  },
+  {
+   "t": 1.5,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 1.75,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 2,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 3,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 4,
+   "dur": 0.75,
+   "note": 65,
+   "vel": 0.85
+  },
+  {
+   "t": 4.75,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 5,
+   "dur": 1.8,
+   "note": 64,
+   "vel": 0.9
+  },
+  {
+   "t": 7,
+   "dur": 0.25,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 7.25,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.65
+  },
+  {
+   "t": 7.5,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 8,
+   "dur": 1,
+   "note": 71,
+   "vel": 0.9
+  },
+  {
+   "t": 8,
+   "dur": 8,
+   "note": 52,
+   "vel": 0.42
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.85
+  },
+  {
+   "t": 10,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 10.25,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 10.5,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 71,
+   "vel": 0.6
+  },
+  {
+   "t": 11,
+   "dur": 0.5,
+   "note": 69,
+   "vel": 0.75
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 12,
+   "dur": 1,
+   "note": 76,
+   "vel": 0.95
+  },
+  {
+   "t": 13,
+   "dur": 0.25,
+   "note": 74,
+   "vel": 0.7
+  },
+  {
+   "t": 13.25,
+   "dur": 0.25,
+   "note": 72,
+   "vel": 0.65
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 14,
+   "dur": 0.25,
+   "note": 69,
+   "vel": 0.65
+  },
+  {
+   "t": 14.25,
+   "dur": 0.25,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 14.5,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.8
+  },
+  {
+   "t": 15,
+   "dur": 0.95,
+   "note": 64,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Nasal",
+   "min": 700,
+   "max": 3200,
+   "value": 1300,
+   "unit": "Hz"
+  },
+  {
+   "label": "Breath",
+   "min": 0,
+   "max": 1,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Charm bend",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Desert",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

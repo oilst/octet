@@ -1,0 +1,7 @@
+Washed Signal: pitched, 4 bars, 10 notes, A minor
+The check passed.
+peak 0.5198, rms 0.0376, gain 1.635, processor load 0.9 %
+knob 1, Cutoff: changes the sound
+knob 2, Echo: changes the sound
+knob 3, Space: changes the sound
+knob 4, Tape hiss: changes the sound

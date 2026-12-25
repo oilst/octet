@@ -1,0 +1,319 @@
+{
+ "title": "Night Bus Rhodes",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 3,
+  "mode": "major"
+ },
+ "voice": "; soft electric piano, the bell tone opens with the velocity\naenv linsegr 0, 0.003, 1, 0.3, 0\nibright = 0.2 + 0.45 * iVel\nipan = 0.38 + 0.24 * rnd(1)\nasig syn_sixfm 0.3 * iVel, iFreq, 0, ibright, 0.5\nasig = asig * aenv\naL, aR pan2 asig, ipan",
+ "fx": "aL butterhp aL, 60\naR butterhp aR, 60\n; tape: slow wow and a small flutter in one moving delay\nawow oscili 1, 0.62\naflut oscili 1, 6.1\nadep = a(kK2)\natime = 12 + adep * (6.5 * awow + 0.25 * aflut)\naL vdelay3 aL, atime, 40\naR vdelay3 aR, atime, 40\n; the slow stereo tremolo of the amplifier\nkswing lfo 0.5, 1 / kBeat\naL = aL * a(1 - 0.55 * kK2 * (0.5 + kswing))\naR = aR * a(1 - 0.55 * kK2 * (0.5 - kswing))\nkmake = 0.8 / sqrt(kK3)\naL = tanh(aL * kK3) * kmake\naR = tanh(aR * kK3) * kmake\naL zdf_2pole aL, kK1, 0.7071\naR zdf_2pole aR, kK1, 0.7071\naSL, aSR fx_space aL, aR, 0.1, 0.8, 0.3\naL = aL + aSL * 0.16\naR = aR + aSR * 0.16\n; vinyl\nacL dust2 3 * kK4, 11\nacR dust2 3 * kK4, 9\nacL butterbp acL, 2600, 2400\nacR butterbp acR, 2100, 2000\naL = aL + acL + acR * 0.3\naR = aR + acR + acL * 0.3",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 2.2,
+   "note": 44,
+   "vel": 0.62
+  },
+  {
+   "t": 0.02,
+   "dur": 2.2,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 0.04,
+   "dur": 2.2,
+   "note": 63,
+   "vel": 0.52
+  },
+  {
+   "t": 0.05,
+   "dur": 2.2,
+   "note": 67,
+   "vel": 0.56
+  },
+  {
+   "t": 0.07,
+   "dur": 2.2,
+   "note": 70,
+   "vel": 0.64
+  },
+  {
+   "t": 2.54,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.32
+  },
+  {
+   "t": 2.55,
+   "dur": 0.4,
+   "note": 63,
+   "vel": 0.34
+  },
+  {
+   "t": 2.56,
+   "dur": 0.4,
+   "note": 67,
+   "vel": 0.4
+  },
+  {
+   "t": 3.52,
+   "dur": 0.45,
+   "note": 44,
+   "vel": 0.36
+  },
+  {
+   "t": 3.54,
+   "dur": 0.4,
+   "note": 63,
+   "vel": 0.34
+  },
+  {
+   "t": 3.55,
+   "dur": 0.4,
+   "note": 67,
+   "vel": 0.38
+  },
+  {
+   "t": 3.56,
+   "dur": 0.4,
+   "note": 70,
+   "vel": 0.44
+  },
+  {
+   "t": 4.02,
+   "dur": 1.6,
+   "note": 43,
+   "vel": 0.6
+  },
+  {
+   "t": 4.04,
+   "dur": 1.6,
+   "note": 58,
+   "vel": 0.5
+  },
+  {
+   "t": 4.05,
+   "dur": 1.6,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 4.06,
+   "dur": 1.6,
+   "note": 65,
+   "vel": 0.54
+  },
+  {
+   "t": 4.08,
+   "dur": 1.6,
+   "note": 70,
+   "vel": 0.6
+  },
+  {
+   "t": 6.02,
+   "dur": 1.8,
+   "note": 48,
+   "vel": 0.56
+  },
+  {
+   "t": 6.04,
+   "dur": 1.8,
+   "note": 58,
+   "vel": 0.46
+  },
+  {
+   "t": 6.05,
+   "dur": 1.8,
+   "note": 62,
+   "vel": 0.46
+  },
+  {
+   "t": 6.07,
+   "dur": 1.8,
+   "note": 63,
+   "vel": 0.5
+  },
+  {
+   "t": 6.08,
+   "dur": 1.8,
+   "note": 67,
+   "vel": 0.58
+  },
+  {
+   "t": 7.53,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.34
+  },
+  {
+   "t": 8.0,
+   "dur": 2.3,
+   "note": 41,
+   "vel": 0.64
+  },
+  {
+   "t": 8.02,
+   "dur": 2.3,
+   "note": 56,
+   "vel": 0.5
+  },
+  {
+   "t": 8.04,
+   "dur": 2.3,
+   "note": 60,
+   "vel": 0.52
+  },
+  {
+   "t": 8.05,
+   "dur": 2.3,
+   "note": 63,
+   "vel": 0.54
+  },
+  {
+   "t": 8.07,
+   "dur": 2.3,
+   "note": 67,
+   "vel": 0.64
+  },
+  {
+   "t": 10.54,
+   "dur": 0.4,
+   "note": 56,
+   "vel": 0.32
+  },
+  {
+   "t": 10.55,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.34
+  },
+  {
+   "t": 10.56,
+   "dur": 0.4,
+   "note": 63,
+   "vel": 0.4
+  },
+  {
+   "t": 11.27,
+   "dur": 0.6,
+   "note": 65,
+   "vel": 0.36
+  },
+  {
+   "t": 11.54,
+   "dur": 0.5,
+   "note": 67,
+   "vel": 0.46
+  },
+  {
+   "t": 12.02,
+   "dur": 1.4,
+   "note": 46,
+   "vel": 0.6
+  },
+  {
+   "t": 12.04,
+   "dur": 1.4,
+   "note": 56,
+   "vel": 0.48
+  },
+  {
+   "t": 12.05,
+   "dur": 1.4,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 12.06,
+   "dur": 1.4,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 12.08,
+   "dur": 1.4,
+   "note": 67,
+   "vel": 0.6
+  },
+  {
+   "t": 13.53,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.34
+  },
+  {
+   "t": 13.54,
+   "dur": 0.4,
+   "note": 62,
+   "vel": 0.36
+  },
+  {
+   "t": 13.55,
+   "dur": 0.4,
+   "note": 67,
+   "vel": 0.42
+  },
+  {
+   "t": 14.52,
+   "dur": 1.4,
+   "note": 51,
+   "vel": 0.5
+  },
+  {
+   "t": 14.54,
+   "dur": 1.4,
+   "note": 58,
+   "vel": 0.42
+  },
+  {
+   "t": 14.56,
+   "dur": 1.4,
+   "note": 62,
+   "vel": 0.44
+  },
+  {
+   "t": 14.58,
+   "dur": 1.4,
+   "note": 65,
+   "vel": 0.46
+  },
+  {
+   "t": 14.62,
+   "dur": 1.4,
+   "note": 67,
+   "vel": 0.54
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tone",
+   "min": 350,
+   "max": 7000,
+   "value": 1900,
+   "unit": "Hz"
+  },
+  {
+   "label": "Wobble",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Grit",
+   "min": 0.8,
+   "max": 9,
+   "value": 1.7,
+   "unit": "x"
+  },
+  {
+   "label": "Dust",
+   "min": 0,
+   "max": 1,
+   "value": 0.12,
+   "unit": "%"
+  }
+ ]
+}

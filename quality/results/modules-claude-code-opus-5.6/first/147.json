@@ -1,0 +1,79 @@
+{
+ "title": "Rust Hall Wind",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aOL = 0\naOR = 0\nif iNote == 36 then\n  ; wind: moving air, a howl in the pipes, and a low pressure below\n  aenv linsegr 0, 1.5, 1, 1.6, 0\n  kgust jspline 0.5, 0.12, 0.4\n  kgust limit 0.55 + kgust, 0.12, 1\n  kside jspline 0.25, 0.1, 0.5\n  kcut = kK1 * (0.45 + kgust)\n  aw1 syn_noise 0.34, kcut, 1, 0.3, 0.3\n  aw2 syn_noise 0.34, kcut * 1.15, 1, 0.3, 0.3\n  khowl = 330 * octave(0.9 * kgust + 0.3 * kside)\n  ap1 syn_noise 0.4, khowl, 1, 0.5, 0.84\n  ap2 syn_noise 0.4, khowl * 1.49, 1, 0.5, 0.84\n  alow noise 0.5, 0.9\n  alow butterlp alow, 140\n  aOL = aw1 * kgust * (1 + kside) + (ap1 + ap2 * 0.4) * kgust * kgust * kK2 + alow * 0.3\n  aOR = aw2 * kgust * (1 - kside) + (ap2 * 0.7 + ap1 * 0.5) * kgust * kgust * kK2 + alow * 0.3\n  aOL = aOL * aenv * iVel\n  aOR = aOR * aenv * iVel\nelseif iNote == 40 then\n  ; a loose steel plate, far away\n  p3 = 2.8\n  aOL, aOR syn_struck 0.34 * iVel, 187, 0.2, 0.6, 0.66, 0.4, 0.74, 0.3\n  aend linseg 1, p3 - 0.3, 1, 0.3, 0\n  aOL = aOL * aend * kK3 * 0.6\n  aOR = aOR * aend * kK3\nelse\n  ; creak: rough bowed metal that sticks and slips, faster and slower\n  aenv linsegr 0, 0.07, 1, iDur * 0.5, 0.55, iDur * 0.4, 0.2, 0.35, 0\n  kslip linseg 9, iDur * 0.3, 31, iDur * 0.3, 14, iDur * 0.4, 52\n  kwob jspline 0.25, 2, 7\n  kglide linseg 0, iDur * 0.35, 2.6, iDur * 0.3, 1.2, iDur * 0.35, 4\n  acl, acr syn_bowed 0.55 * iVel, iFreq * semitone(kglide + 2 * kwob), 0.85, 0.62, 0.65, 0.72, 0.25\n  astick phasor kslip * (1 + kwob)\n  astick = (1 - astick) * (1 - astick)\n  astick butterlp astick, 1200\n  aOL = acl * (0.12 + astick) * aenv * kK3\n  aOR = acr * (0.12 + astick) * aenv * kK3\n  ipan = frac(iNote * 0.37)\n  aOL = aOL * (1 - 0.7 * ipan)\n  aOR = aOR * (0.3 + 0.7 * ipan)\nendif\naL = aOL\naR = aOR",
+ "fx": "; the empty hall\naSendL butterhp aL, 120\naSendR butterhp aR, 120\naWL, aWR fx_space aSendL * 0.8, aSendR * 0.8, 0.68, 0.85, 0.35\naL = aL * (1 - 0.3 * kK4) + aWL * kK4 * 1.2\naR = aR * (1 - 0.3 * kK4) + aWR * kK4 * 1.2",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 16,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 2.6,
+   "dur": 2.2,
+   "note": 58,
+   "vel": 0.7
+  },
+  {
+   "t": 6.7,
+   "dur": 1.1,
+   "note": 65,
+   "vel": 0.5
+  },
+  {
+   "t": 9.4,
+   "dur": 2.8,
+   "note": 55,
+   "vel": 0.8
+  },
+  {
+   "t": 12.8,
+   "dur": 1,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 14.1,
+   "dur": 1.4,
+   "note": 62,
+   "vel": 0.6
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Wind",
+   "min": 150,
+   "max": 3000,
+   "value": 650,
+   "unit": "Hz"
+  },
+  {
+   "label": "Howl",
+   "min": 0,
+   "max": 1.5,
+   "value": 0.5,
+   "unit": "x"
+  },
+  {
+   "label": "Metal",
+   "min": 0,
+   "max": 2.5,
+   "value": 0.9,
+   "unit": "x"
+  },
+  {
+   "label": "Hall",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  }
+ ]
+}

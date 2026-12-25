@@ -1,0 +1,7 @@
+Upright Walk: pitched, 4 bars, 22 notes, E minor
+The check passed.
+peak 0.6126, rms 0.1008, gain 0.893, processor load 0.6 %
+knob 1, Tone: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Wood: changes the sound
+knob 4, Finger: changes the sound

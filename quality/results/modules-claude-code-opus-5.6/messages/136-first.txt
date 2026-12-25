@@ -1,0 +1,7 @@
+Stone And Water: pitched, 4 bars, 15 notes, C minor
+The check passed.
+peak 0.8088, rms 0.0544, gain 1.051, processor load 0.7 %
+knob 1, Pick: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Bend: changes the sound
+knob 4, Garden: changes the sound

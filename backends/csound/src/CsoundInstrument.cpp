@@ -1,5 +1,6 @@
 #include "CsoundInstrument.h"
 #include "LargeStack.h"
+#include "Modules.h"
 #include "csound.h"
 #include "octet/core/Sequencer.h"
 #include <algorithm>
@@ -178,6 +179,7 @@ std::string CsoundInstrument::start(double tempo) {
     orchestra_ = makeOrchestra(part_);
     if (!orchestra_.error.empty())
         return orchestra_.error;
+    host_.moduleRates = makeModuleRates(sampleRate_);
 
     if (std::string error = compileOnLargeStack(); !error.empty())
         return error;

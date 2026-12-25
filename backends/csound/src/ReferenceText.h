@@ -10,9 +10,11 @@ namespace octet::csound {
 struct Recipe {
     std::string description;
     Part part;
+    bool usesModules = false; // the sound modules (F8)
 };
 
 std::vector<Recipe> referenceRecipes();
-std::string makeReferenceText();
+/// `modules` is false for a text without the sound modules (F9).
+std::string makeReferenceText(bool modules = true);
 
 } // namespace octet::csound

@@ -1,0 +1,157 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Slow Winter",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "an endless drone from orchestral strings, dark and slowly changing",
+  "knobs": [
+   {
+    "label": "Tone",
+    "min": 200.0,
+    "max": 5000.0,
+    "def": 1000.0,
+    "value": 1000.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Swell",
+    "min": 0.0,
+    "max": 0.95,
+    "def": 0.45,
+    "value": 0.45,
+    "unit": "%"
+   },
+   {
+    "label": "Haze",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.22,
+    "value": 0.22,
+    "unit": "%"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.45,
+    "value": 0.45,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "; every note swells in its own time, so the chord changes without a break\naenv cossegr 0, 1.8, 1, 1, 1, 3, 0\nkphase lfo 0.5, 1 / (iBeat * 6)\nkswell = 1 - kK2 * (0.5 - kphase)\nkswell limit kswell, 0.03, 1\nkcut limit kK1 * (0.45 + 0.75 * kswell) * (0.7 + 0.5 * iVel), 80, 12000\nif iNote < 44 then\n  ; double basses: a bow on a long, dark string\n  kbow jspline 0.08, 0.1, 0.5\n  aL, aR syn_bowed 0.45 * iVel, iFreq, 0.4 + kbow, 0.25, 0.3 + 0.15 * kswell, 0.8, 0.3 + kbow\nelse\n  ; cellos and violas: three players with their own slow vibrato\n  kv1 jspline 0.09, 0.4, 3.5\n  kv2 jspline 0.09, 0.4, 3.5\n  kv3 jspline 0.09, 0.4, 3.5\n  a1 vco2 0.14 * iVel, iFreq * semitone(kv1)\n  a2 vco2 0.12 * iVel, iFreq * semitone(kv2 + 0.06)\n  a3 vco2 0.12 * iVel, iFreq * semitone(kv3 - 0.06)\n  anz noise 0.03 * iVel, 0\n  anz butterbp anz, 1800, 1500\n  aL = a1 + a2 + a3 * 0.35 + anz\n  aR = a1 + a3 + a2 * 0.35 + anz\n  ; the wood of the body\n  ab1 butterbp aL + aR, 270, 90\n  ab2 butterbp aL + aR, 520, 160\n  aL = aL * 0.7 + (ab1 + ab2) * 0.35\n  aR = aR * 0.7 + (ab1 + ab2) * 0.35\nendif\naL zdf_2pole aL, kcut, 0.6\naR zdf_2pole aR, kcut, 0.6\nalev = aenv * a(kswell)\naL = aL * alev\naR = aR * alev"
+   },
+   {
+    "name": "fx",
+    "text": "; the electronics: a blurred cloud of the strings, one octave higher\nkpos jspline 0.25, 0.05, 0.2\naGL, aGR fx_grains aL, aR, 0.4 + kpos, 0.8, 12, 0.65, 0.8, 0.8, 0.35, 0\naGL butterlp aGL, 3000\naGR butterlp aGR, 3000\naGL = aGL * kK3 * 1.3\naGR = aGR * kK3 * 1.3\naSL, aSR fx_space aL * 0.5 + aGL * 0.6, aR * 0.5 + aGR * 0.6, 0.76, 0.9, 0.3\naL = aL * 0.8 + aGL * 0.5 + aSL * kK4\naR = aR * 0.8 + aGR * 0.5 + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 2,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 5.5,
+    "note": 57,
+    "vel": 0.55
+   },
+   {
+    "t": 0.0,
+    "dur": 8.2,
+    "note": 45,
+    "vel": 0.65
+   },
+   {
+    "t": 0.0,
+    "dur": 8.3,
+    "note": 38,
+    "vel": 0.8
+   },
+   {
+    "t": 1.5,
+    "dur": 7.0,
+    "note": 53,
+    "vel": 0.6
+   },
+   {
+    "t": 4.5,
+    "dur": 5.0,
+    "note": 62,
+    "vel": 0.5
+   },
+   {
+    "t": 6.5,
+    "dur": 3.0,
+    "note": 64,
+    "vel": 0.35
+   },
+   {
+    "t": 8.0,
+    "dur": 4.2,
+    "note": 46,
+    "vel": 0.65
+   },
+   {
+    "t": 8.0,
+    "dur": 4.3,
+    "note": 34,
+    "vel": 0.8
+   },
+   {
+    "t": 9.0,
+    "dur": 3.6,
+    "note": 57,
+    "vel": 0.5
+   },
+   {
+    "t": 10.0,
+    "dur": 5.5,
+    "note": 62,
+    "vel": 0.55
+   },
+   {
+    "t": 10.5,
+    "dur": 2.2,
+    "note": 65,
+    "vel": 0.4
+   },
+   {
+    "t": 12.0,
+    "dur": 3.9,
+    "note": 33,
+    "vel": 0.8
+   },
+   {
+    "t": 12.0,
+    "dur": 3.9,
+    "note": 45,
+    "vel": 0.65
+   },
+   {
+    "t": 12.5,
+    "dur": 3.4,
+    "note": 52,
+    "vel": 0.55
+   },
+   {
+    "t": 13.0,
+    "dur": 2.9,
+    "note": 64,
+    "vel": 0.45
+   }
+  ]
+ }
+}

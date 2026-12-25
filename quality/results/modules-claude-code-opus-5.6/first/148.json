@@ -1,0 +1,145 @@
+{
+ "title": "Pure Glide",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "; the synth is in fx: each note glides from the note before it\naL = iFreq * iVel / 1000\naR = iVel\n",
+ "fx": "kvel = k(aR)\nkfreq init 440\nkfreq = (kvel > 0.01 ? k(aL) * 1000 / kvel : kfreq)\nkglide portk kfreq, kK1, 440\n; the vibrato grows from the start of each new pitch\nknew changed2 kfreq\nkage init 0\nkage = (knew > 0 ? 0 : kage + 32 / sr)\nkgrow limit (kage - 0.12) * 3, 0, 1\nkgrow portk kgrow, 0.03, 0\nkshake lfo 1, 5.3\nkpitch = kglide * semitone(0.9 * kK2 * kgrow * kshake)\nklevel = (kvel > 0.01 ? 0.3 + 0.7 * kvel : 0)\nkamp lagud klevel, 0.012, 0.09\nkamp portk kamp, 0.004, 0\nasine poscil 1, kpitch\n; warmth adds odd harmonics to the pure sine\nkwarm = 0.05 + 5 * kK3\nasine = tanh(asine * kwarm) / tanh(kwarm)\nasig = asine * a(kamp) * 0.35\nktime portk kBeat * 0.75, 0.05, 0.35\naER init 0\nadum delayr 2\naEL deltapi ktime\naEL butterlp aEL, 3500\ndelayw asig * 0.8 + aER * 0.45\nadum delayr 2\naER deltapi ktime\ndelayw aEL\naL = asig + aEL * kK4\naR = asig + aER * kK4\n",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 1.5,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 1.5,
+   "dur": 1,
+   "note": 76,
+   "vel": 0.95
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 3,
+   "dur": 0.85,
+   "note": 72,
+   "vel": 0.8
+  },
+  {
+   "t": 4,
+   "dur": 1,
+   "note": 71,
+   "vel": 0.8
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.7
+  },
+  {
+   "t": 5.5,
+   "dur": 1.75,
+   "note": 67,
+   "vel": 0.85
+  },
+  {
+   "t": 7.5,
+   "dur": 0.4,
+   "note": 64,
+   "vel": 0.65
+  },
+  {
+   "t": 8,
+   "dur": 1.5,
+   "note": 69,
+   "vel": 0.8
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 76,
+   "vel": 0.85
+  },
+  {
+   "t": 10,
+   "dur": 1.5,
+   "note": 81,
+   "vel": 1.0
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 12,
+   "dur": 1.5,
+   "note": 76,
+   "vel": 0.9
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 74,
+   "vel": 0.75
+  },
+  {
+   "t": 14,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.75
+  },
+  {
+   "t": 14.5,
+   "dur": 0.5,
+   "note": 71,
+   "vel": 0.7
+  },
+  {
+   "t": 15,
+   "dur": 0.8,
+   "note": 64,
+   "vel": 0.75
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Glide",
+   "min": 0.002,
+   "max": 0.25,
+   "value": 0.045,
+   "unit": "s"
+  },
+  {
+   "label": "Vibrato",
+   "min": 0,
+   "max": 1,
+   "value": 0.2,
+   "unit": "%"
+  },
+  {
+   "label": "Warmth",
+   "min": 0,
+   "max": 1,
+   "value": 0.08,
+   "unit": "%"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.28,
+   "unit": "%"
+  }
+ ]
+}

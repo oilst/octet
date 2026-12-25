@@ -1,0 +1,7 @@
+Pixel Picnic: pitched, 4 bars, 44 notes, C major
+The check passed.
+peak 0.6173, rms 0.1253, gain 0.718, processor load 0.2 %
+knob 1, Shape: changes the sound
+knob 2, Bounce: changes the sound
+knob 3, Octave jump: changes the sound
+knob 4, Echo: changes the sound

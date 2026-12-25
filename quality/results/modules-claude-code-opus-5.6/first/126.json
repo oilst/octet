@@ -1,0 +1,211 @@
+{
+ "title": "Felt Letters",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 10,
+  "mode": "major"
+ },
+ "voice": "; a soft hammer on strings that are in tune, with the felt close to the ear\naenv linsegr 0, 0.006, 1, 0.55, 0\nkbright = kK1 * (0.45 + 0.8 * iVel)\nasig syn_bar 0.42 * iVel, iFreq, 0.25, kbright, 0.4 + 0.35 * kK2\n; the second string of the note is a little sharp and only sings\nabody expseg 0.001, 0.02, 1, 0.5 + 3.5 * iK2, 0.02, 1, 0.02\nastr oscili 0.13 * iVel * abody, iFreq * 1.0017\n; the felt and the wood of the key\nathud expseg 1, 0.035, 0.001, 1, 0.001\nanz noise 2.2 * kK3 * iVel, 0.3\nanz butterlp anz * athud, 750\nanz butterhp anz, 90\nasig = (asig + astr) * aenv + anz * aenv\n; low keys are left, high keys are right\niPan limit 0.5 + (iNote - 57) * 0.012, 0.25, 0.75\naL, aR pan2 asig, iPan",
+ "fx": "aBL, aBR fx_spectral aL, aR, 0.2, 0, 0, 0.25 + 0.5 * kK4, 0, 0\naBL butterlp aBL, 2600\naBR butterlp aBR, 2600\naSL, aSR fx_space aL * 0.5 + aBL * 0.6 * kK4, aR * 0.5 + aBR * 0.6 * kK4, 0.4, 0.85, 0.3\naL = aL * (1 - 0.6 * kK4) + aBL * kK4 * 0.9 + aSL * (0.12 + 0.6 * kK4)\naR = aR * (1 - 0.6 * kK4) + aBR * kK4 * 0.9 + aSR * (0.12 + 0.6 * kK4)",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 3.7,
+   "note": 46,
+   "vel": 0.62
+  },
+  {
+   "t": 0.03,
+   "dur": 3.7,
+   "note": 53,
+   "vel": 0.46
+  },
+  {
+   "t": 0.05,
+   "dur": 3.7,
+   "note": 57,
+   "vel": 0.44
+  },
+  {
+   "t": 0.07,
+   "dur": 3.7,
+   "note": 60,
+   "vel": 0.46
+  },
+  {
+   "t": 0.1,
+   "dur": 3.7,
+   "note": 62,
+   "vel": 0.6
+  },
+  {
+   "t": 2.5,
+   "dur": 1.4,
+   "note": 65,
+   "vel": 0.42
+  },
+  {
+   "t": 3.25,
+   "dur": 0.8,
+   "note": 62,
+   "vel": 0.32
+  },
+  {
+   "t": 4,
+   "dur": 3.7,
+   "note": 43,
+   "vel": 0.6
+  },
+  {
+   "t": 4.03,
+   "dur": 3.7,
+   "note": 53,
+   "vel": 0.42
+  },
+  {
+   "t": 4.06,
+   "dur": 3.7,
+   "note": 58,
+   "vel": 0.46
+  },
+  {
+   "t": 4.1,
+   "dur": 3.7,
+   "note": 62,
+   "vel": 0.56
+  },
+  {
+   "t": 6,
+   "dur": 1.8,
+   "note": 57,
+   "vel": 0.34
+  },
+  {
+   "t": 6.5,
+   "dur": 1.4,
+   "note": 60,
+   "vel": 0.42
+  },
+  {
+   "t": 8,
+   "dur": 3.7,
+   "note": 39,
+   "vel": 0.64
+  },
+  {
+   "t": 8.03,
+   "dur": 3.7,
+   "note": 51,
+   "vel": 0.42
+  },
+  {
+   "t": 8.05,
+   "dur": 3.7,
+   "note": 55,
+   "vel": 0.44
+  },
+  {
+   "t": 8.07,
+   "dur": 3.7,
+   "note": 58,
+   "vel": 0.46
+  },
+  {
+   "t": 8.1,
+   "dur": 3.7,
+   "note": 65,
+   "vel": 0.62
+  },
+  {
+   "t": 10.5,
+   "dur": 0.9,
+   "note": 67,
+   "vel": 0.46
+  },
+  {
+   "t": 11.25,
+   "dur": 0.8,
+   "note": 65,
+   "vel": 0.36
+  },
+  {
+   "t": 12,
+   "dur": 1.9,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 12.04,
+   "dur": 1.9,
+   "note": 53,
+   "vel": 0.4
+  },
+  {
+   "t": 12.07,
+   "dur": 1.9,
+   "note": 58,
+   "vel": 0.46
+  },
+  {
+   "t": 12.1,
+   "dur": 1.9,
+   "note": 63,
+   "vel": 0.56
+  },
+  {
+   "t": 14.04,
+   "dur": 1.8,
+   "note": 41,
+   "vel": 0.42
+  },
+  {
+   "t": 14.08,
+   "dur": 1.8,
+   "note": 57,
+   "vel": 0.42
+  },
+  {
+   "t": 14.12,
+   "dur": 1.8,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 15.25,
+   "dur": 0.7,
+   "note": 58,
+   "vel": 0.3
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Hammer",
+   "min": 0.05,
+   "max": 0.9,
+   "value": 0.28,
+   "unit": "%"
+  },
+  {
+   "label": "Ring",
+   "min": 0,
+   "max": 1,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Felt",
+   "min": 0,
+   "max": 1,
+   "value": 0.22,
+   "unit": "%"
+  },
+  {
+   "label": "Blur",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

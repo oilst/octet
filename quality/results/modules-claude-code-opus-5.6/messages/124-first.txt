@@ -1,0 +1,7 @@
+Squelch Line: pitched, 4 bars, 53 notes, A minor
+The check passed.
+peak 0.4566, rms 0.0649, gain 1.386, processor load 0.3 %
+knob 1, Cutoff: changes the sound
+knob 2, Squelch: changes the sound
+knob 3, Decay: changes the sound
+knob 4, Accent: changes the sound

@@ -1,0 +1,7 @@
+Deep End: pitched, 4 bars, 7 notes, F minor
+The check passed.
+peak 0.2858, rms 0.0843, gain 1.068, processor load 0.1 %
+knob 1, Decay: changes the sound
+knob 2, Warmth: changes the sound
+knob 3, Thump: changes the sound
+knob 4, Tone: changes the sound

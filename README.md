@@ -28,6 +28,7 @@ composition", the notes stay the same.
 
 The button "Presets" of a track saves the sound, the notes, or both in a file. It also loads such a file into a track of
 any session. The standalone app and the plugins use the same folder: `~/Library/Application Support/Octet/Presets`.
+The same menu has the factory library, with 18 presets that are part of the program.
 
 ## Record
 
@@ -105,4 +106,4 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 ## Licence
 
 Octet is licensed under AGPL-3.0-only. See [LICENSE](LICENSE). It uses JUCE under AGPLv3 and Csound under
-LGPL-2.1-or-later.
+LGPL-2.1-or-later. The sound modules use code by Emilie Gillet under the [MIT licence](docs/licenses/modules.txt).

@@ -1,0 +1,7 @@
+Halfstep Giant: drums, 4 bars, 52 notes, C minor
+The check passed.
+peak 0.6798, rms 0.1215, gain 0.741, processor load 0.8 %
+knob 1, Kick decay: changes the sound
+knob 2, Crack: changes the sound
+knob 3, Reverb: changes the sound
+knob 4, Tail: changes the sound

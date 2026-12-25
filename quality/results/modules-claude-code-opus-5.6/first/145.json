@@ -1,0 +1,175 @@
+{
+ "title": "Upright Walk",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 4,
+  "mode": "minor"
+ },
+ "voice": "; the written length damps the string, as the left hand does\np3 = max(0.12, iDur * (0.25 + 0.95 * iK2))\naend linsegr 1, 0.01, 1, 0.09, 0\nislide = (iVel > 0.86 ? -0.4 : 0)\nkbend linseg islide, 0.07, 0, 1, 0\nkfreq = iFreq * semitone(kbend)\nkbright = 0.3 + 0.2 * iVel + 0.25 * kK4\nasig syn_pluck 0.5 * iVel, kfreq, 0.25, kbright, 0.36 + 0.26 * iK2\n; the finger leaves the string and knocks on the wood\naknock syn_bar 0.5 * iVel, 165, 0.42, 0.4, 0.2\nasig = asig + aknock * kK4\n; resonances of the large body\nabody1 butterbp asig, 105, 45\nabody2 butterbp asig, 235, 90\nasig = asig * 0.75 + (abody1 * 0.8 + abody2) * kK3\nkcut limit kK1 * (0.5 + 0.7 * iVel), 80, 12000\nasig zdf_2pole asig, kcut, 0.65\naL = asig * aend\naR = aL",
+ "fx": "; a small wooden room, without the deep bass\naHL butterhp aL, 160\naHR butterhp aR, 160\naSL, aSR fx_space aHL, aHR, 0.02, 0.6, 0.35\naL = aL + aSL * 0.14\naR = aR + aSR * 0.14",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 1.5,
+   "note": 28,
+   "vel": 0.95
+  },
+  {
+   "t": 1.66,
+   "dur": 0.25,
+   "note": 28,
+   "vel": 0.4
+  },
+  {
+   "t": 2,
+   "dur": 0.9,
+   "note": 35,
+   "vel": 0.76
+  },
+  {
+   "t": 3,
+   "dur": 0.62,
+   "note": 38,
+   "vel": 0.72
+  },
+  {
+   "t": 3.66,
+   "dur": 0.32,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 4,
+   "dur": 1.5,
+   "note": 31,
+   "vel": 0.9
+  },
+  {
+   "t": 5.66,
+   "dur": 0.25,
+   "note": 31,
+   "vel": 0.42
+  },
+  {
+   "t": 6,
+   "dur": 0.9,
+   "note": 38,
+   "vel": 0.75
+  },
+  {
+   "t": 7,
+   "dur": 0.62,
+   "note": 35,
+   "vel": 0.7
+  },
+  {
+   "t": 7.66,
+   "dur": 0.32,
+   "note": 31,
+   "vel": 0.55
+  },
+  {
+   "t": 8,
+   "dur": 1.4,
+   "note": 33,
+   "vel": 0.92
+  },
+  {
+   "t": 9.66,
+   "dur": 0.3,
+   "note": 40,
+   "vel": 0.55
+  },
+  {
+   "t": 10,
+   "dur": 0.9,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 11,
+   "dur": 0.62,
+   "note": 33,
+   "vel": 0.7
+  },
+  {
+   "t": 11.66,
+   "dur": 0.32,
+   "note": 35,
+   "vel": 0.56
+  },
+  {
+   "t": 12,
+   "dur": 1.4,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 13.66,
+   "dur": 0.3,
+   "note": 31,
+   "vel": 0.52
+  },
+  {
+   "t": 14,
+   "dur": 0.62,
+   "note": 35,
+   "vel": 0.88
+  },
+  {
+   "t": 14.66,
+   "dur": 0.32,
+   "note": 42,
+   "vel": 0.6
+  },
+  {
+   "t": 15,
+   "dur": 0.33,
+   "note": 38,
+   "vel": 0.72
+  },
+  {
+   "t": 15.33,
+   "dur": 0.33,
+   "note": 33,
+   "vel": 0.58
+  },
+  {
+   "t": 15.66,
+   "dur": 0.32,
+   "note": 30,
+   "vel": 0.68
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Tone",
+   "min": 200,
+   "max": 5000,
+   "value": 1300,
+   "unit": "Hz"
+  },
+  {
+   "label": "Ring",
+   "min": 0,
+   "max": 1,
+   "value": 0.65,
+   "unit": "%"
+  },
+  {
+   "label": "Wood",
+   "min": 0,
+   "max": 3,
+   "value": 0.9,
+   "unit": "x"
+  },
+  {
+   "label": "Finger",
+   "min": 0,
+   "max": 1,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

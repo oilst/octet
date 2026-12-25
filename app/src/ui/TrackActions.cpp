@@ -1,4 +1,5 @@
 #include "ui/TrackActions.h"
+#include "plugin/FactoryPresets.h"
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -333,22 +334,35 @@ juce::PopupMenu TrackActions::makeLoadMenu(std::uint64_t id, const PresetTarget&
     const bool needsPatch = content == PresetContent::composition && !target.hasSound;
     if (needsPatch)
         addDisabledItem(menu, "Load a patch first");
-    int count = 0;
-    for (const auto& [name, preset, problem] : listing.entries) {
-        if (preset == nullptr || contentOf(*preset) != content)
-            continue;
-        ++count;
-        auto text = name + (hasDrums(*preset) ? " (drums)" : "");
-        const bool fits = !preset->patch || preset->patch->backendId == target.backendId;
-        if (!fits)
-            text << " (needs the backend \"" << juce::String::fromUTF8(preset->patch->backendId.c_str())
-                 << "\")";
-        // The item keeps the preset, so the file can disappear while the menu is open.
-        menu.addItem(text, fits && !needsPatch, false,
-                     whileOpen([this, id, kept = preset] { loadPreset(id, *kept); }));
-    }
-    if (count == 0)
+    for (const auto& entry : listing.entries)
+        if (entry.preset != nullptr && contentOf(*entry.preset) == content)
+            addPresetItem(menu, id, target, entry);
+    if (menu.getNumItems() == (needsPatch ? 1 : 0))
         addDisabledItem(menu, "No presets");
+    return menu;
+}
+
+void TrackActions::addPresetItem(juce::PopupMenu& menu, std::uint64_t id, const PresetTarget& target,
+                                 const PresetStore::Entry& entry) {
+    const Preset& preset = *entry.preset;
+    auto text = entry.name + (hasDrums(preset) ? " (drums)" : "");
+    const bool fits = !preset.patch || preset.patch->backendId == target.backendId;
+    if (!fits)
+        text << " (needs the backend \"" << juce::String::fromUTF8(preset.patch->backendId.c_str()) << "\")";
+    // The item keeps the preset, so the file can disappear while the menu is open.
+    menu.addItem(text, fits && (preset.patch || target.hasSound), false,
+                 whileOpen([this, id, kept = entry.preset] { loadPreset(id, *kept); }));
+}
+
+juce::PopupMenu TrackActions::makeFactoryMenu(std::uint64_t id, const PresetTarget& target) {
+    juce::PopupMenu menu;
+    for (const FactoryGroup& group : factoryPresets()) {
+        juce::PopupMenu presets;
+        for (const auto& entry : group.entries)
+            if (entry.preset != nullptr) // a test examines all files
+                addPresetItem(presets, id, target, entry);
+        menu.addSubMenu(group.name, presets);
+    }
     return menu;
 }
 
@@ -372,6 +386,7 @@ juce::PopupMenu TrackActions::makePresetMenu(std::uint64_t id) {
     for (const auto content : kPresetContents)
         menu.addSubMenu(loadMenuText(content), makeLoadMenu(id, target, content, listing),
                         target.isBackendReady);
+    menu.addSubMenu("Factory library", makeFactoryMenu(id, target), target.isBackendReady);
     menu.addSubMenu("Examples", makeExampleMenu(id, target.backendId));
     juce::PopupMenu notUsable;
     for (const auto& entry : listing.entries)

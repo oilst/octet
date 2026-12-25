@@ -94,6 +94,7 @@ meanings:
 | P1 | The user saves the patch, the composition or both of a track as a file | Tested | |
 | P2 | A load makes a new version and changes only what the preset contains. The check examines each preset | Tested | |
 | P3 | The app and the plugins use the same folder. A bad file does not stop the use of the others | Partial | Tested with two programs that use one folder at the same time, and with a plugin that loads a preset of the standalone app. A host with a sandbox has its own folder, see [Presets (F3)](#presets-f3) |
+| P4 | The program contains a factory library of presets | Tested | |
 
 ## Model access
 
@@ -137,7 +138,7 @@ meanings:
 |---|---|---|
 | A model follows the chords better with the notes | Open | No request went to a real model |
 | A new part does not copy a different track, and drums do not get worse | Open | |
-| A request with the most notes fits in a context of 64,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request) |
+| A request with the most notes fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request) |
 | A screen reader tells the state of the checkbox | Open | |
 
 ## Presets (F3)
@@ -150,6 +151,7 @@ meanings:
 | A space in the name of a preset does not start the transport of a DAW | Open | A test covers the transport of the standalone app |
 | The test pattern sounds good with slow patches | Open | Nobody listened to it |
 | "Show presets in Finder" opens the folder | Open | The tests do not open the Finder |
+| The factory library has good sounds | Partial | The owner gave each of the 18 tracks 4 or 5 points. The corrections of F8 then changed the sound of six of them |
 | The menu on the screen | Open | The tests examine its items without a window of the system |
 | A screen reader reads the window for the name | Open | |
 
@@ -165,7 +167,7 @@ A test costs money, so the owner starts it. These facts need a real model or a p
 | A model keeps the position, the label and the range of the knobs | Open | If not, step values and host automation lose their meaning (K5) |
 | Adapted parts pass the check as often as new parts | Open | |
 | Each provider accepts an empty list of notes with the present schema | Open | |
-| A request with a very long sound fits in a context of 64,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
+| A request with a very long sound fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
 | A screen reader tells the state of the two checkboxes | Open | |
 
 ## Step sequencer (F6)
@@ -180,6 +182,24 @@ them. **The interface of the sequencer comes later**, so the user cannot use it 
 | Measurement of the load 2 seconds after an edit | Tested | With test instruments, and one test with Csound. Not in the running app |
 | Sequencer below the pads and the page "Step" | Open | |
 | Step values together with recorded automation in a DAW | Open | Not tested in a host |
+
+## Sound modules (F8, F9)
+
+All [sound modules](specs/F8-sound-modules.md) and their [instructions for the model](specs/F9-module-instructions.md)
+exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. The owner listened to them. See
+[the results](../quality/results/modules-claude-code-opus-5.6/SUMMARY.md).
+
+| Fact | State | Note |
+|---|---|---|
+| The modules are in tune, have the correct level, and a reset gives the same samples | Tested | Only `syn_chord` and `fx_space` have a comparison with the samples of the original |
+| Playback does not allocate and does not lock | Tested | |
+| "Match harmony" tells the chord to other tracks | Tested | Only the text. No request went to a real model |
+| A model uses the modules correctly | Partial | 50 of 50 tracks passed the check, and 45 use a module. No request went through Octet to a provider |
+| The tracks sound good | Partial | The owner gave 3.3 of 5 points on average. All 18 tracks with 4 or 5 points use a module. The tracks have older versions of some modules |
+| The modules are better than the text without them | Open | The comparison A and B of F9. The owner starts it |
+| The 32 FM patches sound good | Open | The owner did not listen to them one by one |
+| The rights of the waves in the third wave bank | Open | See [F8](specs/F8-sound-modules.md#data-that-octet-does-not-use) |
+| The modules run on an Intel Mac | Open | The originals compile. No test ran there |
 
 ## Known limits
 

@@ -1,0 +1,169 @@
+{
+ "title": "Evening Oud",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "minor"
+ },
+ "voice": "; two strings of one course: almost in tune, struck one after the other\np3 = 0.45 + 2.8 * iK2\niring = 0.32 + 0.32 * iK2\nislide = (iDur > 1 && iNote > 48 ? -1 : 0)\nkbend linseg islide, 0.09, 0, 1, 0\nkvib linseg 0, 0.3, 0, 0.4, 1, 1, 1\nkfreq = iFreq * semitone(kbend + 0.12 * kvib * lfo(1, 5.3))\nkpick = kK1 * (0.6 + 0.4 * iVel)\na1 syn_pluck 0.36 * iVel, kfreq, 0.25, kpick, iring\na2 syn_pluck 0.28 * iVel, kfreq * 1.0025, 0.23, kpick * 0.85, iring\na2 delay a2, 0.011\nasig = a1 + a2\n; the round wooden bowl\nabody1 butterbp asig, 190, 90\nabody2 butterbp asig, 410, 170\nasig = asig * 0.7 + (abody1 + abody2 * 0.7) * kK3\naend linseg 1, p3 - 0.12, 1, 0.12, 0\nasig = asig * aend\naL, aR pan2 asig, 0.47",
+ "fx": "aHL butterhp aL, 140\naHR butterhp aR, 140\naSL, aSR fx_space aHL, aHR, 0.35, 0.85, 0.4\naL = aL + aSL * kK4\naR = aR + aSR * kK4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 3,
+   "note": 38,
+   "vel": 0.62
+  },
+  {
+   "t": 0.5,
+   "dur": 1.2,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 1.75,
+   "dur": 0.2,
+   "note": 58,
+   "vel": 0.6
+  },
+  {
+   "t": 2,
+   "dur": 0.5,
+   "note": 57,
+   "vel": 0.72
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 55,
+   "vel": 0.62
+  },
+  {
+   "t": 3,
+   "dur": 1.4,
+   "note": 53,
+   "vel": 0.8
+  },
+  {
+   "t": 4.5,
+   "dur": 0.25,
+   "note": 52,
+   "vel": 0.5
+  },
+  {
+   "t": 4.75,
+   "dur": 0.25,
+   "note": 53,
+   "vel": 0.55
+  },
+  {
+   "t": 5,
+   "dur": 2.5,
+   "note": 50,
+   "vel": 0.78
+  },
+  {
+   "t": 8.5,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.55
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 53,
+   "vel": 0.65
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 55,
+   "vel": 0.7
+  },
+  {
+   "t": 10,
+   "dur": 1.4,
+   "note": 57,
+   "vel": 0.92
+  },
+  {
+   "t": 11.4,
+   "dur": 0.2,
+   "note": 60,
+   "vel": 0.55
+  },
+  {
+   "t": 11.6,
+   "dur": 0.2,
+   "note": 58,
+   "vel": 0.6
+  },
+  {
+   "t": 11.8,
+   "dur": 0.5,
+   "note": 57,
+   "vel": 0.6
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 55,
+   "vel": 0.6
+  },
+  {
+   "t": 13,
+   "dur": 0.33,
+   "note": 53,
+   "vel": 0.62
+  },
+  {
+   "t": 13.33,
+   "dur": 0.33,
+   "note": 52,
+   "vel": 0.55
+  },
+  {
+   "t": 13.75,
+   "dur": 2,
+   "note": 50,
+   "vel": 0.75
+  },
+  {
+   "t": 13.8,
+   "dur": 2,
+   "note": 38,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Pick",
+   "min": 0.15,
+   "max": 0.95,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Ring",
+   "min": 0,
+   "max": 1,
+   "value": 0.55,
+   "unit": "%"
+  },
+  {
+   "label": "Body",
+   "min": 0,
+   "max": 3,
+   "value": 0.9,
+   "unit": "x"
+  },
+  {
+   "label": "Room",
+   "min": 0,
+   "max": 1,
+   "value": 0.28,
+   "unit": "%"
+  }
+ ]
+}

@@ -7,6 +7,11 @@ target_link_libraries(octet_offline PUBLIC octet::core octet::http PRIVATE octet
 add_executable(octet_render octet_render.cpp)
 target_link_libraries(octet_render PRIVATE octet::offline octet::csound_backend octet::options)
 
+# It measures the modules inside of the backend.
+add_executable(octet_modules_map octet_modules_map.cpp)
+target_link_libraries(octet_modules_map PRIVATE octet::csound_backend octet::options)
+target_include_directories(octet_modules_map PRIVATE "${PROJECT_SOURCE_DIR}/backends/csound/src")
+
 if(APPLE) # it needs the keychain and the network of macOS
     add_executable(octet_generate octet_generate.cpp)
     target_link_libraries(octet_generate PRIVATE

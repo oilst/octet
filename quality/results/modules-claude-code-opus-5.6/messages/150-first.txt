@@ -1,0 +1,7 @@
+Mountain March: drums, 4 bars, 46 notes, C minor
+The check passed.
+peak 0.4537, rms 0.0711, gain 1.265, processor load 2.8 %
+knob 1, Decay: changes the sound
+knob 2, Stick: changes the sound
+knob 3, Boom: changes the sound
+knob 4, Hall: changes the sound

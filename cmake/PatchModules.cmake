@@ -1,0 +1,164 @@
+# Six changes of the pinned sound modules (F8). You can run this script more than once.
+#
+# 1. All modules share one global random state. Then two passes of the same notes are not equal (H3), and two tracks
+#    on two threads write to the same variable. The script takes the state from the function octet_random_state of
+#    Octet, which gives the state of the opcode that runs on this thread.
+# 2. The script removes the FM patches and the spoken words. They come from other products, and their rights are not
+#    clear. The sound code stays.
+# 3. The script puts back a line of the stretch mode. The original lost it when two people removed a double line at
+#    the same time. Without the line, this mode is silent.
+# 4. At the last value of a table, the original also reads the value after it and multiplies it by zero. The script
+#    removes this read outside the table.
+# 5. A jump of the pitch makes the path of the wave terrain larger than the terrain, and the original then reads
+#    outside its tables. The script limits the path.
+# 6. The echo of the looping delay starts with a time of 0 and needs two seconds to reach its time. During this
+#    time, its pitch is wrong. The script starts it with the correct time.
+#
+#     cmake -DMODULES_DIR=<folder with eurorack or stmlib> -DPART=<eurorack|stmlib> -P PatchModules.cmake
+#
+# CMake runs the script again after each change of it (see SCRIPT_HASH in Modules.cmake). It first gets the original
+# files back. Modules.cmake also looks for the mark.
+set(_mark "octet-modules-patch-2")
+
+function(octet_restore)
+    if(EXISTS "${MODULES_DIR}/.git")
+        execute_process(COMMAND git checkout --quiet -- ${ARGN} WORKING_DIRECTORY "${MODULES_DIR}"
+            COMMAND_ERROR_IS_FATAL ANY)
+    endif()
+endfunction()
+
+macro(octet_read file)
+    set(_source "${MODULES_DIR}/${file}")
+    if(NOT EXISTS "${_source}")
+        message(FATAL_ERROR "Octet: PatchModules.cmake does not find ${_source}. Set MODULES_DIR.")
+    endif()
+    file(READ "${_source}" _text)
+    string(FIND "${_text}" "${_mark}" _found)
+endmacro()
+
+# Replaces the text from `first` up to and including `last`. Both must be in _text.
+function(octet_replace_range first last new)
+    string(FIND "${_text}" "${first}" begin)
+    string(FIND "${_text}" "${last}" end REVERSE)
+    if(begin EQUAL -1 OR end LESS begin)
+        message(FATAL_ERROR "Octet: PatchModules.cmake does not fit this version of the modules. "
+                            "This file is not changed: ${_source}")
+    endif()
+    string(LENGTH "${last}" length)
+    math(EXPR end "${end} + ${length}")
+    string(SUBSTRING "${_text}" 0 ${begin} before)
+    string(SUBSTRING "${_text}" ${end} -1 after)
+    file(WRITE "${_source}" "${before}${new}${after}")
+endfunction()
+
+if(PART STREQUAL "stmlib")
+    octet_restore(utils/random.h dsp/dsp.h)
+    octet_read("utils/random.h")
+    if(_found EQUAL -1)
+        octet_replace_range("namespace stmlib {" "  static uint32_t rng_state_;\n"
+"// ${_mark}: the state belongs to the opcode that runs on this thread.
+extern \"C\" uint32_t* octet_random_state();
+
+namespace stmlib {
+
+class Random {
+ public:
+  static inline uint32_t state() { return *octet_random_state(); }
+
+  static inline void Seed(uint32_t seed) {
+    *octet_random_state() = seed;
+  }
+
+  static inline uint32_t GetWord() {
+    uint32_t* state = octet_random_state();
+    *state = *state * 1664525L + 1013904223L;
+    return *state;
+  }
+
+  static inline int16_t GetSample() {
+    return static_cast<int16_t>(GetWord() >> 16);
+  }
+
+  static inline float GetFloat() {
+    return static_cast<float>(GetWord()) / 4294967296.0f;
+  }
+
+ private:
+")
+    endif()
+    octet_read("dsp/dsp.h")
+    if(_found EQUAL -1)
+        set(_start "inline float Interpolate(const float* table, float index, float size) {
+  index *= size;
+  MAKE_INTEGRAL_FRACTIONAL(index)
+  float a = table[index_integral];
+")
+        set(_old "${_start}  float b = table[index_integral + 1];\n")
+        octet_replace_range("${_old}" "${_old}"
+"// ${_mark}: no read after the end of the table
+${_start}  float b = table[index_integral + (index_fractional != 0.0f ? 1 : 0)];
+")
+    endif()
+elseif(PART STREQUAL "eurorack")
+    octet_restore(plaits/resources.cc plaits/dsp/speech/lpc_speech_synth_words.cc
+        plaits/dsp/speech/lpc_speech_synth_phonemes.cc plaits/dsp/engine2/wave_terrain_engine.cc
+        clouds/dsp/window.h clouds/dsp/looping_sample_player.h)
+    octet_read("plaits/resources.cc")
+    if(_found EQUAL -1)
+        octet_replace_range("const uint8_t syx_bank_0[] = {" "  syx_bank_2,\n};\n"
+            "// ${_mark}: the FM patches are not in Octet.\n")
+    endif()
+    octet_read("plaits/dsp/speech/lpc_speech_synth_words.cc")
+    if(_found EQUAL -1)
+        octet_replace_range("const uint8_t bank_0[] = {" "  { bank_4, 4802 },\n};\n"
+"// ${_mark}: the spoken words are not in Octet.
+const LPCSpeechSynthWordBankData word_banks_[LPC_SPEECH_SYNTH_NUM_WORD_BANKS] = { };
+")
+    endif()
+    octet_read("plaits/dsp/speech/lpc_speech_synth_phonemes.cc")
+    if(_found EQUAL -1)
+        octet_replace_range("  LPCSpeechSynthController::phonemes_[kLPCSpeechSynthNumPhonemes] = {" "  }\n};\n"
+"  LPCSpeechSynthController::phonemes_[kLPCSpeechSynthNumPhonemes] = { };
+// ${_mark}: the source does not tell the origin of this table, and no opcode uses it.
+")
+    endif()
+    octet_read("plaits/dsp/engine2/wave_terrain_engine.cc")
+    if(_found EQUAL -1)
+        octet_replace_range("      const float x = path_x[ij] * (1.0f - fabsf(x_offset)) + x_offset;"
+            "    aux[i] = Sine(1.0f + 0.5f * kScale * aux_s);\n"
+"      // ${_mark}: the path stays on the terrain.
+      const float x = max(-1.0f, min(0.9999f,
+          path_x[ij] * (1.0f - fabsf(x_offset)) + x_offset));
+      const float y = max(-1.0f, min(0.9999f, path_y[ij]));
+      ++ij;
+
+      const float z0 = Terrain(x, y, z_integral);
+      const float z1 = Terrain(x, y, z_integral + 1);
+      const float z = (z0 + (z1 - z0) * z_fractional);
+      out_s += z;
+      aux_s += y + z;
+    }
+    out[i] = kScale * out_s;
+    aux[i] = Sine(5.0f + 0.5f * kScale * aux_s);
+")
+    endif()
+    octet_read("clouds/dsp/looping_sample_player.h")
+    if(_found EQUAL -1)
+        set(_start "    int32_t max_delay = buffer->size() - kCrossfadeDuration;\n")
+        octet_replace_range("${_start}" "${_start}"
+"${_start}    if (current_delay_ == 0.0f) { // ${_mark}
+      current_delay_ = parameters.position * max_delay;
+    }
+")
+    endif()
+    octet_read("clouds/dsp/window.h")
+    if(_found EQUAL -1)
+        octet_replace_range("    phase_ = 0;\n    regenerated_ = false;\n" "    phase_ = 0;\n    regenerated_ = false;\n"
+"    phase_ = 0;
+    done_ = false; // ${_mark}
+    regenerated_ = false;
+")
+    endif()
+else()
+    message(FATAL_ERROR "Octet: PART must be eurorack or stmlib.")
+endif()

@@ -279,11 +279,285 @@ aR = aR + atap * kK3)",
                      phrase(0.5))};
 }
 
+Recipe dubChord() {
+    return {"Dub techno chord: syn_chord with one detuned chord for each side, a filter with a short "
+            "envelope, a dark echo that changes sides, and fx_space.",
+            makePart("Dub chord", R"(p3 = iK2 + 0.05
+kenv expseg 0.001, 0.004, 1, iK2, 0.001, 1, 0.001
+kopen expseg 1, 0.3, 0.05, 1, 0.05
+a1 syn_chord 0.8 * iVel, iFreq * 1.003, 5, 0.4, 0.38
+a2 syn_chord 0.8 * iVel, iFreq * 0.997, 5, 0.4, 0.38
+kcut limit kK1 * octave(1.8 * iVel * kopen), 60, 16000
+a1 zdf_2pole a1 * kenv, kcut, 0.6
+a2 zdf_2pole a2 * kenv, kcut, 0.6
+a1 zdf_2pole a1, kcut, 1.6
+a2 zdf_2pole a2, kcut * 1.05, 1.6
+aL = tanh(a1 * 3) * 0.7
+aR = tanh(a2 * 3) * 0.7)",
+                     R"(aL butterhp aL, 150
+aR butterhp aR, 150
+ktime portk kBeat * 0.75, 0.05, 0.4
+kwow lfo 0.0012, 0.4
+aER init 0
+adum delayr 2
+aEL deltapi ktime + 0.002 + kwow
+aEL butterlp aEL, 2400
+delayw aL * 0.8 + aR * 0.3 + aER * kK3
+adum delayr 2
+aER deltapi ktime + 0.002 - kwow
+aER butterlp aER, 2000
+aER butterhp aER, 260
+delayw aEL * kK3
+aSL, aSR fx_space aL * 0.4 + aEL * 0.8, aR * 0.4 + aER * 0.8, 0.7, 0.9, 0.5
+aL = aL + aEL * 0.7 + aSL * kK4
+aR = aR + aER * 0.7 + aSR * kK4)",
+                     {knob("Cutoff", 200, 4000, 900, "Hz"), knob("Decay", 0.2, 3, 1.2, "s"),
+                      knob("Echo", 0, 0.9, 0.7, "%"), knob("Space", 0, 1, 0.45, "%")},
+                     {{0.5, 0.25, 45, 0.9},
+                      {3.25, 0.25, 45, 0.55},
+                      {4.5, 0.25, 45, 0.9},
+                      {5.25, 0.25, 45, 0.5}})};
+}
+
+Recipe mallet() {
+    return {"Mallet: syn_struck with a soft mallet. p3 is the ring time, and the velocity also changes the "
+            "hardness.",
+            makePart("Marimba", R"(p3 = 0.3 + 1.7 * iK1
+khard = kK2 * (0.6 + 0.4 * iVel)
+aL, aR syn_struck 0.4 * iVel, iFreq, 0.5, khard, kK3, 0.35, 0.25 + 0.4 * iK1, 0.3
+aend linseg 1, p3 - 0.05, 1, 0.05, 0
+aL = aL * aend
+aR = aR * aend)",
+                     R"(aSL, aSR fx_space aL, aR, 0.1, 0.7, 0.6
+aL = aL + aSL * kK4
+aR = aR + aSR * kK4)",
+                     {knob("Ring", 0, 1, 0.45, "%"), knob("Mallet", 0.1, 0.9, 0.45, ""),
+                      knob("Material", 0.25, 0.7, 0.4, ""), knob("Room", 0, 0.8, 0.2, "%")},
+                     {{0.0, 0.25, 60, 0.9},
+                      {0.75, 0.25, 67, 0.5},
+                      {1.5, 0.25, 63, 0.7},
+                      {2.25, 0.25, 70, 0.5},
+                      {3.0, 0.25, 65, 0.8},
+                      {3.5, 0.25, 67, 0.4}})};
+}
+
+Recipe bowedGlass() {
+    return {"Bowed glass: syn_bowed needs long notes. The bow speaks slowly, so the attack is short.",
+            makePart("Bowed glass", R"(aenv linsegr 0, 0.05, 1, 1.5, 0
+kmove jspline 0.06, 0.1, 0.4
+kgeo portk kK2, 0.05, iK2
+aL, aR syn_bowed 0.4 * iVel, iFreq, kK1, kgeo + kmove, kK3, 0.8, 0.3 + kmove
+aL = aL * aenv
+aR = aR * aenv)",
+                     R"(aSL, aSR fx_space aL, aR, 0.7, 0.9, 0.6
+aL = aL + aSL * kK4
+aR = aR + aSR * kK4)",
+                     {knob("Bow", 0.1, 1, 0.35, "%"), knob("Material", 0.2, 0.85, 0.5, ""),
+                      knob("Bright", 0.1, 0.9, 0.45, "%"), knob("Space", 0, 1, 0.4, "%")},
+                     {{0.0, 3.5, 60, 0.8}, {4.0, 3.5, 67, 0.7}})};
+}
+
+Recipe breath() {
+    return {"Breath pipe: syn_blown in a tube. The vibrato starts late, and the breath follows the envelope.",
+            makePart("Breath pipe", R"(aenv linsegr 0, 0.12, 1, 0.3, 0.8, 0.35, 0
+kvib linseg 0, 0.4, 0, 0.6, 1, 1, 1
+kfreq = iFreq * semitone(0.25 * kvib * lfo(1, 4.8))
+aL, aR syn_blown 0.4 * iVel, kfreq, kK2, 0.4, kK1 * (0.7 + 0.3 * kvib), 0.25, kK3, 0.85, 0.3
+aL = aL * aenv
+aR = aR * aenv)",
+                     R"(aSL, aSR fx_space aL, aR, 0.55, 0.85, 0.5
+aL = aL + aSL * kK4
+aR = aR + aSR * kK4)",
+                     {knob("Air", 0.15, 0.8, 0.35, "%"), knob("Reed", 0, 1, 0.6, "%"),
+                      knob("Bright", 0.1, 0.8, 0.35, "%"), knob("Space", 0, 1, 0.35, "%")},
+                     {{0.0, 1.8, 60, 0.8}, {2.0, 1.8, 63, 0.7}, {4.0, 2.8, 67, 0.9}, {7.0, 0.9, 65, 0.6}})};
+}
+
+Recipe cloudPad() {
+    return {"Cloud pad: syn_strings into fx_grains, one octave higher, then fx_space. The dry sound stays.",
+            makePart("Cloud pad", R"(aenv linsegr 0, 0.6, 1, 1.5, 0
+kmove lfo 0.08, 0.13
+aL, aR syn_strings 0.4 * iVel, iFreq, 5, kK1 + kmove, 0.25 + kmove
+aL = aL * aenv
+aR = aR * aenv)",
+                     R"(aGL, aGR fx_grains aL, aR, 0.3, kK2, 12, 0.65, 0.6, 0.7, 0.3, 0
+aGL = aGL * kK3
+aGR = aGR * kK3
+aSL, aSR fx_space aL * 0.5 + aGL, aR * 0.5 + aGR, 0.65, 0.9, 0.5
+aL = aL * 0.7 + aGL * 0.4 + aSL * kK4
+aR = aR * 0.7 + aGR * 0.4 + aSR * kK4)",
+                     {knob("Tone", 0.05, 0.6, 0.2, ""), knob("Grain size", 0.1, 0.9, 0.6, ""),
+                      knob("Shimmer", 0, 1, 0.4, "%"), knob("Space", 0, 1, 0.5, "%")},
+                     {{0.0, 3.8, 48, 0.8}, {4.0, 3.8, 53, 0.7}})};
+}
+
+Recipe machineDrums() {
+    return {"Drum machine: syn_kick, syn_snare and syn_hat, one for each iNote. The drums have their own "
+            "envelopes, so p3 is only the ring time.",
+            makePart("Machine", R"(asig = 0
+if iNote == 36 then
+  p3 = 0.6
+  asig syn_kick 0.6 * iVel, 48, 0.3, 0.6, iK1
+elseif iNote == 38 then
+  p3 = 0.5
+  asig syn_snare 0.4 * iVel, 185, iK2, 0.5, 0.5
+elseif iNote == 46 then
+  p3 = 0.5
+  asig syn_hat 0.4 * iVel, 400, 0.7, kK3, 0.62
+else
+  p3 = 0.15
+  asig syn_hat 0.4 * iVel, 400, 0.7, kK3, 0.28
+endif
+aend linseg 1, p3 - 0.03, 1, 0.03, 0
+aL = asig * aend
+aR = aL)",
+                     R"(aSL, aSR fx_space aL, aR, 0.05, 0.6, 0.5
+aL = aL + aSL * kK4
+aR = aR + aSR * kK4)",
+                     {knob("Kick decay", 0.3, 0.75, 0.55, ""), knob("Snap", 0.1, 0.95, 0.6, "%"),
+                      knob("Hat tone", 0.6, 0.95, 0.8, ""), knob("Room", 0, 0.6, 0.1, "%")},
+                     {{0.0, 0.25, 36, 1.0},
+                      {0.5, 0.25, 46, 0.6},
+                      {1.0, 0.25, 36, 0.9},
+                      {1.0, 0.25, 38, 0.8},
+                      {1.5, 0.25, 46, 0.7},
+                      {1.75, 0.25, 42, 0.4},
+                      {2.0, 0.25, 36, 1.0},
+                      {2.5, 0.25, 46, 0.6},
+                      {3.0, 0.25, 36, 0.9},
+                      {3.0, 0.25, 38, 0.85},
+                      {3.25, 0.25, 42, 0.35},
+                      {3.5, 0.25, 46, 0.7}},
+                     false)};
+}
+
+Recipe gatedFm() {
+    return {"FM pluck: syn_fm sounds all the time, and lpgate makes the soft pluck. The velocity changes the "
+            "brightness.",
+            makePart("FM pluck", R"(p3 = 2 * iK2 + 0.1
+kindex expseg 1, 0.4 * iK2, 0.3, 1, 0.3
+asig syn_fm 0.5 * iVel, iFreq, 2, kK1 * (0.5 + iVel) * kindex, 0
+asig lpgate asig, iK2, kK3
+aL = asig
+aR = asig)",
+                     R"(ktime portk kBeat * 0.75, 0.05, 0.4
+adum delayr 2
+atap deltapi ktime
+atap butterlp atap, 3000
+delayw (aL + aR) * 0.5 + atap * 0.45
+aL = aL + atap * kK4
+aR = aR + atap * kK4 * 0.7)",
+                     {knob("Index", 0.05, 0.8, 0.4, "%"), knob("Decay", 0.1, 2, 0.6, "s"),
+                      knob("Colour", 0, 1, 0.5, "%"), knob("Echo", 0, 0.9, 0.35, "%")},
+                     phrase(0.5))};
+}
+
+Recipe pluckedHalo() {
+    return {"Plucked strings with a halo: syn_pluck in voice, and in fx the eight strings of res_strings "
+            "ring "
+            "with it.",
+            makePart("String halo", R"(p3 = 0.5 + 3 * iK2
+aL syn_pluck 0.5 * iVel, iFreq, 0.25, kK1 * (0.6 + 0.4 * iVel), 0.35 + 0.3 * iK2
+aend linseg 1, p3 - 0.1, 1, 0.1, 0
+aL = aL * aend
+aR = aL)",
+                     R"(aHL, aHR res_strings (aL + aR) * 0.15, 130.8, 1, kK3, 0.6, 0.3
+khalo portk kK4, 0.02, 0.35
+aL = aL + aHL * khalo
+aR = aR + aHR * khalo)",
+                     {knob("Pick", 0.2, 0.95, 0.55, "%"), knob("Ring", 0, 1, 0.5, "%"),
+                      knob("Halo tone", 0.1, 0.8, 0.4, "%"), knob("Halo", 0, 1, 0.35, "%")},
+                     phrase(0.5))};
+}
+
+Recipe talkingBass() {
+    return {"Talking bass: syn_vowel, with a vowel that moves in each note.",
+            makePart("Talking bass", R"(aenv linsegr 0, 0.01, 1, iK3, 0.6, 0.08, 0
+kmove linseg 0, 0.05, 0, iK3, 1, 1, 1
+kvowel limit kK1 + kK2 * kmove, 0, 1
+asig syn_vowel 0.5 * iVel, iFreq, kvowel, 0.35, 0.2
+asub oscili 0.25 * iVel, iFreq
+aL = (asig + asub) * aenv
+aR = aL)",
+                     R"(aL = tanh(aL * kK4) * 0.5
+aR = tanh(aR * kK4) * 0.5)",
+                     {knob("Vowel", 0, 1, 0.2, "%"), knob("Move", 0, 1, 0.5, "%"),
+                      knob("Speed", 0.05, 0.6, 0.2, "s"), knob("Drive", 1, 8, 2, "x")},
+                     {{0.0, 0.75, 36, 0.9},
+                      {1.0, 0.25, 36, 0.6},
+                      {1.5, 0.5, 39, 0.8},
+                      {2.5, 0.75, 34, 0.9},
+                      {3.5, 0.25, 36, 0.5}})};
+}
+
+Recipe rain() {
+    return {"Rain: syn_dust makes the drops, one pitch range for each side, and syn_noise the air behind "
+            "them.",
+            makePart("Rain", R"(aenv linsegr 0, 1, 1, 1.5, 0
+kslow jspline 0.3, 0.1, 0.5
+a1 syn_dust 0.5, 2200, kK1, 0.5, kK2
+a2 syn_dust 0.5, 3100, kK1, 0.5, kK2
+a3 syn_noise 0.2, 900 * octave(kslow), 1, 0.4, 0.1
+a4 syn_noise 0.2, 1100 * octave(-kslow), 1, 0.4, 0.1
+aL = (a1 + a2 * 0.3 + a3 * kK3) * aenv * iVel
+aR = (a2 + a1 * 0.3 + a4 * kK3) * aenv * iVel)",
+                     R"(aSL, aSR fx_space aL, aR, 0.4, 0.8, 0.4
+aL = aL + aSL * kK4
+aR = aR + aSR * kK4)",
+                     {knob("Drops", 0.3, 0.9, 0.6, "%"), knob("Drop ring", 0.4, 0.85, 0.6, "%"),
+                      knob("Air", 0, 2, 0.6, "x"), knob("Space", 0, 1, 0.25, "%")},
+                     {{0.0, 8.0, 60, 0.8}}, false)};
+}
+
+Recipe smear() {
+    return {"Smeared waves: syn_wave with slow movement into fx_spectral.",
+            makePart("Smear", R"(aenv linsegr 0, 0.8, 1, 1.5, 0
+kx jspline 0.3, 0.05, 0.3
+ky jspline 0.3, 0.05, 0.3
+a1 syn_wave 0.4 * iVel, iFreq * 1.003, kK1, 0.5 + kx, 0.5 + ky
+a2 syn_wave 0.4 * iVel, iFreq * 0.997, kK1, 0.5 - kx, 0.5 + ky
+aL = a1 * aenv
+aR = a2 * aenv)",
+                     R"(aWL, aWR fx_spectral aL, aR, 0.2, 0, 0, kK3, 0, 0
+aL = aL * (1 - kK2) + aWL * kK2
+aR = aR * (1 - kK2) + aWR * kK2
+aL zdf_2pole aL, kK4, 0.7071
+aR zdf_2pole aR, kK4, 0.7071)",
+                     {knob("Wave", 0, 1, 0.4, "%"), knob("Smear", 0, 1, 0.6, "%"),
+                      knob("Blur", 0, 0.95, 0.6, "%"), knob("Tone", 300, 9000, 3500, "Hz")},
+                     {{0.0, 3.8, 48, 0.8}, {0.0, 3.8, 55, 0.7}, {4.0, 3.8, 51, 0.8}, {4.0, 3.8, 58, 0.7}})};
+}
+
+/// A recipe that shows a sound module.
+Recipe withModules(Recipe recipe) {
+    recipe.usesModules = true;
+    return recipe;
+}
+
 } // namespace
 
 std::vector<Recipe> referenceRecipes() {
-    return {subtractive(), monoGlide(),   drumKit(), handDrum(), noiseTexture(),
-            grainPad(),    grainSparks(), blown(),   bowed(),    plucked()};
+    return {subtractive(),
+            monoGlide(),
+            drumKit(),
+            handDrum(),
+            noiseTexture(),
+            grainPad(),
+            grainSparks(),
+            blown(),
+            bowed(),
+            plucked(),
+            withModules(dubChord()),
+            withModules(cloudPad()),
+            withModules(mallet()),
+            withModules(bowedGlass()),
+            withModules(breath()),
+            withModules(machineDrums()),
+            withModules(gatedFm()),
+            withModules(pluckedHalo()),
+            withModules(talkingBass()),
+            withModules(rain()),
+            withModules(smear())};
 }
 
 } // namespace octet::csound

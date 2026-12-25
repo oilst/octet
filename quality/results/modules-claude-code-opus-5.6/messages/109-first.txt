@@ -1,0 +1,7 @@
+Night Bus Rhodes: pitched, 4 bars, 46 notes, D# major
+The check passed.
+peak 0.4307, rms 0.0652, gain 1.380, processor load 1.2 %
+knob 1, Tone: changes the sound
+knob 2, Wobble: changes the sound
+knob 3, Grit: changes the sound
+knob 4, Dust: changes the sound

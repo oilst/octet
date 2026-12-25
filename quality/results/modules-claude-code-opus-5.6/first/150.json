@@ -1,0 +1,319 @@
+{
+ "title": "Mountain March",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "; the size of each drum: pitch, shape, ring time and weight\nif iNote == 36 then\n  iF = 52\n  iGeo = 0.58\n  iRing = 1.7\n  iDec = 0.55\n  iBoom = 0.5\nelseif iNote == 41 then\n  iF = 76\n  iGeo = 0.58\n  iRing = 1\n  iDec = 0.5\n  iBoom = 0.4\nelseif iNote == 45 then\n  iF = 104\n  iGeo = 0.6\n  iRing = 0.75\n  iDec = 0.47\n  iBoom = 0.32\nelseif iNote == 50 then\n  iF = 230\n  iGeo = 0.63\n  iRing = 0.35\n  iDec = 0.38\n  iBoom = 0.15\nelse\n  ; sticks on the wooden rim\n  iF = 640\n  iGeo = 0.4\n  iRing = 0.15\n  iDec = 0.25\n  iBoom = 0\nendif\np3 = 0.15 + iRing * iK1\niD limit iDec + 0.11 * log2(iK1), 0.15, 0.8\nkhard limit (0.15 + 0.75 * kK2) * (0.6 + 0.4 * iVel), 0, 1\naL, aR syn_struck 0.45 * iVel, iF, 0.3, khard, iGeo, 0.15 + 0.5 * kK2 * iVel, iD, 0.3\n; the weight of the skin: a sine that falls into its pitch\nkbend expseg 1.7, 0.04, 1.12, 0.12, 1, 1, 1\naenv expseg 1, iRing * iK1, 0.002, 1, 0.002\nasub oscili iBoom * iVel * kK3 * 1.6 * aenv, iF * kbend\n; the slap of the stick\nahit expseg 1, 0.009, 0.001, 1, 0.001\nanz noise 1.1 * kK2 * iVel, 0\nanz butterlp anz * ahit, 700 + 3500 * iK2 * iVel\n; a second player hits a moment later on the other side\niLate = 0.007 + 0.014 * rnd(1)\na2 delay aL + anz, iLate\naend linseg 1, p3 - 0.05, 1, 0.05, 0\naL = (aL + asub + anz + a2 * 0.2) * aend * 0.7\naR = (aR * 0.7 + asub + anz * 0.5 + a2 * 0.6) * aend * 0.7",
+ "fx": "aL = tanh(aL * 1.4) * 0.7\naR = tanh(aR * 1.4) * 0.7\naSL, aSR fx_space aL * 0.8, aR * 0.8, 0.48, 0.85, 0.35\naL = aL + aSL * kK4\naR = aR + aSR * kK4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1
+  },
+  {
+   "t": 1,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 2,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.25
+  },
+  {
+   "t": 2.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.3
+  },
+  {
+   "t": 3,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.45
+  },
+  {
+   "t": 3.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.45
+  },
+  {
+   "t": 4,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.95
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.35
+  },
+  {
+   "t": 5.25,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.2
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 6,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 6.5,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.25
+  },
+  {
+   "t": 6.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.3
+  },
+  {
+   "t": 7,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 7.25,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.4
+  },
+  {
+   "t": 7.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.5
+  },
+  {
+   "t": 7.75,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 8,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1
+  },
+  {
+   "t": 8.75,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.5
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.4
+  },
+  {
+   "t": 9.25,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.22
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.55
+  },
+  {
+   "t": 10,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.85
+  },
+  {
+   "t": 10.5,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.3
+  },
+  {
+   "t": 10.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.35
+  },
+  {
+   "t": 11,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.5
+  },
+  {
+   "t": 11.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.5
+  },
+  {
+   "t": 12,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.35
+  },
+  {
+   "t": 12.75,
+   "dur": 0.5,
+   "note": 50,
+   "vel": 0.25
+  },
+  {
+   "t": 13,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 13,
+   "dur": 0.5,
+   "note": 37,
+   "vel": 0.45
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.55
+  },
+  {
+   "t": 14,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.9
+  },
+  {
+   "t": 14.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.6
+  },
+  {
+   "t": 14.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.5
+  },
+  {
+   "t": 15,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.8
+  },
+  {
+   "t": 15.25,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.55
+  },
+  {
+   "t": 15.5,
+   "dur": 0.5,
+   "note": 41,
+   "vel": 0.75
+  },
+  {
+   "t": 15.75,
+   "dur": 0.5,
+   "note": 45,
+   "vel": 0.65
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Decay",
+   "min": 0.25,
+   "max": 2.5,
+   "value": 1,
+   "unit": "x"
+  },
+  {
+   "label": "Stick",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Boom",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Hall",
+   "min": 0,
+   "max": 1,
+   "value": 0.35,
+   "unit": "%"
+  }
+ ]
+}

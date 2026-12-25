@@ -1,0 +1,121 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Night Bus Chords",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a dusty, dark chord sequence with vinyl crackle, for a night drive",
+  "knobs": [
+   {
+    "label": "Muffle",
+    "min": 200.0,
+    "max": 4000.0,
+    "def": 850.0,
+    "value": 850.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Wobble",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.22,
+    "value": 0.22,
+    "unit": "%"
+   },
+   {
+    "label": "Crackle",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.25,
+    "value": 0.25,
+    "unit": "%"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.6,
+    "value": 0.6,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "; one note plays one chord: choose the chord type that stays in the scale\niPc = iNote - 12 * int(iNote / 12)\niType = 5\nif iPc == 1 || iPc == 8 then\n  iType = 8\nelseif iPc == 0 then\n  iType = 4\nelseif iPc == 3 || iPc == 7 then\n  iType = 0\nendif\naenv linsegr 0, 0.05, 1, 0.7, 0.6, 0.9, 0\n; worn tape: a slow wow, a random drift, and a soft filter wobble\nkwow lfo 0.45, 0.8\nkdrift jspline 0.5, 0.2, 0.9\nkfreq = iFreq * semitone(kK2 * (kwow + kdrift))\nkwob lfo 1.4, 1 / (iBeat * 1.5)\nkslow jspline 0.06, 0.1, 0.4\naL, aR syn_strings 0.45 * iVel, kfreq, iType, 0.24 + 0.1 * iVel + kslow, 0.2 + kslow\nkcut = kK1 * (0.55 + 0.6 * iVel) * octave(kK2 * kwob)\nkcut limit kcut, 80, 12000\naL zdf_2pole aL, kcut, 0.8\naR zdf_2pole aR, kcut * 1.06, 0.8\naL = aL * aenv\naR = aR * aenv"
+   },
+   {
+    "name": "fx",
+    "text": "aL zdf_2pole aL, 90, 0.7071, 1\naR zdf_2pole aR, 90, 0.7071, 1\naL = tanh(aL * 1.8) * 0.6\naR = tanh(aR * 1.8) * 0.6\n; vinyl: different clicks and a little surface noise on each side\nacL dust2 6 * kK3, 4 + 22 * kK3\nacR dust2 6 * kK3, 4 + 22 * kK3\nacL butterbp acL, 2300, 1700\nacR butterbp acR, 3100, 2000\nahL noise 0.05 * kK3, 0.3\nahR noise 0.05 * kK3, 0.3\nahL butterbp ahL, 1800, 1800\nahR butterbp ahR, 2100, 1800\naSL, aSR fx_space aL * 0.8 + acL * 0.25, aR * 0.8 + acR * 0.25, 0.74, 0.9, 0.2\naL = aL * 0.85 + acL + ahL + aSL * kK4\naR = aR * 0.85 + acR + ahR + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 5,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 2.6,
+    "note": 53,
+    "vel": 0.82
+   },
+   {
+    "t": 3.3,
+    "dur": 0.5,
+    "note": 53,
+    "vel": 0.45
+   },
+   {
+    "t": 4.5,
+    "dur": 2.3,
+    "note": 49,
+    "vel": 0.74
+   },
+   {
+    "t": 7.3,
+    "dur": 0.55,
+    "note": 56,
+    "vel": 0.42
+   },
+   {
+    "t": 8.0,
+    "dur": 2.5,
+    "note": 46,
+    "vel": 0.82
+   },
+   {
+    "t": 10.8,
+    "dur": 0.9,
+    "note": 53,
+    "vel": 0.5
+   },
+   {
+    "t": 12.0,
+    "dur": 1.4,
+    "note": 48,
+    "vel": 0.72
+   },
+   {
+    "t": 13.8,
+    "dur": 0.4,
+    "note": 48,
+    "vel": 0.4
+   },
+   {
+    "t": 14.55,
+    "dur": 1.35,
+    "note": 49,
+    "vel": 0.62
+   }
+  ]
+ }
+}

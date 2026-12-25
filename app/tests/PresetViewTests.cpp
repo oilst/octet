@@ -139,7 +139,7 @@ struct Rig : OpenEditor {
 TEST_CASE("The menu of the presets has all commands, and opens from three places") { // F3, U2
     Rig rig;
     const juce::StringArray lines{"Save as preset", "Patch and composition", "Patches", "Compositions",
-                                  "Examples",       "Show presets in Finder"};
+                                  "Factory library", "Examples", "Show presets in Finder"};
     CHECK(linesOf(rig.openMenu()) == lines);
     CHECK(rig.menuTarget == findButton(rig.sidePanel(), "Presets"));
     CHECK(findButton(rig.sidePanel(), "Presets")->getTooltip() ==
@@ -150,6 +150,10 @@ TEST_CASE("The menu of the presets has all commands, and opens from three places
           juce::StringArray{"Patch and composition...", "Only the patch...", "Only the composition..."});
     const auto examples = linesOf(rig.subMenu("Examples"));
     CHECK(examples.contains("Dub chords"));
+    const auto factory = rig.subMenu("Factory library");
+    CHECK(linesOf(factory) ==
+          juce::StringArray{"Bass", "Chords", "Drums", "Melody", "Percussion", "Texture"});
+    CHECK(linesOf(*findItem(factory, "Drums")->subMenu) == juce::StringArray{"Attic Tape House (drums)"});
 
     click(rig.pad(2), "Menu of track 3");
     CHECK(rig.menuTarget == findButton(rig.pad(2), "Menu of track 3"));
@@ -177,6 +181,21 @@ TEST_CASE("The button for the presets on a pad selects the track") { // F3, U2, 
     CHECK(rig.nameField().getText() == juce::String(rig.track(2).current()->part.title));
 }
 
+TEST_CASE("A preset of the factory library loads as a new version") { // F3, P2
+    Rig rig;
+    rig.openMenu();
+    const auto factory = rig.subMenu("Factory library");
+    const auto* chords = findItem(factory, "Chords");
+    REQUIRE((chords != nullptr && chords->subMenu != nullptr));
+    const auto* item = findItem(*chords->subMenu, "Washed Signal");
+    REQUIRE((item != nullptr && item->isEnabled));
+    const int before = rig.track().current()->number;
+    item->action();
+    REQUIRE(rig.waitForVersion(before + 1));
+    CHECK(rig.track().current()->part.title == "Washed Signal");
+    CHECK(rig.fileNames().isEmpty()); // the folder of the user does not change
+}
+
 TEST_CASE("The menu shows each preset in its submenu, and tells what does not fit") { // F3, P3
     Rig rig;
     auto version = *rig.track().current();
@@ -198,8 +217,8 @@ TEST_CASE("The menu shows each preset in its submenu, and tells what does not fi
     REQUIRE(rig.file("Session").replaceWithText("{}"));
 
     CHECK(linesOf(rig.openMenu()) ==
-          juce::StringArray{"Save as preset", "Patch and composition", "Patches", "Compositions", "Examples",
-                            "Not usable (2)", "Show presets in Finder"});
+          juce::StringArray{"Save as preset", "Patch and composition", "Patches", "Compositions",
+                            "Factory library", "Examples", "Not usable (2)", "Show presets in Finder"});
     CHECK(linesOf(rig.subMenu("Patch and composition")) ==
           juce::StringArray{"Bass 2", "Bass 10", "[Both (needs the backend \"other\")]", "Groove (drums)"});
     CHECK(linesOf(rig.subMenu("Patches")) ==
@@ -245,7 +264,7 @@ TEST_CASE("Without the backend of the session, the user can save but not load") 
     rig.update();
     CHECK(linesOf(rig.openMenu()) ==
           juce::StringArray{"Save as preset", "[Patch and composition]", "[Patches]", "[Compositions]",
-                            "Examples", "Show presets in Finder"});
+                            "[Factory library]", "Examples", "Show presets in Finder"});
     CHECK(linesOf(rig.subMenu("Compositions"))[0] == "[Load a patch first]");
 }
 

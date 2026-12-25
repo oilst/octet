@@ -1,0 +1,493 @@
+{
+ "title": "Raw Nine",
+ "pitched": false,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "asig = 0\niright = 1\nif iNote == 36 then\n  p3 = iBeat * 0.98\n  asig syn_kick 0.75 * iVel, 47, 0.45, 0.68, iK1\n  aend linseg 1, p3 - 0.04, 1, 0.04, 0\n  asig = asig * aend\nelseif iNote == 38 then\n  p3 = 0.35\n  asig syn_snare 0.38 * iVel, 195, 0.68, 0.6, 0.48, 1\n  aend linseg 1, p3 - 0.05, 1, 0.05, 0\n  asig = asig * aend\nelseif iNote == 39 then\n  ; clap: three fast hands and a short tail\n  p3 = 0.3\n  aclap expseg 1, 0.009, 0.12, 0.001, 0.9, 0.009, 0.12, 0.001, 0.9, 0.009, 0.12, 0.001, 1, 0.07, 0.12, 0.19, 0.001, 1, 0.001\n  anz noise 1.6 * iVel, 0\n  asig butterbp anz, 1250, 1100\n  asig butterhp asig, 600\n  asig = asig * aclap\n  iright = 0.85\nelseif iNote == 46 then\n  ; the written length of the open hat is its choke\n  aopen linsegr 1, 0.5, 1, 0.02, 0\n  asig syn_hat 0.3 * iVel, 420, 0.65, kK4, iK3, 1\n  asig = asig * aopen\n  iright = 0.9\nelse\n  p3 = 0.12\n  asig syn_hat 0.24 * iVel, 420, 0.65, kK4, 0.25, 1\n  aend linseg 1, p3 - 0.03, 1, 0.03, 0\n  asig = asig * aend\n  iright = 0.75\nendif\naL = asig\naR = asig * iright",
+ "fx": "aL = tanh(aL * kK2) * 0.5\naR = tanh(aR * kK2) * 0.5",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 0,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 0.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 0.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.8
+  },
+  {
+   "t": 1,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.82
+  },
+  {
+   "t": 1,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 1.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.38
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.72
+  },
+  {
+   "t": 2,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 2,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 2.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 2.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.85
+  },
+  {
+   "t": 3,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.9
+  },
+  {
+   "t": 3,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 3.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.42
+  },
+  {
+   "t": 3.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.75
+  },
+  {
+   "t": 3.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.28
+  },
+  {
+   "t": 4,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 4,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 4.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 4.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.8
+  },
+  {
+   "t": 5,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.82
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 5.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.38
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.72
+  },
+  {
+   "t": 6,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 6,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 6.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 6.25,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.35
+  },
+  {
+   "t": 6.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.85
+  },
+  {
+   "t": 7,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.9
+  },
+  {
+   "t": 7,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 7.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.42
+  },
+  {
+   "t": 7.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.75
+  },
+  {
+   "t": 7.75,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 0.5
+  },
+  {
+   "t": 8,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 8,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 8.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 8.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.8
+  },
+  {
+   "t": 9,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.82
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 9.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.38
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.72
+  },
+  {
+   "t": 9.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.25
+  },
+  {
+   "t": 10,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 10,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 10.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 10.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.85
+  },
+  {
+   "t": 11,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.9
+  },
+  {
+   "t": 11,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 11.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.42
+  },
+  {
+   "t": 11.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.75
+  },
+  {
+   "t": 11.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.35
+  },
+  {
+   "t": 12,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 12,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 12.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.5
+  },
+  {
+   "t": 12.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.8
+  },
+  {
+   "t": 13,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.82
+  },
+  {
+   "t": 13,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 13.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.38
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.72
+  },
+  {
+   "t": 14,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.3
+  },
+  {
+   "t": 14,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 14.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.55
+  },
+  {
+   "t": 14.25,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.4
+  },
+  {
+   "t": 14.5,
+   "dur": 0.5,
+   "note": 46,
+   "vel": 0.85
+  },
+  {
+   "t": 14.75,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 0.55
+  },
+  {
+   "t": 14.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.5
+  },
+  {
+   "t": 15,
+   "dur": 0.25,
+   "note": 39,
+   "vel": 0.9
+  },
+  {
+   "t": 15,
+   "dur": 0.5,
+   "note": 36,
+   "vel": 0.94
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 42,
+   "vel": 0.42
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.62
+  },
+  {
+   "t": 15.5,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 15.5,
+   "dur": 0.25,
+   "note": 46,
+   "vel": 0.75
+  },
+  {
+   "t": 15.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.85
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Kick decay",
+   "min": 0.3,
+   "max": 0.8,
+   "value": 0.62,
+   "unit": "none"
+  },
+  {
+   "label": "Drive",
+   "min": 1,
+   "max": 10,
+   "value": 2.4,
+   "unit": "x"
+  },
+  {
+   "label": "Open hat",
+   "min": 0.3,
+   "max": 0.85,
+   "value": 0.62,
+   "unit": "none"
+  },
+  {
+   "label": "Hat tone",
+   "min": 0.55,
+   "max": 0.95,
+   "value": 0.82,
+   "unit": "none"
+  }
+ ]
+}

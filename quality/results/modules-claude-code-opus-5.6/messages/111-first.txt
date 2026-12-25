@@ -1,0 +1,7 @@
+Frost Reel: pitched, 4 bars, 40 notes, A minor
+The check passed.
+peak 0.2849, rms 0.0569, gain 1.582, processor load 2.9 %
+knob 1, Glass: changes the sound
+knob 2, Tone: changes the sound
+knob 3, Tape wobble: changes the sound
+knob 4, Haze: changes the sound

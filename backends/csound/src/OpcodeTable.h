@@ -18,7 +18,13 @@ enum class OpcodeFamily {
     physicalModel,
     table,
     math,
+    module,       // a complete instrument (F8)
+    resonator,    // a complete resonator (F8)
+    moduleEffect, // a complete effect (F8)
 };
+
+/// The sections of the code that can use an opcode.
+enum class CodeSections { both, voice, fx };
 
 /// The permitted range of one opcode argument.
 struct ArgumentRange {
@@ -37,6 +43,7 @@ struct OpcodeRule {
     std::string_view arguments;
     std::string_view replacement = {};    // an equal opcode that is safer
     std::string_view fixedArguments = {}; // the guard adds them after the last argument
+    CodeSections sections = CodeSections::both;
 };
 
 std::span<const OpcodeRule> opcodeRules();

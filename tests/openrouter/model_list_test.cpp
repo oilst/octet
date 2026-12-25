@@ -74,7 +74,7 @@ TEST_CASE("A model that cannot write a track is not in the list") {
         isInList = true;
     }
     SECTION("it cannot read the reference text") {
-        model["context_length"] = 63999;
+        model["context_length"] = 79999;
     }
     SECTION("it has no id") {
         model.erase("id");

@@ -1,0 +1,7 @@
+Night Cathedral: pitched, 4 bars, 11 notes, E minor
+The check passed.
+peak 0.3274, rms 0.0679, gain 1.326, processor load 3.0 %
+knob 1, Vowel: changes the sound
+knob 2, Halo: changes the sound
+knob 3, Tone: changes the sound
+knob 4, Cathedral: changes the sound

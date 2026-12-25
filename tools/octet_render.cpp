@@ -38,6 +38,8 @@ octet_render --check part.json [--tempo N]
     Reads a part in the JSON answer format, checks it and prints the result.
 octet_render --reference
     Prints the text that teaches a model to write a part for the sound engine.
+octet_render --make-preset part.json -o name.octetpreset [--prompt TEXT] [--tempo N]
+    Checks a part in the JSON answer format and writes it as a preset with the sound and the notes.
 octet_render --write-example file.octet
     Writes the example session.
 )";
@@ -47,11 +49,12 @@ struct WrongUse : std::runtime_error {
 };
 
 struct Arguments {
-    enum class Mode { render, renderPart, check, reference, writeExample, help };
+    enum class Mode { render, renderPart, check, reference, makePreset, writeExample, help };
     Mode mode = Mode::render;
     fs::path input;
     fs::path output;
     OfflineOptions options;
+    std::string prompt; // of a preset
     int tempo = 120; // of a part; a session has its own tempo
     bool stems = false;
 };
@@ -97,6 +100,11 @@ Arguments readArguments(int argc, char** argv) {
         } else if (argument == "--check") {
             result.mode = Arguments::Mode::check;
             result.input = next();
+        } else if (argument == "--make-preset") {
+            result.mode = Arguments::Mode::makePreset;
+            result.input = next();
+        } else if (argument == "--prompt") {
+            result.prompt = next();
         } else if (argument == "--write-example") {
             result.mode = Arguments::Mode::writeExample;
             result.output = next();
@@ -111,10 +119,14 @@ Arguments readArguments(int argc, char** argv) {
             throw WrongUse("Give only one session file.");
         }
     }
-    const bool isPart = result.mode == Arguments::Mode::renderPart || result.mode == Arguments::Mode::check;
+    const bool isPart = result.mode == Arguments::Mode::renderPart ||
+                        result.mode == Arguments::Mode::check || result.mode == Arguments::Mode::makePreset;
     if (hasTempo && !isPart)
-        throw WrongUse("--tempo is only for --part and --check. A session has its own tempo.");
-    if ((result.mode == Arguments::Mode::render || result.mode == Arguments::Mode::renderPart) &&
+        throw WrongUse("--tempo is only for --part, --check and --make-preset. A session has its own tempo.");
+    if (!result.prompt.empty() && result.mode != Arguments::Mode::makePreset)
+        throw WrongUse("--prompt is only for --make-preset.");
+    if ((result.mode == Arguments::Mode::render || result.mode == Arguments::Mode::renderPart ||
+         result.mode == Arguments::Mode::makePreset) &&
         result.output.empty())
         throw WrongUse("Give an output file with -o.");
     return result;
@@ -291,13 +303,23 @@ int check(Backend& backend, const fs::path& path, int tempo) {
     return 0;
 }
 
-int writeExample(BackendRegistry& registry, const fs::path& path) {
+int writeText(const fs::path& path, const std::string& text) {
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    file << saveSession(exampleSession(registry)) << "\n";
+    file << text << "\n";
     file.close();
     if (!file)
         throw std::runtime_error("Cannot write " + path.string());
     return 0;
+}
+
+int makePresetFile(Backend& backend, const Arguments& arguments) {
+    if (const int result = check(backend, arguments.input, arguments.tempo); result != 0)
+        return result;
+    TrackVersion version;
+    version.part = readPart(arguments.input);
+    version.prompt = arguments.prompt;
+    version.backendId = backend.info().id;
+    return writeText(arguments.output, writePreset(makePreset(version, PresetContent::patchAndComposition)));
 }
 
 int run(const Arguments& arguments) {
@@ -318,8 +340,10 @@ int run(const Arguments& arguments) {
         return 0;
     case Arguments::Mode::renderPart:
         return render(registry, partSession(registry, arguments.input, arguments.tempo), arguments);
+    case Arguments::Mode::makePreset:
+        return makePresetFile(backend, arguments);
     case Arguments::Mode::writeExample:
-        return writeExample(registry, arguments.output);
+        return writeText(arguments.output, saveSession(exampleSession(registry)));
     default:
         return render(registry, openSession(registry, arguments.input), arguments);
     }

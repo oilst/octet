@@ -1,10 +1,12 @@
 // Compiles each argument list of the reference text with Csound, so the text cannot teach a wrong call (B2).
 #include "../../backends/csound/src/OpcodeGuide.h"
 #include "../../backends/csound/src/OpcodeTable.h"
+#include "../../backends/csound/src/ReferenceText.h"
 #include "CsoundTestSupport.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <regex>
 #include <set>
 
 using namespace octet;
@@ -105,7 +107,10 @@ std::string compile(const std::string& line, const std::string& name) {
     voice += line + "\n";
     if (isTap || name == "delayr")
         voice += "delayw aval\n";
-    const std::string error = backend().load(makeTestPart(voice + "aL = aval\naR = aval"), 120.0, {}).error;
+    const bool isFx = csound::findOpcodeRule(name)->sections == csound::CodeSections::fx;
+    const Part part = isFx ? makeTestPart("aL = 0\naR = 0", voice)
+                           : makeTestPart(voice + "aL = aval\naR = aval");
+    const std::string error = backend().load(part, 120.0, {}).error;
     const bool isStartError = error.starts_with("INIT ERROR") || error.starts_with("PERF ERROR") ||
                               error.find("invalid or runaway") != std::string::npos;
     return isStartError ? "" : error;
@@ -161,4 +166,39 @@ TEST_CASE("The interval that the text recommends gives one click for each note",
     CHECK(
         backend().load(makeTestPart("aL mpulse 1, 100\naR = aL"), 120.0, {}).error.find("from 0.001 to 60") !=
         std::string::npos);
+}
+
+TEST_CASE("The text about the sound modules is short and complete", "[csound][reference]") { // F9
+    const std::string text = csound::makeReferenceText();
+    CHECK(text.size() <= 56'000);
+    std::set<std::string> modules;
+    for (const csound::OpcodeRule& rule : csound::opcodeRules()) {
+        using enum csound::OpcodeFamily;
+        if (rule.family != module && rule.family != resonator && rule.family != moduleEffect)
+            continue;
+        const std::string name(rule.name);
+        modules.insert(name);
+        INFO(name);
+        const std::size_t start = text.find("\n- " + name + " (");
+        REQUIRE(start != std::string::npos);
+        // The list of the 32 patches needs more place.
+        CHECK(text.find('\n', start + 1) - start <= (name == "syn_sixfm" ? 750 : 500));
+    }
+    CHECK(modules.size() == 35);
+    // Each name with the prefix of a module is a module.
+    static const std::regex names(R"(\b((syn|res|fx)_[a-z]+)\b)");
+    for (std::sregex_iterator found(text.begin(), text.end(), names), end; found != end; ++found) {
+        INFO((*found)[1]);
+        CHECK(modules.contains((*found)[1]));
+    }
+    // The author asks that nobody uses these names for other products.
+    for (const char* original : {"Mutable", "Plaits", "Elements", "Rings", "Clouds", "Gillet", "Eurorack"})
+        CHECK(text.find(original) == std::string::npos);
+}
+
+TEST_CASE("The reference text can be without the sound modules", "[csound][reference]") { // F9
+    const std::string text = makeCsoundBackend({.modules = false})->referenceText();
+    for (const char* word : {"syn_", "res_", "fx_", "lpgate", "SOUND SOURCE", "module"})
+        CHECK(text.find(word) == std::string::npos);
+    CHECK(text.size() < csound::makeReferenceText().size() - 15'000);
 }

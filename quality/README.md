@@ -26,6 +26,10 @@ quality/results/<name>/
 `<name>` is your tool, your model and, if you know it, your reasoning setting, in lower case. For example:
 `claude-code-opus-5.6-high`. If the folder exists, add `-2`.
 
+There is a second list of 50 prompts, [prompts-modules.tsv](prompts-modules.tsv), with the numbers 101 to 150. It tests
+how the model uses the sound modules. If your user names this list, use its numbers for the files, and give its name to
+the script: `quality/measure.sh quality/results/<name> prompts-modules.tsv`.
+
 ## Rules
 
 These rules make the results comparable. If you break a rule, write it in `SUMMARY.md`.

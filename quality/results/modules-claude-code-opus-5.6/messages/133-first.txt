@@ -1,0 +1,7 @@
+Hadal Zone: pitched, 4 bars, 21 notes, F minor
+The check passed.
+peak 0.5577, rms 0.1490, gain 0.604, processor load 2.7 %
+knob 1, Depth: changes the sound
+knob 2, Bubbles: changes the sound
+knob 3, Current: changes the sound
+knob 4, Space: changes the sound

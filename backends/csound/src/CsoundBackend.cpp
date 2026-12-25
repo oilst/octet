@@ -1,11 +1,17 @@
 #include "octet/csound/CsoundBackend.h"
+#include "CodeGuard.h"
 #include "CsoundInstrument.h"
 #include "Examples.h"
+#include "Modules.h"
 #include "PartCheck.h"
 #include "ReferenceText.h"
 #include "Tokenizer.h"
 #include "csound.h"
+#include <algorithm>
+#include <array>
 #include <exception>
+#include <iterator>
+#include <string_view>
 #include <utility>
 
 namespace octet {
@@ -17,8 +23,17 @@ std::string versionText() {
            std::to_string(version % 10);
 }
 
+/// The notes of each chord number, in semitones above the note that the track plays.
+constexpr std::array<std::string_view, csound::kChordCount> kChords = {
+    "an octave: 0 and 12",           "a fifth chord: 0, 7 and 12",         "a sus4 chord: 0, 5, 7 and 12",
+    "a minor chord: 0, 3, 7 and 12", "a minor 7 chord: 0, 3, 7 and 10",    "a minor 9 chord: 0, 3, 10 and 14",
+    "a minor 11 chord: 0, 3, 10 and 17", "a 6/9 chord: 0, 2, 9 and 16",    "a major 9 chord: 0, 4, 11 and 14",
+    "a major 7 chord: 0, 4, 7 and 11",   "a major chord: 0, 4, 7 and 12"};
+
 class CsoundBackend final : public Backend {
 public:
+    explicit CsoundBackend(const CsoundOptions& options) : options_(options) {}
+
     BackendInfo info() const override {
         return {"csound",
                 "Csound",
@@ -29,7 +44,7 @@ public:
     /// Csound is a part of the application, so it is always there.
     std::string unavailableReason() const override { return {}; }
 
-    std::string referenceText() const override { return csound::makeReferenceText(); }
+    std::string referenceText() const override { return csound::makeReferenceText(options_.modules); }
 
     std::vector<TrackVersion> examples() const override { return csound::exampleTracks(); }
 
@@ -38,6 +53,23 @@ public:
         for (CodeSection& section : result)
             section.text = csound::removeComments(section.text);
         return result;
+    }
+
+    std::string harmonyNote(const TrackCode& code) const override {
+        try {
+            csound::TableList tables;
+            const std::string voice = codeSection(code, "voice");
+            const auto chords = csound::guardCode(voice, csound::CodeRole::voice, tables).chords;
+            if (chords.empty())
+                return {};
+            if (std::ranges::count(chords, chords.front()) != std::ssize(chords) || !chords.front())
+                return "Each note is the root of a chord.";
+            return "Each note is the root of " +
+                   std::string(kChords.at(static_cast<std::size_t>(*chords.front()))) +
+                   " semitones.";
+        } catch (...) {
+            return {};
+        }
     }
 
     CheckResult check(const CheckRequest& request) override {
@@ -75,12 +107,15 @@ public:
             return {nullptr, "The part did not load because of an unknown error."};
         }
     }
+
+private:
+    CsoundOptions options_;
 };
 
 } // namespace
 
-std::unique_ptr<Backend> makeCsoundBackend() {
-    return std::make_unique<CsoundBackend>();
+std::unique_ptr<Backend> makeCsoundBackend(const CsoundOptions& options) {
+    return std::make_unique<CsoundBackend>(options);
 }
 
 } // namespace octet

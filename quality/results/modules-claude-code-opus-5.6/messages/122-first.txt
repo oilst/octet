@@ -1,0 +1,7 @@
+Zone of Metal: pitched, 4 bars, 13 notes, G minor
+The check passed.
+peak 0.6998, rms 0.1503, gain 0.599, processor load 1.8 %
+knob 1, Bow: changes the sound
+knob 2, Metal: changes the sound
+knob 3, Drone: changes the sound
+knob 4, Space: changes the sound

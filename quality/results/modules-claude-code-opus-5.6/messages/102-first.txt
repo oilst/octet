@@ -1,0 +1,7 @@
+Night Bus Chords: pitched, 4 bars, 9 notes, F minor
+The check passed.
+peak 0.3762, rms 0.0517, gain 1.739, processor load 1.0 %
+knob 1, Muffle: changes the sound
+knob 2, Wobble: changes the sound
+knob 3, Crackle: changes the sound
+knob 4, Space: changes the sound

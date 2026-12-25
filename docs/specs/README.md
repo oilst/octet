@@ -11,6 +11,8 @@ the list and the state.
 | F4 | [Adapt the current sound](F4-adapt.md) |
 | F5 | [Use an audio file in the prompt](F5-audio-prompt.md) |
 | F6 | [Step sequencer for the active track](F6-sequencer.md) |
+| F8 | [Sound modules as opcodes](F8-sound-modules.md) |
+| F9 | [Teach the model to use the sound modules](F9-module-instructions.md) |
 
 This page has the rules that more than one feature uses. If a spec and this page do not agree, this page is correct.
 
@@ -22,6 +24,8 @@ This page has the rules that more than one feature uses. If a spec and this page
 4. F3.
 5. F6, the interface.
 6. F5. It has the largest unknown parts, so its tests with real models come first.
+
+F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.
 
 Before step 3, draw one layout for all features at 800 x 512, 1180 x 756 and 1600 x 1024 pixels.
 

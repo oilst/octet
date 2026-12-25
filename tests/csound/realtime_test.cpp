@@ -1,7 +1,9 @@
 // Proves that playback does not use the system allocator and does not lock (H7).
+#include "../../backends/csound/src/ReferenceText.h"
 #include "AllocationWatch.h"
 #include "CsoundTestSupport.h"
 #include "LockWatch.h"
+#include "ModuleParts.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
@@ -83,6 +85,18 @@ void requireNoAllocation(const Part& part) {
     CHECK_FALSE(instrument->failed());
 }
 
+/// The examples, and the recipes with a sound module (F8).
+std::vector<Part> examplesAndModules() {
+    std::vector<Part> parts;
+    for (const TrackVersion& version : backend().examples())
+        parts.push_back(version.part);
+    for (const csound::Recipe& recipe : csound::referenceRecipes())
+        if (recipe.usesModules)
+            parts.push_back(recipe.part);
+    REQUIRE(parts.size() > backend().examples().size());
+    return parts;
+}
+
 } // namespace
 
 TEST_CASE("The allocation watch sees malloc and free", "[csound][realtime]") {
@@ -112,6 +126,68 @@ TEST_CASE("Playback of Grain cloud does not allocate", "[csound][realtime]") {
 }
 TEST_CASE("Playback of Wood harp does not allocate", "[csound][realtime]") {
     requireNoAllocation(example("Wood harp"));
+}
+
+/// In parts, because each module needs two seconds and the tests run at the same time.
+template <std::size_t part, std::size_t parts>
+void requireNoAllocationInModules() {
+    const auto usages = moduleUsages();
+    for (std::size_t i = part; i < usages.size(); i += parts) {
+        INFO(usages[i].name);
+        requireNoAllocation(modulePart(usages[i]));
+    }
+}
+#define OCTET_MODULE_PART(number)                                                                             \
+    TEST_CASE("Playback of the sound modules does not allocate, part " #number, "[csound][realtime]") {       \
+        requireNoAllocationInModules<(number)-1, 12>();                                                       \
+    }
+OCTET_MODULE_PART(1) // F8
+OCTET_MODULE_PART(2)
+OCTET_MODULE_PART(3)
+OCTET_MODULE_PART(4)
+OCTET_MODULE_PART(5)
+OCTET_MODULE_PART(6)
+OCTET_MODULE_PART(7)
+OCTET_MODULE_PART(8)
+OCTET_MODULE_PART(9)
+OCTET_MODULE_PART(10)
+OCTET_MODULE_PART(11)
+OCTET_MODULE_PART(12)
+
+template <std::size_t part, std::size_t parts>
+void requireNoAllocationInRecipes() {
+    std::size_t number = 0;
+    for (const csound::Recipe& recipe : csound::referenceRecipes())
+        if (recipe.usesModules && number++ % parts == part) {
+            INFO(recipe.part.title);
+            requireNoAllocation(recipe.part);
+        }
+}
+#define OCTET_RECIPE_PART(number)                                                                             \
+    TEST_CASE("Playback of the module recipes does not allocate, part " #number, "[csound][realtime]") {      \
+        requireNoAllocationInRecipes<(number)-1, 6>();                                                        \
+    }
+OCTET_RECIPE_PART(1)
+OCTET_RECIPE_PART(2)
+OCTET_RECIPE_PART(3)
+OCTET_RECIPE_PART(4)
+OCTET_RECIPE_PART(5)
+OCTET_RECIPE_PART(6)
+
+TEST_CASE("The first sound of a module does not allocate or lock during the playback", "[csound][realtime]") { // H7
+    // The branch does not run while the part loads, so the first sound of the module is on the audio thread.
+    const Part part = makeTestPart("aL = 0\nif kK1 > 0.6 then\naL syn_pluck 0.5, iFreq, 0.3, 0.5, 0.5\nendif\naR = aL");
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    Player player(*instrument);
+    player.block.knobs = {1.0, 0.5, 0.5, 0.5};
+    const NoteEvent note{0, 60, 0.8F, 1.0};
+    int calls = 0;
+    for (int i = 0; i < 40; ++i) {
+        player.play({&note, i == 0 ? 1U : 0U});
+        calls += AllocationWatch::calls();
+    }
+    CHECK(calls == 0);
 }
 
 TEST_CASE("A part without notes plays new notes without the system allocator", "[csound][realtime]") { // H7
@@ -195,15 +271,15 @@ TEST_CASE("Playback, release and reset do not lock a mutex", "[csound][realtime]
     // This test needs a Csound library with cmake/PatchCsound.cmake.
     if (!LockWatch::works())
         SKIP("This build has no hook in the mutex functions.");
-    for (const TrackVersion& version : backend().examples()) {
-        INFO(version.part.title);
-        const auto instrument = load(version.part);
+    for (const Part& part : examplesAndModules()) {
+        INFO(part.title);
+        const auto instrument = load(part);
         REQUIRE(instrument);
-        const std::vector<NoteEvent> events = eventsOf(version.part);
+        const std::vector<NoteEvent> events = eventsOf(part);
         std::array<float, 256> left{};
         std::array<float, 256> right{};
         RenderBlock block;
-        block.knobs = startValues(version.part);
+        block.knobs = startValues(part);
         block.left = left.data();
         block.right = right.data();
         block.numSamples = 256;
@@ -221,12 +297,12 @@ TEST_CASE("Playback, release and reset do not lock a mutex", "[csound][realtime]
 }
 
 TEST_CASE("A reset does not allocate", "[csound][realtime]") {
-    for (const TrackVersion& version : backend().examples()) {
-        INFO(version.part.title);
-        const auto instrument = load(version.part);
+    for (const Part& part : examplesAndModules()) {
+        INFO(part.title);
+        const auto instrument = load(part);
         REQUIRE(instrument);
         Player player(*instrument);
-        player.block.knobs = startValues(version.part);
+        player.block.knobs = startValues(part);
         const std::vector<NoteEvent> chord(20, NoteEvent{0, 60, 0.7F, 10.0});
         int calls = 0;
         for (int i = 0; i < 20; ++i) {

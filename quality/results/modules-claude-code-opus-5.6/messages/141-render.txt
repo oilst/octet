@@ -1,0 +1,3 @@
+Main                     peak 0.6800 (-3.3 dB), rms 0.0270 (-31.4 dB)
+Track 1, Rumba Courtyard peak 0.8500 (-1.4 dB), rms 0.0338 (-29.4 dB)
+4 bars, 7.74 s of audio at 48000 Hz, rendered in 0.045 s (173 times real time)

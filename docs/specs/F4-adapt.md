@@ -224,11 +224,11 @@ This is a calculation without a provider, with the same rules as in
 | The longest of these parts | 15,690 | 5,200 | 9,900 |
 | 400 notes and 14,000 bytes of code | 41,929 | 14,000 | 27,500 |
 
-The longest first request of F2 has 54,248 bytes. If the 15 other tracks are adapted, each summary has two prompts, and
-the request has 3,330 bytes more: 57,578 bytes. With the sections of the table, it has 64,778, 73,268 or 99,507 bytes.
-These are 21,600, 24,400 or 33,200 tokens with the usual estimate, and 28,900, 36,000 or 53,600 with the high estimate.
-A context of 64,000 tokens has space for 32,000. With the usual estimate, the usual parts thus fit, but the largest
-possible part does not. With the high estimate, only the middle value fits. A request with the notes and the prompts of
+The longest first request of F2 has 77,004 bytes. If the 15 other tracks are adapted, each summary has two prompts, and
+the request has 3,330 bytes more: 80,334 bytes. With the sections of the table, it has 87,534, 96,024 or 122,263 bytes.
+These are 29,200, 32,000 or 40,800 tokens with the usual estimate, and 38,100, 45,200 or 62,800 with the high estimate.
+A context of 80,000 tokens has space for 48,000. With the usual estimate, all parts thus fit. With the high estimate, only
+the largest possible part does not fit. A request with the notes and the prompts of
 15 other tracks at their limits is rare, so Octet does not cut the section.
 
 ### The description for the other tracks

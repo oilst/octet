@@ -1,0 +1,7 @@
+Ember Circle: drums, 4 bars, 99 notes, C minor
+The check passed.
+peak 1.0654, rms 0.0875, gain 0.798, processor load 3.9 %
+knob 1, Decay: changes the sound
+knob 2, Tune: changes the sound
+knob 3, Stick: changes the sound
+knob 4, Cave: changes the sound

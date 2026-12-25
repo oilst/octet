@@ -1,0 +1,7 @@
+Cobra Moon: pitched, 4 bars, 32 notes, E phrygian
+The check passed.
+peak 0.4498, rms 0.0923, gain 0.975, processor load 1.9 %
+knob 1, Nasal: changes the sound
+knob 2, Breath: changes the sound
+knob 3, Charm bend: changes the sound
+knob 4, Desert: changes the sound

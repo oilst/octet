@@ -1,0 +1,7 @@
+Tired Ballerina: pitched, 4 bars, 35 notes, F major
+The check passed.
+peak 0.4130, rms 0.0531, gain 1.694, processor load 1.4 %
+knob 1, Broken: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Clockwork: changes the sound
+knob 4, Old room: changes the sound

@@ -1,0 +1,361 @@
+{
+ "title": "Squelch Line",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "; the synth is in fx, so that touching notes slide into each other\naL = iFreq * iVel / 1000\naR = iVel\n",
+ "fx": "kvel = k(aR)\nkfreq init 55\nkfreq = (kvel > 0.01 ? k(aL) * 1000 / kvel : kfreq)\nkglide portk kfreq, 0.022, 55\n; notes with a high velocity are accents\nkacc init 0\nkacc = (kvel > 0.01 ? (kvel > 0.85 ? 1 : 0) : kacc)\nkpush = kacc * kK4\n; the filter envelope starts again only after a gap\nktrig trigger kvel, 0.01, 0\nkdec = kK3 * (1 - 0.4 * kpush)\nkenv init 0\nkenv = (ktrig > 0 ? 1 : kenv * exp(-32 / (sr * kdec)))\nksweep portk kenv, 0.002, 0\nkopen portk kpush, 0.012, 0\nkgate = (kvel > 0.01 ? 0.5 + 0.5 * kpush : 0)\nkamp lagud kgate, 0.003, 0.025\nasig vco2 0.4, kglide\nkcut limit kK1 * octave(2.3 * ksweep + 1.5 * kopen), 50, 14000\nkres limit kK2 + 0.1 * kopen, 0, 0.9\nasig lpf18 asig, kcut, kres, 0.35\nasig dcblock asig\nasig = tanh(asig * a(kamp) * 1.8) * 0.5\n; a quiet echo of the squelch only, without the low end\nktime portk kBeat * 0.75, 0.05, 0.33\nahigh butterhp asig, 400\nadum delayr 2\naEL deltapi ktime\ndelayw ahigh * 0.6\nadum delayr 2\naER deltapi ktime\ndelayw aEL * 0.6\naL = asig + aEL * 0.25\naR = asig + aER * 0.35\n",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 0.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 0.5,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.65
+  },
+  {
+   "t": 1.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 1.25,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.14,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 1.75,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.55
+  },
+  {
+   "t": 2.25,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 1.0
+  },
+  {
+   "t": 2.5,
+   "dur": 0.14,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 2.75,
+   "dur": 0.25,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 3.0,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.95
+  },
+  {
+   "t": 3.5,
+   "dur": 0.14,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 3.75,
+   "dur": 0.14,
+   "note": 43,
+   "vel": 0.95
+  },
+  {
+   "t": 4.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 4.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 4.5,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.65
+  },
+  {
+   "t": 4.75,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.55
+  },
+  {
+   "t": 5.0,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 1.0
+  },
+  {
+   "t": 5.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.7
+  },
+  {
+   "t": 5.75,
+   "dur": 0.14,
+   "note": 31,
+   "vel": 0.6
+  },
+  {
+   "t": 6.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.7
+  },
+  {
+   "t": 6.5,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 1.0
+  },
+  {
+   "t": 6.75,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.75
+  },
+  {
+   "t": 7.0,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 7.5,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 7.75,
+   "dur": 0.14,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 8.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 8.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 8.5,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.65
+  },
+  {
+   "t": 9.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 9.25,
+   "dur": 0.25,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.14,
+   "note": 38,
+   "vel": 0.7
+  },
+  {
+   "t": 9.75,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.55
+  },
+  {
+   "t": 10.0,
+   "dur": 0.25,
+   "note": 41,
+   "vel": 1.0
+  },
+  {
+   "t": 10.25,
+   "dur": 0.14,
+   "note": 40,
+   "vel": 0.7
+  },
+  {
+   "t": 10.75,
+   "dur": 0.25,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 11.0,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.95
+  },
+  {
+   "t": 11.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.55
+  },
+  {
+   "t": 11.5,
+   "dur": 0.14,
+   "note": 40,
+   "vel": 0.6
+  },
+  {
+   "t": 11.75,
+   "dur": 0.14,
+   "note": 43,
+   "vel": 0.95
+  },
+  {
+   "t": 12.0,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 1.0
+  },
+  {
+   "t": 12.5,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.6
+  },
+  {
+   "t": 12.75,
+   "dur": 0.25,
+   "note": 45,
+   "vel": 1.0
+  },
+  {
+   "t": 13.0,
+   "dur": 0.14,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 13.5,
+   "dur": 0.14,
+   "note": 40,
+   "vel": 0.65
+  },
+  {
+   "t": 13.75,
+   "dur": 0.25,
+   "note": 38,
+   "vel": 0.95
+  },
+  {
+   "t": 14.0,
+   "dur": 0.14,
+   "note": 36,
+   "vel": 0.7
+  },
+  {
+   "t": 14.25,
+   "dur": 0.14,
+   "note": 33,
+   "vel": 0.55
+  },
+  {
+   "t": 14.5,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 0.6
+  },
+  {
+   "t": 14.75,
+   "dur": 0.14,
+   "note": 45,
+   "vel": 1.0
+  },
+  {
+   "t": 15.0,
+   "dur": 0.25,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 15.25,
+   "dur": 0.25,
+   "note": 50,
+   "vel": 0.95
+  },
+  {
+   "t": 15.5,
+   "dur": 0.4,
+   "note": 52,
+   "vel": 1.0
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Cutoff",
+   "min": 100,
+   "max": 2500,
+   "value": 300,
+   "unit": "Hz"
+  },
+  {
+   "label": "Squelch",
+   "min": 0,
+   "max": 0.88,
+   "value": 0.74,
+   "unit": "%"
+  },
+  {
+   "label": "Decay",
+   "min": 0.04,
+   "max": 1,
+   "value": 0.2,
+   "unit": "s"
+  },
+  {
+   "label": "Accent",
+   "min": 0,
+   "max": 1,
+   "value": 0.65,
+   "unit": "%"
+  }
+ ]
+}

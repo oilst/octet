@@ -1,6 +1,7 @@
 // The built-in examples (B3) and the reference text for the model (B2, C6, C7).
 #include "../../backends/csound/src/ReferenceText.h"
 #include "../../core/src/composition.h"
+#include "AllocationWatch.h"
 #include "CsoundTestSupport.h"
 #include "octet/core/Preset.h"
 #include <catch2/catch_approx.hpp>
@@ -131,6 +132,8 @@ TEST_CASE("A preset with the patch of an example passes the check on an empty tr
 }
 
 TEST_CASE("The slowest blocks of all examples and recipes have a good margin", "[csound][examples]") {
+    if (!AllocationWatch::kWorks)
+        SKIP("Code with a sanitizer is too slow for this measurement.");
     std::vector<Part> parts;
     for (const TrackVersion& version : backend().examples())
         parts.push_back(version.part);
@@ -170,7 +173,7 @@ TEST_CASE("All examples and recipes play at low sample rates with each knob at i
 
 TEST_CASE("Each example instrument in the reference text passes the check", "[csound][reference]") {
     const std::vector<TextExample> examples = examplesIn(backend().referenceText());
-    REQUIRE(examples.size() == 10);
+    REQUIRE(examples.size() == 21);
     for (const TextExample& example : examples) {
         const CheckResult result = backend().check({.part = example.part});
         INFO(example.knobLine << "\n" << codeSection(example.part.code, "voice") << "\n-> " << result.error);
@@ -247,7 +250,7 @@ TEST_CASE("The filters for a moving cutoff keep the sound of the butter filters"
                 CHECK(extremesOf(difference).peak < 0.0001 * extremesOf(expected).peak);
             }
     }
-    CHECK(found == 7); // two examples and five recipes
+    CHECK(found == 8); // two examples and six recipes
 }
 
 TEST_CASE("A reset is equal to a new load for the instruments in the reference text", "[csound][reference]") {

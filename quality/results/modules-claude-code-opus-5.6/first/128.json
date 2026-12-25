@@ -1,0 +1,229 @@
+{
+ "title": "Before The Drop",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "minor"
+ },
+ "voice": "aL = 0\naR = 0\nilong = (iDur > 3 * iBeat ? 1 : 0)\nif ilong == 1 then\n  ; the riser: noise and a cluster of saws climb over the complete note\n  kpos linseg 0, iDur, 1\n  kbeats = timeinsts() / iBeat\n  ; the pulse is two times faster in each bar\n  krate = (kbeats < 4 ? 1 : (kbeats < 8 ? 2 : (kbeats < 12 ? 4 : 8)))\n  kph phasor krate / iBeat\n  kgate portk 1 - kK4 * (1 - kph), 0.004, 1\n  agate = a(kgate)\n  aenv linsegr 0, 0.25, 1, 0.05, 0\n  kf limit kK1 * octave(4.5 * kpos), 60, 14000\n  a1 syn_noise 0.4, kf, 1, 0.5, kK2\n  a2 syn_noise 0.4, kf * 1.08, 1, 0.5, kK2\n  kfs = iFreq * octave(2 * kpos)\n  asaw syn_swarm 0.4, kfs, 0.3 + 0.6 * kpos, 0.32 - 0.2 * kpos, 0.8\n  asaw zdf_2pole asaw, 60 + 450 * kpos, 0.7071, 1\n  asaw = asaw * kK3 * (0.7 + 0.3 * kpos)\n  knoise = 1 - 0.15 * kpos\n  aL = (a1 * knoise + asaw) * agate * aenv * iVel\n  aR = (a2 * knoise + asaw) * agate * aenv * iVel\nelse\n  ; the short notes: a nervous pulse that opens with the velocity\n  p3 = 0.25\n  apulse expseg 0.001, 0.003, 1, 0.21, 0.001, 1, 0.001\n  kopen expseg 1, 0.12, 0.2, 1, 0.2\n  asig syn_vcf 0.55 * iVel, iFreq, 0.5 + 4 * iVel * kopen, 0.35, 0.5\n  aL = asig * apulse * kK3\n  aR = aL\nendif",
+ "fx": "aSL, aSR fx_space aL, aR, 0.5, 0.85, 0.6\naL = tanh((aL + aSL * 0.3) * 1.3) * 0.7\naR = tanh((aR + aSR * 0.3) * 1.3) * 0.7",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.42
+  },
+  {
+   "t": 0,
+   "dur": 15.5,
+   "note": 48,
+   "vel": 0.9
+  },
+  {
+   "t": 1,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.45
+  },
+  {
+   "t": 2,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.48
+  },
+  {
+   "t": 3,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.51
+  },
+  {
+   "t": 4,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.54
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.57
+  },
+  {
+   "t": 6,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.6
+  },
+  {
+   "t": 7,
+   "dur": 0.5,
+   "note": 60,
+   "vel": 0.63
+  },
+  {
+   "t": 8.0,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.68
+  },
+  {
+   "t": 8.5,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.62
+  },
+  {
+   "t": 9.0,
+   "dur": 0.4,
+   "note": 63,
+   "vel": 0.72
+  },
+  {
+   "t": 9.5,
+   "dur": 0.4,
+   "note": 60,
+   "vel": 0.66
+  },
+  {
+   "t": 10.0,
+   "dur": 0.4,
+   "note": 62,
+   "vel": 0.76
+  },
+  {
+   "t": 10.5,
+   "dur": 0.4,
+   "note": 62,
+   "vel": 0.7
+  },
+  {
+   "t": 11.0,
+   "dur": 0.4,
+   "note": 65,
+   "vel": 0.8
+  },
+  {
+   "t": 11.5,
+   "dur": 0.4,
+   "note": 63,
+   "vel": 0.74
+  },
+  {
+   "t": 12.0,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.72
+  },
+  {
+   "t": 12.25,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.64
+  },
+  {
+   "t": 12.5,
+   "dur": 0.2,
+   "note": 68,
+   "vel": 0.66
+  },
+  {
+   "t": 12.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.68
+  },
+  {
+   "t": 13.0,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.8
+  },
+  {
+   "t": 13.25,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.72
+  },
+  {
+   "t": 13.5,
+   "dur": 0.2,
+   "note": 68,
+   "vel": 0.74
+  },
+  {
+   "t": 13.75,
+   "dur": 0.2,
+   "note": 67,
+   "vel": 0.76
+  },
+  {
+   "t": 14.0,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.88
+  },
+  {
+   "t": 14.25,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.8
+  },
+  {
+   "t": 14.5,
+   "dur": 0.2,
+   "note": 68,
+   "vel": 0.82
+  },
+  {
+   "t": 14.75,
+   "dur": 0.2,
+   "note": 70,
+   "vel": 0.84
+  },
+  {
+   "t": 15.0,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.96
+  },
+  {
+   "t": 15.25,
+   "dur": 0.2,
+   "note": 72,
+   "vel": 0.88
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Sweep",
+   "min": 100,
+   "max": 1600,
+   "value": 360,
+   "unit": "Hz"
+  },
+  {
+   "label": "Whistle",
+   "min": 0,
+   "max": 0.92,
+   "value": 0.42,
+   "unit": "%"
+  },
+  {
+   "label": "Tension",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Pulse",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  }
+ ]
+}

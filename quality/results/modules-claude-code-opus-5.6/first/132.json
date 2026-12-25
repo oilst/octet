@@ -1,0 +1,307 @@
+{
+ "title": "Pixel Picnic",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 0,
+  "mode": "major"
+ },
+ "voice": "asig = 0\nif iNote < 60 then\n  ; the bass: a triangle wave with 4 bits\n  aenv linsegr 0, 0.002, 1, 0.18, 0.4, 0.02, 0\n  atri vco2 1, iFreq, 12\n  atri = round(atri * 7.5) / 7.5\n  asig = atri * aenv * 0.26 * iVel\nelse\n  ; the melody: only the long notes jump between two octaves\n  aenv linsegr 0, 0.002, 1, iK2, 0.15, 0.03, 0\n  karp = (iDur > iBeat * 0.6 ? kK3 : 0)\n  kblip linseg 1.5, 0.025, 0, 1, 0\n  kshape limit kK1 + 0.15 * iVel - 0.1, 0, 1\n  asig syn_chip 0.32 * iVel, iFreq * semitone(kblip), 0, karp, kshape\n  asig = asig * aenv\nendif\naL = asig\naR = asig\n",
+ "fx": "; an echo that changes sides, without the bass\nktime portk kBeat * 0.5, 0.05, 0.2\namono = (aL + aR) * 0.5\namono butterhp amono, 450\naER init 0\nadum delayr 2\naEL deltapi ktime\naEL butterlp aEL, 5000\ndelayw amono + aER * 0.5\nadum delayr 2\naER deltapi ktime\ndelayw aEL\naL = aL + aEL * kK4\naR = aR + aER * kK4 * 0.8\n",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 0,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.9
+  },
+  {
+   "t": 0.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.65
+  },
+  {
+   "t": 0.75,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.7
+  },
+  {
+   "t": 1,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.5
+  },
+  {
+   "t": 1,
+   "dur": 1,
+   "note": 84,
+   "vel": 0.95
+  },
+  {
+   "t": 2,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 2.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.65
+  },
+  {
+   "t": 3,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.5
+  },
+  {
+   "t": 3,
+   "dur": 0.75,
+   "note": 79,
+   "vel": 0.85
+  },
+  {
+   "t": 4,
+   "dur": 0.3,
+   "note": 77,
+   "vel": 0.85
+  },
+  {
+   "t": 4,
+   "dur": 0.4,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 4.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.65
+  },
+  {
+   "t": 5,
+   "dur": 0.3,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 5,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.5
+  },
+  {
+   "t": 5.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.65
+  },
+  {
+   "t": 6,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 6,
+   "dur": 0.9,
+   "note": 74,
+   "vel": 0.9
+  },
+  {
+   "t": 7,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.6
+  },
+  {
+   "t": 7,
+   "dur": 0.4,
+   "note": 50,
+   "vel": 0.5
+  },
+  {
+   "t": 7.25,
+   "dur": 0.25,
+   "note": 77,
+   "vel": 0.65
+  },
+  {
+   "t": 7.5,
+   "dur": 0.35,
+   "note": 79,
+   "vel": 0.75
+  },
+  {
+   "t": 8,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 8,
+   "dur": 0.4,
+   "note": 72,
+   "vel": 0.9
+  },
+  {
+   "t": 8.5,
+   "dur": 0.25,
+   "note": 76,
+   "vel": 0.65
+  },
+  {
+   "t": 8.75,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.7
+  },
+  {
+   "t": 9,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.5
+  },
+  {
+   "t": 9,
+   "dur": 1,
+   "note": 84,
+   "vel": 0.95
+  },
+  {
+   "t": 10,
+   "dur": 0.4,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 10.5,
+   "dur": 0.25,
+   "note": 86,
+   "vel": 0.7
+  },
+  {
+   "t": 11,
+   "dur": 0.4,
+   "note": 52,
+   "vel": 0.5
+  },
+  {
+   "t": 11,
+   "dur": 0.8,
+   "note": 88,
+   "vel": 0.95
+  },
+  {
+   "t": 12,
+   "dur": 0.3,
+   "note": 86,
+   "vel": 0.85
+  },
+  {
+   "t": 12,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.7
+  },
+  {
+   "t": 12.5,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.65
+  },
+  {
+   "t": 13,
+   "dur": 0.3,
+   "note": 79,
+   "vel": 0.8
+  },
+  {
+   "t": 13,
+   "dur": 0.4,
+   "note": 50,
+   "vel": 0.5
+  },
+  {
+   "t": 13.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.65
+  },
+  {
+   "t": 13.75,
+   "dur": 0.25,
+   "note": 83,
+   "vel": 0.7
+  },
+  {
+   "t": 14,
+   "dur": 0.4,
+   "note": 48,
+   "vel": 0.7
+  },
+  {
+   "t": 14,
+   "dur": 0.9,
+   "note": 84,
+   "vel": 0.95
+  },
+  {
+   "t": 15,
+   "dur": 0.25,
+   "note": 79,
+   "vel": 0.6
+  },
+  {
+   "t": 15,
+   "dur": 0.4,
+   "note": 43,
+   "vel": 0.5
+  },
+  {
+   "t": 15.5,
+   "dur": 0.3,
+   "note": 71,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Shape",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Bounce",
+   "min": 0.03,
+   "max": 0.7,
+   "value": 0.2,
+   "unit": "s"
+  },
+  {
+   "label": "Octave jump",
+   "min": 0,
+   "max": 30,
+   "value": 15,
+   "unit": "none"
+  },
+  {
+   "label": "Echo",
+   "min": 0,
+   "max": 0.9,
+   "value": 0.25,
+   "unit": "%"
+  }
+ ]
+}

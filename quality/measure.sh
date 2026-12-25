@@ -2,14 +2,20 @@
 # Checks and renders the tracks of one agent. Each agent is measured with this script, so the results are
 # comparable.
 #
-#     quality/measure.sh quality/results/<name>
+#     quality/measure.sh quality/results/<name> [prompt file]
 #
+# Without a prompt file, it uses prompts.tsv.
 # It reads first/NN.json and repair/NN.json, and writes results.tsv, messages/ and wav/. You can run it again.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 render=$here/../build/core/tools/octet_render
 [ -x "$render" ] || { echo "Build octet_render first. See quality/README.md." >&2; exit 2; }
-[ $# -eq 1 ] && [ -d "$1/first" ] || { echo "Use: quality/measure.sh quality/results/<name>" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 2 ] && [ -d "$1/first" ] ||
+    { echo "Use: quality/measure.sh quality/results/<name> [prompt file]" >&2; exit 2; }
+prompts=${2:-prompts.tsv}
+[ -f "$prompts" ] || prompts=$here/$prompts # a name without a folder is a file of this folder
+[ -f "$prompts" ] || { echo "There is no file $prompts." >&2; exit 2; }
+prompts=$(cd "$(dirname "$prompts")" && pwd)/$(basename "$prompts")
 cd "$1" || exit 2
 
 # The first measurement of an attempt saves its checksums. A later change is then visible. This finds mistakes. It
@@ -82,5 +88,5 @@ while IFS=$'\t' read -r number group tempo root mode prompt; do
         echo "$number: first $first, repair $repair. $reason"
     fi
     total=$((total + 1))
-done < "$here/prompts.tsv"
+done < "$prompts"
 echo "First attempt: $first_passes of $total passed. After one repair: $passes of $total passed."

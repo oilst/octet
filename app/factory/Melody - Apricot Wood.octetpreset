@@ -1,0 +1,133 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Apricot Wood",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a long flute sound with a woody texture, like an Armenian duduk, that plays simple, melancholic, long notes",
+  "knobs": [
+   {
+    "label": "Breath",
+    "min": 0.12,
+    "max": 0.85,
+    "def": 0.3,
+    "value": 0.3,
+    "unit": "%"
+   },
+   {
+    "label": "Vibrato",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.35,
+    "value": 0.35,
+    "unit": "%"
+   },
+   {
+    "label": "Tone",
+    "min": 0.1,
+    "max": 0.85,
+    "def": 0.38,
+    "value": 0.38,
+    "unit": "%"
+   },
+   {
+    "label": "Space",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.4,
+    "value": 0.4,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "; notes below MIDI 56 are the second player, who holds the drone\nidrone = (iNote < 56 ? 1 : 0)\nirise = (idrone > 0 ? 0.9 : 0.13)\nibend = (idrone > 0 ? 0 : (iDur > 1 ? -0.9 : -0.35))\naenv linsegr 0, irise, 1, 0.6, 0.85, 0.45, 0\nkbend linseg ibend, 0.17, 0, 1, 0\nkdeep linseg 0, 0.35, 0, 0.9, 1, 1, 1\nkdeep = kdeep * (1 - idrone) * kK2\nkrate jspline 0.35, 0.3, 1\nkswing lfo 1, 4.7 + krate\nkdrift jspline 0.06, 0.3, 1.2\nkfreq = iFreq * semitone(kbend + kdrift + 0.8 * kdeep * kswing)\nkmove jspline 0.12, 0.2, 0.8\nkair limit kK1 * (0.8 + 0.3 * iVel) + 0.05 * kmove, 0.05, 0.95\nkbright limit kK3 * (0.6 + 0.55 * iVel) * (1 - 0.35 * idrone) + 0.08 * kdeep * kswing, 0.05, 0.95\naL, aR syn_blown 0.42 * iVel, kfreq, 0.8, 0.4 + kmove, kair, 0.25, kbright, 0.86, 0.3\natrem = a(1 - 0.35 * kdeep * (0.5 - 0.5 * kswing))\naL = aL * aenv * atrem\naR = aR * aenv * atrem"
+   },
+   {
+    "name": "fx",
+    "text": "; the nasal, warm body of the apricot wood\naBL butterbp aL, 540, 260\naBR butterbp aR, 540, 260\naL = aL * 0.8 + aBL * 0.6\naR = aR * 0.8 + aBR * 0.6\naSL, aSR fx_space aL, aR, 0.7, 0.9, 0.4\naL = aL + aSL * kK4\naR = aR + aSR * kK4"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 2,
+   "mode": "phrygian"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 8.0,
+    "note": 50,
+    "vel": 0.3
+   },
+   {
+    "t": 0.0,
+    "dur": 3.0,
+    "note": 69,
+    "vel": 0.72
+   },
+   {
+    "t": 3.0,
+    "dur": 1.0,
+    "note": 70,
+    "vel": 0.6
+   },
+   {
+    "t": 4.0,
+    "dur": 2.1,
+    "note": 69,
+    "vel": 0.66
+   },
+   {
+    "t": 6.1,
+    "dur": 1.8,
+    "note": 67,
+    "vel": 0.55
+   },
+   {
+    "t": 8.0,
+    "dur": 7.8,
+    "note": 50,
+    "vel": 0.32
+   },
+   {
+    "t": 8.0,
+    "dur": 3.0,
+    "note": 65,
+    "vel": 0.74
+   },
+   {
+    "t": 11.0,
+    "dur": 0.5,
+    "note": 67,
+    "vel": 0.5
+   },
+   {
+    "t": 11.5,
+    "dur": 0.5,
+    "note": 65,
+    "vel": 0.46
+   },
+   {
+    "t": 12.0,
+    "dur": 1.4,
+    "note": 63,
+    "vel": 0.66
+   },
+   {
+    "t": 13.4,
+    "dur": 2.2,
+    "note": 62,
+    "vel": 0.56
+   }
+  ]
+ }
+}

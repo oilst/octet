@@ -81,6 +81,10 @@ private:
     juce::PopupMenu makeSaveMenu(std::uint64_t id, const PresetTarget&);
     juce::PopupMenu makeLoadMenu(std::uint64_t id, const PresetTarget&, PresetContent,
                                  const PresetStore::Listing&);
+    /// The entry must have a preset.
+    void addPresetItem(juce::PopupMenu&, std::uint64_t id, const PresetTarget&, const PresetStore::Entry&);
+    /// The presets that are part of the program, in groups.
+    juce::PopupMenu makeFactoryMenu(std::uint64_t id, const PresetTarget&);
     void savePreset(std::uint64_t id, PresetContent);
     template <typename Action> void edit(Action&&);
     template <typename Action> void editParameter(Action&&);

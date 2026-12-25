@@ -26,6 +26,9 @@ constexpr double kMaxVoiceDelaySeconds = 2.0;
 // All delay lines of a section together.
 constexpr double kMaxVoiceDelaySum = 4.0;
 constexpr double kMaxFxDelaySum = 30.0;
+// Each one needs a large memory.
+constexpr int kMaxReverbModules = 3;
+constexpr int kMaxGrainModules = 2;
 // A tap must stay some samples below the length of its delay line.
 constexpr double kDelayMargin = 0.0001;
 
@@ -114,6 +117,8 @@ public:
             reject("a 'delayw' is missing: each delayr needs one delayw after it");
         return std::move(output_);
     }
+
+    const std::vector<std::optional<int>>& chords() const { return chords_; }
 
 private:
     struct Block {
@@ -388,6 +393,8 @@ private:
 
     std::vector<std::string> limitArguments(const OpcodeRule& rule,
                                             const std::vector<Expression>& arguments) {
+        checkSection(rule);
+        noteChord(rule, arguments);
         std::vector<std::string> safe;
         for (std::size_t i = 0; i < arguments.size(); ++i) {
             if (!acceptsArgument(rule, static_cast<int>(i)))
@@ -403,6 +410,30 @@ private:
             safe.emplace_back(rule.fixedArguments);
         }
         return safe;
+    }
+
+    /// The track plays a chord for each note, so the other tracks must know it (F2).
+    void noteChord(const OpcodeRule& rule, const std::vector<Expression>& arguments) {
+        constexpr std::size_t kChord = 2; // after the amplitude or the input, and the frequency
+        if (!isOneOf(std::string(rule.name), {"syn_chord", "syn_strings", "syn_chip", "res_strings"}) ||
+            arguments.size() <= kChord)
+            return;
+        const auto number = arguments[kChord].constant;
+        chords_.push_back(number ? std::optional(static_cast<int>(std::lround(*number))) : std::nullopt);
+    }
+
+    void checkSection(const OpcodeRule& rule) {
+        const std::string name(rule.name);
+        if (rule.sections == CodeSections::voice && role_ != CodeRole::voice)
+            reject("'" + name + "' works only in voice");
+        if (rule.sections == CodeSections::fx && role_ != CodeRole::fx)
+            reject("'" + name + "' works only in fx");
+        if (name == "fx_space" && ++reverbModules_ > kMaxReverbModules)
+            reject("use '" + name + "' at most " + std::to_string(kMaxReverbModules) + " times");
+        if (rule.family == OpcodeFamily::moduleEffect && name != "fx_space" &&
+            ++grainModules_ > kMaxGrainModules)
+            reject("use at most " + std::to_string(kMaxGrainModules) +
+                   " of fx_grains, fx_stretch, fx_looper and fx_spectral together");
     }
 
     /// Each delay line needs memory for its complete length, so the sum of the lengths has a limit.
@@ -599,6 +630,9 @@ private:
     int operators_ = 0; // in the current statement
     int depth_ = 0;
     double delaySum_ = 0.0; // seconds
+    int reverbModules_ = 0;
+    int grainModules_ = 0;
+    std::vector<std::optional<int>> chords_;
     std::string output_;
     int outputLine_ = 1;
 };
@@ -626,7 +660,9 @@ std::string TableList::definitions() const {
 
 GuardResult guardCode(std::string_view text, CodeRole role, TableList& tables) {
     try {
-        return {Guard(text, role, tables).run(), {}};
+        Guard guard(text, role, tables);
+        std::string code = guard.run();
+        return {std::move(code), {}, guard.chords()};
     } catch (const RejectedCode& rejected) {
         const char* section = role == CodeRole::voice ? "voice" : "fx";
         return {{}, std::string(section) + " line " + std::to_string(rejected.line) + ": " + rejected.what()};

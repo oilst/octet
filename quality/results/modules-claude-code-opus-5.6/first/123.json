@@ -1,0 +1,97 @@
+{
+ "title": "Attic Record",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 9,
+  "mode": "minor"
+ },
+ "voice": "; the hum bends with the turn of the record: 33 rpm is 0.556 Hz\naenv linsegr 0, 0.7, 1, 0.9, 0\nkdrift jspline 0.06, 0.3, 1.2\nkwow lfo 0.11, 0.556\nkf = iFreq * semitone(kwow + kdrift)\nkbreath jspline 0.2, 0.1, 0.4\nah1 oscili 0.16, kf\nah2 oscili 0.07, kf * 2.002\nah3 oscili 0.025, kf * 2.997\nahum = (ah1 + ah2 * (1 + kbreath) + ah3) * (0.8 + kbreath) * kK2 * iVel\naOL = ahum\naOR = ahum\n; only the low note carries the surface of the record\nif iNote < 50 then\n  kdens = 0.12 + 0.5 * kK1\n  acr1 syn_dust 0.42, 2300, kdens, 0.8, 0.5, 1\n  acr2 syn_dust 0.42, 3400, kdens, 0.8, 0.5, 1\n  apop mpulse 2.2, 1.8\n  apop butterbp apop, 650, 800\n  ahs1 noise 0.3, 0\n  ahs2 noise 0.3, 0\n  ahs1 butterbp ahs1, 2600, 3000\n  ahs2 butterbp ahs2, 2800, 3000\n  khs = kK4 * (0.8 + kbreath)\n  aOL = aOL + (acr1 + acr2 * 0.25 + apop) * kK1 + ahs1 * khs\n  aOR = aOR + (acr2 + acr1 * 0.25 + apop) * kK1 + ahs2 * khs\nendif\naL = aOL * aenv\naR = aOR * aenv",
+ "fx": "; the narrow sound of an old record player\naL butterhp aL, 50\naR butterhp aR, 50\naL zdf_2pole aL, kK3, 0.7071\naR zdf_2pole aR, kK3, 0.7071",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 8,
+   "note": 45,
+   "vel": 0.7
+  },
+  {
+   "t": 0,
+   "dur": 8,
+   "note": 52,
+   "vel": 0.3
+  },
+  {
+   "t": 1,
+   "dur": 7,
+   "note": 60,
+   "vel": 0.24
+  },
+  {
+   "t": 8,
+   "dur": 4,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 8,
+   "dur": 4,
+   "note": 57,
+   "vel": 0.28
+  },
+  {
+   "t": 8.5,
+   "dur": 3.5,
+   "note": 60,
+   "vel": 0.24
+  },
+  {
+   "t": 12,
+   "dur": 4,
+   "note": 43,
+   "vel": 0.66
+  },
+  {
+   "t": 12,
+   "dur": 4,
+   "note": 59,
+   "vel": 0.26
+  },
+  {
+   "t": 12.5,
+   "dur": 3.5,
+   "note": 62,
+   "vel": 0.24
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Crackle",
+   "min": 0,
+   "max": 1,
+   "value": 0.45,
+   "unit": "%"
+  },
+  {
+   "label": "Hum",
+   "min": 0,
+   "max": 2.5,
+   "value": 0.9,
+   "unit": "x"
+  },
+  {
+   "label": "Tone",
+   "min": 500,
+   "max": 10000,
+   "value": 4200,
+   "unit": "Hz"
+  },
+  {
+   "label": "Hiss",
+   "min": 0,
+   "max": 1,
+   "value": 0.12,
+   "unit": "%"
+  }
+ ]
+}

@@ -23,6 +23,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Warnings)
 include(Dependencies)
 include(Csound)
+include(Modules)
 
 if(OCTET_BUILD_TESTS)
     enable_testing() # before the folders, because app/ has tests also

@@ -1,0 +1,253 @@
+{
+ "title": "Tired Ballerina",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "major"
+ },
+ "voice": "p3 = 0.35 + 3 * iK2\n; each tine is a little out of tune, and one tine is bent\nirand = birnd(55)\nibent = (iNote == 77 ? -110 : 0)\nifreq2 = iFreq * cent(iK1 * (irand + ibent))\nasig syn_sixfm 0.45 * iVel, ifreq2, 8, 0.32 + 0.35 * iVel, 0.15 + 0.7 * iK2\naend linseg 1, p3 * 0.6, 1, p3 * 0.4, 0\n; the pin that leaves the tine\napin expseg 1, 0.006, 0.001, 1, 0.001\nanz noise iVel, 0\nanz butterbp anz * apin, 3400, 1800\nasig = asig * aend + anz * kK3 * 0.5\nipan limit 0.5 + (iNote - 74) * 0.012, 0.25, 0.75\naL, aR pan2 asig, ipan",
+ "fx": "; the spring does not turn evenly: slow wow for all tines\nawow = 24 + kK1 * (15 * oscili(1, 0.55) + 3 * oscili(1, 1.7))\naL vdelay3 aL, awow, 80\naR vdelay3 aR, awow, 80\n; the clockwork: uneven ticks, four in each beat\nklevel lpshold 1 / kBeat, 0, 0, 1, 1, 0.35, 1, 0.7, 1, 0.3, 1\natick mpulse klevel, kBeat * 0.25\naT1 mode atick, 2700, 14\naT2 mode atick, 1150, 9\naT1 = aT1 * kK3 * 1.1\naT2 = aT2 * kK3 * 1.1\naL = aL + aT1 + aT2 * 0.5\naR = aR + aT1 * 0.5 + aT2\naSL, aSR fx_space aL, aR, 0.5, 0.75, 0.45\naL = aL + aSL * kK4\naR = aR + aSR * kK4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 1,
+   "note": 65,
+   "vel": 0.5
+  },
+  {
+   "t": 0,
+   "dur": 1,
+   "note": 84,
+   "vel": 0.85
+  },
+  {
+   "t": 1,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.6
+  },
+  {
+   "t": 1,
+   "dur": 1,
+   "note": 72,
+   "vel": 0.36
+  },
+  {
+   "t": 1.5,
+   "dur": 0.5,
+   "note": 82,
+   "vel": 0.55
+  },
+  {
+   "t": 2,
+   "dur": 1,
+   "note": 69,
+   "vel": 0.42
+  },
+  {
+   "t": 2,
+   "dur": 1,
+   "note": 84,
+   "vel": 0.75
+  },
+  {
+   "t": 3,
+   "dur": 1,
+   "note": 72,
+   "vel": 0.34
+  },
+  {
+   "t": 3,
+   "dur": 1,
+   "note": 77,
+   "vel": 0.66
+  },
+  {
+   "t": 4,
+   "dur": 1,
+   "note": 58,
+   "vel": 0.5
+  },
+  {
+   "t": 4,
+   "dur": 1,
+   "note": 86,
+   "vel": 0.82
+  },
+  {
+   "t": 5,
+   "dur": 0.5,
+   "note": 82,
+   "vel": 0.6
+  },
+  {
+   "t": 5,
+   "dur": 1,
+   "note": 70,
+   "vel": 0.36
+  },
+  {
+   "t": 5.5,
+   "dur": 0.5,
+   "note": 84,
+   "vel": 0.55
+  },
+  {
+   "t": 6.04,
+   "dur": 0.9,
+   "note": 67,
+   "vel": 0.42
+  },
+  {
+   "t": 6.07,
+   "dur": 0.9,
+   "note": 86,
+   "vel": 0.72
+  },
+  {
+   "t": 7,
+   "dur": 1,
+   "note": 70,
+   "vel": 0.34
+  },
+  {
+   "t": 7,
+   "dur": 1,
+   "note": 79,
+   "vel": 0.6
+  },
+  {
+   "t": 8,
+   "dur": 1,
+   "note": 62,
+   "vel": 0.5
+  },
+  {
+   "t": 8,
+   "dur": 1,
+   "note": 84,
+   "vel": 0.8
+  },
+  {
+   "t": 9,
+   "dur": 0.5,
+   "note": 82,
+   "vel": 0.55
+  },
+  {
+   "t": 9,
+   "dur": 1,
+   "note": 69,
+   "vel": 0.36
+  },
+  {
+   "t": 9.5,
+   "dur": 0.5,
+   "note": 81,
+   "vel": 0.62
+  },
+  {
+   "t": 10,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.55
+  },
+  {
+   "t": 10.25,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.42
+  },
+  {
+   "t": 10.5,
+   "dur": 0.25,
+   "note": 81,
+   "vel": 0.32
+  },
+  {
+   "t": 11,
+   "dur": 1,
+   "note": 65,
+   "vel": 0.36
+  },
+  {
+   "t": 11.08,
+   "dur": 0.9,
+   "note": 79,
+   "vel": 0.66
+  },
+  {
+   "t": 12,
+   "dur": 1,
+   "note": 60,
+   "vel": 0.5
+  },
+  {
+   "t": 12,
+   "dur": 1,
+   "note": 82,
+   "vel": 0.76
+  },
+  {
+   "t": 13,
+   "dur": 1,
+   "note": 76,
+   "vel": 0.64
+  },
+  {
+   "t": 13.05,
+   "dur": 0.9,
+   "note": 70,
+   "vel": 0.38
+  },
+  {
+   "t": 14.12,
+   "dur": 0.8,
+   "note": 77,
+   "vel": 0.52
+  },
+  {
+   "t": 15.22,
+   "dur": 0.7,
+   "note": 76,
+   "vel": 0.42
+  },
+  {
+   "t": 15.3,
+   "dur": 0.7,
+   "note": 70,
+   "vel": 0.32
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Broken",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  },
+  {
+   "label": "Ring",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Clockwork",
+   "min": 0,
+   "max": 1,
+   "value": 0.14,
+   "unit": "%"
+  },
+  {
+   "label": "Old room",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

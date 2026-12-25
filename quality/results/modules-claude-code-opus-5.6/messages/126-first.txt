@@ -1,0 +1,7 @@
+Felt Letters: pitched, 4 bars, 28 notes, A# major
+The check passed.
+peak 0.3005, rms 0.0316, gain 2.828, processor load 2.9 %
+knob 1, Hammer: changes the sound
+knob 2, Ring: changes the sound
+knob 3, Felt: changes the sound
+knob 4, Blur: changes the sound

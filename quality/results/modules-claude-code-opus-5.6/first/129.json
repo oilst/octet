@@ -1,0 +1,145 @@
+{
+ "title": "Vowel Automat",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 2,
+  "mode": "dorian"
+ },
+ "voice": "; each pitch class has its own vowel, so the melody has \"words\"\nitab ftgenonce 0, 0, 16, -2, 0.9, 0.4, 0.05, 0.3, 0.3, 0.55, 0.2, 0.78, 0.6, 0.25, 0.8, 0.62\nipc = iNote - 12 * int(iNote / 12)\nivow table ipc, itab\naenv linsegr 0, 0.012, 1, 0.1, 0.85, 0.05, 0\nkmouth linseg -0.18, 0.13, 0, 1, 0\nkvow limit kK1 + (ivow - 0.5) * 0.7 + kmouth, 0, 1\nasig syn_vowel 0.4 * iVel, iFreq, kvow, kK2, kK3\nalow syn_vowel 0.4 * iVel, iFreq * 0.5, kvow, kK2 * 0.8, kK3\naL = (asig + alow * kK4) * aenv\naR = aL",
+ "fx": "; a dry, narrow ensemble as in a vocoder output\naL butterhp aL, 70\naR = aL\nadel1 = 9 + 1.6 * oscili(1, 0.55)\nadel2 = 11 - 1.6 * oscili(1, 0.55)\naCL vdelay3 aL, adel1, 30\naCR vdelay3 aR, adel2, 30\naL = aL * 0.75 + aCL * 0.4\naR = aR * 0.75 + aCR * 0.4",
+ "notes": [
+  {
+   "t": 0,
+   "dur": 0.9,
+   "note": 50,
+   "vel": 0.9
+  },
+  {
+   "t": 1,
+   "dur": 0.42,
+   "note": 50,
+   "vel": 0.7
+  },
+  {
+   "t": 1.5,
+   "dur": 0.42,
+   "note": 53,
+   "vel": 0.75
+  },
+  {
+   "t": 2,
+   "dur": 0.9,
+   "note": 55,
+   "vel": 0.85
+  },
+  {
+   "t": 3,
+   "dur": 0.9,
+   "note": 57,
+   "vel": 0.8
+  },
+  {
+   "t": 4,
+   "dur": 1.4,
+   "note": 60,
+   "vel": 0.95
+  },
+  {
+   "t": 5.5,
+   "dur": 0.42,
+   "note": 59,
+   "vel": 0.72
+  },
+  {
+   "t": 6,
+   "dur": 1.75,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 8,
+   "dur": 0.9,
+   "note": 53,
+   "vel": 0.88
+  },
+  {
+   "t": 9,
+   "dur": 0.42,
+   "note": 53,
+   "vel": 0.7
+  },
+  {
+   "t": 9.5,
+   "dur": 0.42,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 10,
+   "dur": 0.9,
+   "note": 57,
+   "vel": 0.85
+  },
+  {
+   "t": 11,
+   "dur": 0.9,
+   "note": 53,
+   "vel": 0.78
+  },
+  {
+   "t": 12,
+   "dur": 1.4,
+   "note": 52,
+   "vel": 0.9
+  },
+  {
+   "t": 13.5,
+   "dur": 0.42,
+   "note": 55,
+   "vel": 0.75
+  },
+  {
+   "t": 14,
+   "dur": 1.4,
+   "note": 50,
+   "vel": 0.88
+  },
+  {
+   "t": 15.5,
+   "dur": 0.42,
+   "note": 48,
+   "vel": 0.7
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Vowel",
+   "min": 0,
+   "max": 1,
+   "value": 0.5,
+   "unit": "%"
+  },
+  {
+   "label": "Throat",
+   "min": 0,
+   "max": 1,
+   "value": 0.42,
+   "unit": "%"
+  },
+  {
+   "label": "Robot",
+   "min": 0,
+   "max": 1,
+   "value": 0.8,
+   "unit": "%"
+  },
+  {
+   "label": "Low voice",
+   "min": 0,
+   "max": 1,
+   "value": 0.3,
+   "unit": "%"
+  }
+ ]
+}

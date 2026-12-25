@@ -27,6 +27,14 @@ juce_add_plugin(Octet
     PLIST_TO_MERGE "<plist><dict>${folder_plist}</dict></plist>"
     COPY_PLUGIN_AFTER_BUILD ${OCTET_INSTALL_PLUGINS})
 
+# The factory library is part of the program, so each installation has the same presets (F3).
+file(GLOB OCTET_FACTORY_PRESETS CONFIGURE_DEPENDS factory/*.octetpreset)
+juce_add_binary_data(OctetFactoryPresets
+    HEADER_NAME FactoryPresetData.h
+    NAMESPACE FactoryPresetData
+    SOURCES ${OCTET_FACTORY_PRESETS})
+set_target_properties(OctetFactoryPresets PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS src/model/*.cpp src/plugin/*.cpp src/ui/*.cpp)
 target_sources(Octet PRIVATE ${OCTET_PLUGIN_SOURCES})
 target_include_directories(Octet PUBLIC src)
@@ -41,6 +49,7 @@ target_compile_definitions(Octet PUBLIC
 target_link_libraries(Octet
     PRIVATE
         octet::options
+        OctetFactoryPresets
         juce::juce_audio_utils
     PUBLIC
         octet::core
@@ -100,6 +109,7 @@ if(OCTET_BUILD_TESTS)
         tests/AgentServerTests.cpp
         tests/BarCaptureTests.cpp
         tests/EditorTests.cpp
+        tests/FactoryPresetTests.cpp
         tests/FileCallGate.cpp
         tests/GenerateViewTests.cpp
         tests/HostPositionTests.cpp

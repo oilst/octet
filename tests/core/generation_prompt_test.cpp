@@ -613,3 +613,17 @@ TEST_CASE("The answer of the first step (G2)") {
         }
     }
 }
+
+TEST_CASE("The request tells which chord a note of another track plays (F8)") {
+    Session session = makeSession();
+    session.tracks = {Track{}, makeTrack(2, FakeBackend::makePart("Stabs"), "stabs")};
+    session.tracks[0].id = 1;
+    session.tracks[0].matchHarmony = true;
+    const HarmonyNote note = [](const TrackCode&) { return std::string("Each note is a chord."); };
+    const std::string text = writingRequest(session, session.tracks[0], "bass", note);
+    const std::string line = harmonyLines(text).at(0);
+    CHECK(contains(text, line + "  Each note is a chord.\n"));
+    CHECK_FALSE(contains(writingRequest(session, session.tracks[0], "bass"), "Each note is a chord."));
+    session.tracks[0].matchHarmony = false; // the model gets no notes, so it needs no chord
+    CHECK_FALSE(contains(writingRequest(session, session.tracks[0], "bass", note), "Each note is a chord."));
+}

@@ -330,6 +330,32 @@ A save copies the version in `SessionGate::edit` and writes the file after the l
 `editSession`, so the host hears of no change. A load uses `TrackActions::edit` (H6). A menu item keeps the preset that
 the menu read, so the file can disappear in the meantime. The audio thread has no new work.
 
+### The factory library
+
+The program contains presets that each user can load. The menu "Presets" has the submenu "Factory library" for them, with
+one more submenu for each group: Bass, Chords, Drums, Melody, Percussion and Texture.
+
+- The files are in [app/factory](../../app/factory). They use the format of this spec and have both halves. The name of a
+  file is `<group> - <title>.octetpreset`.
+- The build puts all files into the program, so the user cannot change or lose them. Octet writes nothing into the folder
+  of the user. A user who wants to change a factory preset loads it, changes the track and saves a preset.
+- [FactoryPresets.h](../../app/src/plugin/FactoryPresets.h) reads the files at the first menu and keeps them. A load is the
+  same as for a preset of the user, with the check.
+- A preset does not contain the tempo. The user sets it.
+- The first 18 presets are the tracks of the [test with 50 prompts](../../quality/results/modules-claude-code-opus-5.6/SUMMARY.md)
+  to which the owner gave 4 or 5 points. Their prompts are shorter, and they have no names of artists (G2).
+
+To add a preset, put a file into `app/factory`. A user makes the file with "Save as preset". This command makes it from a
+part in the JSON answer format:
+
+```bash
+build/core/tools/octet_render --make-preset part.json -o "app/factory/Bass - Name.octetpreset" --prompt "a warm bass" --tempo 90
+```
+
+Tests: `app/tests/FactoryPresetTests.cpp` examines the names and the groups, `app/tests/PresetViewTests.cpp` loads a preset
+with the menu, and `tests/integration/factory_presets_test.cpp` sends each preset through the check. Correct the number
+of presets in the tests after each new preset.
+
 ## Limits and errors
 
 The menu shows these texts after the file name, for example "Fat bass: This is not an Octet preset."

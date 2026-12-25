@@ -1283,7 +1283,9 @@ std::string SessionController::Impl::partRequest(const Track& track, const Chang
 /// The session at this moment counts: the user can change it while the model reads the prompt.
 void SessionController::Impl::startWriting(const Track& track, Change change) {
     Generation& generation = *change.model;
-    generation.request = writingRequest(session, track, generation.prompt);
+    generation.request = writingRequest(session, track, generation.prompt, [this](const TrackCode& code) {
+        return backend != nullptr ? backend->harmonyNote(code) : std::string();
+    });
     generation.harmonyNote = describeMissingHarmony(tracksAboveHarmonyLimit(session, track));
     generation.bars = newPartBars(session);
     generation.scale = session.scale;

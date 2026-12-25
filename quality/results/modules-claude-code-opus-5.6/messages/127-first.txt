@@ -1,0 +1,7 @@
+Bronze Lattice: pitched, 4 bars, 82 notes, C minor
+The check passed.
+peak 0.6675, rms 0.0664, gain 1.273, processor load 3.5 %
+knob 1, Ring: changes the sound
+knob 2, Beating: changes the sound
+knob 3, Hammer: changes the sound
+knob 4, Pavilion: changes the sound

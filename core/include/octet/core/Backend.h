@@ -139,6 +139,9 @@ public:
     /// The same code without its comments. Nobody examined the comments of a pasted part for names of
     /// artists, so they must not go to a model (G2). The code can have errors. The function never throws.
     virtual TrackCode withoutComments(const TrackCode&) const = 0;
+    /// One sentence for the model of a different track if a note of this code plays more than its own pitch,
+    /// for example a complete chord (F8). Else an empty text. The function never throws.
+    virtual std::string harmonyNote(const TrackCode&) const { return {}; }
 
     // Worker threads only. Both functions can run at the same time as each other and as playback.
     virtual CheckResult check(const CheckRequest&) = 0;

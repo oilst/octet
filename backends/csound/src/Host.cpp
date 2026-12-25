@@ -1,4 +1,6 @@
 #include "Host.h"
+#include "ModuleRunner.h"
+#include "Modules.h"
 #include "csdl.h"
 #include <algorithm>
 #include <cmath>
@@ -260,6 +262,10 @@ bool append(CSOUND* csound, const char* name, const char* outputs, const char* i
 
 } // namespace
 
+const ModuleRates& moduleRatesOf(CSOUND* csound) {
+    return *hostOf(csound).moduleRates;
+}
+
 bool registerHostOpcodes(CSOUND_* csound) {
     // Csound keeps the pointer to each name, so the names are literals.
     return append<StartOpcode>(csound, "octstart", "", "", startInstance, nullptr) &&
@@ -273,7 +279,8 @@ bool registerHostOpcodes(CSOUND_* csound) {
            append<DensityOpcode>(csound, "octdensity.k", "k", "kii", startDensity, limitDensity) &&
            append<VoiceOpcode>(csound, "octvoice", "", "aa", limitVoiceLength, addVoice) &&
            append<StereoOpcode>(csound, "octbus", "aa", "", nullptr, readBus) &&
-           append<StereoOpcode>(csound, "octoutput", "", "aa", nullptr, writeOutput);
+           append<StereoOpcode>(csound, "octoutput", "", "aa", nullptr, writeOutput) &&
+           registerModuleOpcodes(csound);
 }
 
 void installHostFunctions(CSOUND_* csound) {

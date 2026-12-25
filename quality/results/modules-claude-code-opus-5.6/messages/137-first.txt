@@ -1,0 +1,7 @@
+Dusty Ninths: pitched, 4 bars, 70 notes, G minor
+The check passed.
+peak 0.7368, rms 0.0871, gain 1.034, processor load 1.5 %
+knob 1, Filter: changes the sound
+knob 2, Length: changes the sound
+knob 3, Dust: changes the sound
+knob 4, Echo: changes the sound

@@ -222,25 +222,27 @@ show during the work or after a failure.
 ### The size of a request
 
 This is a calculation without a provider. The request has 15 other tracks with the longest titles and prompts, a prompt
-of 2,000 bytes, four locked knobs and 11,881 bytes of notes. All sizes contain the system text (33,760 bytes) and the
+of 2,000 bytes, four locked knobs and 11,881 bytes of notes. All sizes contain the system text with the sound modules of F8 (56,516 bytes) and the
 schema (753 bytes). The high estimate counts each digit, each punctuation mark and each group of four letters as one
-token. The usual estimate is one token for 3 bytes. The answer has 32,000 tokens at most, so the input can have 32,000
-tokens in a context of 64,000.
+token. The usual estimate is one token for 3 bytes. The answer has 32,000 tokens at most. A model in the list of
+OpenRouter has a context of at least 80,000 tokens, so the input can have 48,000 tokens.
 
 | Request | Bytes | Tokens, usual estimate | Tokens, high estimate |
 |---|---|---|---|
-| First request | 54,248 | 18,100 | 25,200 |
-| Repair of the longest first answer in `quality/results` (16,795 bytes) | 71,626 | 23,900 | 34,000 |
-| The same repair without the lines with notes | 59,235 | 19,700 | 24,100 |
-| Repair of an answer with the most code and 400 notes (33,200 bytes) | 90,731 | 30,200 | 47,500 |
-| The same repair without the lines with notes | 78,340 | 26,100 | 37,600 |
+| First request | 77,004 | 25,700 | 34,400 |
+| Repair of the longest first answer in `quality/results` (16,795 bytes) | 94,382 | 31,500 | 43,200 |
+| The same repair without the lines with notes | 81,991 | 27,300 | 33,300 |
+| Repair of an answer with the most code and 400 notes (33,200 bytes) | 113,487 | 37,800 | 56,700 |
+| The same repair without the lines with notes | 101,096 | 33,700 | 46,800 |
 
 In this table, each other track has one prompt. A track with an adapted sound has two (F4). If all 15 tracks are
 adapted, each request has 3,330 bytes more. These are 1,100 tokens with the usual estimate and 900 with the high
 estimate.
 
-All requests fit with the usual estimate. With the high estimate, the first request fits, but the repairs of long
-answers do not. The last repair does not fit without the notes either. The limit thus stays at 12,000 bytes until a
+A track that plays chords with a module has one more sentence of about 100 bytes (F8).
+
+All requests fit with the usual estimate. With the high estimate, only the repair of an answer with the most code and 400
+notes does not fit, and it fits without the notes. The limit thus stays at 12,000 bytes until a
 provider gives real numbers.
 
 ### The state
@@ -373,5 +375,5 @@ These facts are not verified. They need a real model or a person.
 |---|---|
 | A model follows the chords better with these notes | The owner starts a small run with a real model, because it costs money. Use ten prompts for a bass, a pad and a lead with "Dub chords" and "Glass bells", with the checkbox on and off. For each note on a beat with a chord, count if its pitch class is in the chord. `octet_generate` has no other tracks today, so it needs an option for a session file |
 | A new part does not copy the other track, and drums do not get worse | Listen to the results of the same run |
-| 12,000 bytes fit with the reference text, a repair and the answer in a context of 64,000 tokens, the minimum in `OpenRouterProvider.cpp` | There is only a [calculation](#the-size-of-a-request). Read the number of input tokens in the answer of the provider for a request at the limit. If it is too large, lower `kMaxHarmonyBytes` |
+| 12,000 bytes fit with the reference text, a repair and the answer in a context of 80,000 tokens, the minimum in `OpenRouterProvider.cpp` | There is only a [calculation](#the-size-of-a-request). Read the number of input tokens in the answer of the provider for a request at the limit. If it is too large, lower `kMaxHarmonyBytes` |
 | A screen reader tells the state of the checkbox | Test with VoiceOver. The test of U6 with a screen reader is still open |

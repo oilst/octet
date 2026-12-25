@@ -1,0 +1,199 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Upright Walk",
+  "pitched": true,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "a plucked upright bass, warm and woody",
+  "knobs": [
+   {
+    "label": "Tone",
+    "min": 200.0,
+    "max": 5000.0,
+    "def": 1300.0,
+    "value": 1300.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Ring",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.65,
+    "value": 0.65,
+    "unit": "%"
+   },
+   {
+    "label": "Wood",
+    "min": 0.0,
+    "max": 3.0,
+    "def": 0.9,
+    "value": 0.9,
+    "unit": "x"
+   },
+   {
+    "label": "Finger",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.25,
+    "value": 0.25,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "; the written length damps the string, as the left hand does\np3 = max(0.12, iDur * (0.25 + 0.95 * iK2))\naend linsegr 1, 0.01, 1, 0.09, 0\nislide = (iVel > 0.86 ? -0.4 : 0)\nkbend linseg islide, 0.07, 0, 1, 0\nkfreq = iFreq * semitone(kbend)\nkbright = 0.3 + 0.2 * iVel + 0.25 * kK4\nasig syn_pluck 0.5 * iVel, kfreq, 0.25, kbright, 0.36 + 0.26 * iK2\n; the finger leaves the string and knocks on the wood\naknock syn_bar 0.5 * iVel, 165, 0.42, 0.4, 0.2\nasig = asig + aknock * kK4\n; resonances of the large body\nabody1 butterbp asig, 105, 45\nabody2 butterbp asig, 235, 90\nasig = asig * 0.75 + (abody1 * 0.8 + abody2) * kK3\nkcut limit kK1 * (0.5 + 0.7 * iVel), 80, 12000\nasig zdf_2pole asig, kcut, 0.65\naL = asig * aend\naR = aL"
+   },
+   {
+    "name": "fx",
+    "text": "; a small wooden room, without the deep bass\naHL butterhp aL, 160\naHR butterhp aR, 160\naSL, aSR fx_space aHL, aHR, 0.02, 0.6, 0.35\naL = aL + aSL * 0.14\naR = aR + aSR * 0.14"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": true,
+  "key": {
+   "root": 4,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 1.5,
+    "note": 28,
+    "vel": 0.95
+   },
+   {
+    "t": 1.66,
+    "dur": 0.25,
+    "note": 28,
+    "vel": 0.4
+   },
+   {
+    "t": 2.0,
+    "dur": 0.9,
+    "note": 35,
+    "vel": 0.76
+   },
+   {
+    "t": 3.0,
+    "dur": 0.62,
+    "note": 38,
+    "vel": 0.72
+   },
+   {
+    "t": 3.66,
+    "dur": 0.32,
+    "note": 40,
+    "vel": 0.6
+   },
+   {
+    "t": 4.0,
+    "dur": 1.5,
+    "note": 31,
+    "vel": 0.9
+   },
+   {
+    "t": 5.66,
+    "dur": 0.25,
+    "note": 31,
+    "vel": 0.42
+   },
+   {
+    "t": 6.0,
+    "dur": 0.9,
+    "note": 38,
+    "vel": 0.75
+   },
+   {
+    "t": 7.0,
+    "dur": 0.62,
+    "note": 35,
+    "vel": 0.7
+   },
+   {
+    "t": 7.66,
+    "dur": 0.32,
+    "note": 31,
+    "vel": 0.55
+   },
+   {
+    "t": 8.0,
+    "dur": 1.4,
+    "note": 33,
+    "vel": 0.92
+   },
+   {
+    "t": 9.66,
+    "dur": 0.3,
+    "note": 40,
+    "vel": 0.55
+   },
+   {
+    "t": 10.0,
+    "dur": 0.9,
+    "note": 36,
+    "vel": 0.8
+   },
+   {
+    "t": 11.0,
+    "dur": 0.62,
+    "note": 33,
+    "vel": 0.7
+   },
+   {
+    "t": 11.66,
+    "dur": 0.32,
+    "note": 35,
+    "vel": 0.56
+   },
+   {
+    "t": 12.0,
+    "dur": 1.4,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 13.66,
+    "dur": 0.3,
+    "note": 31,
+    "vel": 0.52
+   },
+   {
+    "t": 14.0,
+    "dur": 0.62,
+    "note": 35,
+    "vel": 0.88
+   },
+   {
+    "t": 14.66,
+    "dur": 0.32,
+    "note": 42,
+    "vel": 0.6
+   },
+   {
+    "t": 15.0,
+    "dur": 0.33,
+    "note": 38,
+    "vel": 0.72
+   },
+   {
+    "t": 15.33,
+    "dur": 0.33,
+    "note": 33,
+    "vel": 0.58
+   },
+   {
+    "t": 15.66,
+    "dur": 0.32,
+    "note": 30,
+    "vel": 0.68
+   }
+  ]
+ }
+}

@@ -1,0 +1,7 @@
+Attic Tape House: drums, 4 bars, 90 notes, C minor
+The check passed.
+peak 0.5469, rms 0.0851, gain 1.058, processor load 0.8 %
+knob 1, Kick length: changes the sound
+knob 2, Tape tone: changes the sound
+knob 3, Squash: changes the sound
+knob 4, Dust: changes the sound

@@ -1,0 +1,7 @@
+Hollow Clockwork: drums, 4 bars, 88 notes, C minor
+The check passed.
+peak 0.2876, rms 0.0346, gain 2.603, processor load 0.6 %
+knob 1, Wood ring: changes the sound
+knob 2, Tune: changes the sound
+knob 3, Metal: changes the sound
+knob 4, Echo: changes the sound

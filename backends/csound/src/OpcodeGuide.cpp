@@ -8,6 +8,172 @@ using enum OpcodeFamily;
 
 // The facts come from tests with Csound 7.0.0: levels, pitches, frequency responses and stability.
 constexpr std::array kUsages = {
+    OpcodeUsage{"syn_chord", module, "kamp, kfreq, ichord, kinversion, kwave",
+                "a full chord from one note: dub, house and techno stabs, pads. Write only the root note. "
+                "ichord 0 octave, 1 fifth, 2 sus4, 3 minor, 4 m7, 5 m9, 6 m11, 7 69, 8 maj9, 9 maj7, 10 "
+                "major. kinversion 0.4 is the root position, more is higher. kwave 0.27 thick saw, 0.4 one "
+                "saw, 0.47 square, 0.6 soft and round, 0.7 to 1 hollow, bright organ"},
+    OpcodeUsage{"syn_strings", module, "kamp, kfreq, ichord, ktone, kwave",
+                "a string machine with chorus: 70s and dusty pads. The ichord numbers are those of "
+                "syn_chord. ktone 0 is dark, 0.4 is open. kwave 0 is warm, with a strong low note, 0.3 to "
+                "0.4 is two octaves brighter and thin in the bass, 1 is hollow",
+                "aL, aR"},
+    OpcodeUsage{"syn_analog", module, "kamp, kfreq, kinterval, ksquare, ksaw [, imodel]",
+                "two analog oscillators: a pulse at kfreq and a saw at the interval. kinterval -24 to 24 "
+                "semitones, 0.1 is a wide detune. ksquare 0 is SILENT, so keep it above 0.2: 0.3 thin, 0.5 "
+                "square, 1 hard sync. ksaw 0 triangle, 0.5 saw, 0.9 thin. imodel 1 is a sync lead: keep "
+                "kinterval 0 or 0.1 and move ksquare from 0 to 1 for the sweep"},
+    OpcodeUsage{"syn_vcf", module, "kamp, kfreq, kcutoff, kres, kshape [, imodel]",
+                "an analog voice with its own smooth filter: bass, acid, lead. kcutoff is in octaves above "
+                "the note, -2 to 8: 0.5 is dark, 3 is open. kshape 0 or 1 adds a sub-octave, 0.5 saw, 0.75 "
+                "thin pulse. imodel 0 is 24 dB, 1 is 12 dB, 2 is high-pass"},
+    OpcodeUsage{"syn_fm", module, "kamp, kfreq, kratio, kindex, kfeedback [, imodel]",
+                "FM with two sines. kratio 0.5 to 8: whole numbers are in tune, 1.41 or 3.5 is a bell or "
+                "metal. kindex 0.3 soft, 0.5 bright, 0.8 harsh. kfeedback -1 noisy to 1 bright. imodel 1 is"
+                " one octave lower. Give kindex a falling envelope"},
+    OpcodeUsage{"syn_sixfm", module, "kamp, kfreq, ipatch, kbright, kdecay",
+                "FM with six sines and its own envelope. ipatch 0 electric piano, 1 soft e-piano, 2 "
+                "digital piano, 3 clavinet, 4 harpsichord, 5 tubular bell, 6 glass bell, 7 gong, 8 music "
+                "box, 9 marimba, 10 vibraphone, 11 thumb piano, 12 solid bass, 13 rubber bass, 14 growl "
+                "bass, 15 sub bass, 16 brass, 17 soft horn, 18 string pad, 19 glass pad, 20 choir, 21 "
+                "organ, 22 flute, 23 reed, 24 koto, 25 steel drum, 26 log drum, 27 tribal drum, 28 metal "
+                "hit, 29 sitar, 30 wide lead, 31 ice drone. 12, 14 to 23, 30 and 31 hold their tone: do "
+                "not set p3 for them. kbright and kdecay 0.5 are normal. Use linsegr for the release"},
+    OpcodeUsage{"syn_phase", module, "kamp, kfreq, kratio, kindex, kskew [, imodel]",
+                "phase distortion, a digital 80s tone. imodel 0 is in tune, and kratio 0.5 to 8 only moves "
+                "its colour. kindex 0.2 hollow, 0.5 clear, 1 sharp, as a resonant sweep. kskew 0 bright to "
+                "1 dark. imodel 1 is rough: whole numbers of kratio are in tune, others are metal"},
+    OpcodeUsage{"syn_fold", module, "kamp, kfreq, kfold, kshape, kskew [, imodel]",
+                "a wave folder: warm to metallic drones and basses. kfold 0 is almost a sine, 0.3 is "
+                "bright. kshape 0.5 is a triangle, 0.1 and 0.9 are sharp. kskew adds even harmonics. imodel"
+                " 1 is brighter"},
+    OpcodeUsage{"syn_formant", module, "kamp, kfreq, kformant, kinterval, kshape [, imodel]",
+                "a tone with two resonant peaks: throat singing, reeds, talking leads. kformant is the "
+                "first peak in Hz, 200 to 3000. kinterval -24 to 24 semitones to the second peak. kshape "
+                "0.5 is smooth, 0.1 sharp. kformant below kfreq is quiet"},
+    OpcodeUsage{"syn_additive", module, "kamp, kfreq, kcenter, kbumps, knarrow [, imodel]",
+                "a tone from pure partials: glassy, clean, organ. kcenter is the strongest partial: 0 the "
+                "first ones, 0.1 mellow, 0.3 bright, 0.5 very high. kbumps adds more groups. knarrow 0 many"
+                " partials, 1 one. imodel 1 is an organ, softer"},
+    OpcodeUsage{"syn_wave", module, "kamp, kfreq, kbank, kx, ky [, imodel]",
+                "wavetables: moving digital pads and basses. Move kx and ky slowly between 0 and 1. kbank 0"
+                " is soft, 1 is rich. imodel 1 is an old, rough sampler"},
+    OpcodeUsage{"syn_terrain", module, "kamp, kfreq, kterrain, kradius, koffset [, imodel]",
+                "a path over a surface: living drones. kterrain 0 to 7, 5 to 7 are bright. kradius 0.1 is "
+                "almost a sine, 0.5 rich, 0.8 bright. Move koffset slowly"},
+    OpcodeUsage{"syn_chip", module, "kamp, kfreq, ichord, karp, kshape",
+                "an 8-bit game console. For a melody use ichord 0 and karp 0. The other ichord numbers are "
+                "those of syn_chord: karp 0 holds the chord, 8 to 30 plays its notes one after the other, "
+                "that many in one second. ichord 0 then jumps between two octaves. kshape 0 "
+                "thin pulse, 0.5 square, 1 sync"},
+    OpcodeUsage{"syn_vowel", module, "kamp, kfreq, kvowel, kvoice, krobot",
+                "a singing voice or robot. kvowel 0 a, 0.25 e, 0.5 i, 0.75 o, 1 u. Move it slowly. o and u "
+                "sound quieter, so give them more kamp. kvoice 0 is a giant, 0.5 an adult, 1 a child. "
+                "krobot 0 is smooth, 1 is an old computer"},
+    OpcodeUsage{"syn_swarm", module, "kamp, kfreq, kdensity, kspread, klength [, imodel]",
+                "a cloud of eight saws: huge pads, drones, clusters. kspread 0.05 wide and in tune, 0.25 "
+                "drifting, above 0.4 a cluster. kdensity 0 slow to 1 fast grains. klength 0 separate dots, "
+                "0.6 to 1 one mass. imodel 1 has soft sines"},
+    OpcodeUsage{"syn_noise", module, "kamp, kfreq, kclock, kmode, kres [, imodel]",
+                "noise through a resonant filter at kfreq: wind, breath, hats, risers. kclock 1 is smooth, "
+                "0.3 is digital crackle. kmode 0 low-pass, 0.5 band-pass, 1 high-pass. kres above 0.7 "
+                "whistles. imodel 1 has two peaks, and kmode is their distance"},
+    OpcodeUsage{"syn_dust", module, "kamp, kfreq, kdensity, kspread, ktexture [, imodel]",
+                "random particles near kfreq: vinyl crackle, rain, sparks, geiger. kdensity 0.2 a few, 0.6 "
+                "rain, 1 a stream. kspread is the range of their pitches. ktexture 0 is smeared, 0.5 dry, "
+                "0.8 ringing drops. imodel 1 is very short, dry clicks that sound quiet: use kamp 1 to 2, "
+                "and keep hiss below them"},
+    OpcodeUsage{"syn_kick", module, "kamp, kfreq, kdrive, ktone, kdecay [, imodel]",
+                "kfreq 40 to 60. imodel 0 is an 808: round, deep, long. imodel 1 is a 909: hard and short, "
+                "for techno. kdrive 0 pure, 0.3 punch, 1 distorted. ktone 0.2 soft, 0.7 with click. kdecay "
+                "0.5 is 0.25 s, 0.75 is 0.7 s, 1 is 2 s"},
+    OpcodeUsage{"syn_snare", module, "kamp, kfreq, ksnap, ktone, kdecay [, imodel]",
+                "kfreq 150 to 250. ksnap 0 only the drum (a tom), 0.6 a snare, 1 only noise. kdecay 0.5 is "
+                "0.15 s, 0.8 is 0.4 s. imodel 0 warm, 1 electronic. For a clap use three short bursts of "
+                "noise in 25 ms and a tail, through butterbp at 1200"},
+    OpcodeUsage{"syn_hat", module, "kamp, kfreq, knoise, ktone, kdecay [, imodel]",
+                "kfreq 300 to 500. ktone 0.7 is dark, 0.9 is bright. kdecay 0.25 closed, 0.5 is 0.2 s, "
+                "0.75 open. imodel 0 classic, 1 metal, cymbal. Give it the same kamp as the kick, because "
+                "a high sound with the same peak is much quieter"},
+    OpcodeUsage{"syn_pluck", module, "kamp, kfreq, kstiff, kbright, kdecay",
+                "a plucked string: guitar, harp, oud, koto. kstiff 0.25 is a normal string, above 0.4 is "
+                "stiff wire. kbright 0.5 soft, 0.8 a pick. kdecay 0.3 muted, 0.5 is 0.8 s, 0.65 is 2 s. In "
+                "a melody on one string keep p3 = iDur and use linsegr, so that the notes do not ring "
+                "together. A sitar is patch 29 of syn_sixfm"},
+    OpcodeUsage{"syn_bar", module, "kamp, kfreq, kstructure, kbright, kdecay",
+                "a struck bar: mallets, bells, small drums. kstructure 0.25 in tune, 0.4 wood or metal bar,"
+                " 0.7 bell, plate. kbright 0.2 soft, 0.6 hard. kdecay 0.25 dry wood 0.1 s, 0.5 is 0.6 s, "
+                "0.75 is 3 s"},
+    OpcodeUsage{"syn_struck", module, "kamp, kfreq, kmallet, khard, kgeometry, kbright, kdecay, kposition",
+                "the most real struck object: marimba, frame drum, glass, bowl, gong. kmallet 0 to 0.4 "
+                "real strikes, 0.5 a soft mallet, 0.7 a pick, 0.9 rattling grains. khard 0.3 felt, 0.8 "
+                "stick. kgeometry 0.25 string, tube, 0.4 bar, 0.6 plate, skin (use a low kfreq and kbright "
+                "below 0.3 for a body), 0.8 bell. kdecay 0.3 is 0.1 s, 0.6 is 0.8 s, 0.75 is 2 s, 0.9 "
+                "rings on. kposition 0.3. Double kamp for notes below 50",
+                "aL, aR"},
+    OpcodeUsage{"syn_blown", module,
+                "kamp, kfreq, kreed, kgrain, kair, kgeometry, kbright, kdecay, kposition",
+                "breath into a tube or object: flute, duduk, pan pipe, organ, wind over glass. kreed 0 only"
+                " air, 0.6 to 1 a reed tone. kgrain is the kind of air. kair 0.2 dark, 0.5 airy, 0.8 hiss. "
+                "kgeometry 0.25 is a tube in tune. kdecay 0.8 to 0.9 gives a clear pitch, 0.4 mostly breath",
+                "aL, aR"},
+    OpcodeUsage{"syn_bowed", module, "kamp, kfreq, kbow, kgeometry, kbright, kdecay, kposition",
+                "a bow on an object: bowed glass, dark strings, singing bowl, eerie metal. kbow 0.3 is "
+                "smooth, 0.9 rough. kgeometry 0.25 string, 0.5 bar, 0.8 bowl. kbright 0.3 is almost a "
+                "sine, 0.6 to 0.8 has an edge. It speaks slowly, in about 1 s: write long notes, use an "
+                "attack of 0.05 s, and let the notes of a line overlap",
+                "aL, aR"},
+    OpcodeUsage{"lpgate", module, "asig, kdecay, kcolor",
+                "a soft plucked envelope with a filter, for any tone that sounds all the time: bongo, west "
+                "coast pluck, bubble. It starts with the note. kdecay is the time in s, 0.05 to 4. kcolor 0"
+                " round, 0.5 natural, 1 bright. Set p3 to 2 * kdecay"},
+    OpcodeUsage{"res_modal", resonator, "asig, kfreq, kstructure, kbright, kdecay, kposition",
+                "asig makes a bell, plate or bar ring at kfreq. kstructure 0.25 in tune, 0.4 bar, 0.7 bell."
+                " kdecay 0.3 short, 0.6 long. A click or noise of 5 ms is enough",
+                "aL, aR"},
+    OpcodeUsage{"res_string", resonator, "asig, kfreq, kstiff, kbright, kdecay, kposition",
+                "asig plays a string at kfreq. kstiff and kbright as in syn_pluck. kdecay 0.5 is 0.6 s, "
+                "0.65 is 0.9 s, 0.8 is 1.3 s. A slow noise gives a bowed or blown string",
+                "aL, aR"},
+    OpcodeUsage{"res_strings", resonator, "asig, kfreq, ichord, kbright, kdecay, kposition",
+                "eight strings of a chord ring with asig: sitar halo, harp cloud, drums into a chord. "
+                "ichord as in syn_chord. In fx use a fixed kfreq, the root of the track. A sustained input "
+                "makes it loud: use 0.1 to 0.2 of the input",
+                "aL, aR"},
+    OpcodeUsage{"res_fm", resonator, "asig, kfreq, kratio, kbright, kdecay, kfeedback",
+                "an FM tone that follows the level of asig. kratio 0.5 to 8, kfeedback -1 to 1, both as in "
+                "syn_fm. kdecay 1 sounds all the time",
+                "aL, aR"},
+    OpcodeUsage{"fx_grains", moduleEffect,
+                "aL, aR, kposition, ksize, kpitch, kdensity, ktexture, kspread, kfeedback, kfreeze",
+                "a cloud of grains from the last second: ambient, shimmer. kposition 0 now to 1 a second "
+                "ago. ksize 0.2 dust, 0.7 smooth. kpitch -24 to 24 semitones, 12 is shimmer. kdensity "
+                "-0.15 to 0.15 is SILENT, 0.3 single grains, 0.6 a cloud, 1 dense, -0.6 a regular pulse. "
+                "ktexture 0 hard, 0.5 soft, 1 blurred. kfreeze 1 holds the sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_stretch", moduleEffect,
+                "aL, aR, kposition, ksize, kpitch, kdiffusion, ktone, kfeedback, kfreeze",
+                "time stretch and pitch shift: tape-like pads, octave layers. ksize 0.3 to 0.8. kpitch -24 "
+                "to 24 semitones. kdiffusion blurs. ktone -1 dark, 0 neutral, 1 thin. kfreeze 1 holds the "
+                "sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_looper", moduleEffect,
+                "aL, aR, kposition, ksize, kpitch, kdiffusion, ktone, kfeedback, kfreeze",
+                "a delay of kposition seconds, 0 to 1, for example 0.75 * kBeat, with a pitch shift in the "
+                "feedback: rising or falling echoes. kpitch -24 to 24 semitones. A change of kposition "
+                "bends the pitch, as on tape. kfreeze 1 repeats a loop. ktone as in fx_stretch",
+                "aL, aR"},
+    OpcodeUsage{"fx_spectral", moduleEffect, "aL, aR, kposition, kwarp, kpitch, kblur, kquantize, kfreeze",
+                "a spectrum smear: ghostly, underwater, glassy. kblur 0 is clear, 0.4 to 0.9 smears. kwarp "
+                "-1 to 1, 0 is neutral. kpitch -24 to 24 semitones. kquantize -1 keeps only the strongest "
+                "partials, 0 is neutral, 1 lifts the weak ones. kfreeze 1 is an endless drone. Write 0 for "
+                "kposition: it works only with kfreeze",
+                "aL, aR"},
+    OpcodeUsage{"fx_space", moduleEffect, "aL, aR, ktime, kdiffusion, ktone",
+                "a long, smooth reverb. ktime 0 is 1.5 s, 0.5 is 3 s, 0.75 is 6 s, 1 is 40 s. kdiffusion "
+                "0.8 is smooth. ktone 0 dark, 1 bright",
+                "aL, aR"},
+
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",
                 "imode 0 saw, 10 square, 12 triangle, 2 pulse, 4 saw to triangle. 2 and 4 need kpw 0.01 to "
                 "0.99, and 2 needs dcblock after it. Use no other imode"},

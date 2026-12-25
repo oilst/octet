@@ -1,0 +1,7 @@
+Glass Dust: pitched, 4 bars, 42 notes, A minor
+The check passed.
+peak 0.1488, rms 0.0156, gain 5.712, processor load 1.6 %
+knob 1, Density: changes the sound
+knob 2, Grain size: changes the sound
+knob 3, Glass: changes the sound
+knob 4, Space: changes the sound

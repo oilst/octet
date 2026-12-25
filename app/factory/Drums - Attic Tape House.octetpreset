@@ -1,0 +1,607 @@
+{
+ "format": "octet-preset",
+ "version": 1,
+ "patch": {
+  "title": "Attic Tape House",
+  "pitched": false,
+  "backend": "csound",
+  "provider": "",
+  "model": "",
+  "prompt": "dusty lo-fi house drums with a compressed kick and tape hats",
+  "knobs": [
+   {
+    "label": "Kick length",
+    "min": 0.3,
+    "max": 0.75,
+    "def": 0.52,
+    "value": 0.52,
+    "unit": ""
+   },
+   {
+    "label": "Tape tone",
+    "min": 700.0,
+    "max": 13000.0,
+    "def": 5500.0,
+    "value": 5500.0,
+    "unit": "Hz"
+   },
+   {
+    "label": "Squash",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.4,
+    "value": 0.4,
+    "unit": "%"
+   },
+   {
+    "label": "Dust",
+    "min": 0.0,
+    "max": 1.0,
+    "def": 0.2,
+    "value": 0.2,
+    "unit": "%"
+   }
+  ],
+  "code": [
+   {
+    "name": "voice",
+    "text": "asig = 0\nipan = 0.5\nif iNote == 36 then\n  p3 = 0.3 + 0.5 * iK1\n  asig syn_kick 0.62 * iVel, 49, 0.32, 0.45, iK1\n  asig = tanh(asig * 2.4) * 0.42\nelseif iNote == 39 then\n  ; three hands, one after the other, and a short drum below\n  p3 = 0.24\n  aclap linseg 0, 0.001, 1, 0.009, 0.15, 0.001, 0.9, 0.01, 0.15, 0.001, 1, 0.04, 0.3, 0.14, 0\n  anz noise 0.55 * iVel, 0\n  anz butterbp anz * aclap, 1450, 1300\n  adrum syn_snare 0.14 * iVel, 190, 0.55, 0.4, 0.42\n  asig = anz + adrum\nelseif iNote == 37 then\n  p3 = 0.12\n  aimp mpulse 0.9 * iVel, 60\n  a1 mode aimp, 820, 14\n  a2 mode aimp, 1730, 18\n  asig = a1 * 2 + a2 * 1.1\n  ipan = 0.32\nelseif iNote == 46 then\n  p3 = 0.26\n  asig syn_hat 0.2 * iVel, 380, 0.8, 0.76, 0.52\n  ipan = 0.56\nelseif iNote == 70 then\n  p3 = 0.09\n  ashk linseg 0, 0.025, 1, 0.06, 0\n  anz noise 0.2 * iVel, 0\n  asig butterbp anz * ashk, 5200, 3000\n  ipan = 0.7\nelse\n  p3 = 0.12\n  asig syn_hat 0.2 * iVel, 380, 0.8, 0.7 + 0.12 * iVel, 0.26\n  ipan = 0.56\nendif\naend linseg 1, p3 - 0.02, 1, 0.02, 0\naL, aR pan2 asig * aend, ipan"
+   },
+   {
+    "name": "fx",
+    "text": "; the kick pushes all other sounds down\nalow butterlp (aL + aR) * 0.5, 110\naenv follow2 alow, 0.008, 0.2\nkpump = 1 / (1 + 16 * kK3 * k(aenv))\napump = a(kpump)\nkpush = 1 + 4 * kK3\n; vinyl crackle and tape hiss\nacr1 dust2 0.7, 9\nacr2 dust2 0.7, 7\nacr1 mode acr1, 2100, 2.5\nacr2 mode acr2, 2900, 2.5\nah1 noise 0.07, 0\nah2 noise 0.07, 0\nah1 butterbp ah1, 3400, 3600\nah2 butterbp ah2, 3700, 3600\naL = aL + (acr1 + acr2 * 0.3 + ah1) * kK4 * 0.6\naR = aR + (acr2 + acr1 * 0.3 + ah2) * kK4 * 0.6\naL = tanh(aL * apump * kpush * 1.4) * 0.55\naR = tanh(aR * apump * kpush * 1.4) * 0.55\n; the tape: slow pitch drift and dull highs\nawow oscili 0.7, 0.55\naflut oscili 0.04, 6.3\naL vdelay3 aL, 5 + awow + aflut, 20\naR vdelay3 aR, 5 + awow + aflut, 20\naL zdf_2pole aL, kK2, 0.8\naR zdf_2pole aR, kK2, 0.8"
+   }
+  ]
+ },
+ "composition": {
+  "pitched": false,
+  "key": {
+   "root": 0,
+   "mode": "minor"
+  },
+  "bars": 4,
+  "steps": 64,
+  "notes": [
+   {
+    "t": 0.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.35
+   },
+   {
+    "t": 0.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 1.0
+   },
+   {
+    "t": 0.29,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.3
+   },
+   {
+    "t": 0.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.72
+   },
+   {
+    "t": 0.79,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.6
+   },
+   {
+    "t": 0.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.45
+   },
+   {
+    "t": 1.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 1.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.85
+   },
+   {
+    "t": 1.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.3
+   },
+   {
+    "t": 1.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.6
+   },
+   {
+    "t": 1.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.4
+   },
+   {
+    "t": 2.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.38
+   },
+   {
+    "t": 2.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.96
+   },
+   {
+    "t": 2.29,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.5
+   },
+   {
+    "t": 2.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.7
+   },
+   {
+    "t": 2.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.5
+   },
+   {
+    "t": 3.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 3.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.92
+   },
+   {
+    "t": 3.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.28
+   },
+   {
+    "t": 3.5,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.4
+   },
+   {
+    "t": 3.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.64
+   },
+   {
+    "t": 3.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.45
+   },
+   {
+    "t": 4.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.35
+   },
+   {
+    "t": 4.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 1.0
+   },
+   {
+    "t": 4.29,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.3
+   },
+   {
+    "t": 4.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.72
+   },
+   {
+    "t": 4.79,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.6
+   },
+   {
+    "t": 4.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.45
+   },
+   {
+    "t": 5.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 5.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.85
+   },
+   {
+    "t": 5.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.3
+   },
+   {
+    "t": 5.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.6
+   },
+   {
+    "t": 5.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.4
+   },
+   {
+    "t": 6.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.38
+   },
+   {
+    "t": 6.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.96
+   },
+   {
+    "t": 6.5,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.55
+   },
+   {
+    "t": 6.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.7
+   },
+   {
+    "t": 6.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.5
+   },
+   {
+    "t": 7.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 7.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.92
+   },
+   {
+    "t": 7.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.28
+   },
+   {
+    "t": 7.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.64
+   },
+   {
+    "t": 7.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.45
+   },
+   {
+    "t": 7.79,
+    "dur": 0.4,
+    "note": 36,
+    "vel": 0.5
+   },
+   {
+    "t": 8.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.35
+   },
+   {
+    "t": 8.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 1.0
+   },
+   {
+    "t": 8.29,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.3
+   },
+   {
+    "t": 8.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.72
+   },
+   {
+    "t": 8.79,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.6
+   },
+   {
+    "t": 8.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.45
+   },
+   {
+    "t": 9.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 9.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.85
+   },
+   {
+    "t": 9.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.3
+   },
+   {
+    "t": 9.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.6
+   },
+   {
+    "t": 9.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.4
+   },
+   {
+    "t": 10.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.38
+   },
+   {
+    "t": 10.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.96
+   },
+   {
+    "t": 10.29,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.5
+   },
+   {
+    "t": 10.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.7
+   },
+   {
+    "t": 10.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.5
+   },
+   {
+    "t": 11.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 11.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.92
+   },
+   {
+    "t": 11.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.28
+   },
+   {
+    "t": 11.5,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.4
+   },
+   {
+    "t": 11.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.64
+   },
+   {
+    "t": 11.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.45
+   },
+   {
+    "t": 12.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.35
+   },
+   {
+    "t": 12.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 1.0
+   },
+   {
+    "t": 12.29,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.3
+   },
+   {
+    "t": 12.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.72
+   },
+   {
+    "t": 12.79,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.6
+   },
+   {
+    "t": 12.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.45
+   },
+   {
+    "t": 13.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 13.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.85
+   },
+   {
+    "t": 13.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.3
+   },
+   {
+    "t": 13.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.6
+   },
+   {
+    "t": 13.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.4
+   },
+   {
+    "t": 14.0,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.38
+   },
+   {
+    "t": 14.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.96
+   },
+   {
+    "t": 14.29,
+    "dur": 0.2,
+    "note": 37,
+    "vel": 0.5
+   },
+   {
+    "t": 14.5,
+    "dur": 0.3,
+    "note": 46,
+    "vel": 0.7
+   },
+   {
+    "t": 14.79,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.5
+   },
+   {
+    "t": 14.79,
+    "dur": 0.4,
+    "note": 36,
+    "vel": 0.6
+   },
+   {
+    "t": 15.0,
+    "dur": 0.5,
+    "note": 36,
+    "vel": 0.9
+   },
+   {
+    "t": 15.0,
+    "dur": 0.5,
+    "note": 39,
+    "vel": 0.92
+   },
+   {
+    "t": 15.29,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.28
+   },
+   {
+    "t": 15.5,
+    "dur": 0.2,
+    "note": 39,
+    "vel": 0.45
+   },
+   {
+    "t": 15.5,
+    "dur": 0.2,
+    "note": 42,
+    "vel": 0.5
+   },
+   {
+    "t": 15.79,
+    "dur": 0.2,
+    "note": 39,
+    "vel": 0.6
+   },
+   {
+    "t": 15.79,
+    "dur": 0.2,
+    "note": 70,
+    "vel": 0.45
+   }
+  ]
+ }
+}

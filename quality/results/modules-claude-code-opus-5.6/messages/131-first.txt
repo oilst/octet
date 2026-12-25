@@ -1,0 +1,7 @@
+Neon Horizon: pitched, 4 bars, 30 notes, E minor
+The check passed.
+peak 0.7885, rms 0.1560, gain 0.577, processor load 1.9 %
+knob 1, Bright: changes the sound
+knob 2, Swell: changes the sound
+knob 3, Detune: changes the sound
+knob 4, Hall: changes the sound

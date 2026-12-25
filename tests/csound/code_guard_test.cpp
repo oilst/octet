@@ -297,6 +297,32 @@ TEST_CASE("The guard limits the sum of the delay times", "[csound][guard]") {
     CHECK(fxError(lines("a1 follow aL, 5", 10)).empty());
 }
 
+TEST_CASE("The guard permits a sound module only in its section", "[csound][guard]") { // F8
+    const std::string space = "aL, aR fx_space aL, aR, 0.5, 0.8, 0.5";
+    const auto lines = [&space](int count) {
+        std::string code;
+        for (int i = 0; i < count; ++i)
+            code += space + "\n";
+        return code;
+    };
+    CHECK(voiceError("aL syn_chord 0.5, iFreq, 5, 0.4, kK1\naR = aL").empty());
+    CHECK(fxError(lines(3)).empty());
+    CHECK_THAT(fxError("aL syn_chord 0.5, 220, 5, 0.4, 0.3"),
+               ContainsSubstring("'syn_chord' works only in voice"));
+    CHECK_THAT(voiceError(space), ContainsSubstring("'fx_space' works only in fx"));
+    CHECK_THAT(fxError(lines(4)), ContainsSubstring("fx line 4: use 'fx_space' at most 3 times"));
+    CHECK_THAT(voiceError("aL syn_chord 0.5, iFreq, 11, 0.4, 0.3"),
+               ContainsSubstring("must be from 0 to 10"));
+    CHECK_THAT(fxError("aL, aR syn_struck 0.5, 220, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5"),
+               ContainsSubstring("'syn_struck' works only in voice"));
+    CHECK(voiceError("aL, aR res_modal aL, iFreq, 0.5, 0.5, 0.5, 0.5").empty());
+    CHECK(fxError("aL, aR res_modal aL, 220, 0.5, 0.5, 0.5, 0.5").empty());
+    const std::string spectral = "aL, aR fx_spectral aL, aR, 0, 0, 0, 0.5, 0, 0\n";
+    const std::string looper = "aL, aR fx_looper aL, aR, 0.5, 0.5, 0, 0, 0, 0, 0\n";
+    CHECK(fxError(spectral + looper + space).empty());
+    CHECK_THAT(fxError(spectral + looper + spectral), ContainsSubstring("fx line 3: use at most 2 of"));
+}
+
 TEST_CASE("The guard limits memory and tables", "[csound][guard]") {
     requireRejected({
         {"a1 delayr 100000\ndelayw aL", "delayr"},

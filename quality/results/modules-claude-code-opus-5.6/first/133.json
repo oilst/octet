@@ -1,0 +1,169 @@
+{
+ "title": "Hadal Zone",
+ "pitched": true,
+ "bars": 4,
+ "key": {
+  "root": 5,
+  "mode": "minor"
+ },
+ "voice": "; notes below 56: the drone. Higher notes: one large bubble and a small one after it\naL = 0\naR = 0\nif iNote < 56 then\n  aenv linsegr 0, 2.2, 1, 3, 0\n  kwave lfo kK3, 1 / (4 * kBeat)\n  kdrift jspline 0.3, 0.05, 0.2\n  kcut limit kK1 * octave(1.5 * kwave + kdrift), 40, 12000\n  a1 syn_swarm 0.3 * iVel, iFreq * 1.002, 0.25, 0.09, 0.85\n  a2 syn_swarm 0.3 * iVel, iFreq * 0.998, 0.2, 0.09, 0.9\n  a1 zdf_2pole a1, kcut, 0.9\n  a2 zdf_2pole a2, kcut * 1.08, 0.9\n  asub oscili 0.16 * iVel, iFreq\n  aswell = a(1 - 0.35 * kK3 + 0.35 * kwave)\n  aL = (a1 + asub) * aenv * aswell\n  aR = (a2 + asub) * aenv * aswell\nelse\n  p3 = 0.7\n  irnd = rnd(1)\n  igap = 0.13 + 0.12 * irnd\n  arise expseg 0.75, 0.22, 1.45, 1, 1.45\n  aenv expseg 0.001, 0.012, 1, 0.24, 0.001, 1, 0.001\n  ablip oscili 0.32 * iVel * aenv, iFreq * arise\n  arise2 expseg 1.1, igap, 1.1, 0.12, 2.1, 1, 2.1\n  aenv2 expseg 0.001, igap, 0.001, 0.008, 0.5, 0.14, 0.001, 1, 0.001\n  ablip2 oscili 0.32 * iVel * aenv2, iFreq * arise2\n  ipan = 0.2 + 0.6 * irnd\n  aL, aR pan2 (ablip + ablip2) * kK2, ipan\nendif",
+ "fx": "; the smear makes the water, the room makes the size\naWL, aWR fx_spectral aL, aR, 0.2, 0, 0, 0.5, 0, 0\naL = aL * 0.7 + aWL * 0.4\naR = aR * 0.7 + aWR * 0.4\naSL, aSR fx_space aL, aR, 0.78, 0.9, 0.25\naL = aL * (1 - 0.35 * kK4) + aSL * kK4 * 1.3\naR = aR * (1 - 0.35 * kK4) + aSR * kK4 * 1.3",
+ "notes": [
+  {
+   "t": 0.0,
+   "dur": 15.9,
+   "note": 29,
+   "vel": 0.75
+  },
+  {
+   "t": 0.0,
+   "dur": 15.9,
+   "note": 41,
+   "vel": 0.7
+  },
+  {
+   "t": 0.0,
+   "dur": 8.0,
+   "note": 48,
+   "vel": 0.5
+  },
+  {
+   "t": 0.7,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.5
+  },
+  {
+   "t": 1.45,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.34
+  },
+  {
+   "t": 3.2,
+   "dur": 0.5,
+   "note": 68,
+   "vel": 0.62
+  },
+  {
+   "t": 4.6,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.56
+  },
+  {
+   "t": 5.05,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.4
+  },
+  {
+   "t": 5.35,
+   "dur": 0.5,
+   "note": 80,
+   "vel": 0.3
+  },
+  {
+   "t": 7.4,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.52
+  },
+  {
+   "t": 8.0,
+   "dur": 5.0,
+   "note": 49,
+   "vel": 0.5
+  },
+  {
+   "t": 8.9,
+   "dur": 0.5,
+   "note": 68,
+   "vel": 0.6
+  },
+  {
+   "t": 10.3,
+   "dur": 0.5,
+   "note": 77,
+   "vel": 0.4
+  },
+  {
+   "t": 10.75,
+   "dur": 0.5,
+   "note": 73,
+   "vel": 0.5
+  },
+  {
+   "t": 12.1,
+   "dur": 0.5,
+   "note": 65,
+   "vel": 0.6
+  },
+  {
+   "t": 13.0,
+   "dur": 2.9,
+   "note": 48,
+   "vel": 0.44
+  },
+  {
+   "t": 13.2,
+   "dur": 0.5,
+   "note": 72,
+   "vel": 0.42
+  },
+  {
+   "t": 13.5,
+   "dur": 0.5,
+   "note": 75,
+   "vel": 0.36
+  },
+  {
+   "t": 13.75,
+   "dur": 0.5,
+   "note": 80,
+   "vel": 0.32
+  },
+  {
+   "t": 13.95,
+   "dur": 0.5,
+   "note": 84,
+   "vel": 0.26
+  },
+  {
+   "t": 15.2,
+   "dur": 0.5,
+   "note": 68,
+   "vel": 0.5
+  }
+ ],
+ "knobs": [
+  {
+   "label": "Depth",
+   "min": 110,
+   "max": 2600,
+   "value": 480,
+   "unit": "Hz"
+  },
+  {
+   "label": "Bubbles",
+   "min": 0,
+   "max": 3,
+   "value": 1,
+   "unit": "x"
+  },
+  {
+   "label": "Current",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Space",
+   "min": 0,
+   "max": 1,
+   "value": 0.4,
+   "unit": "%"
+  }
+ ]
+}

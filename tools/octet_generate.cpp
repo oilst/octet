@@ -53,6 +53,7 @@ constexpr const char* kHelp =
                            the run is not complete and does not pass the gate
     --parallel N           prompts at the same time, 1 to 4 (default: 1). The times are then longer
     --key-from-stdin       claude, openrouter: reads the key from the standard input and not from the keychain
+    --without-modules      the reference text does not have the sound modules (spec F9)
     --socket PATH          agent: the socket of the server (default: the socket of the user)
 There is no option for the key itself, because other users of the computer can see the arguments of a program.
 )";
@@ -71,6 +72,7 @@ struct Arguments {
     int limit = 0; // 0: no limit
     int maxRequests = kDefaultMaxRequests;
     MeasureOptions options;
+    bool hasModules = true; // in the reference text
     bool wantsHelp = false;
 };
 
@@ -125,6 +127,8 @@ Arguments readArguments(int argc, char** argv) {
             result.options.parallel = readNumber(argument, next(), 1, kMaxParallel);
         } else if (argument == "--key-from-stdin") {
             result.isKeyFromStdin = true;
+        } else if (argument == "--without-modules") {
+            result.hasModules = false;
         } else if (argument == "--socket") {
             result.socket = next();
         } else if (argument == "-h" || argument == "--help") {
@@ -298,7 +302,7 @@ int run(const Arguments& arguments) {
     checkOutputFolder(arguments.output);
 
     BackendRegistry registry;
-    registry.add(makeCsoundBackend());
+    registry.add(makeCsoundBackend({.modules = arguments.hasModules}));
     if (const auto reason = registry.all().front()->unavailableReason(); !reason.empty())
         throw std::runtime_error("The Csound backend cannot start. " + reason);
 

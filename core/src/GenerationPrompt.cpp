@@ -179,7 +179,7 @@ std::string describePromptOfOther(const TrackVersion& version) {
            part(version.adaptedFrom->empty() ? ", changed with " : ", then changed with ", version.prompt);
 }
 
-std::string describeOtherTracks(const Session& session, const Track& track) {
+std::string describeOtherTracks(const Session& session, const Track& track, const HarmonyNote& harmonyNote) {
     std::string text;
     bool hasHarmony = false;
     for (const OtherTrack& other : findOtherTracks(session, track)) {
@@ -190,6 +190,10 @@ std::string describeOtherTracks(const Session& session, const Track& track) {
         if (showsText)
             text += describePromptOfOther(*version);
         text += '\n' + other.harmony;
+        if (const std::string note =
+                other.harmony.empty() || !harmonyNote ? "" : harmonyNote(version->part.code);
+            !note.empty())
+            text += "  " + note + "\n";
         hasHarmony = hasHarmony || !other.harmony.empty();
     }
     if (text.empty())
@@ -332,7 +336,8 @@ THE SOUND ENGINE
     return text;
 }
 
-std::string writingRequest(const Session& session, const Track& track, std::string_view prompt) {
+std::string writingRequest(const Session& session, const Track& track, std::string_view prompt,
+                           const HarmonyNote& harmonyNote) {
     const int bars = newPartBars(session);
     const int beats = bars * kBeatsPerBar;
     std::string text = "THE REQUEST: " + quote(cut(prompt, kMaxPromptBytes)) + "\n\nTHE SESSION\n";
@@ -340,7 +345,7 @@ std::string writingRequest(const Session& session, const Track& track, std::stri
     text += "- Scale: " + displayName(session.scale) + ". Its notes: " + scaleNotes(session.scale) + ".\n";
     text += "- Loop: " + displayLength(bars * kStepsPerBar) + ", which is " + std::to_string(beats) +
             " beats. Each note starts at beat 0 or later and before beat " + std::to_string(beats) + ".\n\n";
-    text += describeOtherTracks(session, track);
+    text += describeOtherTracks(session, track, harmonyNote);
     return text;
 }
 
