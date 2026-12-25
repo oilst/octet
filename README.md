@@ -87,6 +87,7 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 
 - [Architecture](docs/architecture.md)
 - [Status of the requirements](docs/status.md)
+- [Planned features](docs/features.md)
 - [Generation quality test](quality/README.md): a task for AI agents that write 50 tracks
 - [Measurement of a model provider](quality/measure-provider.md)
 - [ADR 0001: one Csound instance for each track version](docs/adr/0001-one-csound-instance-per-version.md)

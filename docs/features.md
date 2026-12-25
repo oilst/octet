@@ -1,0 +1,134 @@
+# Planned features
+
+This page lists the features that Octet should get. Each feature has a fixed number. A new feature gets the next number.
+Do not use a number again.
+
+Tick the checkbox when the feature is built and an automatic test covers it. This is the state "Tested" in
+[Status of the requirements](status.md).
+
+Each feature has a spec. The [common rules of the specs](specs/README.md) apply to all of them.
+
+- [x] **F1** [Record to a WAV file](#f1-record-to-a-wav-file)
+- [ ] **F2** [Match the harmony of the other tracks](#f2-match-the-harmony-of-the-other-tracks)
+- [ ] **F3** [Store a track as a preset](#f3-store-a-track-as-a-preset)
+- [ ] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
+- [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
+- [ ] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
+
+## F1: Record to a WAV file
+
+Spec: [F1](specs/F1-record.md)
+
+- The standalone app has a record button.
+- A recording contains only full bars. It is the live stereo mix with all changes that the user makes.
+- If the transport is stopped, the button starts playback and records from bar 1. If the transport plays, the recording
+  starts at the next bar line.
+- A second press stops the recording at the end of the current bar. The file ends exactly at the bar line, without the
+  tail of the effects.
+- If the user presses Stop in the middle of a bar, the sound stops at once, and the file ends at the last full bar. If
+  there is no full bar, Octet keeps no file and tells the user.
+- The user cannot change the tempo during a recording.
+- Octet stores the recording as a WAV file with 24 bits. The default folder is the Downloads folder.
+  The user can change the folder in the settings.
+- Octet makes the file name from the session, the tempo in BPM, the date and the time. For example:
+  `My session 120bpm 2026-12-25 14.30.05.wav`.
+
+Related: requirement A4 (export) is still open for an offline export and for MIDI. A separate file for each track is not
+a part of this feature.
+
+## F2: Match the harmony of the other tracks
+
+Spec: [F2](specs/F2-match-harmony.md)
+
+- The prompt section has the checkbox "Match harmony to existing tracks".
+- The checkbox is on by default.
+- If it is on, Octet adds the exact notes of the other harmonic tracks to the prompt.
+- Octet does not add drum tracks. It does not add tracks that the user cannot hear because of mute or solo.
+
+Today, the request has only a summary of each other track: the title, the prompt, the number of notes, the lowest note
+and the highest note. The model does not see the notes. The field `pitched` of a part already separates harmonic tracks
+from drums and sounds without a pitch.
+
+## F3: Store a track as a preset
+
+Spec: [F3](specs/F3-presets.md)
+
+- Each track has a "Presets" button with the commands to save and to load a preset.
+- The user selects what the preset contains: the patch and the composition, only the patch, or only the composition. The
+  patch is the sound with its knobs. The composition is the notes.
+- A patch keeps the notes of the track. A composition keeps the sound of the track.
+- Each load makes a new version of the track.
+- When the user saves a preset, a small window shows the title of the track as a proposal for the name.
+- If the user loads only a patch into an empty track, Octet adds a short test pattern. Octet refuses to load only a
+  composition into an empty track.
+- Each preset is one file. The standalone app and the plugins use the same folder.
+
+## F4: Adapt the current sound
+
+Spec: [F4](specs/F4-adapt.md)
+
+- The prompt section has a check button for this function.
+- If it is on, the model changes the current sound of the track as the new prompt tells.
+- If it is off, the model writes a new sound, as today.
+- It is off for the first sound of a track. After that, it is on by default. An example track does not count as the
+  first sound. A pasted track and a preset count.
+- The source is always the sound that plays now. A second click with the same prompt changes it again.
+- The checkbox "Keep composition" is off by default. If it is on, the notes stay the same. If it is off, the model can
+  also change the notes.
+
+The request must then contain the code, the notes and the knobs of the current version.
+
+## F5: Use an audio file in the prompt
+
+Spec: [F5](specs/F5-audio-prompt.md)
+
+- The prompt section has a button that loads an audio file.
+- Octet sends the audio file to the model together with the prompt. The model analyses the file.
+- The user selects one of two modes:
+  - **Match:** the model writes a new part that fits with the audio file in key, rhythm and character. This is the
+    default.
+  - **Imitate:** the model copies the sound and the notes of the audio file as closely as it can.
+
+- Octet measures the file on the computer (for example key, tempo, rhythm and spectrum) and sends the values as text to
+  each model. A model that accepts audio also gets the audio, also through Antigravity.
+- Octet uses 30 seconds of the file at most. The user selects the start.
+- Before the first upload, Octet asks the user one time. After that, a line at the file always shows where the audio
+  goes.
+- The file stays with the track until the user removes it or closes the session. The saved session does not contain it.
+
+Effects on the current design:
+
+- `ModelRequest` has only text. It needs a field for audio.
+- The Claude models do not accept audio. The Gemini models on OpenRouter accept it.
+- "Imitate" copies the notes. This conflicts with the instruction that the model must never describe a specific melody.
+- The interface, the companion app and the README tell the user that Octet never sends audio. Change these texts
+  together with this feature.
+
+## F6: Step sequencer for the active track
+
+Spec: [F6](specs/F6-sequencer.md)
+
+- A step sequencer is below the tracks. Its style is the Elektron Analog Rytm.
+- The sequencer always shows the active track.
+- A click selects a step and shows its trig page. If the step is empty, the click also adds a note. A click on the
+  selected step mutes it. The Delete key removes its notes.
+- On the trig page, the user can:
+  - enable and disable the note
+  - set one or more notes with a small keyboard or a drum list, each with its own velocity and length
+  - shift the notes by up to half a step. The user can also drag a step to a different step.
+  - add and reset the automation of the knobs
+  - set a retrig: rate, length and velocity fade
+  - set a condition: probability, A:B or 1ST, also inverted
+- The trig page is in the side panel, in the place of the track page. The four large knobs stay in the same place.
+- While a step is selected, the knobs change only this step. The value acts until the next step that has a note or a
+  knob value.
+- The sequencer has undo and redo. In a small window, the sequencer gets lower, and a button hides it.
+- The session has a global length of 1 to 4 bars.
+- Each track has its own length in steps, as on Elektron devices. For example, 12 of 16 steps or 24 of 32 steps. The
+  length of a track is not longer than the global length.
+- Each track repeats its own length freely. The tracks do not start again together at the end of the global length.
+- An old session with 8 bars opens and plays all 8 bars. If the user changes the length, the choice is 1 to 4 bars.
+- An edit changes the current version. Octet keeps the notes of the model, and "Reset notes" brings them back.
+
+Today, the user can only mute the steps of a track. Each track has its own length in the data, and it repeats this
+length. The interface has no control for it yet.
