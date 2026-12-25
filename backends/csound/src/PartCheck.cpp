@@ -353,7 +353,6 @@ void checkKnobs(const CheckRequest& request, const Renderer& renderer, const Exc
     };
     TaskRunner().run(static_cast<int>(renderings.size()), render);
 
-    std::string deadKnobs;
     for (std::size_t i = 0; i < kKnobCount; ++i) {
         const Rendering& low = renderings[2 * i];
         const Rendering& high = renderings[2 * i + 1];
@@ -368,12 +367,7 @@ void checkKnobs(const CheckRequest& request, const Renderer& renderer, const Exc
                 return;
             }
         result.knobAudible[i] = largestDifference(low, high, request.sampleRate) >= kAudibleDifference;
-        if (!result.knobAudible[i])
-            deadKnobs += (deadKnobs.empty() ? "" : ", ") + knobName(request.part, i);
     }
-    if (!deadKnobs.empty())
-        result.error = "no audible difference between the minimum and the maximum of " + deadKnobs +
-                       ": use each knob in the code so that it clearly changes the sound";
 }
 
 } // namespace

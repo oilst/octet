@@ -5,6 +5,7 @@
 #include "ui/PluginEditor.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace octet {
 namespace {
@@ -47,9 +48,10 @@ PluginProcessor::BusesProperties PluginProcessor::makeBuses() {
     return buses;
 }
 
-PluginProcessor::PluginProcessor()
+PluginProcessor::PluginProcessor(std::shared_ptr<ModelConnection> connection)
     : AudioProcessor(makeBuses()), registry_(makeRegistry()), parameters_(*this),
-      gate_(registry_, engine_, parameters_), usesInternalTransport_(wrapperType == wrapperType_Standalone) {
+      gate_(registry_, engine_, parameters_), connection_(std::move(connection)),
+      usesInternalTransport_(wrapperType == wrapperType_Standalone) {
     gate_.edit([](SessionController& controller) { controller.loadExampleSession(); });
     startTimerHz(kUpdatesPerSecond);
 }
@@ -209,10 +211,24 @@ void PluginProcessor::followHostTempo(SessionController& controller) {
     transport_.setTempo(controller.session().tempo);
 }
 
+void PluginProcessor::followConnection(SessionController& controller) {
+    const auto choice = connection_->choiceRevision(); // before the values: a later change comes again
+    if (std::exchange(seenChoice_, choice) != choice)
+        controller.setProvider(connection_->provider(), connection_->view().model);
+}
+
+void PluginProcessor::generate(std::uint64_t trackId) {
+    editSession([&](SessionController& controller) {
+        followConnection(controller);
+        controller.generate(trackId);
+    });
+}
+
 void PluginProcessor::timerCallback() {
     int latency = getLatencySamples();
     gate_.tryEdit([&](SessionController& controller) {
         followHostTempo(controller);
+        followConnection(controller);
         controller.update();
         // A new version arrives long after the action of the user. The host can have saved the project
         // before.

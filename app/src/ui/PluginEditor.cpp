@@ -49,8 +49,9 @@ void PluginEditor::NoticeBar::resized() {
 }
 
 PluginEditor::PluginEditor(PluginProcessor& processor)
-    : AudioProcessorEditor(processor), processor_(processor), actions_(processor, *this), header_(processor),
-      pads_(actions_), side_(actions_) {
+    : AudioProcessorEditor(processor), processor_(processor), watcher_(processor.connection()),
+      actions_(processor, *this), header_(processor), pads_(actions_), side_(actions_),
+      setup_(processor.connection()) {
     setLookAndFeel(&lookAndFeel_);
     setWantsKeyboardFocus(true);
     setTitle("Octet");
@@ -58,13 +59,19 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
     addChildComponent(notice_);
     addAndMakeVisible(pads_);
     addAndMakeVisible(side_);
+    addChildComponent(setup_);
     actions_.onSelectionChanged = [this] { selectionChanged_ = true; };
+    actions_.onModelNeeded = header_.onOpenModel = [this] { openModelSetup(true); };
+    setup_.onClose = [this] { setContentAccessible(true); };
     notice_.onClose = [this] { processor_.setNotice({}); };
 
     setResizable(true, true);
     setResizeLimits(theme::minimumWidth, theme::minimumHeight, theme::maximumWidth, theme::maximumHeight);
     setSize(theme::defaultWidth, theme::defaultHeight);
+    refreshModel();
     refreshView();
+    if (!model_.isSetUp) // the first run (M4, Q8)
+        openModelSetup(processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone);
     startTimerHz(kUpdatesPerSecond);
 }
 
@@ -73,18 +80,45 @@ PluginEditor::~PluginEditor() {
     setLookAndFeel(nullptr);
 }
 
+void PluginEditor::openModelSetup(bool takesFocus) {
+    setContentAccessible(false);
+    setup_.open(takesFocus);
+}
+
+/// A screen reader must not find the controls behind the model screen.
+void PluginEditor::setContentAccessible(bool isAccessible) {
+    juce::Component* const content[] = {&header_, &notice_, &pads_, &side_};
+    for (auto* component : content)
+        component->setAccessible(isAccessible);
+}
+
+void PluginEditor::refreshModel() {
+    const auto view = processor_.connection().view();
+    int waiting = waitingForModel_;
+    processor_.gate().tryRead([&](const SessionController& c) { waiting = c.waitingForModel(); });
+    setup_.setView(view, waiting);
+    if (view == model_ && waiting == waitingForModel_)
+        return;
+    model_ = view;
+    waitingForModel_ = waiting;
+    header_.setModel(view, waiting);
+}
+
 void PluginEditor::refreshView() {
+    const bool withModel = hasModel(model_);
     bool isNew = false;
     SessionView view;
     processor_.gate().tryRead([&](const SessionController& controller) {
         const bool busy = controller.isBusy();
-        isNew = controller.revision() != seenRevision_ || busy != seenBusy_ || selectionChanged_;
+        isNew = controller.revision() != seenRevision_ || busy != seenBusy_ || withModel != seenModel_ ||
+                selectionChanged_;
         if (!isNew)
             return;
         seenRevision_ = controller.revision();
         seenBusy_ = busy;
+        seenModel_ = withModel;
         actions_.keepSelectionValid(controller.session());
-        view = makeSessionView(controller, actions_.selected());
+        view = makeSessionView(controller, actions_.selected(), withModel);
     });
     if (!isNew)
         return;
@@ -109,7 +143,9 @@ void PluginEditor::showNotice() {
 }
 
 void PluginEditor::timerCallback() {
+    refreshModel();
     refreshView();
+    setup_.takeFocusIfNeeded();
     showNotice();
     auto& engine = processor_.engine();
     header_.showPlayback(engine.takeMainPeak());
@@ -121,6 +157,7 @@ void PluginEditor::paint(juce::Graphics& g) {
 }
 
 void PluginEditor::resized() {
+    setup_.setBounds(getLocalBounds());
     auto area = getLocalBounds().reduced(theme::spaceL - 2);
     header_.setBounds(area.removeFromTop(HeaderBar::heightFor(area.getWidth())));
     area.removeFromTop(theme::spaceM);
@@ -134,6 +171,12 @@ void PluginEditor::resized() {
 }
 
 bool PluginEditor::keyPressed(const juce::KeyPress& key) {
+    if (setup_.isVisible()) { // the shortcuts and the Tab key must not reach the content behind this screen
+        const bool mustEnter = key.isKeyCode(juce::KeyPress::tabKey) && !setup_.hasKeyboardFocus(true);
+        if (mustEnter)
+            setup_.grabKeyboardFocus();
+        return mustEnter;
+    }
     if (key == juce::KeyPress(juce::KeyPress::spaceKey) && processor_.usesInternalTransport()) {
         header_.toggleTransport();
         return true;

@@ -29,8 +29,14 @@ public:
 
     void toggleStep(const TrackView&, int loopStep);
     void setPrompt(std::uint64_t id, const juce::String&);
+    /// Writes a new version from the prompt (G1). Without a provider, it calls onModelNeeded.
+    void generate(std::uint64_t id);
+    std::function<void()> onModelNeeded;
+    /// Called before a generation, so that the session gets text that the user typed at the last moment.
+    std::function<void()> onBeforeGenerate;
     void cancel(std::uint64_t id);
-    void selectVersion(std::uint64_t id, int index);
+    /// The number and not the position, because a generation can add a version at any time (G9).
+    void selectVersion(std::uint64_t id, int versionNumber);
     void copyToClipboard(std::uint64_t id);
     void pasteFromClipboard(std::uint64_t id);
     void loadExample(std::uint64_t id, int index);

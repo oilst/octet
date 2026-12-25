@@ -9,7 +9,7 @@
 
 namespace octet {
 
-class TrackPad final : public juce::Component {
+class TrackPad final : public juce::Component, public juce::SettableTooltipClient {
 public:
     TrackPad(TrackActions&, const TrackView&);
 
@@ -33,10 +33,24 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
+    /// Generates the track again. While the track works, it cancels the work (U2, G10).
+    class GenerateButton final : public juce::Button {
+    public:
+        GenerateButton() : Button("generate") {}
+        void setWorking(bool);
+        bool isWorking() const noexcept { return working_; }
+        void paintButton(juce::Graphics&, bool isOver, bool isDown) override;
+
+    private:
+        bool working_ = false;
+    };
+
     void connectControls();
     void connectKnob(int index);
     void connectGesture(ValueControl&, SessionController::Param);
     void showView();
+    void showGenerate(const juce::String& trackName);
+    void layoutState();
     void showSteps();
     void chooseBar(int bar);
     int loopBars() const;
@@ -50,6 +64,7 @@ private:
 
     juce::TextButton solo_{"S"};
     juce::TextButton mute_{"M"};
+    GenerateButton generate_;
     juce::TextButton menu_{"..."};
     std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
     Fader volume_{Fader::Style::vertical};
@@ -60,6 +75,7 @@ private:
     juce::Rectangle<int> numberArea_;
     juce::Rectangle<int> titleArea_;
     juce::Rectangle<int> promptArea_;
+    juce::Rectangle<int> bottomArea_;
     juce::Rectangle<int> stateArea_;
 };
 

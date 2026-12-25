@@ -2,6 +2,7 @@
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/HeaderBar.h"
+#include "ui/ModelSetup.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/PadGrid.h"
 #include "ui/SidePanel.h"
@@ -36,19 +37,27 @@ private:
 
     void timerCallback() override;
     void refreshView();
+    void refreshModel();
+    void openModelSetup(bool takesFocus);
+    void setContentAccessible(bool);
     void showNotice();
 
     PluginProcessor& processor_;
-    OctetLookAndFeel lookAndFeel_; // before all components that use it
+    const ModelConnection::Watcher watcher_; // while the editor is open, the state of the model is new (M8)
+    OctetLookAndFeel lookAndFeel_;           // before all components that use it
     TrackActions actions_;
     HeaderBar header_;
     NoticeBar notice_;
     PadGrid pads_;
     SidePanel side_;
+    ModelSetup setup_;
     juce::TooltipWindow tooltips_{this};
 
     std::uint64_t seenRevision_ = ~std::uint64_t{0};
     bool seenBusy_ = false;
+    bool seenModel_ = false;
+    ModelConnection::View model_;
+    int waitingForModel_ = 0;
     int loopBars_ = 4;
     bool canUndoRemove_ = false;
     bool selectionChanged_ = true;

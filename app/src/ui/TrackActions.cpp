@@ -117,12 +117,26 @@ void TrackActions::setPrompt(std::uint64_t id, const juce::String& text) {
     edit([&](SessionController& c) { c.setPrompt(id, text.toStdString()); });
 }
 
+void TrackActions::generate(std::uint64_t id) {
+    if (onBeforeGenerate)
+        onBeforeGenerate();
+    if (processor_.connection().provider() != nullptr)
+        processor_.generate(id);
+    else if (onModelNeeded)
+        onModelNeeded();
+}
+
 void TrackActions::cancel(std::uint64_t id) {
     edit([&](SessionController& c) { c.cancelWork(id); });
 }
 
-void TrackActions::selectVersion(std::uint64_t id, int index) {
-    edit([&](SessionController& c) { c.selectVersion(id, index); });
+void TrackActions::selectVersion(std::uint64_t id, int versionNumber) {
+    edit([&](SessionController& c) {
+        if (const auto* track = c.session().find(id))
+            for (std::size_t i = 0; i < track->versions.size(); ++i)
+                if (track->versions[i].number == versionNumber)
+                    return c.selectVersion(id, static_cast<int>(i));
+    });
 }
 
 void TrackActions::copyToClipboard(std::uint64_t id) {

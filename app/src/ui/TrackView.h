@@ -13,6 +13,10 @@ struct StepView {
     bool operator==(const StepView&) const = default;
 };
 
+/// What the Generate button of a track does.
+enum class GenerateAction { connectModel, generate, generateAgain };
+juce::String name(GenerateAction);
+
 struct TrackView {
     std::uint64_t id = 0;
     int slot = 0;
@@ -30,6 +34,7 @@ struct TrackView {
     juce::String message;
     bool failed = false;
     bool working = false;
+    GenerateAction generateAction = GenerateAction::connectModel;
     bool operator==(const TrackView&) const = default;
 
     bool isSameTrack(const TrackView& other) const { return id == other.id && slot == other.slot; }
@@ -37,10 +42,10 @@ struct TrackView {
 };
 
 struct VersionView {
-    int index = 0; // position in Track::versions
-    int number = 1;
+    int number = 1; // of TrackVersion
     juce::String origin;
-    juce::String details; // prompt, backend, provider and model
+    juce::String writer;  // the provider and the model, or empty (M6)
+    juce::String details; // title, backend and prompt
     bool current = false;
     bool playable = true; // false if the version belongs to a different backend
     bool operator==(const VersionView&) const = default;
@@ -60,6 +65,6 @@ struct SessionView {
     const TrackView* find(std::uint64_t id) const;
 };
 
-SessionView makeSessionView(const SessionController&, std::uint64_t selectedTrack);
+SessionView makeSessionView(const SessionController&, std::uint64_t selectedTrack, bool hasModel);
 
 } // namespace octet

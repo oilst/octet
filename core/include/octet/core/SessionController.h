@@ -5,6 +5,7 @@
 #pragma once
 #include "octet/core/Backend.h"
 #include "octet/core/Engine.h"
+#include "octet/core/ModelProvider.h"
 #include "octet/core/PartJson.h"
 #include <functional>
 #include <memory>
@@ -17,7 +18,10 @@ enum class TrackPhase {
     empty,           // no version for this track
     ready,           // plays
     loading,         // the instrument is prepared
+    reading,         // G11: the model reads the prompt and replaces names
+    writing,         // G11: the model writes the track
     checking,        // G11
+    repairing,       // G11: the model corrects the track
     needsGeneration, // S3: no version for the session backend
     unavailable      // S5: the backend is not installed
 };
@@ -33,9 +37,9 @@ struct TrackStatus {
 
 class SessionController {
 public:
-    /// registry and engine must live longer than the controller.
-    SessionController(BackendRegistry& registry, Engine& engine);
-    ~SessionController(); // cancels and joins the worker
+    /// registry and engine must live longer than the controller. Tests can give their own clock.
+    SessionController(BackendRegistry& registry, Engine& engine, Engine::Clock = nullptr);
+    ~SessionController(); // cancels all work and joins the threads
 
     const Session& session() const noexcept;
     /// Increases with each change of session or status, so the interface knows when to draw.
@@ -85,6 +89,27 @@ public:
     void resetKnob(std::uint64_t id, int knob); // to the starting value (K3); calls onParameterChanged
     void setKnobLocked(std::uint64_t id, int knob, bool);
 
+    // --- generation ---
+    /// The provider and the model for the next generations (M1, M6). A generation that runs keeps its
+    /// provider. Null: no provider. All generations then stop, so nothing more goes to a provider (Q8).
+    void setProvider(std::shared_ptr<ModelProvider>, std::string model);
+    /// Writes a new version from the prompt of the track, with the model (G1 to G7, G10, G11). The steps are:
+    /// 1. The model replaces names in the prompt (G2). A text without a change since the last time does not
+    ///    need this step. The track then shows the new text.
+    /// 2. The model writes the part.
+    /// 3. The part goes through the same steps as in importPart(). If it fails, the model gets the reason and
+    ///    corrects the part one time (G6).
+    /// 4. If a knob of the first part does nothing (K7), the part plays and the model repairs it at the same
+    ///    time. The repaired part takes over when the loop starts again. If the user selected a different
+    ///    version or changed a knob or a step, it goes only into the list. If it is not better, it is
+    ///    dropped.
+    /// Different tracks can do this at the same time. Only cancelWork(), a new generation, a different
+    /// session or backend, the removal of the track, and setProvider(nullptr) stop a generation.
+    void generate(std::uint64_t id);
+    /// The number of tracks that wait for an answer of a model (M8: "working").
+    int waitingForModel() const noexcept;
+    static constexpr double kGenerationTimeoutSeconds = 150.0; // G10, for all steps together
+
     // --- parts and versions ---
     /// Reads a part in the JSON answer format, checks it on the worker and, if it passes, adds a version and
     /// plays it. If it fails, the current version continues and status() has the reason (G5, G7). If the user
@@ -98,13 +123,15 @@ public:
     // --- lifecycle ---
     /// Loads all instruments again for new playback settings. Blocks until they are ready, because the host
     /// must not start a bounce before (H3). Call it while audio is stopped, after Engine::prepare. A version
-    /// that did not load with this sample rate stays without sound until the user selects it again.
+    /// that did not load with this sample rate stays without sound until the user selects it again. A
+    /// repaired part that waits for the start of the loop plays at once.
     void prepare(const PlaybackSettings&);
     /// Takes results from the worker and frees engine garbage.
     void update();
-    /// True while the worker has work. For tests and offline rendering.
+    /// True while the worker has work. For tests and offline rendering. Requests to a model do not count: a
+    /// bounce must not wait for them.
     bool isBusy() const;
-    /// Blocks until the worker has no work, and applies the results.
+    /// Blocks until the worker has no work, and applies the results. Does not wait for a model.
     void waitUntilIdle();
 
 private:

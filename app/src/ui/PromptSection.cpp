@@ -31,6 +31,14 @@ const juce::StringArray& moods() {
 
 } // namespace
 
+bool PromptSection::Field::keyPressed(const juce::KeyPress& key) {
+    if (key != juce::KeyPress(juce::KeyPress::returnKey, juce::ModifierKeys::commandModifier, 0))
+        return TextEditor::keyPressed(key);
+    if (onGenerate)
+        onGenerate();
+    return true;
+}
+
 PromptSection::PromptSection() {
     addPicker(style_, "Style", styles());
     addPicker(element_, "Element", elements());
@@ -43,10 +51,11 @@ PromptSection::PromptSection() {
     editor_.setFont(theme::font(theme::typeBody));
     editor_.setIndents(theme::spaceM, theme::spaceS + 2);
     editor_.setTextToShowWhenEmpty("Describe an instrument and what it plays", theme::dim);
-    editor_.onTextChange = [this] {
-        sessionPrompt_ = editor_.getText();
-        if (onPromptChange)
-            onPromptChange(sessionPrompt_);
+    editor_.setTooltip("Command and Return generate the track.");
+    editor_.onTextChange = [this] { sendText(); };
+    editor_.onGenerate = [this] {
+        if (onGenerate)
+            onGenerate();
     };
     addAndMakeVisible(editor_);
 }
@@ -75,14 +84,26 @@ void PromptSection::appendWord(const juce::String& word) {
     editor_.moveCaretToEnd();
 }
 
+void PromptSection::sendText() {
+    const auto text = editor_.getText();
+    if (text == knownText_)
+        return;
+    knownText_ = sessionPrompt_ = text;
+    if (onPromptChange)
+        onPromptChange(text);
+}
+
 void PromptSection::setPrompt(std::uint64_t trackId, const juce::String& prompt) {
     // onTextChange comes later than the change of the text. An update of the session between the two must not
     // remove the new text.
-    if (std::exchange(trackId_, trackId) == trackId && prompt == sessionPrompt_)
+    const bool isSameTrack = std::exchange(trackId_, trackId) == trackId;
+    if (isSameTrack && prompt == sessionPrompt_)
         return;
     sessionPrompt_ = prompt;
-    if (editor_.getText() != prompt)
-        editor_.setText(prompt, juce::dontSendNotification);
+    if (isSameTrack && editor_.getText() != knownText_)
+        return;
+    editor_.setText(prompt, juce::dontSendNotification);
+    knownText_ = editor_.getText();
 }
 
 void PromptSection::setTrackName(const juce::String& name) {

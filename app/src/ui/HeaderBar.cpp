@@ -48,34 +48,6 @@ void setUpLabel(juce::Label& label, const juce::String& text) {
 
 } // namespace
 
-// --- chip ---
-
-void HeaderBar::Chip::setState(const juce::String& text, juce::Colour colour) {
-    if (text == text_ && colour == colour_)
-        return;
-    text_ = text;
-    colour_ = colour;
-    setTitle(text);
-    repaint();
-}
-
-void HeaderBar::Chip::paint(juce::Graphics& g) {
-    auto area = getLocalBounds().toFloat().reduced(0.5f);
-    g.setColour(theme::panel);
-    g.fillRoundedRectangle(area, area.getHeight() * 0.5f);
-    g.setColour(theme::line);
-    g.drawRoundedRectangle(area, area.getHeight() * 0.5f, 1.0f);
-    area.removeFromLeft(static_cast<float>(theme::spaceM));
-    g.setColour(colour_);
-    g.fillEllipse(area.removeFromLeft(7.0f).withSizeKeepingCentre(7.0f, 7.0f));
-    area.removeFromLeft(static_cast<float>(theme::spaceS + 1));
-    g.setColour(theme::text);
-    g.setFont(theme::font(theme::typeSmall, true));
-    g.drawText(text_, area, juce::Justification::centredLeft, true);
-}
-
-// --- header ---
-
 HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
     setTitle("Session");
     brand_.setText("octet", juce::dontSendNotification);
@@ -108,9 +80,7 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
                                         &backend_, &levelLabel_, &meter_, &engineState_, &modelState_};
     for (auto* component : visible)
         addAndMakeVisible(component);
-    modelState_.setState("Model: not connected", theme::warning);
-    modelState_.setTooltip(
-        "This version cannot connect to a model. Examples and saved sessions play without it.");
+    setModel({}, 0);
     session_.setVisible(processor_.shell() != nullptr);
     connectControls();
     showTransport();
@@ -153,6 +123,10 @@ void HeaderBar::connectControls() {
         processor_.editSession([bars = bars_.getSelectedId()](SessionController& c) { c.setBars(bars); });
     };
     backend_.onClick = [this] { showBackendMenu(); };
+    modelState_.onClick = [this] {
+        if (onOpenModel)
+            onOpenModel();
+    };
 }
 
 void HeaderBar::toggleTransport() {
@@ -173,6 +147,12 @@ void HeaderBar::setView(const SessionView& view) {
     scaleType_.setSelectedId(static_cast<int>(view.scale.type) + 1, juce::dontSendNotification);
     bars_.setSelectedId(view.bars, juce::dontSendNotification);
     showBackend();
+}
+
+void HeaderBar::setModel(const ModelConnection::View& view, int waiting) {
+    const auto state = modelState(view, waiting);
+    modelState_.setState("Model: " + state.text, state.colour);
+    modelState_.setTooltip(modelDetails(view, waiting) + " Click to open the model settings.");
 }
 
 void HeaderBar::showBackend() {

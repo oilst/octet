@@ -1,5 +1,6 @@
 // The JUCE shell around the core: buses, parameters, state and transport (requirements H1 to H8).
 #pragma once
+#include "model/ModelConnection.h"
 #include "octet/core/Engine.h"
 #include "plugin/InternalTransport.h"
 #include "plugin/ParameterBank.h"
@@ -17,7 +18,7 @@ class PluginProcessor final : public juce::AudioProcessor, private juce::Timer {
 public:
     using Param = SessionController::Param;
 
-    PluginProcessor();
+    explicit PluginProcessor(std::shared_ptr<ModelConnection> = ModelConnection::shared());
     ~PluginProcessor() override;
 
     // --- juce::AudioProcessor ---
@@ -87,6 +88,9 @@ public:
     }
     /// The host gets the "project changed" message with the next timer call.
     void markProjectChanged() noexcept { projectChanged_ = true; }
+    ModelConnection& connection() noexcept { return *connection_; }
+    /// Starts a generation with the provider that the user chose (G1).
+    void generate(std::uint64_t trackId);
     void beginParameterGesture(int slot, Param kind) { parameters_.at(slot, kind).beginUserGesture(); }
     void endParameterGesture(int slot, Param kind) { parameters_.at(slot, kind).endUserGesture(); }
 
@@ -105,6 +109,7 @@ private:
     Transport readTransport(int numSamples) noexcept;
     bool openSession(std::string_view, std::string& error);
     void followHostTempo(SessionController&);
+    void followConnection(SessionController&);
 
     // The order is important: the controller in the gate stops before the engine, and the engine releases its
     // instruments before the backends go away.
@@ -113,6 +118,8 @@ private:
     ParameterBank parameters_;
     SessionGate gate_;
     InternalTransport transport_;
+    const std::shared_ptr<ModelConnection> connection_;
+    std::uint64_t seenChoice_ = 0; // only in an action of the gate
 
     std::atomic<int> maximumBlockSize_{0};
     std::atomic<bool> usesInternalTransport_;

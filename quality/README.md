@@ -9,7 +9,7 @@ You are an agent and your user pointed you at this file: do the task in the sect
 ## The task
 
 Write 50 tracks for the 50 prompts in [prompts.tsv](prompts.tsv). For each track, you do the work that the model in
-Octet does later: you read a prompt and answer with one JSON object that contains notes, Csound code and four knobs.
+Octet does: you read a prompt and answer with one JSON object that contains notes, Csound code and four knobs.
 
 You write the tracks yourself. Do not call a different model.
 
@@ -206,6 +206,7 @@ Limits of this test:
 - The checker proves that a track runs, not that it is good. A track with one note can pass. Only listening shows the
   quality.
 - The rules depend on the honesty of the agent. The checksums find mistakes, but an agent can remove them.
-- The test does not measure the time of one request (Q3), because an agent writes all tracks in one run.
+- The test does not measure the time of one request (Q3), because an agent writes all tracks in one run. The test in
+  [measure-provider.md](measure-provider.md) does this. It uses the model providers of the app.
 
 `.gitignore` excludes the WAV files. The script makes them again from the JSON files.

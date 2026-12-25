@@ -19,7 +19,7 @@ juce_add_plugin(Octet
     MICROPHONE_PERMISSION_ENABLED FALSE
     COPY_PLUGIN_AFTER_BUILD ${OCTET_INSTALL_PLUGINS})
 
-file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS src/plugin/*.cpp src/ui/*.cpp)
+file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS src/model/*.cpp src/plugin/*.cpp src/ui/*.cpp)
 target_sources(Octet PRIVATE ${OCTET_PLUGIN_SOURCES})
 target_include_directories(Octet PUBLIC src)
 target_compile_features(Octet PUBLIC cxx_std_20)
@@ -36,6 +36,10 @@ target_link_libraries(Octet
         juce::juce_audio_utils
     PUBLIC
         octet::core
+        octet::claude
+        octet::openrouter
+        octet::agent
+        octet::macos
         octet::csound_backend
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags)
@@ -63,16 +67,21 @@ endfunction()
 if(OCTET_BUILD_TOOLS)
     add_executable(octet_ui_snapshot tools/UiSnapshot.cpp)
     octet_link_shell(octet_ui_snapshot)
+    # The fake connection of the tests: a picture must never show the settings of the user.
+    target_include_directories(octet_ui_snapshot PRIVATE tests ${PROJECT_SOURCE_DIR}/tests/support)
 endif()
 
 if(OCTET_BUILD_TESTS)
     # The code of the shell in one program, without a window, a host or an audio device.
     add_executable(octet_app_tests
         tests/EditorTests.cpp
+        tests/GenerateViewTests.cpp
         tests/HostPositionTests.cpp
         tests/InternalTransportTests.cpp
         tests/KnobTextTests.cpp
         tests/Main.cpp
+        tests/ModelConnectionTests.cpp
+        tests/ModelSetupTests.cpp
         tests/ParameterTests.cpp
         tests/ProcessorTests.cpp
         tests/SessionDocumentTests.cpp

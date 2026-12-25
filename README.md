@@ -4,9 +4,21 @@ Octet is an instrument rack for macOS. An AI model writes each track from a text
 knobs that change the sound. Octet is a VST3 plugin, an Audio Unit plugin and a standalone app. Csound is the first
 sound backend. "Octet" is a working title.
 
-This repository contains phase 1: the core, the Csound backend and the plugin shell. It has no model connection yet.
-You can play the example tracks, or paste a track as JSON. See [docs/status.md](docs/status.md) for the state of each
-requirement.
+This repository contains phase 1 (the core, the Csound backend and the plugin shell) and phase 2 (the connection to AI
+models). There is no release yet. See [docs/status.md](docs/status.md) for the state of each requirement.
+
+## Models
+
+Octet asks for a provider when you open it the first time. Nothing goes to a provider before you select one.
+
+| Provider | What you need |
+|---|---|
+| Claude API (recommended) | A key from the [Claude Console](https://platform.claude.com) |
+| OpenRouter | A key from [OpenRouter](https://openrouter.ai) |
+| Antigravity (experimental) | The installed command line tool `agy`, and the app Octet Companion, which must be open |
+
+Octet sends your prompts, the code of the tracks and facts about the session to the provider. It never sends audio. The
+keys are in the keychain of macOS. Without a provider, you can play the example tracks, or paste a track as JSON.
 
 ## Build
 
@@ -31,6 +43,13 @@ ctest --preset dev
 | `core` | Core, Csound backend, tools and tests, without JUCE |
 | `sanitize` | As `core`, with the address and undefined behaviour sanitizers |
 | `release` | All targets as universal binaries (Apple silicon and Intel) |
+
+The preset `dev` makes these two apps:
+
+| App | Path |
+|---|---|
+| Octet | `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app` |
+| Octet Companion, for an agent tool | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/Octet Companion.app` |
 
 The build does not install the plugins. To copy them to your user plug-in folders, configure with
 `-DOCTET_INSTALL_PLUGINS=ON`.
@@ -64,7 +83,9 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 - [Architecture](docs/architecture.md)
 - [Status of the requirements](docs/status.md)
 - [Generation quality test](quality/README.md): a task for AI agents that write 50 tracks
+- [Measurement of a model provider](quality/measure-provider.md)
 - [ADR 0001: one Csound instance for each track version](docs/adr/0001-one-csound-instance-per-version.md)
+- [ADR 0002: three ways to a model behind one interface](docs/adr/0002-ways-to-a-model.md)
 
 ## Licence
 

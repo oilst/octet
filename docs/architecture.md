@@ -4,14 +4,21 @@
 app/                JUCE shell: VST3, Audio Unit, standalone; interface
 core/               session data, sequencer, mixer, engine, controller (no JUCE)
 backends/csound/    the Csound backend
-tools/              octet_render, an offline renderer
-tests/              Catch2 tests for core, backends/csound and both together (integration)
+providers/http/     the common part of the providers with an API: the key, the status, the HTTPS contract (no JUCE)
+providers/claude/   the Claude API as a model provider (no JUCE)
+providers/openrouter/  OpenRouter as a model provider (no JUCE)
+providers/agent/    the connection to the companion app, its server, and the agent tools (no JUCE)
+providers/macos/    the keychain and the network of macOS
+companion/          the app Octet Companion, which starts an agent tool for each request
+tools/              octet_render, an offline renderer, and octet_generate, which measures a model provider
+tests/              Catch2 tests for core, the backend, the providers and all together (integration)
 app/tests/          tests of the shell, without a window or an audio device: see "Tests of the shell"
 app/tools/          octet_ui_snapshot, which writes pictures of the interface
 ```
 
 Dependencies go in one direction: `app` and `tools` use `core` and the backends. A backend uses only the contract
 in [Backend.h](../core/include/octet/core/Backend.h). `core` does not know a specific backend and does not use JUCE.
+A model provider uses only the contract in [ModelProvider.h](../core/include/octet/core/ModelProvider.h).
 
 ## Threads
 
@@ -21,6 +28,8 @@ in [Backend.h](../core/include/octet/core/Backend.h). `core` does not know a spe
 | Message | `SessionController`, interface, `Engine::setProgram`, `Engine::collectGarbage` | Waits for the load threads in `prepare`, and for the worker when a state opens during an offline render |
 | Worker (one) | `Backend::check`, `Backend::load` | Results go to the message thread in `update()` |
 | Load threads (temporary) | `Backend::load` in `prepare` | One for each processor core at most. `prepare` waits for them and takes the results directly |
+| Request threads (temporary) | `ModelProvider::send` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
+| Connection (one for each program) | `ModelProvider::refresh`, the keychain, the settings file | Looks at the provider only while an editor is open |
 
 `Backend::load` can thus run on several threads at the same time, also at the same time as the worker.
 
@@ -47,6 +56,58 @@ host can give a position without a tempo. The tempo of the session then applies.
 
 `Engine::reset` sets a flag. The next block then starts from silence: no tails, no delay lines, and the same random
 numbers as after a load. Hosts call it between two passes, so each pass gives the same samples (H3).
+
+## Generation
+
+`SessionController::generate` starts a generation. The state of the track shows each step (G11):
+
+1. **Reading the prompt.** The model replaces the names of artists, bands, songs and albums with a description of their
+   sound (G2). The track then shows the new text. A text that the model already examined does not need this step.
+2. **Writing.** The request has the prompt, the tempo, the scale, the loop length, a summary of the other tracks and the
+   locked knobs (G3, K4). The instructions have the answer format and the reference text of the backend. They are the
+   same for each track, so a provider can keep them in a cache.
+3. **Checking.** The part goes through the steps of the next section.
+4. **Repairing.** If the answer has a wrong structure or if the check fails, the model gets the reason and its last
+   answer one time (G6). The new part goes through the check again.
+
+If a generation fails, the version before continues, and the state of the track has the reason (G7). Cancel and the
+limit of 150 seconds stop the request (G10). If the user selects "Work without a model", all generations stop, so no more
+text goes to a provider.
+
+If a knob of the first part does nothing, the part plays, and the model repairs it at the same time (K7). The state of
+the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the loop starts again,
+so its first note is complete. If the user changed a knob or a step in the meantime, or selected a different version,
+the repaired part goes only into the version list. If it is not better, Octet drops it.
+
+A track has two places for changes: one for the generation, and one for the changes of the user (a version from the list,
+an example, a pasted part). They do not stop each other. The locked knobs come from the version that was current when the
+generation started (K4). The version list has 10 versions at most for each backend. If a new version arrives, the oldest
+one goes, but never the current one or one that a change still needs.
+
+[GenerationPrompt.cpp](../core/src/GenerationPrompt.cpp) has all texts that go to a model. The texts of the user are in
+JSON quotes, and the instructions tell the model to read them as data.
+
+## Model access
+
+[ADR 0002](adr/0002-ways-to-a-model.md) has the reasons for this design.
+
+```
+SessionController ── ModelProvider ─┬─ ClaudeProvider ── HTTPS ── Claude API
+                                    ├─ OpenRouterProvider ── HTTPS ── OpenRouter ── a company with the model
+                                    └─ AgentProvider ── socket ── Octet Companion ── agent tool
+```
+
+`ModelConnection` in the app has the choice of the user, all providers and the thread that looks at their state. All
+instances of the plugin in one host share it. Its settings file is `model.json` in
+`~/Library/Application Support/Octet`. The API keys are only in the keychain (M5). The file has a random text for each
+key, which changes when the user saves or removes the key. Each other program with Octet then reads the key again.
+
+A look at the provider does not show each problem. For this reason, the provider keeps a rate limit and a payment problem
+that a request found, also if the next look is good. The problem ends after a fixed time or the time that the service
+gives, or earlier with the next request, a new key or "Check again".
+
+The socket is `companion.sock` in the same folder. One connection has one request and one answer, each as one line of
+JSON. The client closes the connection to cancel. The server accepts only programs of the same user.
 
 ## Checks before a part plays
 

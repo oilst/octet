@@ -1,7 +1,6 @@
 // The editor, without a window (requirements U1 to U8, K3 to K5). The tests send the events of the mouse and
 // the keyboard directly to the components.
-#include "ShellTestSupport.h"
-#include "ui/PluginEditor.h"
+#include "EditorTestSupport.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -26,29 +25,6 @@ void moveOn(ValueControl& control) {
 void release(ValueControl& control) {
     control.mouseUp(mouseAt(control, {10.0f, -30.0f}, kStart));
 }
-
-/// Sends the key to the component and then to its parents until one uses it, as JUCE does.
-void pressKey(juce::Component& focused, const juce::KeyPress& key) {
-    for (auto* component = &focused; component != nullptr; component = component->getParentComponent())
-        if (component->keyPressed(key))
-            return;
-}
-
-TrackPad& padOf(juce::Component& editor, std::uint64_t trackId) {
-    const auto pads = findAll<TrackPad>(editor);
-    const auto found =
-        std::find_if(pads.begin(), pads.end(), [&](const auto* pad) { return pad->trackId() == trackId; });
-    REQUIRE(found != pads.end());
-    return **found;
-}
-
-struct OpenEditor : Host {
-    OpenEditor() : editor(openEditor()) { update(); }
-    void update() { runMessages(0.1); }
-    SidePanel& sidePanel() { return *findAll<SidePanel>(editor).front(); }
-
-    juce::AudioProcessorEditor& editor;
-};
 
 } // namespace
 

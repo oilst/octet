@@ -1,8 +1,10 @@
 // The header of the window (requirements U1, S1, T3, M8).
 #pragma once
 #include "plugin/PluginProcessor.h"
+#include "ui/Chip.h"
 #include "ui/Fader.h"
 #include "ui/LevelMeter.h"
+#include "ui/ModelState.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/TrackView.h"
 
@@ -13,6 +15,9 @@ public:
     explicit HeaderBar(PluginProcessor&);
 
     void setView(const SessionView&);
+    /// `waiting` is the number of tracks that wait for the model (M8).
+    void setModel(const ModelConnection::View&, int waiting);
+    std::function<void()> onOpenModel;
     /// Call it 30 times each second.
     void showPlayback(float mainPeak);
     void toggleTransport();
@@ -21,17 +26,6 @@ public:
     void resized() override;
 
 private:
-    /// A framed text with a coloured dot. The text has the full meaning.
-    class Chip final : public juce::Component, public juce::SettableTooltipClient {
-    public:
-        void setState(const juce::String& text, juce::Colour colour);
-        void paint(juce::Graphics&) override;
-
-    private:
-        juce::String text_;
-        juce::Colour colour_;
-    };
-
     void connectControls();
     void showEngineState();
     void showTransport();
@@ -64,7 +58,7 @@ private:
     juce::Label levelLabel_;
     LevelMeter meter_{LevelMeter::Direction::horizontal};
     Chip engineState_;
-    Chip modelState_;
+    ChipButton modelState_;
 };
 
 } // namespace octet

@@ -1,5 +1,6 @@
 #include "ui/TrackPad.h"
 #include "plugin/KnobText.h"
+#include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
 
 namespace octet {
@@ -12,14 +13,55 @@ constexpr int kBarHeight = 10;
 constexpr int kStateHeight = 13;
 constexpr int kRoomyHeight = 230; // from this height, the pad has larger distances
 constexpr int kDragDistance = 6;
+constexpr int kMinimumMeterWidth = 14;
+constexpr float kIconRadius = 4.5f;
+constexpr float kIconStroke = 1.6f;
+
+/// An arrow in a circle: "again".
+void drawAgainIcon(juce::Graphics& g, juce::Point<float> centre) {
+    constexpr float end = juce::MathConstants<float>::twoPi - 0.2f;
+    juce::Path arc;
+    arc.addCentredArc(centre.x, centre.y, kIconRadius, kIconRadius, 0.0f, 0.9f, end, true);
+    g.strokePath(arc, juce::PathStrokeType(kIconStroke));
+    const auto tip = centre.getPointOnCircumference(kIconRadius, end);
+    juce::Path head;
+    head.addTriangle(tip.translated(-0.5f, -3.0f), tip.translated(-0.5f, 3.0f), tip.translated(4.0f, 0.0f));
+    g.fillPath(head);
+}
+
+void drawCancelIcon(juce::Graphics& g, juce::Point<float> centre) {
+    const auto area = juce::Rectangle<float>(7.0f, 7.0f).withCentre(centre);
+    g.drawLine({area.getTopLeft(), area.getBottomRight()}, kIconStroke);
+    g.drawLine({area.getTopRight(), area.getBottomLeft()}, kIconStroke);
+}
+
+juce::Font stateFont() {
+    return theme::mono(theme::typeTiny, true);
+}
 
 } // namespace
+
+void TrackPad::GenerateButton::setWorking(bool working) {
+    if (std::exchange(working_, working) != working)
+        repaint();
+}
+
+void TrackPad::GenerateButton::paintButton(juce::Graphics& g, bool isOver, bool isDown) {
+    getLookAndFeel().drawButtonBackground(g, *this, theme::button, isOver, isDown);
+    g.setColour(theme::text);
+    const auto centre = getLocalBounds().toFloat().getCentre();
+    if (working_)
+        drawCancelIcon(g, centre);
+    else
+        drawAgainIcon(g, centre);
+}
 
 TrackPad::TrackPad(TrackActions& actions, const TrackView& view) : actions_(actions), view_(view) {
     setWantsKeyboardFocus(true);
     setFocusContainerType(FocusContainerType::focusContainer);
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
-    for (auto* button : {&solo_, &mute_, &menu_})
+    juce::Component* const buttons[] = {&solo_, &mute_, &generate_, &menu_};
+    for (auto* button : buttons)
         addAndMakeVisible(button);
     for (auto& knob : knobs_) {
         knob = std::make_unique<KnobControl>(KnobControl::Size::small);
@@ -39,6 +81,13 @@ TrackPad::TrackPad(TrackActions& actions, const TrackView& view) : actions_(acti
 void TrackPad::connectControls() {
     solo_.onClick = [this] { actions_.toggleSolo(view_); };
     mute_.onClick = [this] { actions_.toggleMute(view_); };
+    generate_.onClick = [this] {
+        actions_.select(view_.id); // the side panel shows the messages
+        if (generate_.isWorking())
+            actions_.cancel(view_.id);
+        else
+            actions_.generate(view_.id);
+    };
     menu_.onClick = [this] { actions_.showTrackMenu(view_.id, menu_); };
     for (int i = 0; i < kKnobCount; ++i)
         connectKnob(i);
@@ -107,6 +156,7 @@ void TrackPad::showView() {
     const auto context = "track " + juce::String(view_.number());
     setTitle("Track " + juce::String(view_.number()) + ", " + view_.title + ", " + view_.state +
              (selected_ ? ", selected" : ""));
+    setTooltip(view_.message); // the side panel has it also, but only for the selected track
     setDescription("Return selects the track. Command and an arrow key move it. Delete removes it.");
     solo_.setToggleState(view_.solo, juce::dontSendNotification);
     mute_.setToggleState(view_.mute, juce::dontSendNotification);
@@ -116,6 +166,7 @@ void TrackPad::showView() {
     solo_.setTooltip("Solo");
     mute_.setTooltip("Mute");
     menu_.setTooltip("Duplicate, remove, move, copy or paste this track");
+    showGenerate(context);
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
         knobs_[i]->setAccentColour(colour);
         if (view_.hasPart)
@@ -134,7 +185,38 @@ void TrackPad::showView() {
     meter_.setAccentColour(colour);
     meter_.setTitle("Level, " + context);
     showSteps();
+    layoutState();
     repaint();
+}
+
+void TrackPad::showGenerate(const juce::String& trackName) {
+    generate_.setWorking(view_.working);
+    if (view_.working) {
+        generate_.setTitle("Cancel the work on " + trackName);
+        generate_.setTooltip("Cancel. The version that plays does not change.");
+        return;
+    }
+    generate_.setTitle("Generate " + trackName + (view_.hasPart ? " again" : ""));
+    switch (view_.generateAction) {
+    case GenerateAction::connectModel:
+        generate_.setTooltip("Connect a model to generate this track");
+        break;
+    case GenerateAction::generate:
+        generate_.setTooltip("Generate this track from its prompt");
+        break;
+    case GenerateAction::generateAgain:
+        generate_.setTooltip("Generate this track again with the same prompt");
+        break;
+    }
+}
+
+/// A long text gets the place of the meter.
+void TrackPad::layoutState() {
+    auto area = bottomArea_;
+    const int textWidth = juce::GlyphArrangement::getStringWidthInt(stateFont(), view_.state) + theme::spaceM;
+    stateArea_ = area.removeFromLeft(juce::jmax(area.getWidth() * 3 / 5, textWidth));
+    meter_.setBounds(area.withSizeKeepingCentre(area.getWidth(), 5));
+    meter_.setVisible(area.getWidth() >= kMinimumMeterWidth);
 }
 
 void TrackPad::showSteps() {
@@ -156,28 +238,28 @@ void TrackPad::resized() {
     const int gap = roomy ? theme::spaceM : 3;
     auto area = getLocalBounds().reduced(roomy ? theme::spaceM + 2 : 6);
 
-    auto bottom = area.removeFromBottom(kStateHeight);
-    stateArea_ = bottom.removeFromLeft(bottom.getWidth() * 3 / 5);
-    meter_.setBounds(bottom.withSizeKeepingCentre(bottom.getWidth(), 5));
+    bottomArea_ = area.removeFromBottom(kStateHeight);
+    layoutState();
     area.removeFromBottom(gap / 2);
     bars_.setBounds(area.removeFromBottom(kBarHeight));
     area.removeFromBottom(gap / 2);
     steps_.setBounds(area.removeFromBottom(roomy ? juce::jmin(72, getHeight() / 6) : 28));
     area.removeFromBottom(gap);
 
-    volume_.setBounds(area.removeFromRight(kFaderWidth));
-    area.removeFromRight(theme::spaceS);
-
     auto top = area.removeFromTop(theme::smallControlHeight);
-    const int cell = juce::jmin(24, (top.getWidth() - 3 * theme::spaceXs) / 4);
+    const int cell = juce::jmin(24, (top.getWidth() - 4 * theme::spaceXs) / 5);
     numberArea_ = top.removeFromLeft(cell);
     top.removeFromLeft(theme::spaceXs);
     solo_.setBounds(top.removeFromLeft(cell));
     top.removeFromLeft(theme::spaceXs);
     mute_.setBounds(top.removeFromLeft(cell));
     menu_.setBounds(top.removeFromRight(cell));
+    top.removeFromRight(theme::spaceXs);
+    generate_.setBounds(top.removeFromRight(cell));
 
     area.removeFromTop(gap);
+    volume_.setBounds(area.removeFromRight(kFaderWidth));
+    area.removeFromRight(theme::spaceS);
     titleArea_ = area.removeFromTop(roomy ? 20 : 15);
     const int knobRow = juce::jlimit(32, 72, (getHeight() - 160) / 3);
     auto knobArea = area.removeFromBottom(juce::jmin(2 * knobRow + theme::spaceXs, area.getHeight() - 12));
@@ -223,8 +305,8 @@ void TrackPad::paint(juce::Graphics& g) {
                      juce::Justification::topLeft, lines, 1.0f);
 
     g.setColour(view_.failed ? theme::bad : view_.working ? theme::busy : theme::dim);
-    g.setFont(theme::mono(theme::typeTiny, true));
-    g.drawText(view_.state, stateArea_, juce::Justification::centredLeft, true);
+    g.setFont(stateFont());
+    g.drawFittedText(view_.state, stateArea_, juce::Justification::centredLeft, 1, 0.85f);
 }
 
 void TrackPad::mouseDown(const juce::MouseEvent& event) {

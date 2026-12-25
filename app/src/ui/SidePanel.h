@@ -4,6 +4,7 @@
 #include "ui/KnobControl.h"
 #include "ui/LevelMeter.h"
 #include "ui/PromptSection.h"
+#include "ui/TextBlock.h"
 #include "ui/TrackActions.h"
 #include "ui/VersionList.h"
 
@@ -21,16 +22,12 @@ public:
 
 private:
     /// A coloured box with the reason of a failure, or with information (G7).
-    class Banner final : public juce::Component {
+    class Banner final : public TextBlock {
     public:
         void setMessage(const juce::String&, bool isError);
-        int heightFor(int width) const;
-        void paint(juce::Graphics&) override;
 
     private:
-        juce::TextLayout makeLayout(float width) const;
-        juce::String message_;
-        bool isError_ = false;
+        juce::String lead_;
     };
 
     /// The scrolling content.
@@ -46,6 +43,8 @@ private:
     private:
         void addSection(juce::Label&, const juce::String& text);
         void connectButtons();
+        void showGenerate();
+        void generate();
         void connectKnob(int index);
         void connectMixFader(Fader&, SessionController::Param);
 
@@ -58,7 +57,7 @@ private:
         juce::Rectangle<int> stateArea_;
         Banner banner_;
         PromptSection prompt_;
-        juce::TextButton generate_{"Connect a model to generate"};
+        juce::TextButton generate_;
         juce::TextButton cancel_{"Cancel"};
         juce::TextButton paste_{"Paste track"};
         juce::TextButton copy_{"Copy track"};

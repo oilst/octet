@@ -117,10 +117,11 @@ bool hasAllParameters(const std::vector<Change>& changes, int slot) {
 
 TEST_CASE("Each track phase has a name") {
     std::set<std::string_view> names;
-    for (const auto phase : {TrackPhase::empty, TrackPhase::ready, TrackPhase::loading, TrackPhase::checking,
-                             TrackPhase::needsGeneration, TrackPhase::unavailable})
+    for (const auto phase :
+         {TrackPhase::empty, TrackPhase::ready, TrackPhase::loading, TrackPhase::reading, TrackPhase::writing,
+          TrackPhase::checking, TrackPhase::repairing, TrackPhase::needsGeneration, TrackPhase::unavailable})
         names.insert(name(phase));
-    CHECK(names.size() == 6);
+    CHECK(names.size() == 9);
     CHECK_FALSE(names.contains(""));
 }
 

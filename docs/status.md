@@ -1,6 +1,6 @@
 # Status of the requirements
 
-This page shows the state of each requirement at the end of phase 1. The words in the column "State" have these
+This page shows the state of each requirement during phase 2. The words in the column "State" have these
 meanings:
 
 | State | Meaning |
@@ -35,25 +35,23 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| G1 | Partial | Prompt and pickers exist. The Generate button is off, because there is no model connection |
-| G2, G3 | Open | |
-| G4 | Tested | A text without the pitched flag or without four complete knobs is refused. Parts come from the clipboard, not from a model |
+| G1, G2, G3 | Tested | With test providers. No request went to a real model |
+| G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason |
 | G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
-| G6 | Open | |
+| G6 | Tested | |
 | G7, G8, G9 | Tested | The interface has no A and B switch. The user selects a version in the list |
-| G10 | Partial | Cancel is tested. The time limit of 150 seconds needs a model connection |
-| G11 | Partial | The phases of the check exist. The phases of the model are open |
+| G10, G11 | Tested | |
 | G12 | Tested | |
 
 ## Sound knobs
 
 | ID | State | Note |
 |---|---|---|
-| K1 | Partial | Example and pasted parts have four knobs. No model writes them yet |
+| K1 | Tested | |
 | K2, K3, K6 | Tested | |
 | K4 | Tested | Also for a knob that the user touches while a new part is in its check |
 | K5 | Partial | The parameters have fixed identities. Recorded automation was not tested in a host |
-| K7 | Tested | The report to the model is open |
+| K7 | Tested | The part plays while the model repairs the knob |
 
 ## Backends
 
@@ -88,17 +86,25 @@ meanings:
 
 ## Model access
 
-M1 to M8 are open. They belong to a later phase.
+| ID | State | Note |
+|---|---|---|
+| M1 | Tested | Three providers use the same contract |
+| M2 | Partial | The companion app and its server are tested with a test tool. The real `agy` did not run |
+| M3 | Partial | The Claude API and OpenRouter are tested with a test transport and a local server. No request went to the real services |
+| M4 | Tested | The first run recommends the Claude API, not the installed agent tool. This is a decision of the owner |
+| M5 | Built | The keychain code has no test, because a test would change the keychain of the user |
+| M6 | Tested | |
+| M7 | Tested | |
+| M8 | Tested | The text that finds a quota error of `agy` is a guess |
 
 ## Interface
 
 | ID | State | Note |
 |---|---|---|
-| U1, U3 to U5, U8 | Built | Checked with pictures of the interface. Generate is off |
-| U2 | Partial | The pad has no regenerate button, because there is no model connection |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Cancel and the state of the model |
 | U6 | Partial | Tests cover the keys of the pads, the knobs and the transport. It was not tested with a screen reader |
 | U7 | Tested | |
-| U9 | Partial | The view for a missing backend and the standalone transport exist. The other screens are open |
+| U9 | Partial | The first run, the model settings, the view for a missing backend and the standalone transport exist. The other screens are open |
 
 ## Quality
 
@@ -106,7 +112,8 @@ M1 to M8 are open. They belong to a later phase.
 |---|---|---|
 | Q1 | Partial | Eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. Not measured on an M1 |
 | Q2 | Partial | The checks of four examples took 0.04 to 0.18 seconds on an Apple M5 Max. Dropouts were not measured with a device |
-| Q3, Q4, Q8 | Open | These need a model connection |
+| Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
+| Q8 | Built | The first run and the model settings show the text |
 | Q5 | Built | Checks run on a worker thread |
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
@@ -121,4 +128,8 @@ M1 to M8 are open. They belong to a later phase.
   each time that the user selects it.
 - The overload protection measures time. The track that it stops can thus depend on the computer.
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
+- If Octet Companion stops without its normal quit, for example after Force Quit, a running agent tool continues until
+  its own end. This should take 150 seconds at most and uses the plan of the user.
+- The title of a pasted track goes to the model with the summary of the other tracks. Octet does not look for names of
+  artists in it (G2).
 - The plugin code runs only on an Apple silicon Mac in the tests. The universal build was not tested on an Intel Mac.

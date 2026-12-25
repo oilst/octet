@@ -12,7 +12,7 @@ public:
     VersionList();
     ~VersionList() override;
 
-    std::function<void(int versionIndex)> onSelect;
+    std::function<void(int versionNumber)> onSelect;
 
     void setVersions(const std::vector<VersionView>&, juce::Colour accent);
     int preferredHeight() const;

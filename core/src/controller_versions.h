@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace octet {
 
@@ -15,15 +16,17 @@ inline int indexOfVersion(const Track& track, int number) {
 }
 
 /// Adds the version with the next number, but does not make it current. If the backend of the version already
-/// has the highest number of versions, its oldest one that is not current goes. The versions of other
+/// has the highest number of versions, its oldest one that nobody needs goes. The current version and those
+/// with a number in `inUse` stay. `inUse` must be much shorter than kMaxVersions. The versions of other
 /// backends stay (S3). Returns the index of the new version.
-inline int addVersion(Track& track, TrackVersion version) {
+inline int addVersion(Track& track, TrackVersion version, const std::vector<int>& inUse = {}) {
     auto& versions = track.versions;
     version.number = versions.empty() ? 1 : versions.back().number + 1;
     const auto isSameBackend = [&](const TrackVersion& v) { return v.backendId == version.backendId; };
     while (std::count_if(versions.begin(), versions.end(), isSameBackend) >= kMaxVersions) {
         const auto oldest = std::find_if(versions.begin(), versions.end(), [&](const TrackVersion& v) {
-            return isSameBackend(v) && &v != track.current();
+            return isSameBackend(v) && &v != track.current() &&
+                   std::find(inUse.begin(), inUse.end(), v.number) == inUse.end();
         });
         const int index = static_cast<int>(oldest - versions.begin());
         versions.erase(oldest);

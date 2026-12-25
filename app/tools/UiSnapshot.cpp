@@ -2,31 +2,318 @@
 //
 //     octet_ui_snapshot folder [session.octet]
 //
-// Without a session file, the pictures show the example session.
+// Without a session file, the pictures show the example session. The pictures with a name show the states of
+// the model. The connection to the model is a fake: the program never uses the network, the keychain or the
+// settings of the user.
+#include "FakeConnection.h"
+#include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/SidePanel.h"
 #include <CoreFoundation/CoreFoundation.h>
+#include <functional>
 #include <iostream>
 #include <juce_audio_utils/juce_audio_utils.h>
 
-extern juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
-
 namespace {
+
+using octet::ConnectionState;
+using octet::TrackPhase;
+using octet::test::FakeApi;
+using octet::test::FakeConnection;
+using octet::test::FakeRouter;
+using Route = octet::ModelConnection::Route;
 
 constexpr int kBlockSize = 512;
 constexpr double kSampleRate = 48000.0;
 constexpr int kBlocks = 330; // about 3.5 seconds, so that the play line and the meters show something
-constexpr juce::Point<int> kSizes[] = {{800, 512}, {1180, 760}, {1600, 1024}};
+constexpr double kPatienceSeconds = 20.0;
+constexpr juce::Point<int> kSmallest{800, 512};
+constexpr juce::Point<int> kDefault{1180, 760};
+constexpr juce::Point<int> kLargest{1600, 1024};
 
 /// Without a shell, the editor hides the button "Session" of the standalone app.
 class EmptyShell final : public octet::StandaloneShell {
     juce::PopupMenu createSessionMenu() override { return {}; }
 };
 
-bool writePicture(juce::Component& editor, const juce::File& file) {
-    const auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, 2.0f);
-    file.deleteFile();
-    juce::FileOutputStream stream(file);
-    return stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream);
+const std::string kLongModelId =
+    "company-with-a-long-name/model-with-a-very-long-name-3.5-405b-instruct:free";
+const std::string kLongModelName =
+    "Company With a Long Name: Model With a Very Long Name 3.5 405B Instruct (free)";
+
+/// One editor with a fake connection.
+class Stage {
+public:
+    explicit Stage(bool isSetUp) : fake(isSetUp) {
+        juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+        processor = std::make_unique<octet::PluginProcessor>(fake.connection);
+        juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+        processor->setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+        processor->prepareToPlay(kSampleRate, kBlockSize);
+        processor->setShell(&shell_);
+    }
+    ~Stage() {
+        if (editor_ != nullptr)
+            processor->editorBeingDeleted(editor_.get());
+        editor_ = nullptr;
+        processor->setShell(nullptr);
+    }
+    Stage(const Stage&) = delete;
+    Stage& operator=(const Stage&) = delete;
+
+    void runTimers(double seconds) const { CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false); }
+    /// Runs the timers until the condition is true.
+    template <typename Condition> void waitFor(Condition condition) {
+        const double end = CFAbsoluteTimeGetCurrent() + kPatienceSeconds;
+        while (!condition()) {
+            if (CFAbsoluteTimeGetCurrent() > end) {
+                hasFailed = true;
+                return;
+            }
+            runTimers(0.01);
+        }
+    }
+
+    octet::Session session() const { return *octet::loadSession(processor->saveSessionText()).session; }
+    std::uint64_t firstTrack() const { return session().tracks.front().id; }
+    TrackPhase phase() const {
+        auto phase = TrackPhase::empty;
+        processor->gate().edit([&](auto& c) { phase = c.status(c.session().tracks.front().id).phase; });
+        return phase;
+    }
+    void waitForPhase(TrackPhase wanted) {
+        waitFor([&] { return phase() == wanted; });
+    }
+    void setPrompt(const std::string& text) {
+        processor->editSession([&, id = firstTrack()](auto& c) { c.setPrompt(id, text); });
+    }
+    void generate() { processor->generate(firstTrack()); }
+    void answerNames(const std::string& prompt, bool replaced) {
+        fake.agent->answer(R"({"prompt":")" + prompt + R"(","replaced":)" + (replaced ? "true}" : "false}"));
+    }
+    void answerPart(const std::string& model = "fake-model-2") {
+        fake.agent->answer(octet::writePart(session().tracks.front().versions.front().part, ""), model);
+    }
+    /// Knob 4 of the part does nothing (K7).
+    void answerPartWithSilentKnob() {
+        auto part = session().tracks.front().current()->part;
+        for (auto& section : part.code)
+            section.text = juce::String(section.text).replace("kK4", "0.3").toStdString();
+        fake.agent->answer(octet::writePart(part, ""), "fake-model-2");
+    }
+    octet::ConnectionState modelState() const { return fake.connection->view().status.state; }
+    /// OpenRouter is active and has as many models as in December 2026.
+    void useRouter() {
+        std::vector<octet::ModelChoice> models{{"anthropic/claude-opus-5.6", "Claude Opus 5.6"},
+                                               {"anthropic/claude-sonnet-5.6", "Claude Sonnet 5.6"},
+                                               {"anthropic/claude-haiku-5.5", "Claude Haiku 5.5"},
+                                               {"anthropic/claude-fable-5.2", "Claude Fable 5.2"},
+                                               {kLongModelId, kLongModelName, false}};
+        for (int i = 1; i < 400; ++i)
+            models.push_back(
+                {"company/model-" + std::to_string(i), "Company: Model " + std::to_string(i), false});
+        fake.router->setModels(std::move(models));
+        fake.routerKeys->write(FakeRouter::kGoodKey);
+        fake.connection->chooseRoute(Route::openRouter);
+        editor();
+        waitFor([&] { return modelState() == ConnectionState::connected; });
+        openModelScreen("OpenRouter");
+    }
+
+    juce::AudioProcessorEditor& editor() {
+        if (editor_ == nullptr)
+            editor_.reset(processor->createEditorAndMakeActive());
+        return *editor_;
+    }
+    /// Clicks the button with this text or accessible name.
+    void click(const juce::String& name) {
+        auto* button = findButton(editor(), name);
+        hasFailed |= button == nullptr;
+        if (button != nullptr)
+            button->triggerClick(); // and not onClick, because a button can have a state
+        runTimers(0.2);
+    }
+    /// In the smallest window, the version list is below the visible part.
+    void scrollSidePanelToEnd() {
+        editor().setSize(kSmallest.x, kSmallest.y);
+        runTimers(0.1);
+        for (auto* child : editor().getChildren())
+            if (dynamic_cast<octet::SidePanel*>(child) != nullptr)
+                if (auto* viewport = dynamic_cast<juce::Viewport*>(child->getChildComponent(0)))
+                    viewport->setViewPosition(0, viewport->getViewedComponent()->getHeight());
+    }
+    void openModelScreen(const juce::String& route) {
+        runTimers(0.1); // the header shows the state
+        for (const auto* state : {"connected", "not connected", "rate limited", "error", "sign-in needed"})
+            if (findButton(editor(), "Model: " + juce::String(state)) != nullptr)
+                click("Model: " + juce::String(state));
+        click(route);
+    }
+
+    FakeConnection fake;
+    std::unique_ptr<octet::PluginProcessor> processor;
+    bool hasFailed = false;
+
+private:
+    static juce::Button* findButton(juce::Component& root, const juce::String& name) {
+        for (auto* child : root.getChildren()) {
+            if (!child->isVisible())
+                continue;
+            auto* button = dynamic_cast<juce::Button*>(child);
+            if (button != nullptr && (button->getButtonText() == name || button->getTitle() == name))
+                return button;
+            if (auto* found = findButton(*child, name))
+                return found;
+        }
+        return nullptr;
+    }
+
+    EmptyShell shell_;
+    std::unique_ptr<juce::AudioProcessorEditor> editor_;
+};
+
+struct Scene {
+    juce::String name;
+    bool isSetUp;
+    std::function<void(Stage&)> prepare;
+};
+
+const std::string kLongError =
+    "The Octet Companion app is not running. Open Octet Companion, then try again.";
+
+std::vector<Scene> makeScenes() {
+    return {
+        {"first-run", false, [](Stage& stage) { stage.editor(); }},
+        {"first-run-openrouter", false, [](Stage& stage) { stage.click("OpenRouter"); }},
+        {"first-run-antigravity", false,
+         [](Stage& stage) {
+             *stage.fake.isAgentInstalled = false;
+             stage.click("Antigravity");
+             stage.click("Check again");
+             stage.runTimers(0.7); // the button has its usual text again
+         }},
+        {"first-run-none", false, [](Stage& stage) { stage.click("Work without a model"); }},
+        {"model-agent", true,
+         [](Stage& stage) {
+             stage.fake.agent->setStatus({ConnectionState::error, kLongError});
+             stage.fake.agent->setModels({{"", "Default of Antigravity"}, {"a", "Model A"}});
+             stage.openModelScreen("Antigravity");
+         }},
+        {"model-claude", true,
+         [](Stage& stage) {
+             stage.fake.connection->chooseRoute(Route::claudeApi);
+             stage.openModelScreen("Claude API");
+             stage.fake.connection->saveKey(Route::claudeApi, FakeApi::kGoodKey);
+             stage.waitFor([&] { return stage.modelState() == ConnectionState::connected; });
+         }},
+        {"model-claude-problems", true,
+         [](Stage& stage) {
+             stage.fake.connection->chooseRoute(Route::claudeApi);
+             stage.fake.keys->setProblem("macOS did not permit the access to the API key in the keychain. "
+                                         "Try again, and select Allow.");
+             stage.openModelScreen("Claude API");
+             stage.fake.connection->saveKey(Route::claudeApi, "a-key");
+             stage.waitFor([&] {
+                 return stage.fake.connection->view().keys.at(Route::claudeApi).problem.isNotEmpty();
+             });
+             stage.runTimers(0.5); // the state follows
+         }},
+        {"model-openrouter", true, [](Stage& stage) { stage.useRouter(); }},
+        {"model-openrouter-not-tested", true,
+         [](Stage& stage) {
+             stage.useRouter();
+             stage.fake.connection->chooseModel(kLongModelId);
+         }},
+        {"model-openrouter-checking", true,
+         [](Stage& stage) {
+             stage.useRouter();
+             stage.fake.router->holdLooks(true);
+             stage.click("Check again");
+         }},
+        {"model-list-tested", true,
+         [](Stage& stage) {
+             stage.useRouter();
+             stage.click("Claude Opus 5.6");
+         }},
+        {"model-list-show-all", true,
+         [](Stage& stage) {
+             stage.useRouter();
+             stage.fake.connection->chooseModel(kLongModelId);
+             stage.runTimers(0.1);
+             stage.click(kLongModelName);
+             stage.click("Show all");
+         }},
+        {"model-none", true, [](Stage& stage) { stage.openModelScreen("Work without a model"); }},
+        {"reading", true,
+         [](Stage& stage) {
+             stage.setPrompt("bass like Somebody");
+             stage.generate();
+             stage.waitForPhase(TrackPhase::reading);
+         }},
+        {"writing", true,
+         [](Stage& stage) {
+             stage.generate();
+             stage.waitForPhase(TrackPhase::writing);
+         }},
+        {"repairing", true,
+         [](Stage& stage) {
+             stage.fake.agent->answer("This is not a track.");
+             stage.generate();
+             stage.waitForPhase(TrackPhase::repairing);
+         }},
+        {"repairing-while-playing", true,
+         [](Stage& stage) {
+             stage.answerPartWithSilentKnob();
+             stage.generate();
+             stage.waitFor([&] {
+                 return stage.session().tracks.front().versions.size() == 2 &&
+                        stage.phase() == TrackPhase::repairing;
+             });
+         }},
+        {"repairing-versions", true,
+         [](Stage& stage) {
+             stage.answerPartWithSilentKnob();
+             stage.generate();
+             stage.waitFor([&] { return stage.phase() == TrackPhase::repairing; });
+             stage.scrollSidePanelToEnd();
+         }},
+        {"names-replaced", true,
+         [](Stage& stage) {
+             stage.setPrompt("bass like Somebody");
+             stage.answerNames("round funk bass with short notes and a dry sound", true);
+             stage.generate();
+             stage.waitForPhase(TrackPhase::writing);
+         }},
+        {"failure", true,
+         [](Stage& stage) {
+             stage.fake.agent->setStatus({ConnectionState::error, kLongError});
+             stage.fake.agent->answerError(kLongError);
+             stage.generate();
+             stage.waitForPhase(TrackPhase::ready);
+         }},
+        {"rate-limited", true,
+         [](Stage& stage) {
+             const std::string problem = "Your account is at a limit of the Claude API. Try again in 20 "
+                                         "seconds. The Claude Console shows your limits.";
+             stage.fake.agent->setStatus({ConnectionState::rateLimited, problem});
+             stage.fake.agent->answerError(problem);
+             stage.generate();
+             stage.waitForPhase(TrackPhase::ready);
+         }},
+        {"versions", true,
+         [](Stage& stage) {
+             const auto count = [&] { return stage.session().tracks.front().versions.size(); };
+             stage.answerPart();
+             stage.generate();
+             stage.waitFor([&] { return count() == 2; });
+             stage.fake.agent->answer("This is not a track.");
+             stage.answerPart(kLongModelId);
+             stage.generate();
+             stage.waitFor([&] { return count() == 3; });
+             stage.scrollSidePanelToEnd();
+         }},
+        {"no-model", true, [](Stage& stage) { stage.fake.connection->chooseRoute(Route::none); }},
+    };
 }
 
 void play(octet::PluginProcessor& processor) {
@@ -37,35 +324,48 @@ void play(octet::PluginProcessor& processor) {
         processor.processBlock(audio, midi);
 }
 
-int writePictures(const juce::File& folder, const juce::File& session) {
-    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-    const std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
-    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
-    auto& processor = dynamic_cast<octet::PluginProcessor&>(*plugin);
-    if (session != juce::File() && !processor.loadSessionText(session.loadFileAsString().toStdString())) {
-        std::cerr << processor.notice() << "\n";
-        return 1;
-    }
-    processor.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    processor.prepareToPlay(kSampleRate, kBlockSize);
+bool writePicture(Stage& stage, juce::Point<int> size, const juce::File& file) {
+    auto& editor = stage.editor();
+    editor.setSize(size.x, size.y);
+    play(*stage.processor);
+    editor.createComponentSnapshot(editor.getLocalBounds()); // a button stays pressed until it is painted
+    stage.runTimers(0.3);                                    // the timers update the views
+    const auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, 2.0f);
+    file.deleteFile();
+    juce::FileOutputStream stream(file);
+    const bool isWritten = stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream);
+    std::cout << (isWritten ? "Written: " : "Not written: ") << file.getFullPathName() << "\n";
+    return isWritten;
+}
 
-    EmptyShell shell;
-    processor.setShell(&shell);
-    int result = 0;
-    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditorAndMakeActive());
-    for (const auto size : kSizes) {
-        editor->setSize(size.x, size.y);
-        play(processor);
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.3, false); // the timers update the views
-        const auto name = juce::String(size.x) + "x" + juce::String(size.y);
-        const auto file = folder.getChildFile("octet-" + name + ".png");
-        if (!writePicture(*editor, file))
-            result = 1;
-        std::cout << (result == 0 ? "Written: " : "Not written: ") << file.getFullPathName() << "\n";
+juce::String sizeName(juce::Point<int> size) {
+    return juce::String(size.x) + "x" + juce::String(size.y) + ".png";
+}
+
+bool writeSession(const juce::File& folder, const juce::File& session) {
+    Stage stage(true);
+    if (session != juce::File() &&
+        !stage.processor->loadSessionText(session.loadFileAsString().toStdString())) {
+        std::cerr << stage.processor->notice() << "\n";
+        return false;
     }
-    processor.editorBeingDeleted(editor.get());
-    processor.setShell(nullptr);
-    return result;
+    bool isGood = true;
+    for (const auto size : {kSmallest, kDefault, kLargest})
+        isGood &= writePicture(stage, size, folder.getChildFile("octet-" + sizeName(size)));
+    return isGood;
+}
+
+bool writeScene(const juce::File& folder, const Scene& scene) {
+    Stage stage(scene.isSetUp);
+    // The first track must have its sound, so that all pictures show the state of the generation only.
+    stage.waitForPhase(TrackPhase::ready);
+    scene.prepare(stage);
+    if (stage.hasFailed)
+        std::cerr << "The picture " << scene.name << " does not show its state.\n";
+    bool isGood = !stage.hasFailed;
+    for (const auto size : {kSmallest, kLargest})
+        isGood &= writePicture(stage, size, folder.getChildFile(scene.name + "-" + sizeName(size)));
+    return isGood;
 }
 
 } // namespace
@@ -83,5 +383,9 @@ int main(int argc, char** argv) {
         std::cerr << "Cannot make the folder.\n";
         return 1;
     }
-    return writePictures(folder, session);
+    bool isGood = writeSession(folder, session);
+    if (session == juce::File())
+        for (const auto& scene : makeScenes())
+            isGood &= writeScene(folder, scene);
+    return isGood ? 0 : 1;
 }

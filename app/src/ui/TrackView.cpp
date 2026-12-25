@@ -10,7 +10,20 @@ juce::String toText(std::string_view text) {
 }
 
 bool isWorking(TrackPhase phase) {
-    return phase == TrackPhase::loading || phase == TrackPhase::checking;
+    switch (phase) {
+    case TrackPhase::loading:
+    case TrackPhase::reading:
+    case TrackPhase::writing:
+    case TrackPhase::checking:
+    case TrackPhase::repairing:
+        return true;
+    case TrackPhase::empty:
+    case TrackPhase::ready:
+    case TrackPhase::needsGeneration:
+    case TrackPhase::unavailable:
+        break;
+    }
+    return false;
 }
 
 std::vector<StepView> makeSteps(const Part& part, int sessionBars) {
@@ -43,7 +56,16 @@ juce::String stateText(const Track& track, const TrackStatus& status) {
     return (track.mute ? juce::String("muted") : toText(name(version->origin))) + number;
 }
 
-TrackView makeTrackView(const SessionController& controller, const Track& track) {
+GenerateAction generateActionOf(const Track& track, bool hasModel) {
+    if (!hasModel)
+        return GenerateAction::connectModel;
+    const auto* version = track.current();
+    const bool isPromptOfVersion =
+        version != nullptr && !track.prompt.empty() && version->prompt == track.prompt;
+    return isPromptOfVersion ? GenerateAction::generateAgain : GenerateAction::generate;
+}
+
+TrackView makeTrackView(const SessionController& controller, const Track& track, bool hasModel) {
     const auto status = controller.status(track.id);
     TrackView view;
     view.id = track.id;
@@ -57,6 +79,7 @@ TrackView makeTrackView(const SessionController& controller, const Track& track)
     view.message = toText(status.message);
     view.failed = status.failed;
     view.working = isWorking(status.phase);
+    view.generateAction = generateActionOf(track, hasModel);
     view.title = "Empty track";
     if (const auto* version = track.current()) {
         const auto& part = version->part;
@@ -90,19 +113,16 @@ juce::String makeCode(const TrackVersion& version) {
     return text;
 }
 
-VersionView makeVersionView(const TrackVersion& version, int index, bool isCurrent,
-                            const std::string& backendId) {
+VersionView makeVersionView(const TrackVersion& version, bool isCurrent, const std::string& backendId) {
     VersionView view;
-    view.index = index;
     view.number = version.number;
     view.origin = toText(name(version.origin));
     view.current = isCurrent;
     view.playable = version.backendId == backendId;
+    view.writer = toText(version.provider + " " + version.model).trim();
     view.details = toText(version.part.title);
     if (!view.playable)
         view.details << ", needs backend " << toText(version.backendId);
-    if (!version.provider.empty())
-        view.details << ", " << toText(version.provider) << " " << toText(version.model);
     if (!version.prompt.empty())
         view.details << ": " << toText(version.prompt);
     return view;
@@ -110,12 +130,24 @@ VersionView makeVersionView(const TrackVersion& version, int index, bool isCurre
 
 } // namespace
 
+juce::String name(GenerateAction action) {
+    switch (action) {
+    case GenerateAction::connectModel:
+        return "Connect a model";
+    case GenerateAction::generate:
+        return "Generate";
+    case GenerateAction::generateAgain:
+        return "Generate again";
+    }
+    return {};
+}
+
 const TrackView* SessionView::find(std::uint64_t id) const {
     const auto found = std::find_if(tracks.begin(), tracks.end(), [&](const auto& t) { return t.id == id; });
     return found == tracks.end() ? nullptr : &*found;
 }
 
-SessionView makeSessionView(const SessionController& controller, std::uint64_t selectedTrack) {
+SessionView makeSessionView(const SessionController& controller, std::uint64_t selectedTrack, bool hasModel) {
     const auto& session = controller.session();
     SessionView view;
     view.tempo = session.tempo;
@@ -126,11 +158,11 @@ SessionView makeSessionView(const SessionController& controller, std::uint64_t s
     view.canUndoRemove = controller.canUndoRemove();
     view.tracks.reserve(session.tracks.size());
     for (const auto& track : session.tracks)
-        view.tracks.push_back(makeTrackView(controller, track));
+        view.tracks.push_back(makeTrackView(controller, track, hasModel));
 
     if (const auto* track = session.find(selectedTrack)) {
         for (int i = static_cast<int>(track->versions.size()) - 1; i >= 0; --i)
-            view.versions.push_back(makeVersionView(track->versions[static_cast<std::size_t>(i)], i,
+            view.versions.push_back(makeVersionView(track->versions[static_cast<std::size_t>(i)],
                                                     i == track->currentVersion, session.backendId));
         if (const auto* version = track->current())
             view.code = makeCode(*version);

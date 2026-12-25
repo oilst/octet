@@ -270,11 +270,22 @@ int check(Backend& backend, const fs::path& path, int tempo) {
         std::cerr << "The check failed. " << result.error << "\n";
         return kFailure;
     }
+    // The app plays such a part and asks the model for a repair. Here it is a failure, so that the results of
+    // quality/measure.sh stay comparable.
+    std::string silentKnobs;
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
+        if (!result.knobAudible[i])
+            silentKnobs += (silentKnobs.empty() ? "knob " : ", knob ") + std::to_string(i + 1) + " (" +
+                           part.knobs[i].label + ")";
+    if (!silentKnobs.empty()) {
+        std::cerr << "The check failed. No audible difference between the minimum and the maximum of "
+                  << silentKnobs << ". Use each knob in the code so that it clearly changes the sound.\n";
+        return kFailure;
+    }
     std::printf("The check passed.\npeak %.4f, rms %.4f, gain %.3f, processor load %.1f %%\n", result.peak,
                 result.rms, result.gain, 100.0 * result.cpuLoad);
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
-        std::printf("knob %zu, %s: %s\n", i + 1, part.knobs[i].label.c_str(),
-                    result.knobAudible[i] ? "changes the sound" : "does not change the sound");
+        std::printf("knob %zu, %s: changes the sound\n", i + 1, part.knobs[i].label.c_str());
     return 0;
 }
 

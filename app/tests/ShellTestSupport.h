@@ -1,6 +1,7 @@
 // Helpers for the tests of the processor and the editor. The tests are the host: they call the processor
 // directly, run its timers, and send mouse events to the components. No window and no audio device opens.
 #pragma once
+#include "FakeConnection.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -9,8 +10,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-
-extern juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 namespace octet::test {
 
@@ -66,22 +65,22 @@ struct HostLog final : juce::AudioProcessorListener {
     void clear() { *this = HostLog(); }
 };
 
-inline std::unique_ptr<PluginProcessor>
-makeProcessor(juce::AudioProcessor::WrapperType type = juce::AudioProcessor::wrapperType_VST3) {
+inline std::unique_ptr<PluginProcessor> makeProcessor(juce::AudioProcessor::WrapperType type,
+                                                      std::shared_ptr<ModelConnection> connection) {
     juce::AudioProcessor::setTypeOfNextNewPlugin(type);
-    std::unique_ptr<juce::AudioProcessor> made(createPluginFilter());
+    auto processor = std::make_unique<PluginProcessor>(std::move(connection));
     juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
-    auto* processor = dynamic_cast<PluginProcessor*>(made.get());
-    REQUIRE(processor != nullptr);
-    made.release();
-    return std::unique_ptr<PluginProcessor>(processor);
+    return processor;
 }
 
 /// The processor as a host uses it.
 class Host {
 public:
-    explicit Host(juce::AudioProcessor::WrapperType type = juce::AudioProcessor::wrapperType_VST3)
-        : processor(makeProcessor(type)) {
+    /// Without a connection, the host makes one with a fake agent tool.
+    explicit Host(juce::AudioProcessor::WrapperType type = juce::AudioProcessor::wrapperType_VST3,
+                  std::shared_ptr<ModelConnection> connection = nullptr)
+        : ownConnection_(connection == nullptr ? std::make_unique<FakeConnection>() : nullptr),
+          processor(makeProcessor(type, connection != nullptr ? connection : ownConnection_->connection)) {
         processor->addListener(&log);
     }
     ~Host() {
@@ -155,6 +154,10 @@ public:
         editor_ = nullptr;
     }
 
+private:
+    std::unique_ptr<FakeConnection> ownConnection_; // before the processor, which uses it
+
+public:
     PlayHead head;
     HostLog log;
     std::unique_ptr<PluginProcessor> processor;

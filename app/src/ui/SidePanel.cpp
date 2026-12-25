@@ -36,43 +36,14 @@ std::optional<double> percentFromText(const juce::String& text) {
 // --- banner ---
 
 void SidePanel::Banner::setMessage(const juce::String& message, bool isError) {
-    if (message == message_ && isError == isError_)
+    const juce::String lead = isError ? "Error. " : "Note. ";
+    if (message == text() && lead == lead_)
         return;
-    message_ = message;
-    isError_ = isError;
+    lead_ = lead;
+    setText(message, message.isEmpty() ? juce::String() : lead);
+    setBox(isError ? Box::error : Box::info);
     setVisible(message.isNotEmpty());
-    setTitle((isError ? "Error: " : "Information: ") + message);
-    repaint();
-    if (auto* handler = getAccessibilityHandler(); handler != nullptr && message.isNotEmpty())
-        juce::AccessibilityHandler::postAnnouncement(
-            message, juce::AccessibilityHandler::AnnouncementPriority::medium);
-}
-
-juce::TextLayout SidePanel::Banner::makeLayout(float width) const {
-    juce::AttributedString text;
-    text.setWordWrap(juce::AttributedString::byWord);
-    text.append((isError_ ? "Error. " : "Note. "), theme::font(theme::typeSmall, true), theme::text);
-    text.append(message_, theme::font(theme::typeSmall), theme::text);
-    juce::TextLayout layout;
-    layout.createLayout(text, width);
-    return layout;
-}
-
-int SidePanel::Banner::heightFor(int width) const {
-    if (message_.isEmpty())
-        return 0;
-    const auto layout = makeLayout(static_cast<float>(width - 2 * theme::spaceM));
-    return juce::roundToInt(std::ceil(layout.getHeight())) + 2 * theme::spaceS + 2;
-}
-
-void SidePanel::Banner::paint(juce::Graphics& g) {
-    const auto area = getLocalBounds().toFloat().reduced(0.5f);
-    g.setColour(isError_ ? theme::errorFill : theme::infoFill);
-    g.fillRoundedRectangle(area, theme::radiusM);
-    g.setColour(isError_ ? theme::errorLine : theme::infoLine);
-    g.drawRoundedRectangle(area, theme::radiusM, 1.0f);
-    const auto text = area.reduced(static_cast<float>(theme::spaceM), static_cast<float>(theme::spaceS));
-    makeLayout(text.getWidth()).draw(g, text);
+    announce();
 }
 
 // --- content ---
@@ -108,8 +79,8 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions) {
     addAndMakeVisible(meter_);
     addAndMakeVisible(versions_);
 
-    generate_.setEnabled(false);
-    generate_.setTooltip("Model access is not in this version. Use Paste track or Examples to get a part.");
+    generate_.setColour(juce::TextButton::buttonColourId, theme::accent);
+    generate_.setColour(juce::TextButton::textColourOffId, theme::onLight);
     paste_.setTooltip("Reads a track in the JSON format from the clipboard and checks it before it plays.");
     copy_.setTooltip("Puts this track on the clipboard in the JSON format.");
     examples_.setTooltip("Loads an example of the backend into this track.");
@@ -134,12 +105,37 @@ void SidePanel::Content::connectButtons() {
         if (hasTrack_)
             actions_.setPrompt(view_.id, text);
     };
+    prompt_.onGenerate = [this] { generate(); };
+    actions_.onBeforeGenerate = [this] { prompt_.sendText(); };
+    generate_.onClick = [this] { generate(); };
     cancel_.onClick = [this] { actions_.cancel(view_.id); };
     paste_.onClick = [this] { actions_.pasteFromClipboard(view_.id); };
     copy_.onClick = [this] { actions_.copyToClipboard(view_.id); };
     examples_.onClick = [this] { actions_.showExampleMenu(view_.id, examples_); };
     copyCode_.onClick = [this] { juce::SystemClipboard::copyTextToClipboard(code_.getText()); };
-    versions_.onSelect = [this](int index) { actions_.selectVersion(view_.id, index); };
+    versions_.onSelect = [this](int number) { actions_.selectVersion(view_.id, number); };
+}
+
+/// While the track works, Cancel is in the place of the button, and the keyboard must do the same.
+void SidePanel::Content::generate() {
+    if (hasTrack_ && !view_.working)
+        actions_.generate(view_.id);
+}
+
+void SidePanel::Content::showGenerate() {
+    generate_.setButtonText(name(view_.generateAction));
+    generate_.setTooltip(view_.generateAction == GenerateAction::connectModel
+                             ? "Opens the model settings. Paste track and Examples work without a model."
+                             : "The model writes a new version from the prompt (Command and Return in the "
+                               "prompt field). The other versions stay in the list.");
+    generate_.setEnabled(hasTrack_);
+    auto& shown = view_.working ? cancel_ : generate_;
+    auto& hidden = view_.working ? generate_ : cancel_;
+    const bool hadFocus = hidden.hasKeyboardFocus(false);
+    shown.setVisible(true);
+    if (hadFocus)
+        shown.grabKeyboardFocus();
+    hidden.setVisible(false);
 }
 
 void SidePanel::Content::connectKnob(int index) {
@@ -187,8 +183,7 @@ void SidePanel::Content::setView(const TrackView* track, const std::vector<Versi
     prompt_.setEnabled(hasTrack_);
     prompt_.setPrompt(view_.id, view_.prompt);
     prompt_.setTrackName(trackName);
-    generate_.setVisible(!view_.working);
-    cancel_.setVisible(view_.working);
+    showGenerate();
     paste_.setEnabled(hasTrack_);
     examples_.setEnabled(hasTrack_);
     copy_.setEnabled(view_.hasPart);
@@ -308,7 +303,7 @@ void SidePanel::Content::paint(juce::Graphics& g) {
     g.drawText(view_.title, titleArea_, juce::Justification::centredLeft, true);
     g.setColour(view_.failed ? theme::bad : view_.working ? theme::busy : theme::dim);
     g.setFont(theme::mono(theme::typeSmall, true));
-    g.drawText(view_.state, stateArea_, juce::Justification::centredRight, true);
+    g.drawFittedText(view_.state, stateArea_, juce::Justification::centredRight, 1, 0.85f);
 }
 
 // --- panel ---

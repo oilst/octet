@@ -107,12 +107,8 @@ TEST_CASE("The check finds an error that appears later in the part", "[csound][c
 TEST_CASE("The check finds a knob that does nothing", "[csound][check]") {
     Part part =
         makeTestPart("aL vco2 0.3 * (0.2 + kK1), iFreq * (1 + kK3)\naR = aL", "aL = aL * (0.2 + kK4)");
-    part.knobs[1].label = "Shimmer";
     const CheckResult result = check(part);
-    CHECK_FALSE(result.ok);
-    CHECK_THAT(result.error, ContainsSubstring("knob 2"));
-    CHECK_THAT(result.error, ContainsSubstring("Shimmer"));
-    CHECK(result.error.find("knob 1") == std::string::npos);
+    CHECK(result.ok); // the part can play (K7)
     CHECK(result.knobAudible == std::array{true, false, true, true});
 }
 
