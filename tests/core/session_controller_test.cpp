@@ -6,6 +6,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <cmath>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -2826,4 +2827,431 @@ TEST_CASE("Edits during playback are safe for the audio thread") {
     audio.join();
     CHECK(rig.session().tracks.size() >= 4);
     CHECK_FALSE(c.isBusy());
+}
+
+// --- F3: presets ---
+
+namespace {
+
+/// The stored version differs from FakeBackend::makePart() in each part of its sound and its composition.
+TrackVersion makeStored(const std::string& prompt = "stored prompt") {
+    TrackVersion version;
+    version.backendId = "fake";
+    version.provider = "a provider";
+    version.model = "a model";
+    version.prompt = prompt;
+    version.part = FakeBackend::makePart("Stored");
+    version.part.code[0].text = "stored voice";
+    version.part.notes = {{0.0, 0.5, 40, 0.9}, {2.5, 0.5, 43, 0.7}};
+    version.part.steps = 12;
+    version.part.mutedSteps = {10};
+    version.part.knobs[1] = {"Cutoff", 20.0, 2000.0, 200.0, 300.0, "Hz", true};
+    StepSettings settings;
+    settings.step = 0;
+    settings.shift = 0.25;
+    settings.values[1] = 500.0;
+    version.part.stepSettings = {settings};
+    return version;
+}
+
+/// The preset as it comes from its file.
+Preset presetOf(PresetContent content, const TrackVersion& version = makeStored()) {
+    return *parsePreset(writePreset(makePreset(version, content))).preset;
+}
+
+void loadPreset(Rig& rig, const Preset& preset) {
+    rig.controller->loadPreset(rig.id(), preset);
+    rig.controller->waitUntilIdle();
+}
+
+void waitForLoading(Rig& rig) {
+    while (rig.status().phase == TrackPhase::checking)
+        rig.controller->update();
+    REQUIRE(rig.status().phase == TrackPhase::loading);
+}
+
+constexpr std::array kAllContents{PresetContent::patchAndComposition, PresetContent::patch,
+                                  PresetContent::composition};
+
+} // namespace
+
+TEST_CASE("Each kind of preset makes a new version, and the old one plays until then (F3)") {
+    const PresetContent content = GENERATE(from_range(kAllContents));
+    Rig rig;
+    rig.import("Old");
+    const TrackVersion old = *rig.track().current();
+    const int checks = rig.fake->checks();
+    const auto versionChanges = rig.controller->versionChanges();
+    rig.fake->checkGate.close();
+    rig.fake->loadGate.close();
+    const Preset preset = presetOf(content);
+    rig.controller->loadPreset(rig.id(), preset);
+    CHECK(rig.status().phase == TrackPhase::checking);
+    CHECK(rig.controller->hasPendingChange());
+    CHECK(rig.sounds(0));
+    rig.fake->checkGate.open();
+    waitForLoading(rig);
+    CHECK(rig.track().versions == std::vector{old});
+    CHECK(rig.controller->versionChanges() == versionChanges);
+    CHECK(rig.sounds(0));
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+
+    REQUIRE(rig.track().versions.size() == 2);
+    CHECK(rig.track().versions[0] == old);
+    CHECK(rig.fake->checks() == checks + 1);
+    CHECK(rig.controller->versionChanges() == versionChanges + 1);
+    CHECK_FALSE(rig.status().failed);
+    CHECK(rig.status().message.empty());
+    TrackVersion expected = joinPreset(preset, &old, rig.session().scale).version;
+    expected.number = 2;
+    expected.part.gain = 0.75; // from the check (G8)
+    CHECK(*rig.track().current() == expected);
+    CHECK(rig.track().current()->origin == VersionOrigin::preset);
+    const std::string title = content == PresetContent::composition ? "Old" : "Stored";
+    CHECK(rig.title() == title);
+    rig.play(0);
+    const auto heard = rig.fake->lastLoad(title)->instrument->heard();
+    REQUIRE_FALSE(heard.empty());
+    CHECK(heard[0].pitch == (content == PresetContent::patch ? 60 : 40));
+}
+
+TEST_CASE("A preset that does not pass the check, or that is cancelled, changes nothing (F3, G7, G10)") {
+    const PresetContent content = GENERATE(from_range(kAllContents));
+    Rig rig;
+    rig.import("Good");
+    const Session before = rig.session();
+    SECTION("the check fails") {
+        rig.fake->setCheckError("the instrument is silent");
+        loadPreset(rig, presetOf(content));
+        CHECK(rig.status().failed);
+        CHECK(rig.status().message == "The new part did not pass the check. Reason: the instrument is "
+                                      "silent. Version 1 continues.");
+    }
+    SECTION("cancel during the check") {
+        rig.fake->checkGate.close();
+        rig.controller->loadPreset(rig.id(), presetOf(content));
+        REQUIRE(rig.fake->checkGate.waitForArrivals(1));
+        rig.controller->cancelWork(rig.id());
+        rig.fake->checkGate.open();
+    }
+    SECTION("cancel during the load") {
+        rig.fake->loadGate.close();
+        rig.controller->loadPreset(rig.id(), presetOf(content));
+        waitForLoading(rig);
+        rig.controller->cancelWork(rig.id());
+        rig.fake->loadGate.open();
+    }
+    rig.controller->waitUntilIdle();
+    CHECK(rig.session() == before);
+    CHECK(contains(rig.status().message, "Version 1 continues."));
+    CHECK(rig.sounds(0));
+}
+
+TEST_CASE("A lock belongs to the sound, so it stays only with a composition (F3, K4)") {
+    const PresetContent content = GENERATE(from_range(kAllContents));
+    Rig rig;
+    rig.import("Old");
+    rig.controller->setKnobPosition(rig.id(), 1, 0.9, true);
+    const auto locked = rig.part().knobs;
+    loadPreset(rig, presetOf(content));
+    if (content == PresetContent::composition) {
+        CHECK(rig.part().knobs == locked);
+    } else {
+        CHECK(rig.part().knobs[1].label == "Cutoff");
+        CHECK(rig.part().knobs[1].value == 300.0);
+        for (const Knob& knob : rig.part().knobs)
+            CHECK_FALSE(knob.locked);
+    }
+}
+
+TEST_CASE("The new version has the changes of the user in the half that the preset does not have (F3)") {
+    const PresetContent content = GENERATE(from_range(kAllContents));
+    const bool isDuringCheck = GENERATE(true, false);
+    ClockRig rig;
+    rig.import("Old");
+    rig.controller->setKnobPosition(rig.id(), 3, 0.2, true);
+    const int checks = rig.fake->checks();
+    const int loads = rig.fake->loadCalls();
+    rig.fake->checkGate.close();
+    rig.fake->loadGate.close();
+    const Preset preset = presetOf(content);
+    rig.controller->loadPreset(rig.id(), preset);
+    REQUIRE(rig.fake->checkGate.waitForArrivals(1));
+    if (!isDuringCheck) {
+        rig.fake->checkGate.open();
+        waitForLoading(rig);
+        REQUIRE(rig.fake->loadGate.waitForArrivals(1));
+    }
+    rig.edit(72);
+    rig.controller->toggleStep(rig.id(), 4);
+    rig.controller->setKnobPosition(rig.id(), 0, 0.9, false);
+    rig.controller->setKnobLocked(rig.id(), 2, true);
+    rig.controller->setKnobLocked(rig.id(), 3, false);
+    const TrackVersion edited = *rig.track().current();
+    REQUIRE(edited.modelNotes);
+    rig.fake->checkGate.open();
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+
+    REQUIRE(rig.track().current()->number == 2);
+    CHECK_FALSE(rig.status().failed);
+    TrackVersion expected = joinPreset(preset, &edited, rig.session().scale).version;
+    expected.number = 2;
+    expected.part.gain = 0.75; // still from the check
+    CHECK(*rig.track().current() == expected);
+    if (content == PresetContent::patch) {
+        CHECK(patternOf(*rig.track().current()) == patternOf(edited));
+        rig.play(0, 96000);
+        std::vector<int> pitches;
+        for (const auto& note : rig.fake->lastLoad("Stored")->instrument->heard())
+            pitches.push_back(note.pitch);
+        CHECK(pitches == std::vector<int>{60, 72, 67, 70}); // the step of the note 63 has a mute
+    }
+    if (content == PresetContent::composition) {
+        CHECK(rig.part().knobs == edited.part.knobs);
+        CHECK(rig.engine.knobPositions(0)[0] == Catch::Approx(0.9)); // the sound also has it
+    }
+    // An edit has no check. The load is measured again only if the notes or the steps changed (F6).
+    CHECK(rig.fake->checks() == checks + 1);
+    CHECK(rig.fake->loadCalls() == loads + 1);
+    const bool isMeasuredLater = content == PresetContent::patch && !isDuringCheck;
+    CHECK(rig.wasMeasured(rig.title()) == (content == PresetContent::patch && isDuringCheck));
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.fake->loadCalls() == loads + (isMeasuredLater ? 2 : 1));
+}
+
+TEST_CASE("The test pattern of a patch follows the notes of the track during the load (F3)") {
+    const std::string note = "The track had no notes, so Octet added a test pattern.";
+    const PatternAction removeAll = [](PatternData& data, const Scale&) {
+        data.notes.clear();
+        return PatternResult{true, {}};
+    };
+    Rig rig;
+    rig.import("Old");
+    rig.controller->editPattern(targetOf(rig), 0, removeAll);
+    rig.fake->loadGate.close();
+    SECTION("the user adds the first note") {
+        rig.controller->loadPreset(rig.id(), presetOf(PresetContent::patch));
+        waitForLoading(rig);
+        CHECK(rig.fake->lastCheckedPart().notes.size() == 4); // the check needs notes
+        rig.controller->editPattern(targetOf(rig), 0, adding(1, 72));
+        rig.fake->loadGate.open();
+        rig.controller->waitUntilIdle();
+        REQUIRE(rig.title() == "Stored");
+        CHECK(rig.part().notes.size() == 1);
+        CHECK(rig.status().message.empty());
+    }
+    SECTION("the user removes the last note") {
+        rig.controller->editPattern(targetOf(rig), 0, adding(1, 72));
+        rig.controller->loadPreset(rig.id(), presetOf(PresetContent::patch));
+        waitForLoading(rig);
+        CHECK(rig.fake->lastCheckedPart().notes.size() == 1);
+        rig.controller->editPattern(targetOf(rig), 0, removeAll);
+        rig.fake->loadGate.open();
+        rig.controller->waitUntilIdle();
+        REQUIRE(rig.title() == "Stored");
+        CHECK(rig.part().notes.size() == 4);
+        CHECK(rig.status().message == note);
+    }
+}
+
+TEST_CASE("The user sees what a preset did not have, and what does not fit (F3, K7)") {
+    Rig rig;
+    TrackVersion drums = makeStored();
+    drums.part.pitched = false;
+    SECTION("an empty track") {
+        rig.controller->setScale({2, ScaleType::minor});
+        rig.fake->setKnobAudible({true, false, true, true});
+        loadPreset(rig, presetOf(PresetContent::patch));
+        CHECK(rig.status().message == "The track had no notes, so Octet added a test pattern. "
+                                      "Knob 2 (Cutoff) does not change the sound.");
+        CHECK(rig.part().notes[0].pitch == 50);
+        CHECK(rig.part().scale == rig.session().scale);
+        CHECK(rig.fake->checks() == 1); // no repair
+    }
+    SECTION("a patch for drums") {
+        rig.import("Old");
+        loadPreset(rig, presetOf(PresetContent::patch, drums));
+        CHECK(rig.status().message == "The patch is for drums, but the notes are pitched.");
+        CHECK(rig.part().pitched);
+    }
+    SECTION("notes for drums") {
+        rig.import("Old");
+        loadPreset(rig, presetOf(PresetContent::composition, drums));
+        CHECK(rig.status().message == "The patch is for pitched notes, but the notes are drums.");
+        CHECK_FALSE(rig.part().pitched);
+    }
+    CHECK_FALSE(rig.status().failed);
+    CHECK(rig.status().phase == TrackPhase::ready);
+}
+
+TEST_CASE("The message about a mix is correct after more than one composition (F3)") {
+    Rig rig;
+    const std::string mix = "The patch is for drums, but the notes are pitched.";
+    TrackVersion drums = makeStored();
+    drums.part.pitched = false;
+    loadPreset(rig, presetOf(PresetContent::patchAndComposition, drums));
+    CHECK(rig.status().message.empty());
+    for (int i = 0; i < 2; ++i) {
+        loadPreset(rig, presetOf(PresetContent::composition));
+        CHECK(rig.status().message == mix);
+    }
+    const auto reopened = loadSession(saveSession(rig.session()));
+    REQUIRE(reopened.session);
+    rig.controller->replaceSession(*reopened.session);
+    rig.controller->waitUntilIdle();
+    loadPreset(rig, presetOf(PresetContent::composition));
+    CHECK(rig.status().message == mix);
+    loadPreset(rig, presetOf(PresetContent::composition, drums));
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("The controller refuses a preset that the track cannot use (F3)") {
+    Rig rig;
+    SECTION("a composition for an empty track") {
+        rig.controller->loadPreset(rig.id(), presetOf(PresetContent::composition));
+        CHECK(rig.status().message == "Octet cannot load the preset. Reason: The track has no sound. Load a "
+                                      "patch first. The track stays empty.");
+        CHECK(rig.track().versions.empty());
+    }
+    SECTION("a composition for a sound of a different backend") {
+        rig.import("Old");
+        rig.controller->setBackend("other");
+        rig.controller->loadPreset(rig.id(), presetOf(PresetContent::composition));
+        CHECK(contains(rig.status().message, "Reason: The track has no sound. Load a patch first."));
+        CHECK(rig.track().versions.size() == 1);
+    }
+    SECTION("a patch of a different backend") {
+        rig.import("Old");
+        TrackVersion stored = makeStored();
+        stored.backendId = "other";
+        rig.controller->loadPreset(
+            rig.id(), presetOf(GENERATE(PresetContent::patch, PresetContent::patchAndComposition), stored));
+        CHECK(rig.status().message == "Octet cannot load the preset. Reason: The patch needs the backend "
+                                      "\"other\". Version 1 continues.");
+        CHECK(rig.track().versions.size() == 1);
+    }
+    CHECK(rig.status().failed);
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK_FALSE(rig.controller->hasPendingChange());
+}
+
+TEST_CASE("A preset without halves, a missing track and a missing backend do nothing (F3)") {
+    Rig rig;
+    const auto revision = rig.controller->revision();
+    rig.controller->loadPreset(rig.id(), {});
+    rig.controller->loadPreset(999, presetOf(PresetContent::patch));
+    CHECK(rig.controller->revision() == revision);
+    rig.fake->setUnavailable("no license");
+    rig.controller->newSession();
+    const Session before = rig.session();
+    rig.controller->loadPreset(rig.id(), presetOf(PresetContent::patch));
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK(rig.session() == before);
+}
+
+TEST_CASE("A patch can take the notes from a version of a different backend (F3, S3)") {
+    Rig rig;
+    rig.import("Old");
+    rig.controller->setBackend("other");
+    REQUIRE(rig.status().phase == TrackPhase::needsGeneration);
+    TrackVersion stored = makeStored();
+    stored.backendId = "other";
+    loadPreset(rig, presetOf(PresetContent::patch, stored));
+    CHECK(rig.title() == "Stored");
+    CHECK(rig.track().current()->backendId == "other");
+    CHECK(rig.part().notes == rig.track().versions[0].part.notes);
+}
+
+TEST_CASE("The prompt field follows the patch of a preset (F3)") {
+    struct Row {
+        PresetContent content;
+        std::string stored;
+        bool isTyped;
+        std::string expected;
+    };
+    using enum PresetContent;
+    for (const Row& row :
+         {Row{patchAndComposition, "stored", false, "stored"}, Row{patch, "stored", false, "stored"},
+          Row{patch, "stored", true, "stored"}, Row{patch, "", false, ""}, Row{patch, "", true, "typed"},
+          Row{composition, "stored", false, "old"}, Row{composition, "stored", true, "typed"},
+          Row{composition, "", false, "old"}}) {
+        INFO(static_cast<int>(row.content) << " \"" << row.stored << "\" " << row.isTyped);
+        Rig rig;
+        rig.controller->importPart(rig.id(), Rig::json("Old", "old"));
+        rig.controller->waitUntilIdle();
+        REQUIRE(rig.track().prompt == "old");
+        if (row.isTyped)
+            rig.controller->setPrompt(rig.id(), "typed");
+        loadPreset(rig, presetOf(row.content, makeStored(row.stored)));
+        REQUIRE(rig.track().versions.size() == 2);
+        CHECK(rig.track().prompt == row.expected);
+        CHECK(rig.track().current()->prompt == (row.content == composition ? "old" : row.stored));
+    }
+}
+
+TEST_CASE("A load of a preset does not change the track itself or the session (F3)") {
+    Rig rig;
+    rig.import("Old");
+    rig.controller->setVolume(rig.id(), 0.3);
+    rig.controller->setPan(rig.id(), -0.4);
+    rig.controller->setMute(rig.id(), true);
+    rig.controller->setSolo(rig.id(), true);
+    rig.controller->setMatchHarmony(rig.id(), false);
+    rig.controller->setAdapt(rig.id(), false);
+    rig.controller->setKeepComposition(rig.id(), true);
+    rig.controller->setBars(1);
+    Session expected = rig.session();
+    TrackVersion stored = makeStored();
+    stored.part.bars = 2;
+    stored.part.steps = 32;
+    stored.part.notes.push_back({6.0, 0.5, 45, 0.7});
+    stored.part.scale = {5, ScaleType::dorian};
+    loadPreset(rig, presetOf(PresetContent::patchAndComposition, stored));
+    expected.tracks[0].versions.push_back(*rig.track().current());
+    expected.tracks[0].currentVersion = 1;
+    expected.tracks[0].prompt = "stored prompt";
+    CHECK(rig.session() == expected);
+    CHECK(rig.part().steps == 32); // the last bar is hidden, but it stays
+    CHECK(rig.part().notes.size() == 3);
+    CHECK(rig.part().scale == Scale{5, ScaleType::dorian});
+}
+
+TEST_CASE("A preset is the first sound of a track when it plays (F3, F4)") {
+    Rig rig;
+    rig.fake->setLoadError("no memory");
+    loadPreset(rig, presetOf(PresetContent::patch));
+    CHECK(rig.status().failed);
+    REQUIRE(rig.track().versions.size() == 1); // it passed its check, so the user can try it again (G7)
+    CHECK(rig.track().versions[0].origin == VersionOrigin::preset);
+    CHECK_FALSE(rig.track().adapt);
+    const auto loaded = loadSession(saveSession(rig.session()));
+    REQUIRE(loaded.session);
+    CHECK(*loaded.session == rig.session());
+
+    rig.fake->setLoadError("");
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.title() == "Stored");
+    CHECK(rig.track().adapt == true);
+}
+
+TEST_CASE("A preset that did not load has the last edits of the user (F3, G7)") {
+    Rig rig;
+    rig.import("Old");
+    rig.fake->setLoadError("no memory");
+    rig.fake->loadGate.close();
+    rig.controller->loadPreset(rig.id(), presetOf(PresetContent::patch));
+    waitForLoading(rig);
+    REQUIRE(rig.fake->loadGate.waitForArrivals(1));
+    rig.controller->toggleStep(rig.id(), 0);
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    CHECK(rig.title() == "Old");
+    CHECK(rig.status().message == "Version 2 did not load. Reason: no memory. Version 1 continues.");
+    REQUIRE(rig.track().versions.size() == 2);
+    CHECK(patternOf(rig.track().versions[1]) == patternOf(rig.track().versions[0]));
+    CHECK(rig.track().versions[1].part.mutedSteps == std::vector<int>{0});
 }

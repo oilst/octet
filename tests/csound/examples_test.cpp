@@ -2,6 +2,7 @@
 #include "../../backends/csound/src/ReferenceText.h"
 #include "../../core/src/composition.h"
 #include "CsoundTestSupport.h"
+#include "octet/core/Preset.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -94,6 +95,21 @@ TEST_CASE("The sounds of the examples pass the check with the test pattern (F4)"
         const CheckResult result = backend().check({.part = version.part});
         INFO(version.part.title << ": " << result.error);
         CHECK(result.ok);
+        CHECK(result.knobAudible == std::array{true, true, true, true});
+    }
+}
+
+TEST_CASE("A preset with the patch of an example passes the check on an empty track (F3)",
+          "[csound][examples]") {
+    const Scale scale{11, ScaleType::dorian}; // the highest root of the test pattern
+    for (const TrackVersion& example : backend().examples()) {
+        const auto parsed = parsePreset(writePreset(makePreset(example, PresetContent::patch)));
+        REQUIRE(parsed.preset);
+        const Part part = joinPreset(*parsed.preset, nullptr, scale).version.part;
+        const CheckResult result = backend().check({.part = part});
+        INFO(example.part.title << ": " << result.error);
+        CHECK(result.ok);
+        CHECK(result.gain > 0.0);
         CHECK(result.knobAudible == std::array{true, true, true, true});
     }
 }

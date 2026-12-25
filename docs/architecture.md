@@ -146,14 +146,14 @@ the track is "repairing". `update()` changes to the repaired part in the last 0.
 so its first note is complete. If the user changed a knob, a note or a step in the meantime, or selected a different
 version, the repaired part goes only into the version list. If it is not better, Octet drops it.
 
-A track has two places for changes: one for the generation, and one for the changes of the user (a version from the list,
-an example, a pasted part). They do not stop each other. The locked knobs come from the version that was current when the
-generation started (K4). The version list has 10 versions at most for each backend. If a new version arrives, the oldest
-one goes, but never the current one or one that a change still needs.
+A track has two places for changes: one for the generation, and one for the changes of the user (a version from the
+list, an example, a pasted part, a preset). They do not stop each other. The locked knobs come from the version that was
+current when the generation started (K4). The version list has 10 versions at most for each backend. If a new version
+arrives, the oldest one goes, but never the current one or one that a change still needs.
 
 [GenerationPrompt.cpp](../core/src/GenerationPrompt.cpp) has all texts that go to a model. The texts of the user are in
-JSON quotes, and the instructions tell the model to read them as data. The title and the prompt of a pasted part do not
-go to the model, because nobody looked for names in them (`hasExaminedText`, G2).
+JSON quotes, and the instructions tell the model to read them as data. The title and the prompt of a pasted part or of a
+preset do not go to the model, because nobody looked for names in them (`hasExaminedText`, G2).
 
 The notes of the other tracks come from `makeNoteCycle`, the common source for playback and for the request (see
 [Time](#time)). `isAudible` in [Model.h](../core/include/octet/core/Model.h) has the rule of the mixer for mute, solo
@@ -179,9 +179,44 @@ and the interface uses the same function. The two checkboxes belong to the track
 - The answer can have only some units of a knob. The request has "none" for each other unit (`isUnitOfAnswer`), and the
   knob gets its unit again if it is still the same knob.
 - The check needs notes. If the source has none, only the check gets a test pattern (`makeTestPattern`).
-- Nobody examined the comments in the code of a pasted part, so `Backend::withoutComments` removes them (G2).
+- Nobody examined the comments in the code of a pasted part or of a preset, so `Backend::withoutComments` removes them
+  (G2).
 - The version keeps the prompt of the original sound in `TrackVersion::adaptedFrom`. The other tracks get this prompt
   and the last one, because "darker" alone does not describe a sound.
+
+## Presets
+
+A preset has the sound (`Patch`), the notes (`Composition`) or both halves of a version. [F3](specs/F3-presets.md) has
+all rules. [Preset.h](../core/include/octet/core/Preset.h) has pure functions for the text of the file and for the join.
+
+```
+save:  TrackActions ── PresetNameWindow ── PresetStore ── <name>.octetpreset
+load:  PresetStore ── menu of TrackActions ── SessionController::loadPreset ── check ── new version
+```
+
+- Each preset is one file in `~/Library/Application Support/Octet/Presets`. The standalone app and all plugins use this
+  folder. A host with a sandbox has its own folder.
+- `PresetStore` in the app does all file work, on the message thread. `PluginProcessor` owns it and gets the folder as
+  an argument, so a test never uses the folder of the user.
+- The store reads the folder each time that a menu opens. It keeps the parsed files with their date and size, because
+  500 files need about 90 ms. A bad file gives an entry with a reason and does not stop the others. The store reads only
+  regular files, and `parseJson` needs linear time for each text, so one bad file does not stop the message
+  thread.
+- A save writes a hidden temporary file, compares its size and then moves it. The old file thus stays if the disk is
+  full. A link stays a link: its file gets the preset.
+- `TrackActions` makes one menu for the pad, the menu "..." and the side panel. `PresetNameWindow` is a component that
+  covers the editor. A save does not change the session, so the host hears of no change (H6).
+
+- `parsePreset` uses the same readers as a session and a pasted part (`json_io.h`), so the limits are the same. It
+  refuses a preset without a member that changes the music, and it never guesses such a member.
+- `Part::pitched` is the kind of the notes. If a preset brings only one half, the sound can be for the other kind.
+  `Part::mixed` tells this, so the next preset gives the correct message.
+- `joinPreset` makes a complete version. The half that is not in the preset comes from the version that the track plays.
+  A patch for a track without notes gets the test pattern of `makeTestPattern`.
+- `SessionController::loadPreset` sends each preset through the check, because the file can come from a different
+  person.
+- The user can change the other half during the check and the load. For this reason, `copyEdits` joins the preset again
+  directly before the version plays, at the same places as the copy of the composition for "Adapt current sound".
 
 ## Model access
 

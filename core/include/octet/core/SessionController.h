@@ -8,6 +8,7 @@
 #include "octet/core/ModelProvider.h"
 #include "octet/core/PartJson.h"
 #include "octet/core/PatternEdit.h"
+#include "octet/core/Preset.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -155,6 +156,12 @@ public:
     /// unlocks in this time stays in the part, without the lock.
     void importPart(std::uint64_t id, std::string json, VersionOrigin origin = VersionOrigin::imported);
     void loadExample(std::uint64_t id, int exampleIndex);
+    /// Joins the preset with the current version of the track (joinPreset), checks the result on the worker
+    /// and, if it passes, adds a version and plays it (F3). If the preset has only one half, the new version
+    /// also has the edits that the user makes in the other half until it plays. The locked knobs of the
+    /// track do not replace the knobs of a patch. status() has the reason if the preset cannot load: it has
+    /// only a composition and the track has no sound, or its patch needs a different backend.
+    void loadPreset(std::uint64_t id, Preset);
     void cancelWork(std::uint64_t id);                      // G10
     void selectVersion(std::uint64_t id, int versionIndex); // G9: other tracks do not stop
 

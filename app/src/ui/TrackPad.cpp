@@ -42,6 +42,19 @@ void drawAdaptIcon(juce::Graphics& g, juce::Point<float> centre) {
                            .translated(centre));
 }
 
+/// A bookmark: "presets" (F3).
+void drawPresetIcon(juce::Graphics& g, juce::Point<float> centre) {
+    constexpr float kHalfWidth = 3.4f, kHalfHeight = 5.0f, kNotch = 3.2f;
+    juce::Path bookmark;
+    bookmark.startNewSubPath(-kHalfWidth, -kHalfHeight);
+    bookmark.lineTo(kHalfWidth, -kHalfHeight);
+    bookmark.lineTo(kHalfWidth, kHalfHeight);
+    bookmark.lineTo(0.0f, kHalfHeight - kNotch);
+    bookmark.lineTo(-kHalfWidth, kHalfHeight);
+    bookmark.closeSubPath();
+    g.strokePath(bookmark, juce::PathStrokeType(kIconStroke), juce::AffineTransform::translation(centre));
+}
+
 void drawCancelIcon(juce::Graphics& g, juce::Point<float> centre) {
     const auto area = juce::Rectangle<float>(7.0f, 7.0f).withCentre(centre);
     g.drawLine({area.getTopLeft(), area.getBottomRight()}, kIconStroke);
@@ -73,11 +86,17 @@ void TrackPad::GenerateButton::paintButton(juce::Graphics& g, bool isOver, bool 
         drawAgainIcon(g, centre);
 }
 
+void TrackPad::PresetButton::paintButton(juce::Graphics& g, bool isOver, bool isDown) {
+    getLookAndFeel().drawButtonBackground(g, *this, theme::button, isOver, isDown);
+    g.setColour(theme::text);
+    drawPresetIcon(g, getLocalBounds().toFloat().getCentre());
+}
+
 TrackPad::TrackPad(TrackActions& actions, const TrackView& view) : actions_(actions), view_(view) {
     setWantsKeyboardFocus(true);
     setFocusContainerType(FocusContainerType::focusContainer);
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
-    juce::Component* const buttons[] = {&solo_, &mute_, &generate_, &menu_};
+    juce::Component* const buttons[] = {&solo_, &mute_, &generate_, &presets_, &menu_};
     for (auto* button : buttons)
         addAndMakeVisible(button);
     for (auto& knob : knobs_) {
@@ -104,6 +123,10 @@ void TrackPad::connectControls() {
             actions_.cancel(view_.id);
         else
             actions_.generate(view_.id);
+    };
+    presets_.onClick = [this] {
+        actions_.select(view_.id); // the side panel shows the messages
+        actions_.showPresetMenu(view_.id, presets_);
     };
     menu_.onClick = [this] { actions_.showTrackMenu(view_.id, menu_); };
     for (int i = 0; i < kKnobCount; ++i)
@@ -185,10 +208,12 @@ void TrackPad::showView() {
     mute_.setToggleState(view_.mute, juce::dontSendNotification);
     solo_.setTitle("Solo " + context);
     mute_.setTitle("Mute " + context);
+    presets_.setTitle("Presets of " + context);
     menu_.setTitle("Menu of " + context);
     solo_.setTooltip("Solo");
     mute_.setTooltip("Mute");
-    menu_.setTooltip("Duplicate, remove, move, copy or paste this track");
+    presets_.setTooltip("Save or load a preset");
+    menu_.setTooltip("Duplicate, remove, move, copy or paste this track, or use its presets");
     showGenerate(context);
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
         knobs_[i]->setAccentColour(colour);
@@ -279,13 +304,15 @@ void TrackPad::resized() {
     area.removeFromBottom(gap);
 
     auto top = area.removeFromTop(theme::smallControlHeight);
-    const int cell = juce::jmin(24, (top.getWidth() - 4 * theme::spaceXs) / 5);
+    const int cell = juce::jmin(24, (top.getWidth() - 5 * theme::spaceXs) / 6);
     numberArea_ = top.removeFromLeft(cell);
     top.removeFromLeft(theme::spaceXs);
     solo_.setBounds(top.removeFromLeft(cell));
     top.removeFromLeft(theme::spaceXs);
     mute_.setBounds(top.removeFromLeft(cell));
     menu_.setBounds(top.removeFromRight(cell));
+    top.removeFromRight(theme::spaceXs);
+    presets_.setBounds(top.removeFromRight(cell));
     top.removeFromRight(theme::spaceXs);
     generate_.setBounds(top.removeFromRight(cell));
 
@@ -317,7 +344,8 @@ void TrackPad::paint(juce::Graphics& g) {
         g.drawRoundedRectangle(area.reduced(3.5f), theme::radiusL - 3.0f, theme::strokeFocus);
     }
 
-    const auto circle = numberArea_.toFloat().withSizeKeepingCentre(19.0f, 19.0f);
+    const float diameter = juce::jmin(19.0f, static_cast<float>(numberArea_.getWidth()) + 2.0f);
+    const auto circle = numberArea_.toFloat().withSizeKeepingCentre(diameter, diameter);
     g.setColour(colour);
     g.fillEllipse(circle);
     g.setColour(theme::onLight);

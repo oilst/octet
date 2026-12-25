@@ -61,7 +61,7 @@ private:
         juce::TextButton cancel_{"Cancel"};
         juce::TextButton paste_{"Paste track"};
         juce::TextButton copy_{"Copy track"};
-        juce::TextButton examples_{"Examples"};
+        juce::TextButton presets_{"Presets"}; // F3
         juce::Label soundLabel_;
         std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
         juce::Label volumeLabel_;

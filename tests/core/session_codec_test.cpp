@@ -1,3 +1,4 @@
+#include "octet/core/PartJson.h"
 #include "octet/core/SessionCodec.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -199,7 +200,7 @@ TEST_CASE("In a session from before F4, Adapt is on after the first sound of a t
     };
     for (const Row& row :
          {Row{{}, std::nullopt}, Row{{example}, std::nullopt}, Row{{example, example}, std::nullopt},
-          Row{{imported}, true}, Row{{generated}, true}, Row{{repaired}, true},
+          Row{{imported}, true}, Row{{preset}, true}, Row{{generated}, true}, Row{{repaired}, true},
           Row{{example, generated, example}, true}}) {
         Session session = makeSession();
         session.tracks = {makeTrack(1, 0, static_cast<int>(row.origins.size()))};
@@ -217,6 +218,29 @@ TEST_CASE("In a session from before F4, Adapt is on after the first sound of a t
         json["tracks"][0]["adapt"] = nullptr; // a file with F4, and no version of the user played
         CHECK_FALSE(load(json).tracks[0].adapt);
     }
+}
+
+TEST_CASE("Each origin of a version stays in the file") {
+    using enum VersionOrigin;
+    for (const VersionOrigin origin : {example, imported, preset, generated, repaired}) {
+        Session session = makeSession();
+        session.tracks[0].versions[0].origin = origin;
+        CHECK(load(toJson(session)) == session);
+        CHECK(toJson(session)["tracks"][0]["versions"][0]["origin"] == name(origin));
+    }
+    CHECK(name(preset) == "preset"); // for the state of the track and the version list
+}
+
+TEST_CASE("A sound that is for the other kind of notes stays in the file (F3)") {
+    Session session = makeSession();
+    Part& part = session.tracks[0].versions[0].part;
+    CHECK_FALSE(toJson(session)["tracks"][0]["versions"][0]["part"].contains("mixed"));
+    part.mixed = true;
+    CHECK(load(toJson(session)) == session);
+    CHECK(parsePart(writePart(part, "")).part->mixed); // also in a copied track
+    PartImportOptions answerOfModel;
+    answerOfModel.acceptsSteps = false;
+    CHECK_FALSE(parsePart(writePart(part, ""), answerOfModel).part->mixed);
 }
 
 TEST_CASE("The file tells if no version of the user played before (F4)") {

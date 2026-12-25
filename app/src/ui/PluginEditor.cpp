@@ -1,5 +1,6 @@
 #include "ui/PluginEditor.h"
 #include "ui/Theme.h"
+#include <utility>
 
 namespace octet {
 namespace {
@@ -43,7 +44,7 @@ void PluginEditor::NoticeBar::resized() {
 PluginEditor::PluginEditor(PluginProcessor& processor)
     : AudioProcessorEditor(processor), processor_(processor), watcher_(processor.connection()),
       actions_(processor, *this), header_(processor), pads_(actions_), side_(actions_),
-      setup_(processor.connection()) {
+      setup_(processor.connection()), presetName_(processor.presets()) {
     setLookAndFeel(&lookAndFeel_);
     setWantsKeyboardFocus(true);
     setTitle("Octet");
@@ -52,9 +53,14 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
     addAndMakeVisible(pads_);
     addAndMakeVisible(side_);
     addChildComponent(setup_);
+    addChildComponent(presetName_);
     actions_.onSelectionChanged = [this] { selectionChanged_ = true; };
     actions_.onModelNeeded = header_.onOpenModel = [this] { openModelSetup(true); };
-    setup_.onClose = [this] { setContentAccessible(true); };
+    actions_.onPresetSave = [this](Preset preset, const juce::String& proposal,
+                                   const juce::String& description) {
+        openPresetName(std::move(preset), proposal, description);
+    };
+    setup_.onClose = presetName_.onClose = [this] { setContentAccessible(true); };
     notice_.onClose = [this] { processor_.setNotice({}); };
 
     setResizable(true, true);
@@ -77,7 +83,19 @@ void PluginEditor::openModelSetup(bool takesFocus) {
     setup_.open(takesFocus);
 }
 
-/// A screen reader must not find the controls behind the model screen.
+void PluginEditor::openPresetName(Preset preset, const juce::String& proposal,
+                                  const juce::String& description) {
+    setContentAccessible(false);
+    presetName_.open(std::move(preset), proposal, description);
+}
+
+juce::Component* PluginEditor::cover() {
+    if (setup_.isVisible())
+        return &setup_;
+    return presetName_.isVisible() ? &presetName_ : nullptr;
+}
+
+/// A screen reader must not find the controls behind the model screen or the window for a preset.
 void PluginEditor::setContentAccessible(bool isAccessible) {
     juce::Component* const content[] = {&header_, &notice_, &pads_, &side_};
     for (auto* component : content)
@@ -149,6 +167,7 @@ void PluginEditor::paint(juce::Graphics& g) {
 
 void PluginEditor::resized() {
     setup_.setBounds(getLocalBounds());
+    presetName_.setBounds(getLocalBounds());
     auto area = getLocalBounds().reduced(theme::spaceL - 2);
     header_.setBounds(area.removeFromTop(HeaderBar::heightFor(area.getWidth())));
     area.removeFromTop(theme::spaceM);
@@ -162,10 +181,10 @@ void PluginEditor::resized() {
 }
 
 bool PluginEditor::keyPressed(const juce::KeyPress& key) {
-    if (setup_.isVisible()) { // the shortcuts and the Tab key must not reach the content behind this screen
-        const bool mustEnter = key.isKeyCode(juce::KeyPress::tabKey) && !setup_.hasKeyboardFocus(true);
+    if (auto* front = cover()) { // the shortcuts and the Tab key must not reach the content behind it
+        const bool mustEnter = key.isKeyCode(juce::KeyPress::tabKey) && !front->hasKeyboardFocus(true);
         if (mustEnter)
-            setup_.grabKeyboardFocus();
+            front->grabKeyboardFocus();
         return mustEnter;
     }
     if (key == juce::KeyPress(juce::KeyPress::spaceKey) && processor_.usesInternalTransport()) {

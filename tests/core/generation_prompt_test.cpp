@@ -161,10 +161,11 @@ TEST_CASE("The summary has the length and the notes that play (T6, T8)") {
     CHECK(contains(summary(), "\"Pad\": 3 notes in 2 bars, pitched"));
 }
 
-TEST_CASE("The summary does not have the title and the prompt of an imported part (G2)") {
+TEST_CASE("The summary does not have the title and the prompt of an imported part or a preset (G2)") {
     Session session = makeSession();
     session.tracks.push_back(makeTrack(2, FakeBackend::makePart("Lead"), "lead like Somebody"));
-    session.tracks.back().versions[0].origin = VersionOrigin::imported; // nobody looked for names in its text
+    // Nobody looked for names in the text of these versions.
+    session.tracks.back().versions[0].origin = GENERATE(VersionOrigin::imported, VersionOrigin::preset);
     session.tracks[0].matchHarmony = GENERATE(true, false);
     const std::string text = writingRequest(session, session.tracks[0], "bass");
     CHECK(contains(text, "- A track without a title: 4 notes in 1 bar, pitched, MIDI notes from"));
@@ -496,7 +497,8 @@ TEST_CASE("The current sound has the prompts of the adaptations (F4)") {
 
 TEST_CASE("The title and the prompt of an imported sound do not go to the model (F4, G2)") {
     TrackVersion version = makeSource();
-    version.origin = VersionOrigin::imported;
+    version.origin = GENERATE(VersionOrigin::imported, VersionOrigin::preset);
+    version.adaptedFrom = GENERATE(std::optional<std::string>(), std::optional<std::string>("of Somebody"));
     version.prompt = "like Somebody";
     const std::string text = describeCurrentSound(soundOf(version));
     CHECK(text.starts_with(kIntroduction + "The current sound,"));

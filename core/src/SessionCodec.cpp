@@ -13,7 +13,6 @@ using namespace jsonio;
 
 constexpr const char* kFormatName = "octet-session";
 constexpr std::size_t kMaxSessionTextBytes = 64'000'000;
-constexpr std::size_t kMaxNameLength = 200;
 constexpr int kMaxVersionNumber = 1'000'000'000;
 // Leaves room to count up. Other JSON tools also keep these numbers exact.
 constexpr std::uint64_t kMaxTrackId = 1ull << 53;
@@ -63,7 +62,8 @@ OrderedJson writeTrack(const Track& track) {
 
 VersionOrigin readOrigin(const Json& value) {
     const std::string text = readText(value, kMaxNameLength);
-    for (const auto origin : {VersionOrigin::example, VersionOrigin::generated, VersionOrigin::repaired})
+    for (const auto origin : {VersionOrigin::example, VersionOrigin::preset, VersionOrigin::generated,
+                              VersionOrigin::repaired})
         if (text == name(origin))
             return origin;
     return VersionOrigin::imported;

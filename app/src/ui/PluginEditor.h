@@ -5,6 +5,7 @@
 #include "ui/ModelSetup.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/PadGrid.h"
+#include "ui/PresetNameWindow.h"
 #include "ui/SidePanel.h"
 #include "ui/TextBlock.h"
 
@@ -20,6 +21,9 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress&) override;
+
+    /// For the tests and the pictures.
+    TrackActions& actions() noexcept { return actions_; }
 
 private:
     /// A message for the whole session, with a Close button.
@@ -43,6 +47,9 @@ private:
     void refreshView();
     void refreshModel();
     void openModelSetup(bool takesFocus);
+    void openPresetName(Preset, const juce::String& proposal, const juce::String& description);
+    /// The model screen or the window for a preset, if one covers the content.
+    juce::Component* cover();
     void setContentAccessible(bool);
     void showNotice();
 
@@ -55,6 +62,7 @@ private:
     PadGrid pads_;
     SidePanel side_;
     ModelSetup setup_;
+    PresetNameWindow presetName_;
     juce::TooltipWindow tooltips_{this};
 
     std::uint64_t seenRevision_ = ~std::uint64_t{0};

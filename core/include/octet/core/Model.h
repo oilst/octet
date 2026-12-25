@@ -138,7 +138,9 @@ struct NoteSet {
 /// One generated part: everything needed to play it.
 struct Part {
     std::string title;
-    bool pitched = true;
+    bool pitched = true; // the kind of the notes: musical pitches (T5), or drums
+    /// F3: the sound is for the other kind of notes, because a preset brought only one of the two.
+    bool mixed = false;
     TrackCode code;
     std::vector<Note> notes; // ascending by start; also the notes after the end, which do not play
     std::array<Knob, kKnobCount> knobs;
@@ -150,6 +152,7 @@ struct Part {
     double gain = 1.0;           // from the level measurement of the check (G8)
     bool operator==(const Part&) const = default;
 
+    bool isSoundPitched() const { return pitched != mixed; }
     double lengthInBeats() const { return static_cast<double>(steps) * kBeatsPerBar / kStepsPerBar; }
 };
 
@@ -168,14 +171,14 @@ void replaceKnob(Part&, std::size_t index, const Knob&);
 /// "1 bar" or "4 bars" for full bars, or else the number of steps, for example "12 steps".
 std::string displayLength(int steps);
 
-enum class VersionOrigin { example, imported, generated, repaired };
+enum class VersionOrigin { example, imported, preset, generated, repaired };
 std::string_view name(VersionOrigin);
 
 struct TrackVersion {
     int number = 1;
     std::string prompt;
     std::string backendId;
-    std::string provider; // empty for examples and imported parts (M6)
+    std::string provider; // empty for examples and pasted parts (M6). A preset can have one
     std::string model;
     VersionOrigin origin = VersionOrigin::example;
     Part part;

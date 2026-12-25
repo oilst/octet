@@ -10,7 +10,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 
 - [x] **F1** [Record to a WAV file](#f1-record-to-a-wav-file)
 - [x] **F2** [Match the harmony of the other tracks](#f2-match-the-harmony-of-the-other-tracks)
-- [ ] **F3** [Store a track as a preset](#f3-store-a-track-as-a-preset)
+- [x] **F3** [Store a track as a preset](#f3-store-a-track-as-a-preset)
 - [x] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
 - [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
 - [ ] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)

@@ -235,6 +235,8 @@ struct Change {
     int lockVersion = 0;                        // the number of the version that gives the locked knobs, or 0
     std::array<bool, kKnobCount> lockedKnobs{}; // they came from that version (K4)
     bool keepsNotes = false;                    // the composition also comes from that version (F4)
+    std::optional<Preset> preset;               // F3
+    int sourceVersion = 0; // F3: the number of the version that gives the other half of `preset`, or 0
     std::optional<KnownLoad> load;
     std::string importNote;             // for the user, after the change: from the text of the part
     std::string checkNote;              // the same, from the check
@@ -372,7 +374,8 @@ struct SessionController::Impl {
     std::vector<int> versionsInUse(const Track&) const;
     static const TrackVersion* lockSource(const Track&, const Change&);
     static bool addNewLocks(const Track&, Change&);
-    static void copyEdits(const Track&, Change&);
+    static bool joinAgain(const TrackVersion& source, const Scale& sessionScale, Change&);
+    void copyEdits(const Track&, Change&) const;
     static void noteLostSteps(const Track&, Change&);
     Part partForCheck(const Change&) const;
     void finishCheck(Track&, Change, const JobResult&);
@@ -955,6 +958,8 @@ std::vector<int> SessionController::Impl::versionsInUse(const Track& track) cons
             continue;
         if ((*change)->keepsLocks)
             numbers.push_back((*change)->lockVersion);
+        if ((*change)->sourceVersion != 0)
+            numbers.push_back((*change)->sourceVersion);
         if (!(*change)->isNew && !(*change)->model) // the user selected it
             numbers.push_back((*change)->version.number);
     }
@@ -987,11 +992,27 @@ bool SessionController::Impl::addNewLocks(const Track& track, Change& change) {
     return found;
 }
 
-/// F4: the user can edit the source until the new version plays. An edit has no check, as in the source, so
-/// the load is measured again (F6).
-void SessionController::Impl::copyEdits(const Track& track, Change& change) {
-    const TrackVersion* source = change.keepsNotes ? lockSource(track, change) : nullptr;
-    if (source != nullptr && copyComposition(change.version, *source) && change.load)
+/// F3: the half that the preset does not have comes from the source of this moment. The gain is the one of
+/// the check. Returns true if the composition changed.
+bool SessionController::Impl::joinAgain(const TrackVersion& source, const Scale& sessionScale,
+                                        Change& change) {
+    JoinResult joined = joinPreset(*change.preset, &source, sessionScale);
+    joined.version.part.gain = change.version.part.gain;
+    const bool changed = copyComposition(change.version, joined.version);
+    change.version = std::move(joined.version);
+    change.importNote = std::move(joined.note);
+    return changed;
+}
+
+/// F3, F4: the user can edit the source until the new version plays. An edit has no check, as in the source,
+/// so the load is measured again (F6).
+void SessionController::Impl::copyEdits(const Track& track, Change& change) const {
+    bool changed = false;
+    if (const int index = indexOfVersion(track, change.sourceVersion); index >= 0)
+        changed = joinAgain(track.versions[static_cast<std::size_t>(index)], session.scale, change);
+    else if (const TrackVersion* source = change.keepsNotes ? lockSource(track, change) : nullptr)
+        changed = copyComposition(change.version, *source);
+    if (changed && change.load)
         change.load->isOld = true;
 }
 
@@ -1408,6 +1429,7 @@ std::string SessionController::Impl::useNotes(Change& change, const TrackVersion
                               hasSameNotes(part.notes, adaptation.sentNotes));
     if (change.keepsNotes) {
         copyComposition(change.version, source);
+        part.mixed = source.part.mixed; // the model changed the sound, but not its kind (F3)
         return {};
     }
     part.scale = generation.scale;
@@ -2023,6 +2045,35 @@ void SessionController::loadExample(std::uint64_t id, int exampleIndex) {
     change.version = std::move(examples[static_cast<std::size_t>(exampleIndex)]);
     change.version.backendId = impl_->session.backendId;
     change.newPrompt = change.version.prompt;
+    impl_->startChange(*track, std::move(change));
+}
+
+void SessionController::loadPreset(std::uint64_t id, Preset preset) {
+    const Track* track = impl_->session.find(id);
+    if (track == nullptr || !impl_->backendProblem.empty() || (!preset.patch && !preset.composition))
+        return;
+    // The menu prevents both cases, but the session can change while the menu is open.
+    std::string problem;
+    if (preset.patch && preset.patch->backendId != impl_->session.backendId)
+        problem = "The patch needs the backend \"" + preset.patch->backendId + "\".";
+    else if (!preset.patch && !impl_->canPlay(*track))
+        problem = "The track has no sound. Load a patch first.";
+    Change change;
+    if (!problem.empty()) {
+        impl_->fail(*track, change, "Octet cannot load the preset. Reason: " + problem);
+        return;
+    }
+    const TrackVersion* source = track->current();
+    JoinResult joined = joinPreset(preset, source, impl_->session.scale);
+    change.isNew = true;
+    change.version = std::move(joined.version);
+    change.importNote = std::move(joined.note);
+    if (preset.patch && !preset.patch->prompt.empty())
+        change.newPrompt = preset.patch->prompt;
+    if (source != nullptr && !(preset.patch && preset.composition))
+        change.sourceVersion = source->number;
+    change.preset = std::move(preset);
+    change.stage = Change::Stage::check;
     impl_->startChange(*track, std::move(change));
 }
 

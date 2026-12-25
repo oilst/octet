@@ -706,10 +706,31 @@ TEST_CASE("The request has the locked knobs of the version at the start of the g
     CHECK_FALSE(contains(text, "- Knob 3 (kK3)"));
 }
 
-TEST_CASE("The names in the title and the prompt of a pasted part do not go to the model (G2)") {
+namespace {
+
+/// The preset of a version of the backend "fake", as it comes from its file (F3).
+Preset presetOf(const Part& part, const std::string& prompt,
+                PresetContent content = PresetContent::patchAndComposition) {
+    TrackVersion version;
+    version.part = part;
+    version.prompt = prompt;
+    version.backendId = "fake";
+    return *parsePreset(writePreset(makePreset(version, content))).preset;
+}
+
+} // namespace
+
+TEST_CASE("The names in the title and the prompt of a pasted part or a preset do not go to the model (G2)") {
     Rig rig;
-    rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("Lead"), "lead like Somebody"));
+    const Part part = FakeBackend::makePart("Lead");
+    SECTION("pasted part") {
+        rig.controller->importPart(rig.id(), writePart(part, "lead like Somebody"));
+    }
+    SECTION("preset") {
+        rig.controller->loadPreset(rig.id(), presetOf(part, "lead like Somebody"));
+    }
     rig.controller->waitUntilIdle();
+    REQUIRE(rig.track().prompt == "lead like Somebody");
     rig.controller->addTrack();
     rig.controller->setPrompt(rig.id(1), "bass");
     rig.answerNames("bass");
@@ -719,6 +740,58 @@ TEST_CASE("The names in the title and the prompt of a pasted part do not go to t
     CHECK(contains(rig.provider->lastRequest().prompt, kNotesOfFakePart));
     CHECK_FALSE(contains(rig.provider->lastRequest().prompt, "Lead"));
     CHECK_FALSE(contains(rig.provider->lastRequest().prompt, "Somebody"));
+}
+
+TEST_CASE("The prompt of a preset goes through the first step (F3, G2)") {
+    Rig rig;
+    rig.controller->loadPreset(rig.id(), presetOf(FakeBackend::makePart("Lead"), "lead like Somebody"));
+    rig.controller->waitUntilIdle();
+    rig.controller->generate(rig.id());
+    CHECK(rig.phase() == TrackPhase::reading);
+    rig.answerNames("bright lead", true);
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    CHECK(rig.provider->requests()[0].isSimple);
+    CHECK(rig.track().prompt == "bright lead");
+    CHECK_FALSE(contains(rig.provider->lastRequest().prompt, "Somebody"));
+}
+
+TEST_CASE("The version that gives the notes for a patch stays in a full list during the load (F3, G9)") {
+    Rig rig;
+    for (int i = 1; i <= kMaxVersions; ++i)
+        rig.playVersion("V" + std::to_string(i));
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    rig.controller->toggleStep(rig.id(), 4);
+    const PatternData notes = patternOf(*rig.track().current());
+    Part part = FakeBackend::makePart("Stored");
+    part.notes.pop_back();
+    // A generation adds two versions during the load: one with a silent knob, and its repair (K7).
+    rig.backend->loadGate.close();
+    rig.backend->setKnobAudible({true, false, true, true});
+    rig.answerNames();
+    rig.provider->answer(Rig::json("New"));
+    rig.controller->setAdapt(rig.id(), false);
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    rig.backend->checkGate.close();
+    rig.controller->loadPreset(rig.id(), presetOf(part, "", PresetContent::patch));
+    rig.backend->loadGate.open();
+    REQUIRE(rig.runUntil([&] { return rig.title() == "New"; })); // V1 is not current any more
+    rig.backend->loadGate.close();
+    rig.backend->setKnobAudible({true, true, true, true});
+    rig.provider->answer(Rig::json("Repaired"));
+    REQUIRE(rig.runUntil([&] { return rig.controller->waitingForModel() == 0; }));
+    rig.backend->checkGate.open(); // of the preset, and then of the repaired part
+    const auto& versions = rig.track().versions;
+    REQUIRE(rig.runUntil([&] { return versions.back().part.title == "Repaired"; }));
+    REQUIRE(rig.controller->hasPendingChange()); // the preset waits for its load
+    CHECK(versions.size() == static_cast<std::size_t>(kMaxVersions));
+    CHECK(versions[0].part.title == "V1");
+    CHECK(versions[1].part.title == "V4"); // the oldest versions that nobody needs went
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Stored");
+    CHECK(patternOf(*rig.track().current()) == notes);
 }
 
 TEST_CASE("The request for a second track has the notes of the first one (F2)") {
@@ -1182,7 +1255,10 @@ TEST_CASE("A sound that did not play is not the first sound (F4)") {
     SECTION("the load fails") {
         rig.backend->setLoadError("no memory");
     }
-    rig.controller->importPart(rig.id(), Rig::json("Bad"));
+    if (GENERATE(true, false))
+        rig.controller->importPart(rig.id(), Rig::json("Bad"));
+    else
+        rig.controller->loadPreset(rig.id(), presetOf(FakeBackend::makePart("Bad"), ""));
     rig.controller->waitUntilIdle();
     REQUIRE(rig.status().failed);
     CHECK_FALSE(rig.track().adapt);
@@ -1242,6 +1318,19 @@ TEST_CASE("The notes and the steps stay if the answer has no new notes (F4)") {
     REQUIRE(rig.title() == "Dark");
     CHECK(patternOf(*rig.track().current()) == before);
     CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("An adapted sound keeps its kind if it keeps the notes of the other kind (F3, F4)") {
+    AdaptRig rig;
+    Part source = AdaptRig::makeSource();
+    source.mixed = true;
+    rig.playPart(source);
+    REQUIRE(rig.part().mixed);
+    const bool hasNewNotes = GENERATE(false, true);
+    rig.generateWith("darker", hasNewNotes ? AdaptRig::answerWith("Dark", kNewNotes)
+                                           : AdaptRig::keepNotes("Dark"));
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.part().mixed == !hasNewNotes); // the model writes new notes for its sound
 }
 
 TEST_CASE("New notes get the length of the source, but not its mutes and step settings (F4)") {
@@ -1680,11 +1769,16 @@ TEST_CASE("A version of a different backend is not a source (F4, S3)") {
     CHECK(isAdaptOn(rig.controller->session(), rig.track()));
 }
 
-TEST_CASE("The texts of a pasted part do not go to the model with an adaptation (F4, G2)") {
+TEST_CASE("The texts of a pasted part or a preset do not go to the model with an adaptation (F4, G2)") {
     AdaptRig rig;
     Part part = AdaptRig::makeSource("Lead of Somebody");
     part.code[0].text = "; like Somebody\na voice";
-    rig.controller->importPart(rig.id(), writePart(part, "lead like Somebody"));
+    SECTION("pasted part") {
+        rig.controller->importPart(rig.id(), writePart(part, "lead like Somebody"));
+    }
+    SECTION("preset") {
+        rig.controller->loadPreset(rig.id(), presetOf(part, "lead like Somebody"));
+    }
     rig.controller->waitUntilIdle();
     REQUIRE(contains(rig.track().prompt, "Somebody"));
     rig.generateWith("darker", AdaptRig::keepNotes("Dark"));

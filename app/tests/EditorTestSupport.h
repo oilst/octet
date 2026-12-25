@@ -49,8 +49,8 @@ inline void click(juce::Component& root, const juce::String& name) {
 }
 
 struct OpenEditor : Host {
-    explicit OpenEditor(std::shared_ptr<ModelConnection> connection = nullptr)
-        : Host(juce::AudioProcessor::wrapperType_VST3, std::move(connection)), editor(openEditor()) {
+    explicit OpenEditor(std::shared_ptr<ModelConnection> connection = nullptr, const juce::File& presets = {})
+        : Host(juce::AudioProcessor::wrapperType_VST3, std::move(connection), presets), editor(openEditor()) {
         update();
     }
     void update() { runMessages(0.1); }

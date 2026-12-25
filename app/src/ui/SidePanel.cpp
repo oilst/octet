@@ -34,7 +34,7 @@ std::optional<double> percentFromText(const juce::String& text) {
 const char* generateTooltip(GenerateAction action) {
     switch (action) {
     case GenerateAction::connectModel:
-        return "Opens the model settings. Paste track and Examples work without a model.";
+        return "Opens the model settings. Paste track and Presets work without a model.";
     case GenerateAction::generate:
     case GenerateAction::generateAgain:
         return "The model writes a new version from the prompt (Command and Return in the prompt field). The "
@@ -67,7 +67,7 @@ void SidePanel::Banner::setMessage(const juce::String& message, bool isError) {
 SidePanel::Content::Content(TrackActions& actions) : actions_(actions) {
     addChildComponent(banner_);
     addAndMakeVisible(prompt_);
-    for (auto* button : {&generate_, &cancel_, &paste_, &copy_, &examples_, &copyCode_})
+    for (auto* button : {&generate_, &cancel_, &paste_, &copy_, &presets_, &copyCode_})
         addAndMakeVisible(button);
     addSection(soundLabel_, "Sound");
     for (auto& knob : knobs_) {
@@ -99,7 +99,7 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions) {
     generate_.setColour(juce::TextButton::textColourOffId, theme::onLight);
     paste_.setTooltip("Reads a track in the JSON format from the clipboard and checks it before it plays.");
     copy_.setTooltip("Puts this track on the clipboard in the JSON format.");
-    examples_.setTooltip("Loads an example of the backend into this track.");
+    presets_.setTooltip("Saves this track as a preset, or loads a preset or an example.");
     cancel_.setTooltip("Stops the work. The version that plays does not change.");
     connectButtons();
     for (int i = 0; i < kKnobCount; ++i)
@@ -139,7 +139,7 @@ void SidePanel::Content::connectButtons() {
     cancel_.onClick = [this] { actions_.cancel(view_.id); };
     paste_.onClick = [this] { actions_.pasteFromClipboard(view_.id); };
     copy_.onClick = [this] { actions_.copyToClipboard(view_.id); };
-    examples_.onClick = [this] { actions_.showExampleMenu(view_.id, examples_); };
+    presets_.onClick = [this] { actions_.showPresetMenu(view_.id, presets_); };
     copyCode_.onClick = [this] { juce::SystemClipboard::copyTextToClipboard(code_.getText()); };
     versions_.onSelect = [this](int number) { actions_.selectVersion(view_.id, number); };
 }
@@ -212,7 +212,7 @@ void SidePanel::Content::setView(const TrackView* track, const std::vector<Versi
     prompt_.setAdapt(view_);
     showGenerate();
     paste_.setEnabled(hasTrack_);
-    examples_.setEnabled(hasTrack_);
+    presets_.setEnabled(hasTrack_);
     copy_.setEnabled(view_.hasPart);
     copyCode_.setEnabled(view_.hasPart);
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
@@ -281,7 +281,7 @@ void SidePanel::Content::layout(int width, int availableHeight) {
     row.removeFromLeft(theme::spaceS);
     copy_.setBounds(row.removeFromLeft(buttonWidth));
     row.removeFromLeft(theme::spaceS);
-    examples_.setBounds(row);
+    presets_.setBounds(row);
     area.removeFromTop(2 * theme::spaceS);
 
     soundLabel_.setBounds(area.removeFromTop(theme::labelHeight));

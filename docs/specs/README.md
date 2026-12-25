@@ -106,7 +106,7 @@ This rule applies to F3, F4 and each generation:
 - An older Octet refuses the version 2 with a message. It must not open the file, because it would remove notes.
 - For version 1, `steps` is the smaller value of `Part::bars` and `Session::bars`, multiplied by 16. An old session
   sounds the same.
-- F2 and F4 add only optional members. They do not need a new version.
+- F2, F3 and F4 add only optional members. They do not need a new version.
 - A preset has its own format name and its own version (F3).
 
 ## Side panel

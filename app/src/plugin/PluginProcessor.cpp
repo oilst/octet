@@ -48,10 +48,10 @@ PluginProcessor::BusesProperties PluginProcessor::makeBuses() {
     return buses;
 }
 
-PluginProcessor::PluginProcessor(std::shared_ptr<ModelConnection> connection)
+PluginProcessor::PluginProcessor(std::shared_ptr<ModelConnection> connection, juce::File presetFolder)
     : AudioProcessor(makeBuses()), registry_(makeRegistry()), parameters_(*this),
       gate_(registry_, engine_, parameters_), connection_(std::move(connection)),
-      usesInternalTransport_(wrapperType == wrapperType_Standalone) {
+      presets_(std::move(presetFolder)), usesInternalTransport_(wrapperType == wrapperType_Standalone) {
     gate_.edit([](SessionController& controller) { controller.loadExampleSession(); });
     startTimerHz(kUpdatesPerSecond);
 }

@@ -201,10 +201,11 @@ TEST_CASE("A track is audible as in the mixer: mute, solo and volume 0 (F2)") {
     CHECK(audible() == std::vector<bool>{true, false, false});
 }
 
-TEST_CASE("Nobody examined the texts of an imported version (G2)") {
+TEST_CASE("Nobody examined the texts of an imported version or of a preset (G2)") {
     TrackVersion version;
     for (const auto& [origin, isExamined] :
          {std::pair(VersionOrigin::example, true), std::pair(VersionOrigin::imported, false),
+          std::pair(VersionOrigin::preset, false),
           std::pair(VersionOrigin::generated, true), std::pair(VersionOrigin::repaired, true)}) {
         version.origin = origin;
         CHECK(hasExaminedText(version) == isExamined);

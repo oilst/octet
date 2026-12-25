@@ -1,6 +1,8 @@
 #include "ui/TrackActions.h"
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace octet {
 namespace {
@@ -12,10 +14,85 @@ int indexOf(const Session& session, std::uint64_t id) {
     return -1;
 }
 
+// --- presets (F3) ---
+
+constexpr PresetContent kPresetContents[] = {PresetContent::patchAndComposition, PresetContent::patch,
+                                             PresetContent::composition};
+
+PresetContent contentOf(const Preset& preset) {
+    if (preset.patch)
+        return preset.composition ? PresetContent::patchAndComposition : PresetContent::patch;
+    return PresetContent::composition;
+}
+
+const char* saveItemText(PresetContent content) {
+    switch (content) {
+    case PresetContent::patchAndComposition:
+        return "Patch and composition...";
+    case PresetContent::patch:
+        return "Only the patch...";
+    case PresetContent::composition:
+        return "Only the composition...";
+    }
+    return "";
+}
+
+const char* loadMenuText(PresetContent content) {
+    switch (content) {
+    case PresetContent::patchAndComposition:
+        return "Patch and composition";
+    case PresetContent::patch:
+        return "Patches";
+    case PresetContent::composition:
+        return "Compositions";
+    }
+    return "";
+}
+
+juce::String describe(PresetContent content, int trackNumber) {
+    const auto track = " of track " + juce::String(trackNumber);
+    switch (content) {
+    case PresetContent::patchAndComposition:
+        return "Patch and composition" + track;
+    case PresetContent::patch:
+        return "Patch" + track;
+    case PresetContent::composition:
+        return "Composition" + track + ", without step values";
+    }
+    return {};
+}
+
+/// The check cannot hear notes after the end of the track, so parsePreset() refuses such a composition.
+bool canSave(const TrackVersion& version, PresetContent content) {
+    return content == PresetContent::patch || countNotes(version.part) > 0;
+}
+
+bool hasDrums(const Preset& preset) {
+    return (preset.patch && !preset.patch->pitched) || (preset.composition && !preset.composition->pitched);
+}
+
+void addDisabledItem(juce::PopupMenu& menu, const juce::String& text) {
+    menu.addItem(text, false, false, nullptr);
+}
+
 } // namespace
 
+/// What the menu of the presets needs to know. The session can change while the menu is open, so the actions
+/// examine the track again.
+struct TrackActions::PresetTarget {
+    std::string backendId;
+    bool isBackendReady = false;
+    bool hasSound = false;               // of the backend of the session
+    std::optional<TrackVersion> version; // that plays now
+};
+
 TrackActions::TrackActions(PluginProcessor& processor, juce::Component& owner)
-    : processor_(processor), owner_(owner) {}
+    : processor_(processor), owner_(owner) {
+    onShowMenu = [this](juce::PopupMenu& menu, juce::Component& target) {
+        menu.setLookAndFeel(&owner_.getLookAndFeel());
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target));
+    };
+}
 
 template <typename Action> void TrackActions::edit(Action&& action) {
     processor_.editSession(std::forward<Action>(action));
@@ -218,27 +295,122 @@ void TrackActions::setKnobLocked(std::uint64_t id, int knob, bool locked) {
     edit([&](SessionController& c) { c.setKnobLocked(id, knob, locked); });
 }
 
-juce::PopupMenu TrackActions::makeExampleMenu(std::uint64_t id) {
+// --- presets (F3) ---
+
+void TrackActions::loadPreset(std::uint64_t id, const Preset& preset) {
+    edit([&](SessionController& c) { c.loadPreset(id, preset); });
+}
+
+/// The session does not change, so the host must not hear of it.
+void TrackActions::savePreset(std::uint64_t id, PresetContent content) {
+    int number = 0;
+    std::optional<TrackVersion> version;
+    processor_.gate().edit([&](SessionController& c) {
+        const auto* track = c.session().find(id);
+        if (track == nullptr || track->current() == nullptr)
+            return;
+        number = track->slot + 1;
+        version = *track->current();
+    });
+    if (!version || !canSave(*version, content) || !onPresetSave)
+        return;
+    const auto title = juce::String::fromUTF8(version->part.title.c_str());
+    onPresetSave(makePreset(*version, content), processor_.presets().freeName(title),
+                 describe(content, number));
+}
+
+juce::PopupMenu TrackActions::makeSaveMenu(std::uint64_t id, const PresetTarget& target) {
     juce::PopupMenu menu;
-    std::string backendId;
-    processor_.gate().edit([&](SessionController& c) { backendId = c.session().backendId; });
-    const auto* backend = processor_.registry().find(backendId);
-    const auto examples = backend != nullptr ? backend->examples() : std::vector<TrackVersion>();
-    const juce::Component::SafePointer<juce::Component> owner(&owner_);
-    for (std::size_t i = 0; i < examples.size(); ++i)
-        menu.addItem(juce::String::fromUTF8(examples[i].part.title.c_str()), [this, owner, id, i] {
-            if (owner != nullptr)
-                loadExample(id, static_cast<int>(i));
-        });
-    if (examples.empty())
-        menu.addItem("This backend has no examples", false, false, nullptr);
+    for (const auto content : kPresetContents)
+        menu.addItem(saveItemText(content), target.version && canSave(*target.version, content), false,
+                     whileOpen([this, id, content] { savePreset(id, content); }));
     return menu;
 }
 
-void TrackActions::showExampleMenu(std::uint64_t id, juce::Component& target) {
-    auto menu = makeExampleMenu(id);
-    menu.setLookAndFeel(&owner_.getLookAndFeel());
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target));
+juce::PopupMenu TrackActions::makeLoadMenu(std::uint64_t id, const PresetTarget& target,
+                                           PresetContent content, const PresetStore::Listing& listing) {
+    juce::PopupMenu menu;
+    const bool needsPatch = content == PresetContent::composition && !target.hasSound;
+    if (needsPatch)
+        addDisabledItem(menu, "Load a patch first");
+    int count = 0;
+    for (const auto& [name, preset, problem] : listing.entries) {
+        if (preset == nullptr || contentOf(*preset) != content)
+            continue;
+        ++count;
+        auto text = name + (hasDrums(*preset) ? " (drums)" : "");
+        const bool fits = !preset->patch || preset->patch->backendId == target.backendId;
+        if (!fits)
+            text << " (needs the backend \"" << juce::String::fromUTF8(preset->patch->backendId.c_str())
+                 << "\")";
+        // The item keeps the preset, so the file can disappear while the menu is open.
+        menu.addItem(text, fits && !needsPatch, false,
+                     whileOpen([this, id, kept = preset] { loadPreset(id, *kept); }));
+    }
+    if (count == 0)
+        addDisabledItem(menu, "No presets");
+    return menu;
+}
+
+juce::PopupMenu TrackActions::makePresetMenu(std::uint64_t id) {
+    PresetTarget target;
+    processor_.gate().edit([&](SessionController& c) {
+        target.backendId = c.session().backendId;
+        const auto* track = c.session().find(id);
+        if (track == nullptr || track->current() == nullptr)
+            return;
+        target.hasSound = canAdapt(c.session(), *track);
+        target.version = *track->current();
+    });
+    const auto* backend = processor_.registry().find(target.backendId);
+    target.isBackendReady = backend != nullptr && backend->unavailableReason().empty();
+    const auto listing = processor_.presets().list();
+
+    juce::PopupMenu menu;
+    menu.addSubMenu("Save as preset", makeSaveMenu(id, target), target.version.has_value());
+    menu.addSeparator();
+    for (const auto content : kPresetContents)
+        menu.addSubMenu(loadMenuText(content), makeLoadMenu(id, target, content, listing),
+                        target.isBackendReady);
+    menu.addSubMenu("Examples", makeExampleMenu(id, target.backendId));
+    juce::PopupMenu notUsable;
+    for (const auto& entry : listing.entries)
+        if (entry.preset == nullptr)
+            addDisabledItem(notUsable, entry.name + ": " + entry.problem);
+    if (const int count = notUsable.getNumItems(); count > 0)
+        menu.addSubMenu("Not usable (" + juce::String(count) + ")", notUsable);
+    if (!listing.isComplete)
+        addDisabledItem(menu, "Octet shows only the first " +
+                                  juce::String(static_cast<int>(PresetStore::kMaxFiles)) + " presets.");
+    menu.addSeparator();
+    menu.addItem("Show presets in Finder", whileOpen([this] { processor_.presets().showInFinder(); }));
+    return menu;
+}
+
+// --- menus ---
+
+std::function<void()> TrackActions::whileOpen(std::function<void()> action) const {
+    return [owner = juce::Component::SafePointer<juce::Component>(&owner_), action = std::move(action)] {
+        if (owner != nullptr)
+            action();
+    };
+}
+
+juce::PopupMenu TrackActions::makeExampleMenu(std::uint64_t id, const std::string& backendId) {
+    juce::PopupMenu menu;
+    const auto* backend = processor_.registry().find(backendId);
+    const auto examples = backend != nullptr ? backend->examples() : std::vector<TrackVersion>();
+    for (std::size_t i = 0; i < examples.size(); ++i)
+        menu.addItem(juce::String::fromUTF8(examples[i].part.title.c_str()),
+                     whileOpen([this, id, i] { loadExample(id, static_cast<int>(i)); }));
+    if (examples.empty())
+        addDisabledItem(menu, "This backend has no examples");
+    return menu;
+}
+
+void TrackActions::showPresetMenu(std::uint64_t id, juce::Component& target) {
+    auto menu = makePresetMenu(id);
+    onShowMenu(menu, target);
 }
 
 void TrackActions::showTrackMenu(std::uint64_t id, juce::Component& target) {
@@ -254,26 +426,17 @@ void TrackActions::showTrackMenu(std::uint64_t id, juce::Component& target) {
     if (index < 0)
         return;
 
-    // The interface can close while the menu is open.
-    const juce::Component::SafePointer<juce::Component> owner(&owner_);
-    const auto action = [owner](std::function<void()> run) {
-        return [owner, run = std::move(run)] {
-            if (owner != nullptr)
-                run();
-        };
-    };
     juce::PopupMenu menu;
-    menu.setLookAndFeel(&owner_.getLookAndFeel());
-    menu.addItem("Duplicate", count < kMaxTracks, false, action([this, id] { duplicate(id); }));
-    menu.addItem("Remove", action([this, id] { remove(id); }));
+    menu.addItem("Duplicate", count < kMaxTracks, false, whileOpen([this, id] { duplicate(id); }));
+    menu.addItem("Remove", whileOpen([this, id] { remove(id); }));
     menu.addSeparator();
-    menu.addItem("Move left", index > 0, false, action([this, id] { moveBy(id, -1); }));
-    menu.addItem("Move right", index + 1 < count, false, action([this, id] { moveBy(id, 1); }));
+    menu.addItem("Move left", index > 0, false, whileOpen([this, id] { moveBy(id, -1); }));
+    menu.addItem("Move right", index + 1 < count, false, whileOpen([this, id] { moveBy(id, 1); }));
     menu.addSeparator();
-    menu.addItem("Copy track", hasPart, false, action([this, id] { copyToClipboard(id); }));
-    menu.addItem("Paste track", action([this, id] { pasteFromClipboard(id); }));
-    menu.addSubMenu("Load an example", makeExampleMenu(id));
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target));
+    menu.addItem("Copy track", hasPart, false, whileOpen([this, id] { copyToClipboard(id); }));
+    menu.addItem("Paste track", whileOpen([this, id] { pasteFromClipboard(id); }));
+    menu.addSubMenu("Presets", makePresetMenu(id));
+    onShowMenu(menu, target);
 }
 
 } // namespace octet

@@ -44,6 +44,10 @@ public:
     void copyToClipboard(std::uint64_t id);
     void pasteFromClipboard(std::uint64_t id);
     void loadExample(std::uint64_t id, int index);
+    void loadPreset(std::uint64_t id, const Preset&); // F3
+    /// The user wants to save a preset of the track. `proposal` is a free name, and `description` tells what
+    /// the preset contains.
+    std::function<void(Preset, juce::String proposal, juce::String description)> onPresetSave;
 
     // Host parameters.
     /// Tells the host when the user holds the control (K5). `track` is the view that the control shows. It
@@ -58,12 +62,26 @@ public:
     void setKnobLocked(std::uint64_t id, int knob, bool locked);
 
     void showTrackMenu(std::uint64_t id, juce::Component& target);
-    void showExampleMenu(std::uint64_t id, juce::Component& target);
+    /// Saves and loads presets and examples (F3).
+    void showPresetMenu(std::uint64_t id, juce::Component& target);
+
+    /// Opens a menu at the component. The tests replace it, because a menu is a window of the system.
+    std::function<void(juce::PopupMenu&, juce::Component& target)> onShowMenu;
 
     static Param knobParam(int knob);
 
 private:
-    juce::PopupMenu makeExampleMenu(std::uint64_t id);
+    struct PresetTarget;
+
+    /// The interface can close while a menu is open. The action then does nothing.
+    std::function<void()> whileOpen(std::function<void()>) const;
+    /// Reads the folder of the presets.
+    juce::PopupMenu makePresetMenu(std::uint64_t id);
+    juce::PopupMenu makeExampleMenu(std::uint64_t id, const std::string& backendId);
+    juce::PopupMenu makeSaveMenu(std::uint64_t id, const PresetTarget&);
+    juce::PopupMenu makeLoadMenu(std::uint64_t id, const PresetTarget&, PresetContent,
+                                 const PresetStore::Listing&);
+    void savePreset(std::uint64_t id, PresetContent);
     template <typename Action> void edit(Action&&);
     template <typename Action> void editParameter(Action&&);
     template <typename Action> void editInGesture(const TrackView&, Param kind, Action&&);

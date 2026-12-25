@@ -21,7 +21,7 @@ One menu has all commands. It opens from three places:
 
 | Item | Content | Disabled if |
 |---|---|---|
-| Save as preset | Submenu: "Patch and composition...", "Only the patch...", "Only the composition..." | The track has no version. The two items with a composition also need a note in the part |
+| Save as preset | Submenu: "Patch and composition...", "Only the patch...", "Only the composition..." | The track has no version. The two items with a composition also need a note before the end of the track (`countNotes`) |
 | Patch and composition | Submenu with the presets of this kind | The backend of the session is not available |
 | Patches | The same | The same |
 | Compositions | The same. Without a sound on the track, the first line is "Load a patch first" and all items are disabled | The same |
@@ -46,12 +46,17 @@ One menu has all commands. It opens from three places:
 | Heading | "Save a preset" |
 | Line below it | "Patch and composition of track 3", "Patch of track 3", or "Composition of track 3, without step values" |
 | Field "Name of the preset" | The proposed name, all selected. 60 characters at most |
-| Message | One line, empty at the start |
-| Buttons | "Save", "Cancel" |
+| Message | Empty at the start. The window has space for two lines, and gets higher for a longer message |
+| Buttons | "Cancel", "Save" |
 
 - The proposal is the title of the part. If this name exists, the proposal has the next free number: "Fat bass 2".
 - If the user types a name that exists, "Save" writes nothing. The message is `A preset with the name "Fat bass"
   exists.`, and the button becomes "Replace". A second press replaces the file. A change of the name brings "Save" back.
+- The second press does not count in the first 0.5 seconds after the message or after the press before it. If the user
+  still holds the Return key of the first press, this time is 2.5 seconds. A double-click or a key that repeats thus
+  cannot replace a file.
+- If a folder has the name of the file, "Save" writes nothing. The message is `A folder has the name "Fat bass". Type a
+  different name.`, and there is no "Replace".
 - If no usable character is in the name, "Save" is disabled and the message is "Type a name."
 - If the write fails, the window stays open with the message "Octet could not write the preset. Examine the free space
   and the permissions of the folder."
@@ -115,7 +120,7 @@ open.
 ### The file
 
 - Folder: `~/Library/Application Support/Octet/Presets`, next to `model.json`. Subfolders and hidden files do not count.
-  The temporary files of `replaceWithData` are hidden and have the same extension.
+  The temporary files of a save are hidden and have the same extension.
 - Name: `<name>.octetpreset`. Content: one JSON object in UTF-8, 2,000,000 bytes at most.
 - `format` is `"octet-preset"`, and `version` is 1. It is independent of the version of the session.
 - The members `patch` and `composition` give the kind. One of them must exist. Unknown members are ignored. A change
@@ -160,13 +165,14 @@ sets knob 1 to 2500 Hz on step 3. The members "..." stand for the members of the
 ```
 
 `composition` has the same members as the part of a session with the version 2. F6 defines the names in `stepSettings`.
-`pitched`, `key`, `bars` (1 to 4, or 8), `steps` and `notes` are necessary, because a wrong guess changes the music.
+`pitched`, `key`, `bars` (1 to 4, or 8), `steps` and `notes` are necessary, because a wrong guess changes the music. For
+the same reason, a root that is not a whole number from 0 to 11 refuses the preset. A session limits such a root.
 `off` and `stepSettings` are optional, with the limits of a session.
 
 | Member of `patch` | Meaning | Missing or bad |
 |---|---|---|
 | `title` | `Part::title`, 18 characters at most | "Track" |
-| `pitched` | `Part::pitched` of the stored track. It selects only the test pattern and the messages | Refused |
+| `pitched` | `Part::isSoundPitched()` of the stored track. It selects only the test pattern and the messages | Refused |
 | `backend` | `TrackVersion::backendId` | Refused |
 | `provider`, `model` | The writer of the sound (M6). Empty for an example or a pasted part | Empty |
 | `prompt` | `TrackVersion::prompt`, not the text in the prompt field. For an adapted version (F4), it is the last request | Empty |
@@ -178,6 +184,7 @@ sets knob 1 to 2500 Hz on step 3. The members "..." stand for the members of the
 New files `core/include/octet/core/Preset.h` and `core/src/Preset.cpp`, without JUCE and without file access:
 
 ```cpp
+inline constexpr std::size_t kMaxPresetBytes = 2'000'000; // parsePreset and PresetStore::list use it
 struct Patch { std::string title, backendId, provider, model, prompt; bool pitched; TrackCode code;
                std::array<Knob, kKnobCount> knobs; };
 struct Composition { bool pitched; Scale scale; int bars; int steps; std::vector<Note> notes;
@@ -195,8 +202,10 @@ JoinResult joinPreset(const Preset&, const TrackVersion* source, const Scale& se
 ```
 
 `Preset.cpp` uses the readers and writers of [PartJson.cpp](../../core/src/PartJson.cpp), so that a session, a pasted
-part and a preset have the same limits. `json_io.h` gets functions for the knobs, the code list and the composition. The
-check of the knobs in `findStructureProblem` becomes a function of its own.
+part and a preset have the same limits. `json_io.h` gets functions for the knobs, the code list and the lists of the
+composition. The check of the pitched flag and the check of the knobs become two functions of their own. `parseJson`
+needs linear time, also for a list with very many objects. `Json::parse` with a callback does not, and one such file
+would stop the message thread for minutes.
 
 `joinPreset` makes a complete version. The copy of a source composition is `copyComposition` from F4:
 
@@ -205,6 +214,7 @@ check of the knobs in `findStructureProblem` becomes a function of its own.
 | Title, code | Preset | Preset | Source |
 | Knobs: label, unit, range, starting value, value | Preset | Preset | Source |
 | Knobs: lock | Off | Off | Source |
+| Kind of the sound: pitched or drums (`Part::isSoundPitched()`) | Preset | Preset | Source |
 | Pitched flag, scale, notes, `bars`, `steps` | Preset | Source, or the test pattern | Preset |
 | Mutes, shifts, retrigs, conditions | Preset | Source | Preset |
 | Step values | Preset | Source, if the label, the unit and the range of the knob are equal | None |
@@ -214,9 +224,15 @@ check of the knobs in `findStructureProblem` becomes a function of its own.
 | `adaptedFrom` (F4) | None | None | Source |
 | Backend; origin | Session; `preset` | Session; `preset` | Session; `preset` |
 
-If there is no source or its part has no note, a patch gets the test pattern: 1 bar, 16 steps, the scale of the session,
-no mutes, no step settings and no `modelNotes`, also if the source has them. The numbers are start / duration / note /
-velocity, and R is 48 + the root of the scale.
+`Part::pitched` is the kind of the notes, because it decides if they follow the scale (T5). The sound can be for the
+other kind. `Part::mixed` is then true, so the next preset gives the correct message, and a save has the correct kind of
+the patch. `mixed` is an optional member of a part in the session file and in the text of "Copy track". A model does not
+get it. An adapted sound (F4) keeps it if the notes stay. An Octet without F3 ignores it.
+
+If there is no source, or if its part has no note before its end (`countNotes` is 0), a patch gets the test pattern of
+`makeTestPattern`: 1 bar, 16 steps, the scale of the session, no mutes, no step settings and no `modelNotes`, also if
+the source has them. Notes after the end do not count, because the check cannot hear them. The numbers are start /
+duration / note / velocity, and R is 48 + the root of the scale.
 
 - Pitched: 0 / 0.9 / R / 0.9, 1 / 0.45 / R / 0.8, 2 / 0.9 / R + 12 / 0.9, 3 / 0.45 / R / 0.8.
 - Drums, all with the duration 0.25: kick 36 at 0 and 2 (0.9), snare 38 at 1 (0.8), clap 39 at 3 (0.8), closed hat 42
@@ -231,17 +247,19 @@ velocity, and R is 48 + the root of the scale.
 1. It refuses a composition without a sound of the session backend, and a patch of a different backend, with `fail`.
 2. It calls `joinPreset` and fills a `Change`: `isNew = true`, `keepsLocks = false`, `importNote` = the note, and
    `newPrompt` = the prompt of the patch if it is not empty. `Change` gets the members
-   `std::optional<Preset> preset` and `int sourceVersion` (0 for none). `versionsInUse` returns `sourceVersion`, so the
-   source stays in the list.
+   `std::optional<Preset> preset` and `int sourceVersion`. This number is 0 if there is no source, or if the preset has
+   both halves and thus does not need it. `versionsInUse` returns `sourceVersion`, so the source stays in the list.
 3. It starts the stage `check`. The next stages are the ones of today.
 
 The user and the host can change the source during the check and the load: a note, a mute, a knob or a lock. If the
-preset has only one half and there is a source, `finishCheck` and `finishChange` thus call `joinPreset` again with the
-source of this moment. They keep the measured gain and use the new note for the user. If the composition changed,
-`finishChange` uses the new notes with the loaded instrument, as in F4. A new load and a new check are not necessary,
-because an edit has none either (F6). `finishCheck` does this only after a check that passed.
+preset has only one half and there is a source, `copyEdits` thus calls `joinPreset` again with the source of this moment
+(`joinAgain`). It keeps the measured gain and uses the new note for the user. F4 uses the same places for its copy:
+`finishCheck` after a check that passed, `switchVersion` directly before the version plays, and `finishChange` if the
+version did not load. The new notes play with the loaded instrument. A new load and a new check are not necessary,
+because an edit has none either (F6). If the composition changed, the known load gets the mark "old", so Octet measures
+the load again, as in F4. A knob or a lock does not need this.
 
-If the new version does not load, it stays in the list, as today (G7).
+If the new version does not load, it stays in the list, as today (G7). It has the last changes of the user.
 
 ### The origin `preset`
 
@@ -265,22 +283,36 @@ files:
 ```cpp
 explicit PresetStore(juce::File folder);
 static juce::File defaultFolder();
-struct Entry { juce::String name; std::optional<Preset> preset; juce::String problem; };
-std::vector<Entry> list() const;                         // in the order of the menu (compareNatural)
+struct Entry { juce::String name; std::shared_ptr<const Preset> preset; juce::String problem; };
+struct Listing { std::vector<Entry> entries; bool isComplete; }; // false if there are more than 500 files
+Listing list() const;                                    // in the order of the menu (compareNatural)
 static juce::String legalName(const juce::String& name); // empty if nothing is left
 juce::String freeName(const juce::String& title) const;
-bool exists(const juce::String& name) const;
+bool exists(const juce::String& name) const;            // also for a folder and for a link without its file
+bool isFolder(const juce::String& name) const;          // the user cannot use this name
 bool save(const juce::String& name, const std::string& text) const;
 void showInFinder() const;
 ```
 
-- `legalName` uses `File::createLegalFileName`, and removes spaces, "." and "~" at the start and spaces at the end.
-  `getChildFile` reads a name with "~" at the start as an absolute path. `freeName` gives "Track" if nothing is left.
+- `legalName` uses `File::createLegalFileName`, and removes spaces, "." and "~" at the start and spaces at the end. A
+  control character becomes a space. `getChildFile` reads a name with "~" at the start as an absolute path. `freeName`
+  gives "Track" if nothing is left.
 - The file is `getChildFile(name + ".octetpreset")`. `withFileExtension` would cut a name such as "Bass 2.0".
-- `save` uses `replaceWithData`, so no program sees half a file. Then it compares the size of the file with the text,
-  because `replaceWithData` does not report a short write.
-- `list` looks at the size before it reads a file. It uses the first 500 files. If there are more, the menu has the
+- `save` writes a hidden temporary file, compares its size with the text, and then moves it to the name of the preset.
+  No program thus sees half a file, and the old file stays if the disk is full. `File::replaceWithData` is not good
+  enough: it does not report a short write, and it replaces the old file before Octet can compare the size.
+- If the preset is a symbolic link, `save` writes the file at the end of the link, and the link stays.
+- `list` looks at the size before it reads a file, and it never reads more than the limit. It reads only regular files:
+  a pipe or a device could stop the message thread. It ignores each name with "." at the start, because JUCE does not
+  find that a temporary file is hidden if a different program removes it at the same moment. It uses the first 500 files. If there are more, the menu has the
   disabled item "Octet shows only the first 500 presets."
+- The store keeps each parsed file with its date and size, and reads a file again only after a change of them. A menu
+  thus shares the presets with the store. The store does not keep a file that it could not open, because a change of the
+  permissions does not change the date.
+
+The reason for this is a measurement with 500 files of 20 KB on an Apple M5 Max (`RelWithDebInfo`). The first `list`
+takes about 90 ms, and almost all of this time is for `parsePreset`. This is more than the limit of 50 ms. With the
+kept files, each later `list` takes about 10 ms. The first menu after the start still needs the full time.
 
 `PluginProcessor` owns the store. Its constructor gets the second argument
 `juce::File presetFolder = PresetStore::defaultFolder()`. `makeProcessor` in `ShellTestSupport.h` and `Stage` in
@@ -288,10 +320,10 @@ void showInFinder() const;
 
 | File in `app/src/ui` | Change |
 |---|---|
-| `TrackActions` | `makePresetMenu` (public, for the tests), `showPresetMenu`, `loadPreset`, and the callback `onPresetSave(Preset, juce::String proposal, juce::String description)`. `showExampleMenu` goes away |
+| `TrackActions` | `showPresetMenu`, `loadPreset`, and the callback `onPresetSave(Preset, juce::String proposal, juce::String description)`. The tests replace `onShowMenu`, because a menu is a window of the system. They thus examine the menus of all three places. `showExampleMenu` goes away |
 | `PresetNameWindow` (new) | The name window. It covers the editor, takes the focus and calls the store |
-| `PluginEditor` | Owns the window and connects `onPresetSave`. `keyPressed` and `setContentAccessible` treat it as `setup_` |
-| `TrackPad` | `PresetButton` with a drawn icon (a bookmark), as `GenerateButton`. The row has six cells of `min(24, (width - 5 * spaceXs) / 6)`, about 15 px in the smallest window |
+| `PluginEditor` | Owns the window and connects `onPresetSave`. `keyPressed` and `setContentAccessible` treat it as `setup_`. `actions()` is for the tests |
+| `TrackPad` | `PresetButton` with a drawn icon (a bookmark), as `GenerateButton`. The row has six cells of `min(24, (width - 5 * spaceXs) / 6)`, about 15 px in the smallest window. The circle with the number gets smaller there, so it does not touch the next button |
 | `SidePanel` | The button "Presets", and the tooltip of Generate |
 
 A save copies the version in `SessionGate::edit` and writes the file after the lock is free. It does not use
@@ -304,7 +336,8 @@ The menu shows these texts after the file name, for example "Fat bass: This is n
 
 | Case | Result |
 |---|---|
-| Octet cannot read the file; it has more than 2,000,000 bytes | "Octet could not read the file."; "The preset is too large." |
+| Octet cannot read the file, or it is a pipe, a device or a link without a file; the file has more than 2,000,000 bytes | "Octet could not read the file."; "The preset is too large." |
+| A fault during the read, for example no memory | "The preset could not be read." |
 | No JSON | The text of `parseJson`: "The JSON text has an error near line 3." |
 | `format` is different, or `version` is not a number | "This is not an Octet preset." |
 | `version` is higher than 1 | "A newer version of Octet made this preset. Update Octet to load it." |
@@ -315,7 +348,7 @@ The menu shows these texts after the file name, for example "Fat bass: This is n
 | The folder does not exist, or Octet cannot read it | The same as an empty folder |
 | Two programs save the same new name at the same moment | The last file stays. This is a known limit |
 | "fat bass" and "Fat bass" | The file system decides. On a usual Mac disk, this is the same name |
-| The user stores a drum patch that plays pitched notes | Its member `pitched` is true. This is a known limit |
+| The user stores a drum patch that plays pitched notes | The patch has `pitched` false, and the composition has `pitched` true. A load shows the message about the mix again |
 | The user removes the track or opens a session during the load | The load stops, as for a pasted part |
 | A generation runs on the track | It continues, and its result comes later, as today (G9) |
 | The editor closes while the name window is open | Octet saves nothing |
@@ -338,15 +371,15 @@ The menu shows these texts after the file name, for example "Fat bass: This is n
 
 | File | Tests |
 |---|---|
-| `tests/core/preset_test.cpp` (new) | A round trip for each content loses only the locks, the gain and the step values of a half. The first two examples of this spec. Each text of `parsePreset`. Deep lists, bad UTF-8, `1e999` and wrong types never throw. Each column of the join table, with a different value in each member of the two sides. Step values stay only with an equal knob. The test pattern: pitched, drums, root 0 and 11, no source, a source without a note. The two messages for a mix |
-| `tests/core/session_controller_test.cpp` | Each kind makes a new version, and the old one plays until then. A failed check and Cancel keep the old version. A locked knob does not replace a knob of a patch, but it stays with a composition. Changes of a note, a mute, a knob and a lock during the check and during the load are in the new version (`checkGate`, `loadGate`). The source stays in a full list. The two refused cases. The prompt field after each kind, with typed text and with an empty prompt |
+| `tests/core/preset_test.cpp` (new) | A round trip for each content loses only the locks, the gain and the step values of a half. The first two examples of this spec. Each text of `parsePreset`. Deep lists, bad UTF-8, `1e999` and wrong types never throw. Each column of the join table, with a different value in each member of the two sides. Step values stay only with an equal knob. The test pattern: pitched, drums, root 0 and 11, no source, a source without a note. The two messages for a mix, also after two compositions. A long list of small objects needs less than 5 seconds |
+| `tests/core/session_controller_test.cpp` | Each kind makes a new version, and the old one plays until then. A failed check and Cancel keep the old version. A locked knob does not replace a knob of a patch, but it stays with a composition. Changes of a note, a mute, a knob and a lock during the check and during the load are in the new version (`checkGate`, `loadGate`). The two refused cases. The prompt field after each kind, with typed text and with an empty prompt |
 | `tests/core/model_test.cpp`, `session_codec_test.cpp` | `hasExaminedText` is false. The origin stays after a save and a load |
-| `tests/core/generation_prompt_test.cpp`, `generation_test.cpp` | The title and the prompt of a preset are not in the request for a different track. Its prompt goes through the name step (G2) |
+| `tests/core/generation_prompt_test.cpp`, `generation_test.cpp` | The title and the prompt of a preset are not in the request for a different track. Its prompt goes through the name step (G2). The source stays in a full list while a generation adds versions |
 | `tests/csound/examples_test.cpp` | The patch of each example passes the check with the test pattern |
-| `app/tests/PresetStoreTests.cpp` (new) | Order, free name, legal names for "../x", "~x", ".x", "Bass 2.0" and "???". A bad file next to a good one, hidden files, no folder, a folder without write permission. A second store sees the new file |
-| `app/tests/PresetViewTests.cpp` (new) | The items for each state of the track. A save with Return. "Replace" only with the second press. Escape, and the focus after it. No "project changed" after a save, one after a load. The keyboard and the names of the controls (U6) |
+| `app/tests/PresetStoreTests.cpp` (new) | Order, free name, legal names for "../x", "~x", ".x", "Bass 2.0" and "???". A bad file next to a good one, hidden files, no folder, a folder without write permission, a full disk. A second program saves at the same time. A pipe, a device, a link, and a folder with the name of a preset. The second list does not read a file again that did not change |
+| `app/tests/PresetViewTests.cpp` (new) | The items for each state of the track. A save with Return. "Replace" only with the second press, and not with a double-click or a key that repeats. A plugin loads a preset of the standalone app. Escape, and the focus after it. No "project changed" after a save, one after a load. The keyboard and the names of the controls (U6) |
 | `app/tests/GenerateViewTests.cpp` | "Presets" replaces "Examples". The test of the pad buttons passes with six cells |
-| `octet_ui_snapshot` | The scenes "preset-name", "preset-name-exists" and "preset-loaded" |
+| `octet_ui_snapshot` | The scenes "preset-name", "preset-name-exists" and "preset-loaded" in all sizes, and "preset-name-empty" and "preset-name-failed" in the smallest size |
 
 Add the two new files of `app/tests` to `app/CMakeLists.txt`. The other folders use a file pattern.
 
@@ -372,9 +405,12 @@ Add the two new files of `app/tests` to `app/CMakeLists.txt`. The other folders 
 
 ## To examine first
 
+The facts without a result are open. They need a DAW or a person who listens. See
+[Status](../status.md#presets-f3).
+
 | Fact | How to examine it |
 |---|---|
 | Which hosts run Octet in a sandbox | Save a preset in Logic Pro, GarageBand and one VST3 host. Look at the folder with "Show presets in Finder". If a main host has its own folder, tell the owner, because "one folder" is then not true there |
-| The time of `list` on the message thread | Measure it with 500 files of 20 KB. If it is more than 50 ms, keep the parsed files with their date and size |
+| The time of `list` on the message thread | Measured: 90 ms for 500 files of 20 KB, so the store keeps the parsed files. See [The app](#the-app) |
 | The keyboard in the name window in a DAW | Type a name with a space. The transport of the host must not start |
 | The test pattern with slow patches | 79 stored parts of two models and 4 examples passed the check at 120 BPM, 9 of them with a silent knob. Nobody listened to them. Listen to some pads with a long attack |

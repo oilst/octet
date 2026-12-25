@@ -109,6 +109,8 @@ if(OCTET_BUILD_TESTS)
         tests/ModelConnectionTests.cpp
         tests/ModelSetupTests.cpp
         tests/ParameterTests.cpp
+        tests/PresetStoreTests.cpp
+        tests/PresetViewTests.cpp
         tests/ProcessorTests.cpp
         tests/RecorderTests.cpp
         tests/SessionDocumentTests.cpp

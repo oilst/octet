@@ -9,6 +9,7 @@
 #include "FakeWindow.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/PluginEditor.h"
 #include "ui/SidePanel.h"
 #include "ui/Theme.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -55,7 +56,8 @@ class Stage {
 public:
     explicit Stage(bool isSetUp) : fake(isSetUp) {
         juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
-        processor = std::make_unique<octet::PluginProcessor>(fake.connection);
+        processor = std::make_unique<octet::PluginProcessor>(
+            fake.connection, fake.folder.getFile().getChildFile("Presets")); // never the folder of the user
         juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
         processor->setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
         processor->prepareToPlay(kSampleRate, kBlockSize);
@@ -129,6 +131,19 @@ public:
             section.text = juce::String(section.text).replace("kK4", "0.3").toStdString();
         fake.agent->answer(octet::writePart(part, ""), "fake-model-2");
     }
+    /// Opens the window for the name of a preset (F3). `proposal` is the name in its field.
+    void openPresetName(const juce::String& proposal) {
+        auto& actions = dynamic_cast<octet::PluginEditor&>(editor()).actions();
+        actions.onPresetSave(octet::makePreset(*session().tracks.front().current(),
+                                               octet::PresetContent::patchAndComposition),
+                             proposal, "Patch and composition of track 1");
+        focusNameField();
+    }
+    /// A second program saves a preset of the second track with this name.
+    void storePreset(const juce::String& name, octet::PresetContent content) {
+        const auto preset = octet::makePreset(*session().tracks[1].current(), content);
+        hasFailed |= !processor->presets().save(name, octet::writePreset(preset));
+    }
     octet::ConnectionState modelState() const { return fake.connection->view().status.state; }
     /// OpenRouter is active and has as many models as in December 2026.
     void useRouter() {
@@ -170,6 +185,14 @@ public:
         if (button != nullptr)
             button->grabKeyboardFocus();
         hasFailed |= button == nullptr || !button->hasKeyboardFocus(false);
+    }
+    void focusNameField() {
+        if (window_ == nullptr)
+            window_ = std::make_unique<FakeWindow>(editor());
+        window_->activate();
+        for (auto* child : editor().getChildren())
+            if (dynamic_cast<octet::PresetNameWindow*>(child) != nullptr)
+                child->grabKeyboardFocus();
     }
     /// In the smallest window, the version list is below the visible part.
     void scrollSidePanelToEnd() {
@@ -221,6 +244,8 @@ struct Scene {
 /// The widths at which the layout of the header changes, with one size on each side.
 const std::vector<juce::Point<int>> kHeaderSizes{kSmallest,   {878, 512},  {880, 512}, kDefault,
                                                  {1420, 900}, {1539, 900}, {1540, 900}, kLargest};
+
+const std::vector<juce::Point<int>> kAllSizes{kSmallest, kDefault, kLargest};
 
 const std::string kLongError =
     "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
@@ -334,6 +359,34 @@ std::vector<Scene> makeScenes() {
              stage.runTimers(0.1);
          },
          {kSmallest, kDefault}},
+        {"preset-name", true, [](Stage& stage) { stage.openPresetName("Fat bass 2"); }, kAllSizes},
+        {"preset-name-exists", true,
+         [](Stage& stage) {
+             stage.storePreset("Fat bass", octet::PresetContent::patch);
+             stage.openPresetName("Fat bass");
+             stage.click("Save");
+         },
+         kAllSizes},
+        {"preset-name-empty", true, [](Stage& stage) { stage.openPresetName("???"); }, {kSmallest}},
+        {"preset-name-failed", true,
+         [](Stage& stage) {
+             // A file has the name of the folder, so the write fails.
+             stage.hasFailed |= !stage.fake.folder.getFile().getChildFile("Presets").create();
+             stage.openPresetName("Fat bass");
+             stage.click("Save");
+         },
+         {kSmallest}},
+        {"preset-loaded", true,
+         [](Stage& stage) {
+             stage.storePreset("Dub", octet::PresetContent::patchAndComposition);
+             const auto entry = stage.processor->presets().list().entries.at(0);
+             stage.editor();
+             stage.processor->editSession(
+                 [&, id = stage.firstTrack()](auto& c) { c.loadPreset(id, *entry.preset); });
+             stage.waitFor([&] { return stage.session().tracks.front().versions.size() == 2; });
+             stage.waitForPhase(TrackPhase::ready);
+         },
+         kAllSizes},
         {"no-track", true,
          [](Stage& stage) {
              for (const auto& track : stage.session().tracks)

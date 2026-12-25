@@ -169,6 +169,8 @@ std::string_view name(VersionOrigin origin) {
         return "example";
     case VersionOrigin::imported:
         return "imported";
+    case VersionOrigin::preset:
+        return "preset";
     case VersionOrigin::generated:
         return "generated";
     case VersionOrigin::repaired:
@@ -181,6 +183,7 @@ std::string_view name(VersionOrigin origin) {
 bool hasExaminedText(const TrackVersion& version) {
     switch (version.origin) {
     case VersionOrigin::imported:
+    case VersionOrigin::preset: // the file can come from a different person
         return false;
     case VersionOrigin::example:
     case VersionOrigin::generated:

@@ -1,6 +1,7 @@
-// The composition of a version goes to a different version: an adapted sound keeps the notes of its source
-// (F4). The composition is the notes with their scale, the pitched flag, the length, the muted steps, the
-// retrigs, the conditions and the shifts. The step values are not in it, because they belong to the knobs.
+// The composition of a version goes to a different version: an adapted sound (F4) and the patch of a preset
+// (F3) keep the notes of the version before. The composition is the notes with their scale, the pitched flag,
+// the length, the muted steps, the retrigs, the conditions and the shifts. The step values are not in it,
+// because they belong to the knobs.
 #pragma once
 #include "octet/core/PatternEdit.h"
 #include <algorithm>
@@ -12,19 +13,21 @@
 
 namespace octet {
 
+/// Removes the step values and all entries that have no other setting.
+inline void removeStepValues(std::vector<StepSettings>& list) {
+    for (StepSettings& settings : list)
+        settings.values = {};
+    std::erase_if(list, [](const StepSettings& settings) { return settings.isEmpty(); });
+}
+
 /// Puts the composition of `source` into `target`, and also the saved notes of the model for "Reset notes"
 /// (F6). Then takes the step values of each knob whose label, unit, min and max are equal, and removes all
 /// others. Returns true if the composition of `target` changed. A change of only the step values does not
 /// count.
 inline bool copyComposition(TrackVersion& target, const TrackVersion& source) {
-    const auto removeEmpty = [](PatternData& data) {
-        std::erase_if(data.stepSettings, [](const StepSettings& settings) { return settings.isEmpty(); });
-    };
-    const auto compositionOf = [&](PatternData data) {
+    const auto compositionOf = [](PatternData data) {
         data.modelNotes.reset();
-        for (StepSettings& settings : data.stepSettings)
-            settings.values = {};
-        removeEmpty(data);
+        removeStepValues(data.stepSettings);
         return data;
     };
     PatternData next = patternOf(source);
@@ -32,7 +35,7 @@ inline bool copyComposition(TrackVersion& target, const TrackVersion& source) {
         if (!target.part.knobs[i].hasSameMeaning(source.part.knobs[i]))
             for (StepSettings& settings : next.stepSettings)
                 settings.values[i].reset();
-    removeEmpty(next);
+    std::erase_if(next.stepSettings, [](const StepSettings& settings) { return settings.isEmpty(); });
     const bool changed = compositionOf(patternOf(target)) != compositionOf(next);
     setPattern(target, std::move(next));
     return changed;

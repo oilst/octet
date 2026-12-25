@@ -3,6 +3,7 @@
 #pragma once
 #include "FakeConnection.h"
 #include "RunMessages.h"
+#include "TemporaryFolder.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -62,9 +63,10 @@ struct HostLog final : juce::AudioProcessorListener {
 };
 
 inline std::unique_ptr<PluginProcessor> makeProcessor(juce::AudioProcessor::WrapperType type,
-                                                      std::shared_ptr<ModelConnection> connection) {
+                                                      std::shared_ptr<ModelConnection> connection,
+                                                      const juce::File& presetFolder) {
     juce::AudioProcessor::setTypeOfNextNewPlugin(type);
-    auto processor = std::make_unique<PluginProcessor>(std::move(connection));
+    auto processor = std::make_unique<PluginProcessor>(std::move(connection), presetFolder);
     juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
     return processor;
 }
@@ -72,11 +74,14 @@ inline std::unique_ptr<PluginProcessor> makeProcessor(juce::AudioProcessor::Wrap
 /// The processor as a host uses it.
 class Host {
 public:
-    /// Without a connection, the host makes one with a fake agent tool.
+    /// Without a connection, the host makes one with a fake agent tool. Without a folder for the presets, it
+    /// has its own one.
     explicit Host(juce::AudioProcessor::WrapperType type = juce::AudioProcessor::wrapperType_VST3,
-                  std::shared_ptr<ModelConnection> connection = nullptr)
+                  std::shared_ptr<ModelConnection> connection = nullptr, const juce::File& presets = {})
         : ownConnection_(connection == nullptr ? std::make_unique<FakeConnection>() : nullptr),
-          processor(makeProcessor(type, connection != nullptr ? connection : ownConnection_->connection)) {
+          presetFolder(presets == juce::File() ? files_.folder.getChildFile("Presets") : presets),
+          processor(makeProcessor(type, connection != nullptr ? connection : ownConnection_->connection,
+                                  presetFolder)) {
         processor->addListener(&log);
     }
     ~Host() {
@@ -152,8 +157,10 @@ public:
 
 private:
     std::unique_ptr<FakeConnection> ownConnection_; // before the processor, which uses it
+    const TemporaryFolder files_;
 
 public:
+    const juce::File presetFolder; // it does not exist at the start
     PlayHead head;
     HostLog log;
     std::unique_ptr<PluginProcessor> processor;

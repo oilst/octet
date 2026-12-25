@@ -5,6 +5,7 @@
 #include "plugin/InternalTransport.h"
 #include "plugin/OutputTap.h"
 #include "plugin/ParameterBank.h"
+#include "plugin/PresetStore.h"
 #include "plugin/SessionGate.h"
 #include "plugin/StandaloneShell.h"
 #include <atomic>
@@ -19,7 +20,9 @@ class PluginProcessor final : public juce::AudioProcessor, private juce::Timer {
 public:
     using Param = SessionController::Param;
 
-    explicit PluginProcessor(std::shared_ptr<ModelConnection> = ModelConnection::shared());
+    /// A test gives its own folder for the presets (F3), because the default is the folder of the user.
+    explicit PluginProcessor(std::shared_ptr<ModelConnection> = ModelConnection::shared(),
+                             juce::File presetFolder = PresetStore::defaultFolder());
     ~PluginProcessor() override;
 
     // --- juce::AudioProcessor ---
@@ -90,6 +93,7 @@ public:
     /// The host gets the "project changed" message with the next timer call.
     void markProjectChanged() noexcept { projectChanged_ = true; }
     ModelConnection& connection() noexcept { return *connection_; }
+    const PresetStore& presets() const noexcept { return presets_; }
     /// Starts a generation with the provider that the user chose (G1).
     void generate(std::uint64_t trackId);
     void beginParameterGesture(int slot, Param kind) { parameters_.at(slot, kind).beginUserGesture(); }
@@ -124,6 +128,7 @@ private:
     SessionGate gate_;
     InternalTransport transport_;
     const std::shared_ptr<ModelConnection> connection_;
+    const PresetStore presets_;
     std::uint64_t seenChoice_ = 0; // only in an action of the gate
 
     std::atomic<int> maximumBlockSize_{0};

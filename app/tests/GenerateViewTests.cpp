@@ -251,7 +251,7 @@ TEST_CASE("The user can work with the track while a generation runs") { // G9, G
     CHECK(rig.padShows("writing"));
     CHECK(rig.versionRow("Version 1, example, plays now") != nullptr);
 
-    for (const char* name : {"Paste track", "Copy track", "Examples"}) {
+    for (const char* name : {"Paste track", "Copy track", "Presets"}) {
         CAPTURE(name);
         auto* button = findButton(rig.sidePanel(), name);
         REQUIRE(button != nullptr);

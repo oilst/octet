@@ -48,6 +48,13 @@ private:
         bool adapts_ = false;
     };
 
+    /// Opens the menu of the presets (F3).
+    class PresetButton final : public juce::Button {
+    public:
+        PresetButton() : Button("presets") {}
+        void paintButton(juce::Graphics&, bool isOver, bool isDown) override;
+    };
+
     void connectControls();
     void connectKnob(int index);
     void connectGesture(ValueControl&, SessionController::Param);
@@ -68,6 +75,7 @@ private:
     juce::TextButton solo_{"S"};
     juce::TextButton mute_{"M"};
     GenerateButton generate_;
+    PresetButton presets_;
     juce::TextButton menu_{"..."};
     std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
     Fader volume_{Fader::Style::vertical};

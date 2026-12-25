@@ -37,7 +37,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | G1 | Tested | With test providers. No request went to a real model |
-| G2 | Tested | As G1. The title, the prompt and the code comments of a pasted part do not go to the model, because nobody looked for names in them |
+| G2 | Tested | As G1. The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them |
 | G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4) |
 | G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason. With Adapt, an empty list of notes is correct (F4) |
 | G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
@@ -87,6 +87,14 @@ meanings:
 | A4 | Partial | The standalone app records full bars to a WAV file. The app has no offline export and no MIDI export. `octet_render` writes audio files from the command line. A recording in the running app works. The loss of an audio device during a recording was not tested, and the file was not opened in a DAW. The commands of the Session menu have no test |
 | A5 | Open | |
 
+## Presets
+
+| ID | Requirement | State | Note |
+|---|---|---|---|
+| P1 | The user saves the patch, the composition or both of a track as a file | Tested | |
+| P2 | A load makes a new version and changes only what the preset contains. The check examines each preset | Tested | |
+| P3 | The app and the plugins use the same folder. A bad file does not stop the use of the others | Partial | Tested with two programs that use one folder at the same time, and with a plugin that loads a preset of the standalone app. A host with a sandbox has its own folder, see [Presets (F3)](#presets-f3) |
+
 ## Model access
 
 | ID | State | Note |
@@ -131,6 +139,19 @@ meanings:
 | A new part does not copy a different track, and drums do not get worse | Open | |
 | A request with the most notes fits in a context of 64,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request) |
 | A screen reader tells the state of the checkbox | Open | |
+
+## Presets (F3)
+
+[F3](specs/F3-presets.md) is complete, and automatic tests cover it. These facts need a DAW or a person:
+
+| Fact | State | Note |
+|---|---|---|
+| Which hosts run Octet in a sandbox, and thus have their own folder of presets | Open | Save a preset in Logic Pro, GarageBand and one VST3 host, and use "Show presets in Finder" |
+| A space in the name of a preset does not start the transport of a DAW | Open | A test covers the transport of the standalone app |
+| The test pattern sounds good with slow patches | Open | Nobody listened to it |
+| "Show presets in Finder" opens the folder | Open | The tests do not open the Finder |
+| The menu on the screen | Open | The tests examine its items without a window of the system |
+| A screen reader reads the window for the name | Open | |
 
 ## Adapt the current sound (F4)
 
@@ -177,12 +198,14 @@ them. **The interface of the sequencer comes later**, so the user cannot use it 
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
 - If Octet Companion or the standalone app stops without its normal quit, for example after Force Quit, a running agent
   tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
-- If the user locks a knob of a pasted track and generates this track again, the label of the knob goes to the model.
-  Octet does not look for names of artists in it (G2).
-- If the user adapts a pasted track, the labels of its knobs and the names of the variables in its code go to the model.
-  Octet does not look for names of artists in them (G2, F4).
+- If the user locks a knob of a pasted track or of a preset and generates this track again, the label of the knob goes
+  to the model. Octet does not look for names of artists in it (G2).
+- If the user adapts a pasted track or a preset, the labels of its knobs and the names of the variables in its code go
+  to the model. Octet does not look for names of artists in them (G2, F4).
 - If the notes of the other tracks need more than 12,000 bytes, the notes of some tracks do not go to the model. The new
   version then tells which tracks (F2).
+- If the folder has 500 presets of 20 KB, the first menu after the start needs about 0.1 seconds. Later menus are fast (F3).
+- If two programs save a preset with the same new name at the same moment, the last file stays (F3).
 - Tracks that generate at the same time do not match each other, because each request has only the notes of the current
   versions (F2).
 - A recording has full bars, but it is not always a loop without a break: it has no tail after the last bar, and a
