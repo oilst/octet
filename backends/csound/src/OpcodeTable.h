@@ -1,4 +1,4 @@
-// The allow list of the code guard. It is also the source of the building block list in the reference text.
+// The allow list of the code guard. OpcodeGuide.h has the opcodes that the reference text recommends.
 #pragma once
 #include <span>
 #include <string>
@@ -35,7 +35,6 @@ struct OpcodeRule {
     std::string_view name;
     OpcodeFamily family;
     std::string_view arguments;
-    std::string_view usage = {}; // argument names for the reference text, only for opcodes that need them
     std::string_view replacement = {};    // an equal opcode that is safer
     std::string_view fixedArguments = {}; // the guard adds them after the last argument
 };
