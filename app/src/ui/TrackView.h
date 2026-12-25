@@ -28,8 +28,9 @@ struct TrackView {
     bool solo = false;
     bool hasPart = false;
     std::array<Knob, kKnobCount> knobs;
-    std::vector<StepView> steps; // one entry for each step of the session loop
-    int partSteps = 0;           // the part repeats after this number of steps
+    int pages = 1;               // of 16 steps, up to the global length
+    int playedSteps = 0;         // the track repeats after this number of steps
+    std::vector<StepView> steps; // one entry for each step of all pages
     juce::String state;          // for example "example v1" or "checking"
     juce::String message;
     bool failed = false;

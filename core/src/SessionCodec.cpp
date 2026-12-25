@@ -18,13 +18,16 @@ constexpr int kMaxVersionNumber = 1'000'000'000;
 constexpr std::uint64_t kMaxTrackId = 1ull << 53;
 
 OrderedJson writeVersion(const TrackVersion& version) {
-    return {{"number", version.number},
-            {"prompt", version.prompt},
-            {"backend", version.backendId},
-            {"provider", version.provider},
-            {"model", version.model},
-            {"origin", name(version.origin)},
-            {"part", writeSessionPart(version.part)}};
+    OrderedJson object{{"number", version.number},
+                       {"prompt", version.prompt},
+                       {"backend", version.backendId},
+                       {"provider", version.provider},
+                       {"model", version.model},
+                       {"origin", name(version.origin)},
+                       {"part", writeSessionPart(version.part)}};
+    if (version.modelNotes) // optional: only after a change of a note
+        object["modelNotes"] = writeNoteSet(*version.modelNotes);
+    return object;
 }
 
 OrderedJson writeTrack(const Track& track) {
@@ -54,7 +57,7 @@ std::string readBackendId(const Json& version, const Session& session) {
     return id.empty() ? session.backendId : id;
 }
 
-TrackVersion readVersion(const Json& object, const Session& session, int previousNumber) {
+TrackVersion readVersion(const Json& object, const Session& session, int formatVersion, int previousNumber) {
     TrackVersion version;
     const int lowest = previousNumber + 1; // numbers are ascending and unique
     version.number = readInteger(member(object, "number"), lowest, kMaxVersionNumber).value_or(lowest);
@@ -63,14 +66,16 @@ TrackVersion readVersion(const Json& object, const Session& session, int previou
     version.provider = readText(member(object, "provider"), kMaxNameLength);
     version.model = readText(member(object, "model"), kMaxNameLength);
     version.origin = readOrigin(member(object, "origin"));
-    version.part = readSessionPart(member(object, "part"), session.bars, session.scale);
+    version.part = readSessionPart(member(object, "part"), formatVersion, session.bars, session.scale);
+    if (const Json& notes = member(object, "modelNotes"); notes.is_object() && formatVersion >= 2)
+        version.modelNotes = readNoteSet(notes, version.part);
     return version;
 }
 
 /// Keeps the newest versions of each backend (G9, S3). The current version stays also if it is older, because
 /// it is what plays: then the oldest of the others goes. A currentVersion that is out of range becomes the
 /// newest version. -1 is a correct value.
-void readVersions(Track& track, const Json& object, const Session& session) {
+void readVersions(Track& track, const Json& object, const Session& session, int formatVersion) {
     const Json& list = member(object, "versions");
     if (!list.is_array())
         return;
@@ -106,7 +111,8 @@ void readVersions(Track& track, const Json& object, const Session& session) {
         if (i == current)
             track.currentVersion = static_cast<int>(track.versions.size());
         const int previousNumber = track.versions.empty() ? 0 : track.versions.back().number;
-        track.versions.push_back(readVersion(*usable[static_cast<std::size_t>(i)], session, previousNumber));
+        track.versions.push_back(
+            readVersion(*usable[static_cast<std::size_t>(i)], session, formatVersion, previousNumber));
     }
 }
 
@@ -126,7 +132,7 @@ std::uint64_t readId(const Json& value) {
 }
 
 /// Sets id 0 or slot -1 if the value is bad or an earlier track has it. assignMissing() repairs them.
-Track readTrack(const Json& object, const Session& session) {
+Track readTrack(const Json& object, const Session& session, int formatVersion) {
     Track track;
     const auto slotIsUsed = [&](int slot) {
         return std::any_of(session.tracks.begin(), session.tracks.end(),
@@ -143,7 +149,7 @@ Track readTrack(const Json& object, const Session& session) {
     track.pan = readNumber(member(object, "pan"), 0.0, -1.0, 1.0);
     track.mute = member(object, "mute") == true;
     track.solo = member(object, "solo") == true;
-    readVersions(track, object, session);
+    readVersions(track, object, session, formatVersion);
     readShownVersions(track, member(object, "shown"));
     return track;
 }
@@ -161,7 +167,7 @@ void assignMissing(Session& session, std::uint64_t savedNextId) {
     }
 }
 
-Session readSession(const Json& object) {
+Session readSession(const Json& object, int formatVersion) {
     Session session;
     session.tempo = readNumber(member(object, "tempo"), 120.0, kMinTempo, kMaxTempo);
     session.scale = readScale(member(object, "key"), {});
@@ -172,7 +178,7 @@ Session readSession(const Json& object) {
     if (const Json& tracks = member(object, "tracks"); tracks.is_array())
         for (const Json& track : tracks)
             if (track.is_object() && session.tracks.size() < static_cast<std::size_t>(kMaxTracks))
-                session.tracks.push_back(readTrack(track, session));
+                session.tracks.push_back(readTrack(track, session, formatVersion));
     assignMissing(session, readId(member(object, "nextTrackId")));
     return session;
 }
@@ -193,9 +199,10 @@ SessionLoadResult loadSessionText(std::string_view text) {
         return failure("This is not an Octet session.");
     if (version.get<double>() > kSessionFormatVersion)
         return failure("A newer version of Octet made this session. Update Octet to open it.");
-    if (!readInteger(version, 1, kSessionFormatVersion))
+    const auto formatVersion = readInteger(version, 1, kSessionFormatVersion);
+    if (!formatVersion)
         return failure("This session has an unknown format version.");
-    return {readSession(*object), {}};
+    return {readSession(*object, *formatVersion), {}};
 }
 
 } // namespace

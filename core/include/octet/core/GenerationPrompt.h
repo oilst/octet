@@ -29,7 +29,7 @@ NameAnswer parseNameAnswer(std::string_view answer, std::string_view userPrompt)
 std::string writingInstructions(std::string_view referenceText);
 /// The request for one track: the prompt, the session and the other tracks. The session must contain the
 /// track. Other tracks count only if they show a version. The locked knobs are a separate text, because the
-/// user can lock a knob before the repair.
+/// user can lock a knob before the repair. In an old session with 8 bars, the request asks for 4 bars.
 std::string writingRequest(const Session&, const Track&, std::string_view prompt);
 /// The text to add for the locked knobs of the part, or an empty text (K4).
 std::string describeLockedKnobs(const Part&);

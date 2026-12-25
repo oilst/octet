@@ -25,6 +25,7 @@ TrackVersion levelVersion(int number, const char* gain, double knob) {
     version.prompt = "a level";
     version.part.title = "Level";
     version.part.bars = 1;
+    version.part.steps = kStepsPerBar;
     version.part.code = {{"voice", "aL = 0\naR = 0"}, {"fx", "aL = " + level + "\naR = " + level}};
     version.part.notes = {{0.0, 1.0, 60, 0.8}};
     for (auto& entry : version.part.knobs)
@@ -259,6 +260,35 @@ TEST_CASE("The host hears that the project changed when a new version arrives") 
     host.parameter(0, Param::volume).setValue(0.3f); // automation changes the session, but not the project
     runMessages(0.2);
     CHECK(host.log.projectChanges == 2);
+}
+
+TEST_CASE("The host hears of an edit of the notes, and of undo and redo") { // H6
+    Host host;
+    host.prepare();
+    host.waitUntilIdle();
+    runMessages(0.1);
+    const Session before = host.session();
+    const Track& track = before.tracks[0];
+    host.log.clear();
+    host.processor->editSession([&](SessionController& c) {
+        c.editPattern({track.id, track.current()->number}, 0, [](PatternData& data, const Scale& scale) {
+            return addNote(data, 1, 60, scale);
+        });
+    });
+    CHECK(runUntil([&] { return host.log.projectChanges == 1; }));
+    const Session edited = host.session();
+    CHECK(edited != before);
+    host.processor->editSession([](SessionController& c) { c.undo(); });
+    CHECK(runUntil([&] { return host.log.projectChanges == 2; }));
+    CHECK(host.session() == before);
+    host.processor->editSession([](SessionController& c) { c.redo(); });
+    CHECK(runUntil([&] { return host.log.projectChanges == 3; }));
+    CHECK(host.session() == edited);
+
+    // The history is not in the state. A state from the host clears it.
+    host.setState(host.state());
+    CHECK(host.session() == edited);
+    host.processor->editSession([](SessionController& c) { CHECK_FALSE(c.canUndo()); });
 }
 
 TEST_CASE("Prepare and state calls from a different thread do not stop the message thread") {

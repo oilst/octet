@@ -3,6 +3,7 @@
 #include "EditorTestSupport.h"
 #include "FakeWindow.h"
 #include <algorithm>
+#include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
@@ -295,6 +296,116 @@ TEST_CASE("A click on a step switches the step off") { // T8
     const juce::Point<float> first(1.0f, 5.0f);
     strip.mouseUp(mouseAt(strip, first, first));
     CHECK(host.session().tracks[0].current()->part.mutedSteps == std::vector<int>{0});
+}
+
+TEST_CASE("Each pad shows its own pages and its own position") { // T6, U2
+    OpenEditor host;
+    REQUIRE(host.session().tracks.size() >= 3);
+    const std::array lengths{std::pair{32, 2}, std::pair{20, 2}, std::pair{12, 1}}; // steps and pages
+    auto session = host.session();
+    for (std::size_t i = 0; i < lengths.size(); ++i) {
+        auto& part = session.tracks[i].versions[0].part;
+        part.steps = lengths[i].first;
+        part.bars = lengths[i].second;
+    }
+    host.setState(saveSession(session));
+    host.waitUntilIdle();
+    const auto pageOf = [&](std::size_t track) { // the text for a screen reader
+        auto& bars = *findAll<BarStrip>(padOf(host.editor, session.tracks[track].id)).front();
+        return bars.createAccessibilityHandler()->getTitle().fromFirstOccurrenceOf("bar ", false, false);
+    };
+    const auto pictureOf = [&](std::size_t track, double beat) {
+        auto& pad = padOf(host.editor, session.tracks[track].id);
+        pad.setPlayBeat(beat);
+        auto& steps = *findAll<StepStrip>(pad).front();
+        const juce::Image image = steps.createComponentSnapshot(steps.getLocalBounds());
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream(image, png);
+        return png.getMemoryBlock();
+    };
+
+    CHECK(pageOf(0) == "1 of 2, shown");
+    CHECK(pageOf(1) == "1 of 2, shown");
+    CHECK(pageOf(2) == "1 of 1, shown");
+    host.usePlayHead();
+    host.prepare();
+    host.head.position.setPpqPosition(5.5); // step 22 of the song
+    host.playOneBlock();
+    host.update();
+    CHECK(pageOf(0) == "1 of 2");               // step 22 is on page 2
+    CHECK(pageOf(1) == "1 of 2, shown, plays"); // step 2
+    CHECK(pageOf(2) == "1 of 1, shown, plays"); // step 10
+
+    CHECK(pictureOf(2, 0.0) == pictureOf(2, 3.0)); // the track has 12 steps
+    CHECK(pictureOf(2, 0.0) == pictureOf(2, 60.2));
+    CHECK_FALSE(pictureOf(2, 0.0) == pictureOf(2, 0.25));
+    CHECK_FALSE(pictureOf(2, 0.0) == pictureOf(2, -1.0));
+}
+
+TEST_CASE("A click on the second page of a pad switches a step of this page") { // T8
+    OpenEditor host;
+    auto session = host.session();
+    auto& part = session.tracks[0].versions[0].part;
+    part.notes = {{4.0, 0.25, 60, 0.8}};
+    host.setState(saveSession(session));
+    host.waitUntilIdle();
+    auto& pad = padOf(host.editor, session.tracks[0].id);
+    auto& pages = *findAll<BarStrip>(pad).front();
+    const juce::Point<float> second(static_cast<float>(pages.getWidth()) * 0.3f, 2.0f); // of four
+    pages.mouseUp(mouseAt(pages, second, second));
+    auto& steps = *findAll<StepStrip>(pad).front();
+    const juce::Point<float> first(1.0f, 5.0f);
+    steps.mouseUp(mouseAt(steps, first, first));
+    CHECK(host.session().tracks[0].current()->part.mutedSteps == std::vector<int>{16});
+}
+
+TEST_CASE("The code shows the length of the track and the notes that it plays") { // T6
+    OpenEditor host;
+    auto session = host.session();
+    auto& part = session.tracks[0].versions[0].part;
+    part.notes = {{0.0, 0.25, 60, 0.8}, {2.0, 0.25, 60, 0.8}, {3.5, 0.25, 60, 0.8}};
+    const auto firstLine = [&](int steps) {
+        part.steps = steps;
+        host.setState(saveSession(session));
+        juce::String code;
+        host.processor->gate().tryRead(
+            [&](const SessionController& c) { code = makeSessionView(c, session.tracks[0].id, false).code; });
+        return code.upToFirstOccurrenceOf("\n", false, false);
+    };
+    CHECK(firstLine(12).endsWith(", 12 steps, 2 notes"));
+    CHECK(firstLine(64).endsWith(", 4 bars, 3 notes"));
+}
+
+TEST_CASE("The list of the bars has 8 only for an old session") { // T6
+    OpenEditor host;
+    const auto lists = findAll<juce::ComboBox>(host.header());
+    const auto found = std::find_if(lists.begin(), lists.end(), [](const auto* list) {
+        return list->getTitle().startsWith("Number of bars");
+    });
+    REQUIRE(found != lists.end());
+    auto& bars = **found;
+    const auto choices = [&] {
+        juce::StringArray texts;
+        for (int i = 0; i < bars.getNumItems(); ++i)
+            texts.add(bars.getItemText(i));
+        return texts.joinIntoString(" ");
+    };
+    CHECK(choices() == "1 2 3 4");
+    CHECK(bars.getText() == "4");
+
+    auto session = host.session();
+    session.bars = kLegacyBars;
+    host.setState(saveSession(session));
+    host.update();
+    CHECK(choices() == "1 2 3 4 8");
+    CHECK(bars.getText() == "8");
+    CHECK(host.session().bars == 8);
+
+    bars.setSelectedId(3, juce::sendNotificationSync);
+    host.update();
+    CHECK(host.session().bars == 3);
+    CHECK(choices() == "1 2 3 4");
+    CHECK(bars.getText() == "3");
 }
 
 TEST_CASE("The header shows the tempo of the host") { // T3

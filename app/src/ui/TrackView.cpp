@@ -1,6 +1,5 @@
 #include "ui/TrackView.h"
 #include <algorithm>
-#include <cmath>
 
 namespace octet {
 namespace {
@@ -26,23 +25,19 @@ bool isWorking(TrackPhase phase) {
     return false;
 }
 
-std::vector<StepView> makeSteps(const Part& part, int sessionBars) {
-    const int partSteps = std::max(1, part.bars) * kStepsPerBar;
-    std::vector<StepView> own(static_cast<std::size_t>(partSteps));
+std::vector<StepView> makeSteps(const Part& part, int pages) {
+    const int numSteps = pages * kStepsPerBar;
+    std::vector<StepView> steps(static_cast<std::size_t>(numSteps));
     for (const auto& note : part.notes) {
-        const int step = static_cast<int>(std::floor(note.start * kStepsPerBar / kBeatsPerBar + 1.0e-6));
-        if (step >= 0 && step < partSteps) {
-            auto& velocity = own[static_cast<std::size_t>(step)].velocity;
+        const int step = stepOf(part, note);
+        if (step >= 0 && step < numSteps) {
+            auto& velocity = steps[static_cast<std::size_t>(step)].velocity;
             velocity = std::max(velocity, static_cast<float>(note.velocity));
         }
     }
     for (const int step : part.mutedSteps)
-        if (step >= 0 && step < partSteps)
-            own[static_cast<std::size_t>(step)].muted = true;
-
-    std::vector<StepView> steps(static_cast<std::size_t>(sessionBars * kStepsPerBar));
-    for (std::size_t i = 0; i < steps.size(); ++i)
-        steps[i] = own[i % own.size()];
+        if (step >= 0 && step < numSteps)
+            steps[static_cast<std::size_t>(step)].muted = true;
     return steps;
 }
 
@@ -67,6 +62,7 @@ GenerateAction generateActionOf(const Track& track, bool hasModel) {
 
 TrackView makeTrackView(const SessionController& controller, const Track& track, bool hasModel) {
     const auto status = controller.status(track.id);
+    const int sessionBars = controller.session().bars;
     TrackView view;
     view.id = track.id;
     view.slot = track.slot;
@@ -86,10 +82,13 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
         view.hasPart = true;
         view.title = toText(part.title);
         view.knobs = part.knobs;
-        view.partSteps = std::max(1, part.bars) * kStepsPerBar;
-        view.steps = makeSteps(part, controller.session().bars);
+        view.pages = std::clamp(part.bars, 1, sessionBars);
+        view.playedSteps = playedSteps(part, sessionBars);
+        view.steps = makeSteps(part, view.pages);
     } else {
-        view.steps.resize(static_cast<std::size_t>(controller.session().bars * kStepsPerBar));
+        view.pages = sessionBars;
+        view.playedSteps = sessionBars * kStepsPerBar;
+        view.steps.resize(static_cast<std::size_t>(view.playedSteps));
     }
     return view;
 }
@@ -103,8 +102,7 @@ juce::String makeCode(const TrackVersion& version) {
     const auto& part = version.part;
     juce::String text;
     text << "; " << (part.pitched ? "pitched" : "drums") << ", written in " << toText(displayName(part.scale))
-         << ", " << part.bars << (part.bars == 1 ? " bar, " : " bars, ")
-         << static_cast<int>(part.notes.size()) << " notes\n";
+         << ", " << toText(displayLength(part.steps)) << ", " << countNotes(part) << " notes\n";
     for (int i = 0; i < kKnobCount; ++i)
         text << "; " << knobSummary(part.knobs[static_cast<std::size_t>(i)], i + 1) << "\n";
     for (const auto& section : part.code)

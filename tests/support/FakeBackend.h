@@ -185,6 +185,7 @@ public:
         part.title = std::move(title);
         part.code = {{"voice", "a voice"}, {"fx", "an effect"}};
         part.bars = 1;
+        part.steps = kStepsPerBar;
         part.gain = 0.5;
         part.notes = {{0.0, 0.25, 60, 0.8}, {1.0, 0.25, 63, 0.7}, {2.0, 0.25, 67, 0.6}, {3.0, 0.25, 70, 0.5}};
         for (std::size_t i = 0; i < part.knobs.size(); ++i)

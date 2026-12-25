@@ -62,7 +62,6 @@ private:
     bool seenModel_ = false;
     ModelConnection::View model_;
     int waitingForModel_ = 0;
-    int loopBars_ = 4;
     bool canUndoRemove_ = false;
     bool selectionChanged_ = true;
 

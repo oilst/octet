@@ -34,6 +34,7 @@ private:
     void showTempo();
     void leaveTempo();
     void showRecording();
+    void showBars(int bars);
     void showBackend();
     void showBackendMenu();
     void askToChangeBackend(const std::string& id, const juce::String& name);

@@ -22,6 +22,7 @@ public:
     bool valid() const { return base_ != nullptr; }
     bool owns(const void* pointer) const;
     std::size_t used() const { return used_; }
+    std::size_t capacity() const { return capacity_; }
 
     /// Null if the arena is full. The memory is aligned to 64 bytes and is not cleared.
     void* allocate(std::size_t size);

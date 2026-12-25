@@ -17,6 +17,7 @@ Part makePart(std::string title, std::string voice, std::string fx, std::array<K
     part.knobs = std::move(knobs);
     part.notes = std::move(notes);
     part.bars = 2;
+    part.steps = part.bars * kStepsPerBar;
     part.scale = {0, ScaleType::minor};
     return part;
 }

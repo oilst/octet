@@ -2,6 +2,7 @@
 #include "controller_requests.h"
 #include "controller_versions.h"
 #include "controller_worker.h"
+#include "edit_history.h"
 #include "octet/core/GenerationPrompt.h"
 #include <algorithm>
 #include <chrono>
@@ -25,9 +26,10 @@ constexpr double kMaxPartLoad = 1.0;
 // together. Only a peak that is much higher than the average comes from the part.
 constexpr double kPeakOfAverage = 4.0;
 constexpr double kHighSessionLoad = 0.6;
-// update() comes about each 33 ms. A repaired part takes over in this time before the loop starts again, so
+// update() comes about each 33 ms. A repaired part takes over in this time before the track starts again, so
 // that its first note is complete. The old part loses only this end of its last notes.
 constexpr double kSecondsBeforeLoop = 0.1;
+constexpr std::int64_t kMeasureDelay = 2'000'000'000; // nanoseconds after the last edit
 constexpr double kMaxLoopsToWait = 2.0; // for example if the interface was busy at each loop start
 
 Param knobParam(int knob) {
@@ -121,8 +123,14 @@ void repair(Session& session) {
 /// file can come from a different person or a different computer.
 struct KnownLoad {
     double sampleRate = 0.0;
-    double load = 0.0; // processor time divided by audio time
+    double load = 0.0;  // processor time divided by audio time
+    bool isOld = false; // the user changed the notes or the steps after the measurement
 };
+
+/// True if the part has short moments with too much work. See kPeakOfAverage.
+bool hasHighPeak(const LoadResult& load) {
+    return load.peakLoad > std::max(kMaxPartLoad, kPeakOfAverage * load.cpuLoad);
+}
 
 /// The version that plays while the model repairs its knobs (K7).
 struct FirstVersion {
@@ -159,7 +167,7 @@ struct Change {
         write, // request to a model
         check,
         load,
-        wait // for the start of the loop
+        wait // for the start of the track
     };
 
     Stage stage = Stage::load;
@@ -186,11 +194,15 @@ struct TrackState {
     /// The two changes are independent: the user can listen to other versions while the model works (G9).
     std::optional<Change> change;      // by the user: a part, an example or a version from the list
     std::optional<Change> modelChange; // a generation
-    std::uint64_t edits = 0;           // knobs and steps that the user changed
+    std::uint64_t edits = 0;           // knobs, notes and steps that the user changed
     std::string soundProblem;          // why the current version has no sound, or empty
     std::string message;               // about the last change; more important than soundProblem
     bool failed = false;               // is `message` about a failure?
     std::map<int, KnownLoad> loads;    // by version number
+    // After an edit, the current version plays on without a check. A job then measures its load.
+    std::optional<std::int64_t> measuresAt; // the time of the clock to start the job
+    std::uint64_t measurement = 0;          // generation of the job, or 0
+    std::string loadProblem;                // from the job, or empty
     /// The problem for each sample rate at which the current version did not load. The same load gives the
     /// same error, and it can cost memory each time. Only the user starts it again.
     std::map<double, std::string> failedLoads;
@@ -224,6 +236,14 @@ std::string_view name(TrackPhase phase) {
 }
 
 struct SessionController::Impl {
+    struct Removed {
+        Track track;
+        std::size_t index = 0;
+        std::string backendId; // of the session at that time
+        TrackState state;
+    };
+    using History = EditHistory<Removed>;
+
     Impl(SessionController& controller, BackendRegistry& backends, Engine& audioEngine, Engine::Clock source)
         : owner(controller), registry(backends), engine(audioEngine),
           clock(source != nullptr ? source : steadyNanoseconds) {
@@ -246,9 +266,15 @@ struct SessionController::Impl {
     void clearMix(int slot, bool wasSolo);
     Session makeExampleSession() const;
     std::uint64_t addTrack(Track, std::size_t index);
-    void removeTrack(std::size_t index);
-    void undoRemove();
+    Removed takeOut(std::size_t index);
+    std::uint64_t putBack(Removed);
     std::size_t indexOf(std::uint64_t id) const;
+
+    // --- history ---
+    void changePattern(Track&, PatternData);
+    void changeBars(int bars);
+    bool isUsable(const History::Entry&) const;
+    std::pair<History::Entry, std::optional<std::uint64_t>> use(History::Entry);
 
     // --- slots of the engine ---
     void report(int slot, Param param, double value) const {
@@ -273,6 +299,12 @@ struct SessionController::Impl {
     void stopChanges(TrackState&);
     void startReload(const Track&);
     Job makeReload(const Track&);
+    void stopMeasurement(TrackState&);
+    void startMeasurements();
+    void finishMeasurement(const Track&, const JobResult&);
+    static std::string describeLoadAfterEdit(const LoadResult&);
+    bool tellLoadProblem(const Track&, std::string problem);
+    bool wasEdited(const Track&, const JobResult&) const;
     Job makeChangeLoad(const Track&, const Change&);
     bool mustMeasure(const std::optional<KnownLoad>&) const;
     std::optional<KnownLoad> knownLoad(const Track&, int versionNumber) const;
@@ -305,8 +337,8 @@ struct SessionController::Impl {
     bool canReplaceFirst(const Track&, const Change&) const;
     void addToList(Track&, Change);
     void playRepairedParts();
-    bool isLoopStartNear() const;
-    double loopSeconds() const { return session.bars * kBeatsPerBar * 60.0 / session.tempo; }
+    double loopBeats(const Track&) const;
+    bool isLoopStartNear(const Track&) const;
     void fail(const Track&, const Change&, const std::string& message);
     void endRepair(const Track&, const Generation&, const std::string& result);
     std::string workNote(const Track&) const;
@@ -323,16 +355,10 @@ struct SessionController::Impl {
     void tellSoundProblem(const Track&, std::string problem);
     static void clearMessages(TrackState& state) {
         state.soundProblem.clear();
+        state.loadProblem.clear();
         state.message.clear();
         state.failed = false;
     }
-
-    struct Removed {
-        Track track;
-        std::size_t index = 0;
-        std::string backendId; // of the session at that time
-        TrackState state;
-    };
 
     SessionController& owner;
     BackendRegistry& registry;
@@ -340,7 +366,7 @@ struct SessionController::Impl {
     const Engine::Clock clock;
     Session session;
     std::map<std::uint64_t, TrackState> states;
-    std::vector<Removed> removed; // the last one comes back first
+    History history;
     Backend* backend = nullptr;
     std::string backendProblem; // why the session backend cannot play, or empty (S5, B10)
     PlaybackSettings settings;
@@ -387,6 +413,7 @@ void SessionController::Impl::changeBackend(const std::string& id) {
         rememberShownVersion(track, session.backendId);
         stopChanges(state);
         stopReload(state);
+        stopMeasurement(state);
         state.instrument.reset();
         clearMessages(state);
         engine.clearProgram(track.slot); // before sendKnobs, see switchVersion
@@ -412,7 +439,7 @@ void SessionController::Impl::open(Session next) {
     for (const Track& track : session.tracks)
         clearMix(track.slot, track.solo);
     states.clear();
-    removed.clear();
+    history.clear();
     session = std::move(next);
     repair(session);
     findBackend();
@@ -425,6 +452,7 @@ void SessionController::Impl::close(Track& track) {
     TrackState& state = states[track.id];
     stopChanges(state);
     stopReload(state);
+    stopMeasurement(state);
     state.instrument.reset();
     engine.releaseSlot(track.slot); // the instrument rings out with its present mix (B8)
 }
@@ -479,23 +507,21 @@ std::uint64_t SessionController::Impl::addTrack(Track track, std::size_t index) 
     return id;
 }
 
-void SessionController::Impl::removeTrack(std::size_t index) {
+SessionController::Impl::Removed SessionController::Impl::takeOut(std::size_t index) {
     Track& track = session.tracks[index];
     forgetRepairNote(track); // the track can come back, but the repair stops
     close(track);
     clearMix(track.slot, track.solo);
     const auto state = states.find(track.id);
-    removed.push_back({std::move(track), index, session.backendId, std::move(state->second)});
+    Removed removed{std::move(track), index, session.backendId, std::move(state->second)};
     states.erase(state);
     session.tracks.erase(session.tracks.begin() + static_cast<std::ptrdiff_t>(index));
-    if (removed.size() > static_cast<std::size_t>(kMaxTracks))
-        removed.erase(removed.begin());
     touch();
+    return removed;
 }
 
-void SessionController::Impl::undoRemove() {
-    Removed last = std::move(removed.back());
-    removed.pop_back();
+/// Needs a free slot. Returns the id of the track.
+std::uint64_t SessionController::Impl::putBack(Removed last) {
     Track& track = last.track;
     if (std::any_of(session.tracks.begin(), session.tracks.end(),
                     [&](const Track& t) { return t.slot == track.slot; }))
@@ -507,13 +533,70 @@ void SessionController::Impl::undoRemove() {
     }
     states[track.id] = std::move(last.state);
     const std::size_t index = std::min(last.index, session.tracks.size());
-    addTrack(std::move(track), index);
+    return addTrack(std::move(track), index);
 }
 
 std::size_t SessionController::Impl::indexOf(std::uint64_t id) const {
     const auto found = std::find_if(session.tracks.begin(), session.tracks.end(),
                                     [&](const Track& t) { return t.id == id; });
     return static_cast<std::size_t>(found - session.tracks.begin());
+}
+
+// --- history ---
+
+/// An edit, or the way back from it. The instrument stays, and there is no check. The known load is not
+/// correct any more, so update() measures it again after the last edit.
+void SessionController::Impl::changePattern(Track& track, PatternData data) {
+    setPattern(*track.current(), std::move(data));
+    TrackState& state = states[track.id];
+    ++state.edits;
+    if (const auto load = state.loads.find(track.current()->number); load != state.loads.end())
+        load->second.isOld = true;
+    stopMeasurement(state);
+    state.measuresAt = clock() + kMeasureDelay;
+    sendPattern(track);
+    touch();
+}
+
+void SessionController::Impl::changeBars(int bars) {
+    session.bars = bars;
+    sendAllPatterns();
+    touch();
+}
+
+bool SessionController::Impl::isUsable(const History::Entry& entry) const {
+    if (const auto* pattern = std::get_if<OtherPattern>(&entry)) {
+        const Track* track = session.find(pattern->trackId);
+        return track != nullptr && track->current() != nullptr &&
+               track->current()->number == pattern->version;
+    }
+    if (std::holds_alternative<Removed>(entry))
+        return session.freeSlot() >= 0;
+    if (const auto* restored = std::get_if<RestoredTrack>(&entry))
+        return session.find(restored->trackId) != nullptr;
+    return true;
+}
+
+/// Makes the change of a usable entry. Returns the entry for the way back, and the track if it is in the
+/// session.
+std::pair<SessionController::Impl::History::Entry, std::optional<std::uint64_t>>
+SessionController::Impl::use(History::Entry entry) {
+    if (auto* pattern = std::get_if<OtherPattern>(&entry)) {
+        Track& track = *session.find(pattern->trackId);
+        OtherPattern back{track.id, pattern->version, patternOf(*track.current())};
+        changePattern(track, std::move(pattern->data));
+        return {std::move(back), track.id};
+    }
+    if (const auto* length = std::get_if<OtherBars>(&entry)) {
+        const OtherBars back{session.bars};
+        changeBars(length->bars);
+        return {back, std::nullopt};
+    }
+    if (auto* removed = std::get_if<Removed>(&entry)) {
+        const std::uint64_t id = putBack(std::move(*removed));
+        return {RestoredTrack{id}, id};
+    }
+    return {takeOut(indexOf(std::get<RestoredTrack>(entry).trackId)), std::nullopt};
 }
 
 // --- slots of the engine ---
@@ -543,10 +626,11 @@ void SessionController::Impl::sendKnobs(const Track& track) {
 
 Engine::Program SessionController::Impl::makeProgram(const Track& track, const TrackState& state) const {
     const Part& part = track.current()->part;
-    return {state.instrument, buildPattern(part, session.scale, session.bars), part.gain, part.knobs, {}};
+    return {state.instrument, buildPattern(part, session.scale, session.bars, track.id), part.gain,
+            part.knobs, {}};
 }
 
-/// The instrument stays: scale, loop length and muted steps change only the notes.
+/// The instrument stays: scale, length and edits change only the notes.
 void SessionController::Impl::sendPattern(const Track& track) {
     const TrackState& state = states[track.id];
     if (state.instrument)
@@ -593,7 +677,7 @@ void SessionController::Impl::stopChanges(TrackState& state) {
 /// A part that comes from a file or from the examples did not pass a check here. Its load must be measured,
 /// or one track can stop the audio of the host.
 bool SessionController::Impl::mustMeasure(const std::optional<KnownLoad>& load) const {
-    return !load || load->sampleRate != settings.sampleRate;
+    return !load || load->isOld || load->sampleRate != settings.sampleRate;
 }
 
 std::optional<KnownLoad> SessionController::Impl::knownLoad(const Track& track, int versionNumber) const {
@@ -602,7 +686,9 @@ std::optional<KnownLoad> SessionController::Impl::knownLoad(const Track& track, 
     return found != loads.end() ? std::optional(found->second) : std::nullopt;
 }
 
+/// After an edit, the reload also measures the load.
 Job SessionController::Impl::makeReload(const Track& track) {
+    stopMeasurement(states[track.id]);
     const TrackVersion& version = *track.current();
     Job job = makeJob(Job::Kind::load, track, version.part);
     job.settings.measureLoad = mustMeasure(knownLoad(track, version.number));
@@ -622,6 +708,81 @@ void SessionController::Impl::startReload(const Track& track) {
     state.failedLoads.clear();
     if (canPlay(track))
         state.reload = submit(makeReload(track));
+}
+
+// --- the load after an edit ---
+
+void SessionController::Impl::stopMeasurement(TrackState& state) {
+    state.measuresAt.reset();
+    if (state.measurement != 0)
+        worker.cancel(std::exchange(state.measurement, 0));
+}
+
+/// A track that loads, that waits for a change or that is stopped keeps its time and starts later.
+void SessionController::Impl::startMeasurements() {
+    for (const Track& track : session.tracks) {
+        TrackState& state = states[track.id];
+        const bool isReady =
+            state.instrument && !state.stopped && state.reload == 0 && !state.change && !state.modelChange;
+        if (!state.measuresAt || !isReady || clock() < *state.measuresAt)
+            continue;
+        state.measuresAt.reset();
+        Job job = makeJob(Job::Kind::load, track, track.current()->part);
+        job.settings.measureLoad = true;
+        state.measurement = submit(std::move(job));
+    }
+}
+
+/// Empty if the load is not too high for the track.
+std::string SessionController::Impl::describeLoadAfterEdit(const LoadResult& load) {
+    const bool isHigh = load.cpuLoad > kMaxPartLoad;
+    if (!isHigh && !hasHighPeak(load))
+        return {};
+    return "After your changes, the track needs " + percent(isHigh ? load.cpuLoad : load.peakLoad) +
+           " of the processor time. The audio can have breaks. Use fewer notes or slower retrigs.";
+}
+
+/// An empty text removes the message of the measurement before. A problem also removes the message of a
+/// failure, because the failure is older and would hide it. Returns true if the status changed.
+bool SessionController::Impl::tellLoadProblem(const Track& track, std::string problem) {
+    TrackState& state = states[track.id];
+    const bool hidesProblem = !problem.empty() && state.failed;
+    if (hidesProblem) {
+        state.message.clear();
+        state.failed = false;
+    }
+    return assign(state.loadProblem, std::move(problem)) || hidesProblem;
+}
+
+/// True if the version of the job played, and the user edited it after its last measurement. Such a version
+/// plays on, also if it needs too much time: only the user can decide what to change.
+bool SessionController::Impl::wasEdited(const Track& track, const JobResult& result) const {
+    const TrackState& state = states.at(track.id);
+    if (state.reload == result.generation) {
+        const auto known = knownLoad(track, track.current()->number);
+        return known && known->isOld && !state.stopped;
+    }
+    const bool isSelected = state.change && state.change->generation == result.generation;
+    return isSelected && state.change->load && state.change->load->isOld;
+}
+
+/// The track plays on with its instrument, also if the load is too high. The instrument of the measurement
+/// goes away with the result.
+void SessionController::Impl::finishMeasurement(const Track& track, const JobResult& result) {
+    TrackState& state = states[track.id];
+    state.measurement = 0;
+    if (!result.load.instrument) { // the known load stays old, so the next load measures again
+        if (tellLoadProblem(track, "After your changes, the track did not load in a test. Reason: " +
+                                       asSentence(result.load.error) +
+                                       " It plays on, but it can be silent when you open the session again."))
+            touch();
+        return;
+    }
+    const std::string loadMessage = describeHighLoad();
+    state.loads[track.current()->number] = {result.settings.sampleRate, result.load.cpuLoad};
+    const bool isNewProblem = tellLoadProblem(track, describeLoadAfterEdit(result.load));
+    if (isNewProblem || describeHighLoad() != loadMessage)
+        touch();
 }
 
 std::optional<Change>& SessionController::Impl::place(TrackState& state, const Change& change) {
@@ -658,12 +819,17 @@ void SessionController::Impl::apply(JobResult result) {
     if (track == nullptr)
         return;
     TrackState& state = states[track->id];
-    if (result.load.instrument && result.load.cpuLoad > kMaxPartLoad) {
+    if (state.measurement == result.generation) {
+        finishMeasurement(*track, result);
+        return;
+    }
+    if (wasEdited(*track, result)) {
+        // finishReload() or switchVersion() tells a high load.
+    } else if (result.load.instrument && result.load.cpuLoad > kMaxPartLoad) {
         result.load.instrument.reset();
         result.load.error = "The part needs " + percent(result.load.cpuLoad) +
                             " of the processor time that is available. Use fewer notes or simpler code.";
-    } else if (result.load.instrument &&
-               result.load.peakLoad > std::max(kMaxPartLoad, kPeakOfAverage * result.load.cpuLoad)) {
+    } else if (result.load.instrument && hasHighPeak(result.load)) {
         result.load.instrument.reset();
         result.load.error = "The part needs too much processor time in some short moments. The audio would "
                             "have a break each time. Use fewer notes or simpler code.";
@@ -689,20 +855,25 @@ void SessionController::Impl::finishReload(const Track& track, JobResult result)
     TrackState& state = states[track.id];
     const int number = track.current()->number;
     const std::string loadMessage = describeHighLoad();
+    bool isNewProblem = false;
     state.reload = 0;
     const bool wasPlaying = state.instrument != nullptr && !state.stopped;
     state.instrument = std::move(result.load.instrument);
     state.stopped = false;
     state.soundProblem.clear();
     if (state.instrument) {
-        if (result.settings.measureLoad)
-            state.loads[number] = {result.settings.sampleRate, result.load.cpuLoad};
+        if (result.settings.measureLoad) {
+            const bool isOld = state.measuresAt.has_value(); // an edit during the load
+            state.loads[number] = {result.settings.sampleRate, result.load.cpuLoad, isOld};
+            isNewProblem = tellLoadProblem(track, describeLoadAfterEdit(result.load));
+        }
         engine.setProgram(track.slot, makeProgram(track, state));
-        if (!wasPlaying || describeHighLoad() != loadMessage)
+        if (!wasPlaying || isNewProblem || describeHighLoad() != loadMessage)
             touch();
         return;
     }
     engine.clearProgram(track.slot);
+    state.loads.erase(number); // see wasEdited(): this version does not play any more
     std::string problem = versionName(*track.current()) +
                           " did not load. Reason: " + asSentence(result.load.error) +
                           " The track has no sound. Select the version to try again.";
@@ -746,7 +917,7 @@ bool SessionController::Impl::addNewLocks(const Track& track, Change& change) {
         if (change.lockedKnobs[i] || !source->part.knobs[i].locked)
             continue;
         change.lockedKnobs[i] = found = true;
-        change.version.part.knobs[i] = source->part.knobs[i];
+        replaceKnob(change.version.part, i, source->part.knobs[i]);
     }
     return found;
 }
@@ -803,12 +974,14 @@ void SessionController::Impl::finishChange(Track& track, Change change, JobResul
         if (isKnobRepair) {
             change.stage = Change::Stage::wait;
             change.loaded = std::move(result.load.instrument);
-            change.waitsUntil = clock() + static_cast<std::int64_t>(kMaxLoopsToWait * loopSeconds() * 1e9);
+            const double loopSeconds = loopBeats(track) * 60.0 / session.tempo;
+            change.waitsUntil = clock() + static_cast<std::int64_t>(kMaxLoopsToWait * loopSeconds * 1e9);
             states[track.id].modelChange = std::move(change); // see playRepairedParts
             return;
         }
         std::optional<Generation> generation = change.model;
         switchVersion(track, std::move(change), std::move(result.load.instrument));
+        tellLoadProblem(track, describeLoadAfterEdit(result.load)); // only for a version with edits
         if (generation && generation->silentKnobs > 0)
             startKnobRepair(track, std::move(*generation));
         return;
@@ -844,11 +1017,12 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     TrackState& state = states[track.id];
     ++versionChanges;
     stopReload(state);
+    stopMeasurement(state);
     // The user can move a locked knob during the check. The new version gets the last value (K4).
     if (const TrackVersion* source = lockSource(track, change))
         for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i)
             if (change.lockedKnobs[i])
-                change.version.part.knobs[i] = source->part.knobs[i];
+                replaceKnob(change.version.part, i, source->part.knobs[i]);
     // The prompt follows the version, but text that the user typed must not get lost.
     if (const TrackVersion* old = track.current();
         old != nullptr && !change.newPrompt && track.prompt == old->prompt)
@@ -864,6 +1038,7 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     state.instrument = std::move(loaded);
     state.stopped = false;
     state.soundProblem.clear();
+    state.loadProblem.clear();
 
     Engine::Program program = makeProgram(track, state);
     engine.clearProgram(track.slot);
@@ -979,7 +1154,7 @@ std::string SessionController::Impl::partRequest(const Track& track, const Chang
 void SessionController::Impl::startWriting(const Track& track, Change change) {
     Generation& generation = *change.model;
     generation.request = writingRequest(session, track, generation.prompt);
-    generation.bars = session.bars;
+    generation.bars = newPartBars(session);
     generation.scale = session.scale;
     change.stage = Change::Stage::write;
     startChange(track, std::move(change));
@@ -1032,7 +1207,7 @@ void SessionController::Impl::finishWriting(const Track& track, Change change, M
     change.version.model = answer.model.empty() ? generation.model : std::move(answer.model);
     change.version.origin = generation.isRepair ? VersionOrigin::repaired : VersionOrigin::generated;
     std::string error;
-    if (!readPart(track, change, generation.answer, {generation.bars, generation.scale, std::nullopt},
+    if (!readPart(track, change, generation.answer, {generation.bars, generation.scale, std::nullopt, false},
                   error)) {
         repairOrFail(track, std::move(change), error,
                      "Octet cannot use the answer of the model. Reason: " + error);
@@ -1064,9 +1239,12 @@ bool SessionController::Impl::readPart(const Track& track, Change& change, const
         change.newPrompt = change.version.prompt = parsed.prompt;
     change.importNote.clear();
     if (parsed.removedNotes > 0)
-        change.importNote = std::to_string(parsed.removedNotes) + " of the notes start after bar " +
-                            std::to_string(change.version.part.bars) +
-                            ", which is the last bar of the part. The part does not have these notes.";
+        change.importNote =
+            std::to_string(parsed.removedNotes) + " of the notes start after bar " +
+            std::to_string(parsed.lastBar) +
+            (parsed.lastBar > change.version.part.bars ? ". Octet cannot store later notes."
+                                                       : ", which is the last bar of the part.") +
+            " The part does not have these notes.";
     if (parsed.hasTooManyNotes)
         append(change.importNote, "The text has more than 400 notes. Octet uses only the first 400.");
     return true;
@@ -1105,8 +1283,8 @@ void SessionController::Impl::startKnobRepair(const Track& track, Generation gen
     startChange(track, std::move(change));
 }
 
-/// False if the user selected a different version or changed a knob or a step. The repaired part would then
-/// undo this work.
+/// False if the user selected a different version or changed a knob, a note or a step. The repaired part
+/// would then undo this work.
 bool SessionController::Impl::canReplaceFirst(const Track& track, const Change& change) const {
     const TrackState& state = states.at(track.id);
     const FirstVersion& first = *change.model->first;
@@ -1133,7 +1311,7 @@ void SessionController::Impl::playRepairedParts() {
         if (!state.modelChange || state.modelChange->stage != Change::Stage::wait)
             continue;
         const bool canReplace = canReplaceFirst(track, *state.modelChange);
-        if (canReplace && !isLoopStartNear() && clock() < state.modelChange->waitsUntil)
+        if (canReplace && !isLoopStartNear(track) && clock() < state.modelChange->waitsUntil)
             continue;
         Change change = std::move(*state.modelChange);
         state.modelChange.reset();
@@ -1146,12 +1324,19 @@ void SessionController::Impl::playRepairedParts() {
     }
 }
 
+/// Each track repeats its own length (T6).
+double SessionController::Impl::loopBeats(const Track& track) const {
+    const TrackVersion* version = track.current();
+    const int steps = version != nullptr ? playedSteps(version->part, session.bars) : 0;
+    return static_cast<double>(steps) * kBeatsPerBar / kStepsPerBar;
+}
+
 /// Also true if the transport does not run.
-bool SessionController::Impl::isLoopStartNear() const {
+bool SessionController::Impl::isLoopStartNear(const Track& track) const {
     const double position = engine.playPosition();
-    if (position < 0.0)
+    const double length = loopBeats(track);
+    if (position < 0.0 || !(length > 0.0))
         return true;
-    const double length = session.bars * kBeatsPerBar;
     return length - std::fmod(position, length) <= kSecondsBeforeLoop * session.tempo / 60.0;
 }
 
@@ -1276,7 +1461,7 @@ TrackStatus SessionController::Impl::status(const Track& track) const {
         return {now, backendProblem, true};
     if (now == TrackPhase::ready && !state.failed) {
         std::string text = state.message;
-        append(text, describeHighLoad());
+        append(text, !state.loadProblem.empty() ? state.loadProblem : describeHighLoad());
         return {now, std::move(text), false};
     }
     if (!state.message.empty())
@@ -1362,10 +1547,10 @@ void SessionController::setScale(Scale scale) {
 
 void SessionController::setBars(int bars) {
     const bool usable = std::find(kBarChoices.begin(), kBarChoices.end(), bars) != kBarChoices.end();
-    if (!usable || !assign(impl_->session.bars, bars))
+    if (!usable || bars == impl_->session.bars)
         return;
-    impl_->sendAllPatterns();
-    impl_->touch();
+    impl_->history.add(OtherBars{impl_->session.bars});
+    impl_->changeBars(bars);
 }
 
 void SessionController::setBackend(const std::string& id) {
@@ -1399,16 +1584,16 @@ std::optional<std::uint64_t> SessionController::duplicateTrack(std::uint64_t id)
 
 void SessionController::removeTrack(std::uint64_t id) {
     if (impl_->session.find(id) != nullptr)
-        impl_->removeTrack(impl_->indexOf(id));
+        impl_->history.add(impl_->takeOut(impl_->indexOf(id)));
 }
 
 bool SessionController::canUndoRemove() const {
-    return !impl_->removed.empty() && impl_->session.freeSlot() >= 0;
+    return impl_->history.hasRemovedTrack() && impl_->session.freeSlot() >= 0;
 }
 
 void SessionController::undoRemove() {
     if (canUndoRemove())
-        impl_->undoRemove();
+        impl_->putBack(*impl_->history.takeRemovedTrack());
 }
 
 void SessionController::moveTrack(std::uint64_t id, int newIndex) {
@@ -1433,20 +1618,64 @@ void SessionController::setPrompt(std::uint64_t id, std::string prompt) {
 }
 
 void SessionController::toggleStep(std::uint64_t id, int step) {
-    Track* track = impl_->session.find(id);
-    TrackVersion* version = track != nullptr ? track->current() : nullptr;
-    if (version == nullptr || step < 0 || step >= version->part.bars * kStepsPerBar)
+    const Track* track = impl_->session.find(id);
+    const TrackVersion* version = track != nullptr ? track->current() : nullptr;
+    if (version == nullptr)
         return;
-    auto& muted = version->part.mutedSteps;
-    const auto place = std::lower_bound(muted.begin(), muted.end(), step);
-    if (place != muted.end() && *place == step)
-        muted.erase(place);
-    else
-        muted.insert(place, step);
-    ++impl_->states[id].edits;
-    impl_->sendPattern(*track);
-    impl_->touch();
+    editPattern({id, version->number}, 0, [step](PatternData& data, const Scale&) {
+        return setStepMuted(data, step, !isMuted(data, step));
+    });
 }
+
+PatternResult SessionController::editPattern(PatternTarget target, std::uint64_t gesture,
+                                             const PatternAction& action) {
+    Track* track = impl_->session.find(target.trackId);
+    const TrackVersion* version = track != nullptr ? track->current() : nullptr;
+    if (version == nullptr || version->number != target.version)
+        return {};
+    PatternData before = patternOf(*version);
+    PatternData after = before;
+    PatternResult result = action(after, impl_->session.scale);
+    result.changed = result.changed && after != before;
+    if (!result.changed)
+        return result;
+    // A new scale is also a change: the same numbers then have a different pitch.
+    if (!before.modelNotes && (after.notes != before.notes || after.scale != before.scale))
+        after.modelNotes = NoteSet{before.notes, before.scale, before.bars, before.steps};
+    impl_->history.add({target.trackId, target.version, std::move(before)}, gesture);
+    impl_->changePattern(*track, std::move(after));
+    return result;
+}
+
+// --- public interface: history ---
+
+bool SessionController::canUndo() const {
+    return impl_->history.canUndo([&](const auto& entry) { return impl_->isUsable(entry); });
+}
+
+bool SessionController::canRedo() const {
+    return impl_->history.canRedo([&](const auto& entry) { return impl_->isUsable(entry); });
+}
+
+std::optional<std::uint64_t> SessionController::undo() {
+    auto entry = impl_->history.takeUndo([&](const auto& e) { return impl_->isUsable(e); });
+    if (!entry)
+        return std::nullopt;
+    auto [back, trackId] = impl_->use(std::move(*entry));
+    impl_->history.addForRedo(std::move(back));
+    return trackId;
+}
+
+std::optional<std::uint64_t> SessionController::redo() {
+    auto entry = impl_->history.takeRedo([&](const auto& e) { return impl_->isUsable(e); });
+    if (!entry)
+        return std::nullopt;
+    auto [back, trackId] = impl_->use(std::move(*entry));
+    impl_->history.addForUndo(std::move(back));
+    return trackId;
+}
+
+// --- public interface: mix and knobs ---
 
 void SessionController::setVolume(std::uint64_t id, double volume) {
     Track* track = impl_->session.find(id);
@@ -1580,8 +1809,8 @@ void SessionController::importPart(std::uint64_t id, std::string json, VersionOr
     change.keepsLocks = true;
     change.lockVersion = track->current() != nullptr ? track->current()->number : 0;
     std::string error;
-    if (!impl_->readPart(*track, change, json, {impl_->session.bars, impl_->session.scale, std::nullopt},
-                         error)) {
+    const PartImportOptions format{newPartBars(impl_->session), impl_->session.scale, std::nullopt};
+    if (!impl_->readPart(*track, change, json, format, error)) {
         impl_->fail(*track, change, "Octet cannot use the new part. Reason: " + error);
         return;
     }
@@ -1672,6 +1901,7 @@ void SessionController::prepare(const PlaybackSettings& settings) {
     for (const Track& track : impl_->session.tracks) {
         TrackState& state = impl_->states[track.id];
         impl_->stopReload(state);
+        impl_->stopMeasurement(state);
         const auto failed = state.failedLoads.find(settings.sampleRate);
         if (failed != state.failedLoads.end()) {
             // The track has no sound. It can have an instrument for the sample rate before.
@@ -1703,6 +1933,7 @@ void SessionController::update() {
     impl_->playRepairedParts();
     impl_->stopLateGenerations();
     impl_->findStoppedInstruments();
+    impl_->startMeasurements();
     impl_->engine.collectGarbage();
 }
 

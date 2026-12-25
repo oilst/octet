@@ -27,6 +27,7 @@ inline Part makeTestPart(std::string voice, std::string fx = "") {
     part.knobs = {testKnob(0, 1, 0.5), testKnob(0, 1, 0.5), testKnob(0, 1, 0.5), testKnob(0, 1, 0.5)};
     part.notes = {{0.0, 0.5, 60, 0.8}, {1.0, 0.5, 67, 0.6}, {2.0, 0.5, 63, 1.0}, {4.0, 0.5, 58, 0.8}};
     part.bars = 2;
+    part.steps = part.bars * kStepsPerBar;
     return part;
 }
 
@@ -107,26 +108,41 @@ inline std::vector<NoteEvent> eventsOf(const Part& part, double tempo = 120.0, d
     return events;
 }
 
-/// Renders events that have positions from the start of the audio. The block sizes repeat.
+/// The events of the block that starts at `position`, with positions from the start of the block.
+template <typename Event>
+std::vector<Event> eventsInBlock(const std::vector<Event>& events, int position, int numSamples) {
+    std::vector<Event> result;
+    for (Event event : events)
+        if (event.sampleOffset >= position && event.sampleOffset < position + numSamples) {
+            event.sampleOffset -= position;
+            result.push_back(event);
+        }
+    return result;
+}
+
+/// Renders events that have positions from the start of the audio. The block sizes repeat. The audio starts
+/// without step values.
 inline Stereo render(Instrument& instrument, const std::vector<NoteEvent>& events, int numSamples,
-                     const std::vector<int>& blockSizes, const std::array<double, kKnobCount>& knobs) {
+                     const std::vector<int>& blockSizes, const std::array<double, kKnobCount>& knobs,
+                     const std::vector<StepValueEvent>& stepValues = {}) {
     Stereo audio{std::vector<float>(static_cast<std::size_t>(numSamples), 9.0F),
                  std::vector<float>(static_cast<std::size_t>(numSamples), 9.0F)};
     std::size_t blockIndex = 0;
+    StepValues lastValues;
     for (int position = 0; position < numSamples;) {
         RenderBlock block;
         block.numSamples = std::min(blockSizes[blockIndex++ % blockSizes.size()], numSamples - position);
-        std::vector<NoteEvent> notes;
-        for (NoteEvent event : events)
-            if (event.sampleOffset >= position && event.sampleOffset < position + block.numSamples) {
-                event.sampleOffset -= position;
-                notes.push_back(event);
-            }
+        const auto notes = eventsInBlock(events, position, block.numSamples);
+        const auto values = eventsInBlock(stepValues, position, block.numSamples);
         block.notes = notes;
         block.knobs = knobs;
+        block.stepValues = lastValues;
+        block.stepValueEvents = values;
         block.left = audio.left.data() + position;
         block.right = audio.right.data() + position;
         instrument.render(block);
+        if (!values.empty())
+            lastValues = values.back().values;
         position += block.numSamples;
     }
     return audio;

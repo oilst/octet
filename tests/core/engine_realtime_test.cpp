@@ -3,7 +3,9 @@
 #include "FakeClock.h"
 #include "FakeInstrument.h"
 #include "octet/core/Engine.h"
+#include "octet/core/Sequencer.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -210,4 +212,59 @@ TEST_CASE(
     CHECK(result.finite);
     CHECK(result.peak > 0.0f);
     CHECK(result.peak <= 0.98f);
+}
+
+TEST_CASE("The largest patterns and an edit in each block need no memory on the audio thread") { // H7, F6
+    // 400 notes with as many repeats as possible, conditions and step values, and a track of one step.
+    Part dense;
+    dense.pitched = false;
+    for (int i = 0; i < 400; ++i)
+        dense.notes.push_back({(i % 64) * 0.25, 0.25, i % 128, 0.8});
+    for (int step = 0; step < kMaxSteps; ++step) {
+        StepSettings settings;
+        settings.step = step;
+        settings.shift = step % 2 == 0 ? 0.5 : -0.5;
+        settings.retrig = Retrig{RetrigRate::r64t, kMaxSteps, 1.0};
+        settings.condition = StepCondition{};
+        settings.values = {0.1, 0.2, 0.3, step * 0.01};
+        dense.stepSettings.push_back(settings);
+    }
+    Part shortest = dense;
+    shortest.steps = 1;
+    REQUIRE(buildPattern(dense, {}, 4).events.size() == static_cast<std::size_t>(kMaxPatternEvents));
+    REQUIRE(buildPattern(dense, {}, 4).changes.size() == static_cast<std::size_t>(kMaxSteps));
+    REQUIRE(buildPattern(shortest, {}, 4).loopBeats == 0.25);
+    REQUIRE(buildPattern(shortest, {}, 4).changes.size() == 1);
+
+    FakeInstrument::Options options;
+    options.record = false;
+    const std::array instruments{std::make_shared<FakeInstrument>(options),
+                                 std::make_shared<FakeInstrument>(options)};
+    Engine engine(FakeClock::now);
+    engine.prepare(48000.0, 512);
+    std::vector<float> left(512), right(512);
+    OutputBuffers out;
+    out.main = {left.data(), right.data()};
+    Transport transport;
+    transport.playing = true;
+    float peak = 0.0f;
+    int calls = 0; // of the system allocator
+    for (int block = 0; block < 200; ++block) {
+        for (int slot = 0; slot < 2; ++slot) {
+            Engine::Program program;
+            program.instrument = instruments[static_cast<std::size_t>(slot)];
+            program.pattern = buildPattern(slot == 0 ? dense : shortest, {}, 4);
+            engine.setProgram(slot, std::move(program));
+        }
+        std::thread([&] {
+            const AllocationWatch watch;
+            engine.process(transport, out, 512);
+        }).join();
+        calls += AllocationWatch::calls();
+        transport.beat += 512 * 2.0 / 48000.0;
+        peak = std::max(peak, *std::max_element(left.begin(), left.end()));
+        engine.collectGarbage();
+    }
+    CHECK(calls == 0);
+    CHECK(peak > 0.0f);
 }

@@ -27,7 +27,7 @@ constexpr int kWrongUse = 2;
 
 constexpr const char* kHelp = R"(octet_render [session.octet] -o out.wav [options]
     Renders a session to a 32-bit float WAV file. Without a session file, it renders the example session.
-    --bars N      number of bars (default: the loop length of the session)
+    --bars N      number of bars (default: the global length of the session)
     --rate N      sample rate (default: 48000)
     --block N     block size (default: 512)
     --stems       writes one more file for each track
@@ -152,15 +152,17 @@ Part readPart(const fs::path& path) {
     return std::move(*parsed.part);
 }
 
-/// A session with only this part, imported in the same way as in the app. It has the scale and the length of
+/// A session with only this part, imported in the same way as in the app. It has the scale and the bars of
 /// the part, so the notes do not change.
 Session partSession(BackendRegistry& registry, const fs::path& path, int tempo) {
     const Part part = readPart(path);
     Engine engine;
     SessionController controller(registry, engine);
-    controller.setTempo(tempo);
-    controller.setScale(part.scale);
-    controller.setBars(part.bars);
+    Session session = controller.session();
+    session.tempo = tempo;
+    session.scale = part.scale;
+    session.bars = part.bars; // also 8, which setBars() refuses
+    controller.replaceSession(std::move(session));
     const std::uint64_t track = controller.session().tracks.front().id;
     controller.importPart(track, readFile(path));
     controller.waitUntilIdle();
@@ -262,8 +264,8 @@ int render(BackendRegistry& registry, const Session& session, const Arguments& a
 
 int check(Backend& backend, const fs::path& path, int tempo) {
     const Part part = readPart(path);
-    std::printf("%s: %s, %d bars, %zu notes, %s\n", part.title.c_str(), part.pitched ? "pitched" : "drums",
-                part.bars, part.notes.size(), displayName(part.scale).c_str());
+    std::printf("%s: %s, %s, %d notes, %s\n", part.title.c_str(), part.pitched ? "pitched" : "drums",
+                displayLength(part.steps).c_str(), countNotes(part), displayName(part.scale).c_str());
 
     const CheckResult result = backend.check({part, static_cast<double>(tempo), 48000.0, nullptr});
     if (!result.ok) {

@@ -13,6 +13,32 @@ using Json = nlohmann::json;
 
 namespace {
 
+std::vector<StepSettings> makeStepSettings() {
+    StepSettings first;
+    first.shift = -0.25;
+    first.values[2] = 1.0 / 7.0;
+    StepSettings second;
+    second.step = 4;
+    second.retrig = {RetrigRate::r32t, 2, -0.5};
+    second.condition = {StepCondition::Kind::probability, 30, 1, 2, true};
+    StepSettings third;
+    third.step = 100; // after the end of the track
+    third.condition = {StepCondition::Kind::ratio, 50, 1, 4, false};
+    return {first, second, third};
+}
+
+/// The session as Octet wrote it before each track had its own length.
+Json toVersion1(Json json) {
+    json["version"] = 1;
+    for (Json& track : json["tracks"])
+        for (Json& version : track["versions"]) {
+            version.erase("modelNotes");
+            version["part"].erase("steps");
+            version["part"].erase("stepSettings");
+        }
+    return json;
+}
+
 TrackVersion makeVersion(int number) {
     TrackVersion version;
     version.number = number;
@@ -25,7 +51,11 @@ TrackVersion makeVersion(int number) {
     version.part.code = {{"voice", "aL = 0\naR = 0"}, {"fx", ""}};
     version.part.notes = {{0.0, 0.5, 48, 0.9}, {1.0 / 3.0, 0.1, 51, 0.7}};
     version.part.knobs[2] = {"Decay", 0.05, 2.5, 0.16, 1.0 / 3.0, "s", true};
+    version.part.notes.push_back({7.5, 0.25, 53, 0.6}); // after the end of the track
     version.part.bars = 2;
+    version.part.steps = 20;
+    version.part.stepSettings = makeStepSettings();
+    version.modelNotes = NoteSet{{{0.0, 0.5, 48, 0.9}, {4.0, 0.5, 50, 0.9}}, {1, ScaleType::major}, 1, 12};
     version.part.scale = {3, ScaleType::dorian};
     version.part.mutedSteps = {1, 31};
     version.part.gain = 0.1 + 0.2;
@@ -80,7 +110,7 @@ bool isConsistent(const Session& session) {
     std::set<std::uint64_t> ids;
     std::set<int> slots;
     bool good = session.tempo >= kMinTempo && session.tempo <= kMaxTempo && session.tracks.size() <= 16 &&
-                std::find(kBarChoices.begin(), kBarChoices.end(), session.bars) != kBarChoices.end() &&
+                ((session.bars >= 1 && session.bars <= 4) || session.bars == kLegacyBars) &&
                 session.scale.root >= 0 && session.scale.root <= 11;
     for (const Track& track : session.tracks) {
         const int count = static_cast<int>(track.versions.size());
@@ -97,7 +127,9 @@ bool isConsistent(const Session& session) {
             good = good && track.versions[i - 1].number < track.versions[i].number;
         for (const TrackVersion& version : track.versions) {
             for (const Note& n : version.part.notes)
-                good = good && n.start >= 0.0 && n.start < version.part.lengthInBeats();
+                good = good && n.start >= 0.0 && n.start < 32.0;
+            good = good && version.part.steps >= 1 &&
+                   version.part.steps <= version.part.bars * kStepsPerBar;
             for (const Knob& k : version.part.knobs)
                 good = good && k.min < k.max && k.value >= k.min && k.value <= k.max;
         }
@@ -122,8 +154,8 @@ TEST_CASE("New and empty sessions round trip") {
 
 TEST_CASE("The file starts with the format and has a stable order") {
     const std::string text = saveSession(makeSession());
-    CHECK(text.find("\"format\": \"octet-session\"") < text.find("\"version\": 1"));
-    CHECK(text.find("\"version\": 1") < text.find("\"tempo\""));
+    CHECK(text.find("\"format\": \"octet-session\"") < text.find("\"version\": 2"));
+    CHECK(text.find("\"version\": 2") < text.find("\"tempo\""));
     CHECK(text.find("\"tempo\"") < text.find("\"tracks\""));
 }
 
@@ -167,11 +199,11 @@ TEST_CASE("Text that is not an Octet session fails with a message") {
          {"", "text", "{", "[]", "null", "{}", "{\"format\":\"other\",\"version\":1}",
           "{\"format\":\"octet-session\"}", "{\"format\":\"octet-session\",\"version\":\"1\"}",
           "{\"format\":\"octet-session\",\"version\":0}", "{\"format\":\"octet-session\",\"version\":0.5}",
-          "{\"format\":\"octet-session\",\"version\":2}", "{\"format\":\"octet-session\",\"version\":1e300}"})
+          "{\"format\":\"octet-session\",\"version\":3}", "{\"format\":\"octet-session\",\"version\":1e300}"})
         requireFailure(text);
     requireFailure(std::string(500'000, '['));
-    const auto newer = loadSession("{\"format\":\"octet-session\",\"version\":2}");
-    CHECK(newer.error.find("newer") != std::string::npos);
+    const auto newer = loadSession("{\"format\":\"octet-session\",\"version\":3}");
+    CHECK(newer.error == "A newer version of Octet made this session. Update Octet to open it.");
 }
 
 TEST_CASE("Members that are missing get defaults") {
@@ -187,7 +219,7 @@ TEST_CASE("Text with a null byte at the end loads, because hosts can add one") {
 TEST_CASE("Bad session values are repaired") {
     Json json = toJson(makeSession());
     json["tempo"] = 1000;
-    json["bars"] = 3;
+    json["bars"] = 5;
     json["key"] = {{"root", 5}, {"mode", "none"}};
     json["backend"] = 4;
     Session session = load(json);
@@ -354,8 +386,62 @@ TEST_CASE("A saved part without pitched flag or knobs opens, because old files m
     const Part& loaded = session.tracks[0].versions[0].part;
     CHECK(loaded.pitched);
     CHECK(loaded.knobs[3].max == 1.0);
+    CHECK(loaded.steps == 20);
+    CHECK(loaded.notes.back().start == 31.0);
     CHECK(loaded.bars == session.bars); // the length of a saved part does not come from its notes
     CHECK(loaded.gain == 0.0001);
+}
+
+TEST_CASE("A session of version 1 plays the same steps as before (T6)") {
+    Session session = makeSession();
+    const auto stepsWith = [&](int partBars, int sessionBars) {
+        session.bars = sessionBars;
+        for (TrackVersion& version : session.tracks[0].versions)
+            version.part.bars = partBars;
+        const Session loaded = load(toVersion1(toJson(session)));
+        CHECK(loaded.bars == sessionBars);
+        for (const TrackVersion& version : loaded.tracks[0].versions) {
+            CHECK(version.part.bars == partBars);
+            CHECK(version.part.steps == loaded.tracks[0].versions[0].part.steps);
+            CHECK(version.part.stepSettings.empty());
+            CHECK_FALSE(version.modelNotes);
+        }
+        return loaded.tracks[0].versions[0].part.steps;
+    };
+    for (const int partBars : {1, 2, 4, 8})
+        for (const int sessionBars : {1, 2, 4, 8})
+            CHECK(stepsWith(partBars, sessionBars) == std::min(partBars, sessionBars) * 16);
+}
+
+TEST_CASE("The notes after the bars of a part stay only in version 2") {
+    const auto partOf = [](const Json& json) { return load(json).tracks[0].versions[0].part; };
+    Json json = toJson(makeSession());
+    auto& part = json["tracks"][0]["versions"][0]["part"];
+    part["bars"] = 1; // the note at beat 7.5 is on the second page
+    part["off"] = {15, 16, 127};
+    CHECK(partOf(json).notes.size() == 3);
+    CHECK(partOf(json).steps == 16);
+    CHECK(partOf(json).mutedSteps == std::vector<int>{15, 16, 127});
+    json = toVersion1(json);
+    CHECK(partOf(json).notes.size() == 2);
+    CHECK(partOf(json).mutedSteps == std::vector<int>{15});
+}
+
+TEST_CASE("The notes of the model stay inside their limits") {
+    Json json = toJson(makeSession());
+    auto& version = json["tracks"][0]["versions"][0];
+    version["modelNotes"] = Json::parse(R"({"bars": 1, "steps": 99, "notes": [{"t": 40, "note": 60}, 5]})");
+    CHECK(load(json).tracks[0].versions[0].modelNotes == NoteSet{{}, {3, ScaleType::dorian}, 1, 16});
+    version["modelNotes"] = 5;
+    CHECK_FALSE(load(json).tracks[0].versions[0].modelNotes);
+}
+
+TEST_CASE("A version without changed notes has no notes of the model in the file") {
+    Session session = makeSession();
+    session.tracks[1].versions[0].modelNotes.reset();
+    const Json json = toJson(session);
+    CHECK_FALSE(json["tracks"][1]["versions"][0].contains("modelNotes"));
+    CHECK(json["tracks"][0]["versions"][0].contains("modelNotes"));
 }
 
 TEST_CASE("Values that JSON cannot hold do not make a file that does not load") {

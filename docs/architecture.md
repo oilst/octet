@@ -47,7 +47,7 @@ engine, the controller writes the knob values of the new version into the parame
 
 ## Recording
 
-The standalone app records its output to a WAV file with full bars (A4).
+The standalone app records its output to a WAV file with full bars (A4). [F1](specs/F1-record.md) has all rules.
 
 ```
 processBlock ── OutputTap ── BarCapture ── ring buffer ── RecordingWriter ── WavFile
@@ -71,11 +71,55 @@ notes of a block from that position (H2). Csound works in blocks of 32 samples, 
 constant 32 samples. The plugin reports this delay to the host. Because of the constant delay, the output does not
 depend on the block size of the host (C9, H3).
 
+Each track repeats its own length from beat 0 of the song (T6). The length is a number of steps, and a bar has 16
+steps. The length of the session in bars is only the maximum. Tracks with different lengths thus move against each
+other, and there is no common restart. The notes after the end of a track stay in the data.
+
+`buildPattern` prepares one cycle of a track on the message thread. It has the shifts of the steps and all repeats of
+the retrigs, but not the muted steps. A shift can move a note across the start of the track. The note then still belongs
+to its own cycle, and a note of the first cycle never sounds before beat 0. If the host loops over full cycles of such a
+track, its notes do not stop at the end of the loop, because this would remove the early note. `makeNoteCycle` gives the
+notes of one cycle for the summary of the other tracks. It uses the same function as the playback, but each note comes
+only one time.
+
+A step can have a condition. The sequencer calculates it for each cycle of the track, from the number of the cycle since
+beat 0. A probability is not a random generator: it is a fixed function of the track, the step and the cycle. Two
+renders are thus equal, and a jump gives the same notes as continuous playback (H2, H3). All repeats of a step share its
+condition.
+
+A step can also have its own values for the four knobs. They act until the next step that is active. A step is active if
+it is not muted, if it has a note or a value, and if its condition is true. The engine has no history of these values.
+`stepValuesAt` finds the last active step from the position, and goes back through 8 lengths of the track at most.
+Before that, the normal values act. The backend gets the step values in `RenderBlock`, beside the normal values of the
+knobs: the values at the start of the block, and an event for each change. A step value covers the parameter of the host
+only while it acts, and does not change it. In Csound, a new note reads the exact values of its step. The sounds that
+play already follow with a half time of 2 ms, in place of 20 ms for a knob that the user moves.
+
 In the plugin, the session has the tempo of the host. Until the host gives a tempo, the session keeps its own tempo. A
 host can give a position without a tempo. The tempo of the session then applies.
 
 `Engine::reset` sets a flag. The next block then starts from silence: no tails, no delay lines, and the same random
 numbers as after a load. Hosts call it between two passes, so each pass gives the same samples (H3).
+
+## Edits, undo and redo
+
+The user can change the notes and the steps of the current version (F6).
+[PatternEdit.h](../core/include/octet/core/PatternEdit.h) has these edits as pure functions.
+`SessionController::editPattern` calls them with a copy of the data. If the edit works, the controller sends a new
+pattern with the same instrument, so the sound continues. An edit does not make a new version. Before the first change
+of a note, the version stores its notes, its scale and its length for "Reset notes".
+
+The history has the last 100 changes of the session: the edits, the global length and the removal of tracks. An entry
+has the other state, and undo and redo exchange it with the session. An entry of a version that is not current stays in
+the list until the user selects this version. The history is not in the file, and a different session clears it.
+
+An edit has no check, and the instrument plays on. But more notes and repeats need more processor time. For this reason,
+the controller measures the load of the version again, 2 seconds after its last edit. It loads a second instrument on
+the worker, measures it and drops it. If the load is too high or the test fails, the track shows a message and plays
+on. A reload before this time measures the load itself, with the same result.
+
+The interface of the sequencer comes later. The user can only mute the steps with a note on the pads, and Command+Z only
+restores a removed track. The other edits and the history exist only in `core`.
 
 ## Generation
 
@@ -83,9 +127,10 @@ numbers as after a load. Hosts call it between two passes, so each pass gives th
 
 1. **Reading the prompt.** The model replaces the names of artists, bands, songs and albums with a description of their
    sound (G2). The track then shows the new text. A text that the model already examined does not need this step.
-2. **Writing.** The request has the prompt, the tempo, the scale, the loop length, a summary of the other tracks and the
-   locked knobs (G3, K4). The instructions have the answer format and the reference text of the backend. They are the
-   same for each track, so a provider can keep them in a cache.
+2. **Writing.** The request has the prompt, the tempo, the scale, the length of the session, a summary of the other
+   tracks and the locked knobs (G3, K4). The new part gets the length of the session, but 4 bars at most. The
+   instructions have the answer format and the reference text of the backend. They are the same for each track, so a
+   provider can keep them in a cache.
 3. **Checking.** The part goes through the steps of the next section.
 4. **Repairing.** If the answer has a wrong structure or if the check fails, the model gets the reason and its last
    answer one time (G6). The new part goes through the check again.
@@ -95,9 +140,9 @@ limit of 150 seconds stop the request (G10). If the user selects "Work without a
 text goes to a provider.
 
 If a knob of the first part does nothing, the part plays, and the model repairs it at the same time (K7). The state of
-the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the loop starts again,
-so its first note is complete. If the user changed a knob or a step in the meantime, or selected a different version,
-the repaired part goes only into the version list. If it is not better, Octet drops it.
+the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the track starts again,
+so its first note is complete. If the user changed a knob, a note or a step in the meantime, or selected a different
+version, the repaired part goes only into the version list. If it is not better, Octet drops it.
 
 A track has two places for changes: one for the generation, and one for the changes of the user (a version from the list,
 an example, a pasted part). They do not stop each other. The locked knobs come from the version that was current when the
@@ -140,8 +185,11 @@ JSON. The client closes the connection to cancel. The server accepts only progra
 2. The code is scanned. Only opcodes on the allow list pass (Q6). One statement can have 200 operators and functions at
    most. The constant delay times can be 30 seconds in total in the effect and 4 seconds in the voice.
 3. The code compiles on a stack of 8 MB, because the compiler of Csound calls itself for each part of an expression.
-4. The backend renders up to two bars offline and measures the result (G5, G8, K7). It also renders the two bars with
-   the most notes and measures the processor load, as an average and for each block of 512 samples.
+4. The backend renders two bars offline and measures the result (G5, G8, K7). It also renders the two bars with the most
+   notes and measures the processor load, as an average and for each block of 512 samples. The part has its own length:
+   a shorter part repeats in the two bars, and the notes after its end do not count. The shifts and the retrigs
+   play. The muted steps and the steps with a condition always play, because the user can switch them on at any time.
+   The step values act only in the measurement of the load. In the check, they would hide a knob (K7).
 5. The instrument is loaded on the worker, then switched in.
 
 If one step fails, the previous version continues (G7).
@@ -156,8 +204,10 @@ Generated code can be slow or use much memory. These limits protect the host:
 | Several blocks of 512 samples that each need more than their audio time | Check | The part is refused |
 | The same, and also more than 4 times the average load of the part | Load of a part that was not checked here | The part does not play, and its state has the reason |
 | 100 % of one core for one part | Load of a part that was not checked here, for example from a session file | The part does not play, and its state has the reason |
+| The two limits above | Measurement after an edit (F6), or a reload before it | The track plays on and shows a message |
 | 60 % of one core for all tracks together | Controller | Each track that plays shows a message with the name of the most expensive track |
 | 100 % during playback | Overload protection of the engine | The engine stops the most expensive track |
+| 4096 events for one cycle of a track, with all repeats | Edit | The edit is refused. For a part from a file, the last repeats are missing |
 | 64 MB for each instrument | Arena of the instance | The part does not load, or its track stops |
 
 The overload protection looks at windows of about 0.5 seconds. A window has at least two steps. A step is one block, or
@@ -183,6 +233,9 @@ user why.
 The processor turns the overload protection on for real-time playback and off when the host renders offline.
 `octet_render` keeps it off. Offline, a slow track is correct and must be in the file (H3).
 
+A load makes voices in advance, so that a note does not need new memory. Their number is an estimate from the notes and
+the repeats. The voices use three quarters of the memory at most, so a large estimate does not stop the load.
+
 The memory limit is 64 MB for sample rates up to 48 kHz. Above that, it increases with the sample rate, to 512 MB at
 most. The arena keeps 1 MB in reserve, because Csound needs memory to unload an instance. A version that did not load is
 not loaded again for the same sample rate, also if the host changes between sample rates. The user can select it to try
@@ -195,13 +248,19 @@ silent. Its state shows a message. The other tracks continue (Q9). A reset of th
 
 ## Levels
 
-The check proposes a gain for each part (G8). It measures at most two bars, so a later bar can be louder. For this
+The check proposes a gain for each part (G8). It measures two bars, so a later bar can be louder. For this
 reason each track has a limiter at full scale after its fader. The main output is the sum of the tracks times 0.8,
 followed by a second limiter at 0.98 (Q7).
 
 ## Session state
 
 A session file, the state of the plugin and the state of the Audio Unit have the same JSON text (D4, H6).
+
+The format has the version 2. Octet also reads the version 1, in which the tracks did not have their own length. Such a
+track gets the length that it had in its session, so an old session sounds the same. An older Octet refuses the version
+2 with a message, because it would remove notes. The version 2 already has the step settings and the notes of the model
+of [F6](specs/F6-sequencer.md). All step settings of a file change the sound: the shifts, the retrigs, the conditions
+and the step values. The interface that shows and changes them comes later.
 
 If the plugin gets a state that it cannot read, it shows an empty session and keeps the bytes. It gives the same bytes
 back when the host saves the project. This stops when the user changes the session, when a new version arrives, or when

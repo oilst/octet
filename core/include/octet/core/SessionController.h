@@ -7,6 +7,7 @@
 #include "octet/core/Engine.h"
 #include "octet/core/ModelProvider.h"
 #include "octet/core/PartJson.h"
+#include "octet/core/PatternEdit.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -34,6 +35,14 @@ struct TrackStatus {
     std::string message;
     bool failed = false;
 };
+
+/// The version that the interface shows. An edit of a version that is not current any more does nothing.
+struct PatternTarget {
+    std::uint64_t trackId = 0;
+    int version = 0; // TrackVersion::number
+};
+/// Changes the data with the functions of PatternEdit.h. It can call several of them.
+using PatternAction = std::function<PatternResult(PatternData&, const Scale& sessionScale)>;
 
 class SessionController {
 public:
@@ -65,6 +74,7 @@ public:
     void replaceSession(Session);
     void setTempo(double);
     void setScale(Scale);
+    /// The global length: 1 to 4 bars. It does not accept the 8 bars of an old session.
     void setBars(int);
     /// S3, S4: keeps every version; tracks without a version for that backend need generation.
     void setBackend(const std::string& id);
@@ -73,11 +83,30 @@ public:
     std::optional<std::uint64_t> addTrack(); // empty at 16 tracks (T1)
     std::optional<std::uint64_t> duplicateTrack(std::uint64_t id);
     void removeTrack(std::uint64_t id);
+    /// The last removed track comes back, also if the history has newer changes. undoRemove() restores the
+    /// position, the slot and all versions. If the slot is taken, it uses a free slot.
     bool canUndoRemove() const;
-    void undoRemove(); // restores position, slot and all versions; if the slot is taken, uses a free slot
+    void undoRemove();
     void moveTrack(std::uint64_t id, int newIndex); // slots do not change (T2)
     void setPrompt(std::uint64_t id, std::string);
-    void toggleStep(std::uint64_t id, int step); // T8
+    void toggleStep(std::uint64_t id, int step); // T8, as an edit of the current version
+    /// Changes the notes or the steps of the current version. If the action changes nothing, nothing occurs.
+    /// Before the first change of a note, the version stores its notes for resetNotes(). The instrument
+    /// stays, and the edit acts at the next block. Edits with the same `gesture` number, except 0, are one
+    /// change for undo(). A drag thus needs its own number. The load is measured 2 seconds after the last
+    /// edit.
+    PatternResult editPattern(PatternTarget, std::uint64_t gesture, const PatternAction&);
+
+    // --- history ---
+    /// The history has the last 100 changes: the edits of all tracks, the global length and the removal of
+    /// tracks. An edit of a version that is not current waits until the user selects this version. A
+    /// different session clears the history.
+    bool canUndo() const;
+    bool canRedo() const;
+    /// Take back the last change, or do it again. They return the track that changed, if it is in the
+    /// session.
+    std::optional<std::uint64_t> undo();
+    std::optional<std::uint64_t> redo();
 
     // Values from the interface or from host automation. They do not call onParameterChanged.
     void setVolume(std::uint64_t id, double);
@@ -100,8 +129,8 @@ public:
     /// 3. The part goes through the same steps as in importPart(). If it fails, the model gets the reason and
     ///    corrects the part one time (G6).
     /// 4. If a knob of the first part does nothing (K7), the part plays and the model repairs it at the same
-    ///    time. The repaired part takes over when the loop starts again. If the user selected a different
-    ///    version or changed a knob or a step, it goes only into the list. If it is not better, it is
+    ///    time. The repaired part takes over when the track starts again. If the user selected a different
+    ///    version or changed a knob, a note or a step, it goes only into the list. If it is not better, it is
     ///    dropped.
     /// Different tracks can do this at the same time. Only cancelWork(), a new generation, a different
     /// session or backend, the removal of the track, and setProvider(nullptr) stop a generation.
@@ -124,7 +153,7 @@ public:
     /// Loads all instruments again for new playback settings. Blocks until they are ready, because the host
     /// must not start a bounce before (H3). Call it while audio is stopped, after Engine::prepare. A version
     /// that did not load with this sample rate stays without sound until the user selects it again. A
-    /// repaired part that waits for the start of the loop plays at once.
+    /// repaired part that waits for the start of the track plays at once.
     void prepare(const PlaybackSettings&);
     /// Takes results from the worker and frees engine garbage.
     void update();

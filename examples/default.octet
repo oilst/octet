@@ -1,6 +1,6 @@
 {
  "format": "octet-session",
- "version": 1,
+ "version": 2,
  "tempo": 120.0,
  "key": {
   "root": 0,
@@ -31,6 +31,7 @@
       "title": "House kit",
       "pitched": false,
       "bars": 4,
+      "steps": 64,
       "key": {
        "root": 0,
        "mode": "minor"
@@ -544,6 +545,7 @@
       "title": "Disco bass",
       "pitched": true,
       "bars": 4,
+      "steps": 64,
       "key": {
        "root": 0,
        "mode": "minor"
@@ -1009,6 +1011,7 @@
       "title": "Dub chords",
       "pitched": true,
       "bars": 4,
+      "steps": 64,
       "key": {
        "root": 0,
        "mode": "minor"
@@ -1234,6 +1237,7 @@
       "title": "Glass bells",
       "pitched": true,
       "bars": 4,
+      "steps": 64,
       "key": {
        "root": 0,
        "mode": "minor"

@@ -1,6 +1,5 @@
 #include "ui/PluginEditor.h"
 #include "ui/Theme.h"
-#include <cmath>
 
 namespace octet {
 namespace {
@@ -8,14 +7,6 @@ namespace {
 constexpr int kUpdatesPerSecond = 30;
 constexpr int kNoticeHeight = 34; // with one line of text
 constexpr int kCloseWidth = 64;
-
-/// The step of the session loop at this position, or -1 if the transport is stopped.
-int stepAt(double beat, int bars) {
-    if (beat < 0.0)
-        return -1;
-    const double stepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
-    return static_cast<int>(std::fmod(std::floor(beat * stepsPerBeat), bars * kStepsPerBar));
-}
 
 } // namespace
 
@@ -125,7 +116,6 @@ void PluginEditor::refreshView() {
         return;
 
     const bool scroll = std::exchange(selectionChanged_, false);
-    loopBars_ = view.bars;
     canUndoRemove_ = view.canUndoRemove;
     header_.setView(view);
     pads_.setView(view);
@@ -150,7 +140,7 @@ void PluginEditor::timerCallback() {
     showNotice();
     auto& engine = processor_.engine();
     header_.showPlayback(engine.takeMainPeak());
-    side_.addPeak(pads_.showPlayback(engine, stepAt(engine.playPosition(), loopBars_)));
+    side_.addPeak(pads_.showPlayback(engine, engine.playPosition()));
 }
 
 void PluginEditor::paint(juce::Graphics& g) {

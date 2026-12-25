@@ -87,11 +87,11 @@ void PadGrid::setView(const SessionView& view) {
     resized();
 }
 
-float PadGrid::showPlayback(Engine& engine, int playStep) {
+float PadGrid::showPlayback(Engine& engine, double beat) {
     float selectedPeak = 0.0f;
     for (auto& pad : pads_) {
         const float peak = engine.takePeak(pad->slot());
-        pad->setPlayStep(playStep);
+        pad->setPlayBeat(beat);
         pad->addPeak(peak);
         if (pad->trackId() == actions_.selected())
             selectedPeak = peak;

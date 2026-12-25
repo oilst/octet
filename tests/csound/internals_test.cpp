@@ -46,6 +46,56 @@ TEST_CASE("An instrument with a full arena unloads", "[csound][internals]") {
     CHECK(CsoundInstrument::create(part, 120.0, 48000.0, used - 4096).instrument == nullptr);
 }
 
+TEST_CASE("The load makes the voices that the user can need after an edit", "[csound][internals]") { // H7, F6
+    // A note that needs a new voice takes memory from the arena.
+    const auto hasVoices = [](const Part& part, int count) {
+        const auto loaded = CsoundInstrument::create(part, 120.0, 48000.0);
+        REQUIRE(loaded.instrument);
+        const std::size_t used = loaded.instrument->memoryUsed();
+        const std::vector<NoteEvent> notes(static_cast<std::size_t>(count), {0, 60, 0.7F, 1.0});
+        render(*loaded.instrument, notes, 1024, {512}, startValues(part));
+        return loaded.instrument->memoryUsed() == used;
+    };
+    Part part = makeTestPart("aL oscili 0.01, iFreq\naR = aL");
+    part.notes.clear();
+    CHECK(hasVoices(part, 16));
+    CHECK_FALSE(hasVoices(part, 17)); // so this test can see a missing voice
+
+    // The notes of a track of 4 steps sound together with the releases of the next passes.
+    part.steps = 4;
+    for (int i = 0; i < 10; ++i)
+        part.notes.push_back({0.0, 1.0, 60 + i, 0.8});
+    CHECK(hasVoices(part, 50));
+    part.mutedSteps = {0}; // the user can switch it on
+    CHECK(hasVoices(part, 50));
+}
+
+TEST_CASE("The estimate of the voices does not decide if a part loads", "[csound][internals]") { // H7, F6
+    // A voice needs about 1.2 MB, so 64 voices are larger than the memory. Only some voices sound.
+    Part part = makeTestPart("aenv linsegr 0, 0.002, 1, 0.1, 0\na1 oscili 0.2, iFreq\n"
+                             "a2 vdelay3 a1, a(200), 1500\na3 vdelay3 a1, a(300), 1500\n"
+                             "aL = (a1 + a2) * aenv\naR = (a1 + a3) * aenv");
+    StepSettings roll;
+    roll.step = 8;
+    roll.retrig = Retrig{RetrigRate::r64, 4, 0.0};
+    part.stepSettings = {roll};
+    const auto [instrument, error] = CsoundInstrument::create(part, 120.0, 48000.0);
+    INFO(error);
+    REQUIRE(instrument);
+    const std::size_t limit = CsoundInstrument::memoryLimit(48000.0);
+    CHECK(instrument->memoryUsed() > limit / 2);
+    CHECK(instrument->memoryUsed() < limit / 4 * 3 + (std::size_t{2} << 20));
+    // The rest is for more voices.
+    const std::vector<NoteEvent> notes(45, NoteEvent{0, 60, 0.7F, 0.5});
+    render(*instrument, notes, 4096, {512}, startValues(part));
+    CHECK_FALSE(instrument->failed());
+
+    // A part that cannot have 16 voices still does not load.
+    part.code[0].text += "\na4 delay a1, 4\naL = aL + a4\na5 vdelay3 a1, a(300), 6000\naR = aR + a5\n";
+    const auto large = CsoundInstrument::create(part, 120.0, 48000.0);
+    CHECK_FALSE(large.instrument);
+}
+
 TEST_CASE("The memory limit grows with the sample rate", "[csound][internals]") {
     CHECK(CsoundInstrument::memoryLimit(44100.0) == std::size_t{64} << 20);
     CHECK(CsoundInstrument::memoryLimit(48000.0) == std::size_t{64} << 20);

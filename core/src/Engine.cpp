@@ -49,6 +49,17 @@ void storeLimited(std::atomic<float>& target, float value, float low, float high
         target.store(std::clamp(value, low, high), std::memory_order_release);
 }
 
+/// A shift can start a note before its step. If the step is at the start of the host loop, the note starts at
+/// the end of the pass before, and a release at the wrap would remove it. If the loop has full cycles of the
+/// track, the track thus continues as without the loop. The other tracks have no such note.
+bool continuesAfterWrap(const Pattern& pattern, double loopLength) noexcept {
+    constexpr double kTolerance = 1e-3; // beats: some hosts round the ends of the loop to samples
+    if (!pattern.hasEarlyNotes || !(pattern.loopBeats > 0.0))
+        return false;
+    const double cycles = std::round(loopLength / pattern.loopBeats);
+    return cycles >= 1.0 && std::abs(loopLength - cycles * pattern.loopBeats) <= kTolerance;
+}
+
 /// The other writers are takePeak and reset, which set the value to 0.
 void raisePeak(std::atomic<float>& peak, float value) noexcept {
     float seen = peak.load(std::memory_order_relaxed);
@@ -105,6 +116,7 @@ struct Voice {
     LoadedProgram* loaded = nullptr;
     Ramp gain;
     std::array<double, kKnobCount> knobs{};
+    StepValues stepValues; // the last ones. A tail and a stopped transport keep them, so nothing jumps
     std::int64_t silentSamples = 0; // since the last sample above kSilence
     std::int64_t tailSamples = 0;   // since the replacement
     bool fading = false;
@@ -119,6 +131,12 @@ struct Voice {
         loaded->instrument()->releaseNotes();
         silentSamples = 0;
     }
+};
+
+/// What an instrument gets in one segment. A tail gets nothing.
+struct VoiceEvents {
+    std::span<const NoteEvent> notes;
+    std::span<const StepValueEvent> values;
 };
 
 /// Limits, in samples, for the time that a voice continues to render.
@@ -209,7 +227,7 @@ struct Engine::Impl {
         voice.fading = true;
         voice.gain.moveTo(0.0f, fadeSamples);
     }
-    void releaseCurrentNotes() noexcept;
+    void releaseNotesAfter(Timeline::Move) noexcept;
     std::array<MixTarget, kMaxTracks> readMix() const noexcept;
     void moveMix(Slot&, const MixTarget&) const noexcept;
     void updateKnobs(Slot&) noexcept;
@@ -218,8 +236,8 @@ struct Engine::Impl {
     bool renderSlot(std::size_t index, const Timeline::Segment&) noexcept;
     void renderCurrent(Slot&, const Timeline::Segment&) noexcept;
     void renderTails(Slot&, bool withOwnMix, int numSamples) noexcept;
-    bool renderVoice(Voice&, std::span<const NoteEvent>, int numSamples, VoiceLimits) noexcept;
-    void renderPart(Voice&, std::span<const NoteEvent>, int offset, int numSamples) noexcept;
+    bool renderVoice(Voice&, const VoiceEvents&, int numSamples, VoiceLimits) noexcept;
+    void renderPart(Voice&, const VoiceEvents&, int offset, int numSamples) noexcept;
     int samplesFor(double seconds) const { return static_cast<int>(std::lround(seconds * sampleRate)); }
 
     const Clock clock;
@@ -369,6 +387,7 @@ Voice Engine::Impl::startVoice(Slot& slot, LoadedProgram* next) noexcept {
             continue;
         voice.gain = tail.gain;
         voice.gain.moveTo(next->gain, mixRampSamples);
+        voice.stepValues = tail.stepValues;
         voice.isNew = false;
         removeTail(slot, i);
         break;
@@ -418,14 +437,21 @@ void Engine::Impl::startAgain() noexcept {
             continue;
         slot.current.loaded->instrument()->reset();
         slot.current.gain.jumpTo(slot.current.loaded->gain);
+        slot.current.stepValues = {};
         slot.current.silentSamples = 0;
     }
 }
 
-void Engine::Impl::releaseCurrentNotes() noexcept {
-    for (Slot& slot : slots)
-        if (slot.current.plays())
+void Engine::Impl::releaseNotesAfter(Timeline::Move move) noexcept {
+    if (move == Timeline::Move::none)
+        return;
+    for (Slot& slot : slots) {
+        if (!slot.current.plays())
+            continue;
+        const Pattern& pattern = slot.current.loaded->program.pattern;
+        if (move == Timeline::Move::jump || !continuesAfterWrap(pattern, timeline.loopLength()))
             slot.current.releaseNotes();
+    }
 }
 
 // --- audio thread: controls ---
@@ -498,15 +524,14 @@ void Engine::Impl::process(const Transport& transport, const OutputBuffers& outp
     for (Slot& slot : slots)
         if (slot.current.plays())
             updateKnobs(slot);
-    if (timeline.sync(transport))
-        releaseCurrentNotes();
+    releaseNotesAfter(timeline.sync(transport));
     playPosition.store(timeline.playing() ? std::max(timeline.position(), 0.0) : -1.0,
                        std::memory_order_relaxed);
 
     for (int done = 0; done < numSamples;) {
         const Timeline::Segment segment = timeline.next(std::min(numSamples - done, maxBlock));
-        if (segment.releaseFirst)
-            releaseCurrentNotes();
+        if (segment.startsAfterWrap)
+            releaseNotesAfter(Timeline::Move::loopWrap);
         renderSegment(segment, outputs, done);
         done += segment.numSamples;
     }
@@ -581,10 +606,14 @@ bool Engine::Impl::renderSlot(std::size_t index, const Timeline::Segment& segmen
 void Engine::Impl::renderCurrent(Slot& slot, const Timeline::Segment& segment) noexcept {
     LoadedProgram& loaded = *slot.current.loaded;
     loaded.notes.clear();
-    if (segment.playing)
-        collectWindow(loaded.program.pattern, timeline.grid(), segment.notes, 0, loaded.notes);
-    // Without a silence limit the voice renders in one piece, so the note offsets stay correct.
-    renderVoice(slot.current, loaded.notes, segment.numSamples,
+    loaded.values.clear();
+    if (segment.playing) {
+        // The song position is the only input, so there is nothing to repair after a jump (H2).
+        slot.current.stepValues = stepValuesAt(loaded.program.pattern, segment.notes.fromBeat);
+        collectWindow(loaded.program.pattern, timeline.grid(), segment.notes, 0, loaded.notes, loaded.values);
+    }
+    // Without a silence limit the voice renders in one piece, so the offsets of the events stay correct.
+    renderVoice(slot.current, {loaded.notes, loaded.values}, segment.numSamples,
                 segment.playing ? VoiceLimits{} : sleepLimits);
 }
 
@@ -600,7 +629,7 @@ void Engine::Impl::renderTails(Slot& slot, bool withOwnMix, int numSamples) noex
 
 /// Adds the voice to slotBuffer until a limit. Returns false if the voice is at its end. The voice stops at
 /// the exact sample of the limit, so its state does not depend on the block size.
-bool Engine::Impl::renderVoice(Voice& voice, std::span<const NoteEvent> notes, int numSamples,
+bool Engine::Impl::renderVoice(Voice& voice, const VoiceEvents& events, int numSamples,
                                VoiceLimits limits) noexcept {
     for (int done = 0;;) {
         if (!voice.fading && voice.tailSamples >= limits.tail)
@@ -613,22 +642,25 @@ bool Engine::Impl::renderVoice(Voice& voice, std::span<const NoteEvent> notes, i
         if (done == numSamples)
             return true;
         const int samples = static_cast<int>(std::min<std::int64_t>(left, numSamples - done));
-        renderPart(voice, notes, done, samples);
+        renderPart(voice, events, done, samples);
         done += samples;
     }
 }
 
-void Engine::Impl::renderPart(Voice& voice, std::span<const NoteEvent> notes, int offset,
-                              int numSamples) noexcept {
+void Engine::Impl::renderPart(Voice& voice, const VoiceEvents& events, int offset, int numSamples) noexcept {
     const StereoBuffer buffer = voiceBuffer.view();
     RenderBlock block;
-    block.notes = notes;
+    block.notes = events.notes;
     block.knobs = voice.knobs;
+    block.stepValues = voice.stepValues;
+    block.stepValueEvents = events.values;
     block.tempo = timeline.tempo();
     block.left = buffer.left;
     block.right = buffer.right;
     block.numSamples = numSamples;
     voice.loaded->instrument()->render(block);
+    if (!events.values.empty())
+        voice.stepValues = events.values.back().values;
 
     for (float* channel : {buffer.left, buffer.right}) {
         removeInvalidSamples(channel, numSamples);

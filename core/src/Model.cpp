@@ -58,6 +58,108 @@ const std::string& codeSection(const TrackCode& code, std::string_view name) {
     return found == code.end() ? none : found->text;
 }
 
+std::string_view name(RetrigRate rate) {
+    switch (rate) {
+    case RetrigRate::r8:
+        return "1/8";
+    case RetrigRate::r8t:
+        return "1/8T";
+    case RetrigRate::r16:
+        return "1/16";
+    case RetrigRate::r16t:
+        return "1/16T";
+    case RetrigRate::r32:
+        return "1/32";
+    case RetrigRate::r32t:
+        return "1/32T";
+    case RetrigRate::r64:
+        return "1/64";
+    case RetrigRate::r64t:
+        return "1/64T";
+    }
+    return "1/32";
+}
+
+double intervalSteps(RetrigRate rate) {
+    switch (rate) {
+    case RetrigRate::r8:
+        return 2.0;
+    case RetrigRate::r8t:
+        return 4.0 / 3.0;
+    case RetrigRate::r16:
+        return 1.0;
+    case RetrigRate::r16t:
+        return 2.0 / 3.0;
+    case RetrigRate::r32:
+        return 1.0 / 2.0;
+    case RetrigRate::r32t:
+        return 1.0 / 3.0;
+    case RetrigRate::r64:
+        return 1.0 / 4.0;
+    case RetrigRate::r64t:
+        return 1.0 / 6.0;
+    }
+    return 1.0 / 2.0;
+}
+
+int countHits(const Retrig& retrig) {
+    // The small number removes the rounding error of the triplets.
+    return std::max(1, static_cast<int>(std::ceil(retrig.length / intervalSteps(retrig.rate) - 1e-6)));
+}
+
+const StepSettings* findSettings(const std::vector<StepSettings>& list, int step) {
+    const auto found = std::lower_bound(list.begin(), list.end(), step,
+                                        [](const StepSettings& entry, int s) { return entry.step < s; });
+    return found != list.end() && found->step == step ? &*found : nullptr;
+}
+
+bool StepSettings::hasValue() const {
+    return std::any_of(values.begin(), values.end(), [](const auto& value) { return value.has_value(); });
+}
+
+int playedSteps(const Part& part, int sessionBars) {
+    return std::max(0, std::min(part.steps, sessionBars * kStepsPerBar));
+}
+
+int stepOf(int bars, const Note& note) {
+    if (!(note.start >= 0.0)) // also for NaN
+        return -1;
+    constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
+    constexpr double kLastStep = 1e9; // the conversion of a larger number is not defined
+    // The small number puts a start such as 0.7499999 in the step that the author meant.
+    const int step = static_cast<int>(std::min(note.start * kStepsPerBeat + 1e-6, kLastStep));
+    const bool startsInside = note.start < bars * kBeatsPerBar;
+    return startsInside ? std::min(step, bars * kStepsPerBar - 1) : step;
+}
+
+int stepOf(const Part& part, const Note& note) {
+    return stepOf(part.bars, note);
+}
+
+int countNotes(const Part& part) {
+    return static_cast<int>(std::count_if(part.notes.begin(), part.notes.end(), [&](const Note& note) {
+        return stepOf(part, note) < part.steps;
+    }));
+}
+
+void replaceKnob(Part& part, std::size_t index, const Knob& knob) {
+    Knob& old = part.knobs[index];
+    const bool keepsValues =
+        old.label == knob.label && old.unit == knob.unit && old.min == knob.min && old.max == knob.max;
+    old = knob;
+    if (keepsValues)
+        return;
+    for (StepSettings& settings : part.stepSettings)
+        settings.values[index].reset();
+    std::erase_if(part.stepSettings, [](const StepSettings& settings) { return settings.isEmpty(); });
+}
+
+std::string displayLength(int steps) {
+    const bool isFullBars = steps % kStepsPerBar == 0;
+    const int count = isFullBars ? steps / kStepsPerBar : steps;
+    return std::to_string(count) + (isFullBars ? " bar" : " step") + (count == 1 ? "" : "s");
+}
+
 std::string_view name(VersionOrigin origin) {
     switch (origin) {
     case VersionOrigin::example:
@@ -95,6 +197,10 @@ int Session::freeSlot() const {
         if (std::none_of(tracks.begin(), tracks.end(), [&](const Track& t) { return t.slot == slot; }))
             return slot;
     return -1;
+}
+
+int newPartBars(const Session& session) {
+    return std::min(session.bars, kBarChoices.back());
 }
 
 Session makeNewSession(std::string backendId) {

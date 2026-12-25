@@ -1,12 +1,14 @@
 #include "FakeBackend.h"
 #include "octet/core/SessionCodec.h"
 #include "octet/core/SessionController.h"
+#include <array>
 #include <atomic>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <limits>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <thread>
 
@@ -352,7 +354,41 @@ TEST_CASE("The user sees how many notes a pasted part lost (T6)") {
     rig.controller->waitUntilIdle();
     CHECK(rig.status().phase == TrackPhase::ready);
     CHECK_FALSE(rig.status().failed);
-    CHECK(contains(rig.status().message, "1 of the notes start after bar 1"));
+    CHECK(rig.part().notes.size() == 5); // the text has the length, so the note after the end stays
+    CHECK(rig.status().message.empty());
+
+    auto json = nlohmann::json::parse(writePart(part, ""));
+    json.erase("steps"); // from an Octet without the track length
+    rig.controller->importPart(rig.id(), json.dump());
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status().phase == TrackPhase::ready);
+    CHECK_FALSE(rig.status().failed);
+    CHECK(rig.status().message == "1 of the notes start after bar 1, which is the last bar of the part. "
+                                  "The part does not have these notes.");
+
+    // With its own length, the part keeps the notes up to bar 8.
+    part.notes.push_back({33.0, 0.25, 60, 0.8});
+    rig.controller->importPart(rig.id(), writePart(part, ""));
+    rig.controller->waitUntilIdle();
+    CHECK(rig.part().notes.size() == 5);
+    CHECK(rig.status().message ==
+          "1 of the notes start after bar 8. Octet cannot store later notes. "
+          "The part does not have these notes.");
+}
+
+TEST_CASE("A pasted part without its own length gets the global length (T6)") {
+    Rig rig;
+    auto json = nlohmann::json::parse(Rig::json("Pad"));
+    json.erase("bars");
+    json.erase("steps");
+    for (const int bars : {2, 3}) {
+        CAPTURE(bars);
+        rig.controller->setBars(bars);
+        rig.controller->importPart(rig.id(), json.dump());
+        rig.controller->waitUntilIdle();
+        CHECK(rig.part().bars == bars);
+        CHECK(rig.part().steps == bars * kStepsPerBar);
+    }
 }
 
 // --- processor load ---
@@ -396,7 +432,7 @@ TEST_CASE("Only a part that did not pass a check here is measured when it loads"
 TEST_CASE("A part from a file that needs more than the full processor time does not play (Q9)") {
     Rig rig;
     Session session = makeNewSession("fake");
-    session.tracks[0].versions.push_back({1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy")});
+    session.tracks[0].versions.push_back({1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy"), {}});
     session.tracks[0].currentVersion = 0;
     rig.fake->setCpuLoad(1.01);
     SECTION("the worker loads it") {
@@ -658,7 +694,7 @@ TEST_CASE("A result that is ready but not applied is also dropped") {
     CHECK(rig.fake->liveInstruments() == 1);
 }
 
-TEST_CASE("Scale, loop length and muted steps keep the instrument (T4, T6, T8)") {
+TEST_CASE("Scale, length and muted steps keep the instrument (T4, T6, T8)") {
     Rig rig;
     rig.import("Pad");
     const auto load = rig.fake->lastLoad("Pad");
@@ -685,11 +721,801 @@ TEST_CASE("Scale, loop length and muted steps keep the instrument (T4, T6, T8)")
     rig.play(0, 24000);
     CHECK(heard.size() == count + 1);
 
-    rig.controller->setBars(8);
+    rig.controller->setBars(3);
+    CHECK(rig.session().bars == 3);
     rig.controller->setTempo(90.0);
     CHECK_FALSE(rig.controller->isBusy());
     CHECK(rig.fake->loadCount() == 1);
     CHECK(load->isAlive);
+}
+
+/// The version that the interface shows.
+PatternTarget targetOf(const Rig& rig, std::size_t index = 0) {
+    return {rig.id(index), rig.track(index).current()->number};
+}
+
+PatternAction adding(int step, int pitch) {
+    return [=](PatternData& data, const Scale& scale) { return addNote(data, step, pitch, scale); };
+}
+
+PatternAction shifting(int step, double shift) {
+    return [=](PatternData& data, const Scale&) { return setShift(data, step, shift); };
+}
+
+TEST_CASE("An edit changes the notes and the sound, but not the instrument or the version (F6)") {
+    Rig rig;
+    rig.import("Pad");
+    const auto load = rig.fake->lastLoad("Pad");
+    const auto versionChanges = rig.controller->versionChanges();
+    const auto revision = rig.controller->revision();
+    const TrackVersion before = *rig.track().current();
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, adding(1, 72)).changed);
+    CHECK(rig.controller->revision() > revision);
+    CHECK(rig.part().notes.size() == 5);
+    rig.play(0, 24000);
+    const auto& heard = load->instrument->heard();
+    REQUIRE(heard.size() == 2);
+    CHECK(heard[1].pitch == 72);
+    CHECK(heard[1].sample == 6000);
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, shifting(1, 0.5)).changed);
+    rig.play(0, 24000);
+    CHECK(heard.back().sample - heard[heard.size() - 2].sample == 9000);
+
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK(rig.fake->loadCount() == 1);
+    CHECK(load->isAlive);
+    CHECK(rig.track().versions.size() == 1);
+    CHECK(rig.controller->versionChanges() == versionChanges);
+
+    // The notes from before the first change stay, also after more changes.
+    REQUIRE(rig.track().current()->modelNotes);
+    CHECK(*rig.track().current()->modelNotes ==
+          NoteSet{before.part.notes, before.part.scale, before.part.bars, before.part.steps});
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, adding(2, 74)).changed);
+    CHECK(rig.track().current()->modelNotes->notes == before.part.notes);
+    const auto reset = [](PatternData& data, const Scale&) { return resetNotes(data); };
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, reset).changed);
+    CHECK(rig.part().notes == before.part.notes);
+    CHECK_FALSE(rig.track().current()->modelNotes);
+    CHECK(rig.part().stepSettings.size() == 1);
+}
+
+TEST_CASE("The stored notes have the scale and the length from before the first change (F6)") {
+    Rig rig;
+    rig.import("Pad"); // in C minor, with E flat in step 4
+    const Part before = rig.part();
+    const auto reset = [](PatternData& data, const Scale&) { return resetNotes(data); };
+    const auto isBeforeAgain = [&] {
+        REQUIRE(rig.controller->editPattern(targetOf(rig), 0, reset).changed);
+        return rig.part() == before;
+    };
+    SECTION("a new note in a different scale") {
+        rig.controller->setScale({2, ScaleType::major});
+        REQUIRE(rig.controller->editPattern(targetOf(rig), 0, adding(1, 74)).changed);
+        REQUIRE(rig.part().scale != before.scale);
+        CHECK(isBeforeAgain());
+    }
+    SECTION("copied pages") {
+        const auto copy = [](PatternData& data, const Scale&) { return setPages(data, 4, 4); };
+        REQUIRE(rig.controller->editPattern(targetOf(rig), 0, copy).changed);
+        REQUIRE(rig.part().notes.size() == 16);
+        CHECK(isBeforeAgain());
+    }
+    SECTION("a new pitch that gives the same number in the new scale") {
+        rig.controller->setScale({0, ScaleType::major});
+        const auto change = [](PatternData& data, const Scale& scale) {
+            // The four notes are the steps 1, 3, 5 and 7 of the scale, so 63 sounds as 64 and 70 as 71.
+            Note third{1.0, 0.25, 64, 0.7};
+            Note seventh{3.0, 0.25, 71, 0.5};
+            const bool changed = changeNote(data, third, {1.0, 0.25, 63, 0.7}, scale).changed;
+            return PatternResult{changed && changeNote(data, seventh, {3.0, 0.25, 70, 0.5}, scale).changed,
+                                 {}};
+        };
+        REQUIRE(rig.controller->editPattern(targetOf(rig), 0, change).changed);
+        REQUIRE(rig.part().notes == before.notes); // only the scale is different
+        CHECK(isBeforeAgain());
+    }
+}
+
+TEST_CASE("An edit without a change of a note does not store the notes of the model") {
+    Rig rig;
+    rig.import("Pad");
+    rig.controller->toggleStep(rig.id(), 0);
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, shifting(0, 0.1)).changed);
+    CHECK(rig.controller
+              ->editPattern(targetOf(rig), 0,
+                            [](PatternData& data, const Scale&) { return setSteps(data, 12, 4); })
+              .changed);
+    CHECK_FALSE(rig.track().current()->modelNotes);
+}
+
+TEST_CASE("An edit that cannot be done changes nothing") {
+    Rig rig;
+    rig.import("One");
+    rig.import("Two");
+    const Session before = rig.session();
+    const auto revision = rig.controller->revision();
+    auto& c = *rig.controller;
+    const auto mustNotRun = [](PatternData&, const Scale&) -> PatternResult {
+        FAIL("The version is not the current one.");
+        return {};
+    };
+    CHECK_FALSE(c.editPattern({rig.id(), 1}, 0, mustNotRun).changed);
+    CHECK_FALSE(c.editPattern({999, 1}, 0, mustNotRun).changed);
+    CHECK_FALSE(c.editPattern(targetOf(rig), 0, shifting(0, 0.0)).changed);
+    // An action that fails can leave anything in its data.
+    const PatternResult result = c.editPattern(targetOf(rig), 0, [](PatternData& data, const Scale&) {
+        data.notes.clear();
+        return PatternResult{false, "A problem."};
+    });
+    CHECK_FALSE(result.changed);
+    CHECK(result.problem == "A problem.");
+    CHECK_FALSE(c.editPattern(targetOf(rig), 0, [](PatternData&, const Scale&) {
+                     return PatternResult{true, {}};
+                 }).changed);
+    CHECK(rig.session() == before);
+    CHECK(c.revision() == revision);
+    CHECK_FALSE(c.canUndo());
+    CHECK_FALSE(c.canRedo());
+    CHECK_FALSE(c.undo());
+    CHECK_FALSE(c.redo());
+}
+
+/// The test moves the clock of the controller.
+struct ClockRig : Rig {
+    ClockRig() { controller = std::make_unique<SessionController>(registry, engine, FakeClock::now); }
+    void wait(double seconds) {
+        FakeClock::moveSeconds(seconds);
+        controller->update();
+    }
+    void edit(int pitch) { REQUIRE(controller->editPattern(targetOf(*this), 0, adding(1, pitch)).changed); }
+    bool wasMeasured(const std::string& title) const { return fake->lastLoad(title)->settings.measureLoad; }
+};
+
+TEST_CASE("The load of an edited version is measured 2 seconds after the last edit (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    const auto playing = rig.fake->lastLoad("Pad");
+    CHECK_FALSE(rig.wasMeasured("Pad"));
+    rig.wait(10.0); // without an edit, there is nothing to measure
+    CHECK_FALSE(rig.controller->isBusy());
+
+    rig.edit(72);
+    rig.wait(1.9);
+    rig.edit(73);
+    rig.wait(1.9);
+    CHECK_FALSE(rig.controller->isBusy());
+    const auto versionChanges = rig.controller->versionChanges();
+    const Session before = rig.session();
+    rig.wait(0.2);
+    CHECK(rig.controller->isBusy());
+    CHECK_FALSE(rig.controller->hasPendingChange());
+    CHECK(rig.status().phase == TrackPhase::ready);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.fake->loadCount() == 2);
+    CHECK(rig.wasMeasured("Pad"));
+    CHECK(rig.fake->checks() == 1);
+
+    // Only the number stays. The instrument plays on.
+    CHECK(playing->isAlive);
+    CHECK(rig.fake->liveInstruments() == 1);
+    CHECK(rig.sounds(0));
+    CHECK(rig.session() == before);
+    CHECK(rig.controller->versionChanges() == versionChanges);
+    CHECK(rig.status().message.empty());
+    rig.wait(10.0);
+    CHECK_FALSE(rig.controller->isBusy());
+
+    rig.controller->undo(); // also an edit
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.fake->loadCount() == 3);
+}
+
+TEST_CASE("A track that needs too much time after an edit has a message and plays on (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    const auto playing = rig.fake->lastLoad("Pad");
+    const auto measure = [&](double load, double peak) {
+        rig.fake->setCpuLoad(load);
+        rig.fake->setPeakLoad(peak);
+        rig.controller->toggleStep(rig.id(), 1);
+        rig.wait(2.1);
+        rig.controller->waitUntilIdle();
+        return rig.status();
+    };
+    const std::string message = " percent of the processor time. The audio can have breaks. "
+                                "Use fewer notes or slower retrigs.";
+    TrackStatus status = measure(1.2, 1.3);
+    CHECK(status.message == "After your changes, the track needs 120" + message);
+    CHECK(status.phase == TrackPhase::ready);
+    CHECK_FALSE(status.failed);
+    CHECK(rig.sounds(0));
+    CHECK(playing->isAlive);
+    CHECK(measure(0.2, 1.5).message == "After your changes, the track needs 150" + message);
+    CHECK(measure(0.4, 1.5).message.empty()); // a slow computer, where the average is also high
+    CHECK(contains(measure(0.7, 0.7).message, "The tracks together need 70 percent"));
+    const auto revision = rig.controller->revision();
+    CHECK(measure(0.1, 0.1).message.empty());
+    CHECK(rig.controller->revision() > revision + 1); // for the edit and for the new status
+
+    // The message is about one version.
+    measure(1.2, 1.2);
+    rig.fake->setCpuLoad(0.1);
+    rig.import("Next");
+    CHECK(rig.status().message.empty());
+
+    // The user sees each change of the message, also if the average stays the same.
+    measure(0.2, 0.2);
+    const auto before = rig.controller->revision();
+    CHECK(contains(measure(0.2, 1.5).message, "needs 150 percent"));
+    CHECK(rig.controller->revision() > before + 1);
+}
+
+TEST_CASE("If the measurement after an edit does not work, the user sees it and the track plays on (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    const auto playing = rig.fake->lastLoad("Pad");
+    rig.edit(72);
+    rig.fake->setLoadError("no memory");
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status().phase == TrackPhase::ready);
+    CHECK_FALSE(rig.status().failed);
+    CHECK(rig.status().message ==
+          "After your changes, the track did not load in a test. Reason: no memory. "
+          "It plays on, but it can be silent when you open the session again.");
+    CHECK(playing->isAlive);
+    CHECK(rig.sounds(0));
+    // The known load is from before the edit, so it does not count.
+    rig.fake->setLoadError({});
+    rig.controller->prepare({48000.0, 512});
+    CHECK(rig.wasMeasured("Pad"));
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("An edited track plays on, also if a reload measures it before the measurement (F6)") {
+    ClockRig rig;
+    rig.import("One");
+    rig.import("Pad");
+    rig.edit(72);
+    std::string percent = "110";
+    SECTION("the average is too high") {
+        rig.fake->setCpuLoad(1.1);
+    }
+    SECTION("only the peak is too high") {
+        rig.fake->setCpuLoad(0.2);
+        rig.fake->setPeakLoad(1.5);
+        percent = "150";
+    }
+    const std::string message = "After your changes, the track needs " + percent + " percent";
+    rig.controller->prepare({48000.0, 256}); // for example, the host has a new block size
+    CHECK(rig.wasMeasured("Pad"));
+    CHECK(rig.status().phase == TrackPhase::ready);
+    CHECK_FALSE(rig.status().failed);
+    CHECK(contains(rig.status().message, message));
+    CHECK(rig.sounds(0));
+
+    // The same if the user selects a different version and comes back.
+    rig.edit(73);
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    CHECK_FALSE(contains(rig.status().message, "After your changes"));
+    rig.controller->selectVersion(rig.id(), 1);
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "Pad");
+    CHECK(rig.status().phase == TrackPhase::ready);
+    CHECK(contains(rig.status().message, message));
+    // And for a duplicate, which has the same edits.
+    rig.edit(74);
+    rig.controller->duplicateTrack(rig.id());
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status(1).phase == TrackPhase::ready);
+    CHECK(contains(rig.status(1).message, message));
+    rig.controller->removeTrack(rig.id(1));
+
+    // The message goes away when a reload measures a good load.
+    rig.edit(75);
+    rig.fake->setCpuLoad(0.1);
+    rig.fake->setPeakLoad(0.1);
+    const auto revision = rig.controller->revision();
+    rig.controller->prepare({48000.0, 512});
+    CHECK(rig.status().message.empty());
+    CHECK(rig.controller->revision() > revision);
+}
+
+TEST_CASE("An edit does not start a track that did not play (F6, Q9)") {
+    ClockRig rig;
+    rig.import("Pad");
+    rig.fake->setCpuLoad(1.1);
+    SECTION("the session has a part that is too slow") {
+        rig.controller->replaceSession(Session(rig.session()));
+        rig.controller->waitUntilIdle();
+    }
+    SECTION("the new sample rate needs too much time") {
+        rig.controller->prepare({96000.0, 512});
+    }
+    REQUIRE(rig.status().phase == TrackPhase::unavailable);
+    rig.edit(72);
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status().phase == TrackPhase::unavailable);
+    CHECK(contains(rig.status().message, "did not load. Reason: The part needs 110 percent"));
+}
+
+TEST_CASE("An older failure does not hide the message about the load after an edit (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    rig.controller->importPart(rig.id(), "no part");
+    REQUIRE(rig.status().failed);
+    rig.edit(72);
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status().failed); // a good load says nothing about the failure
+    for (int i = 0; i < 2; ++i) { // the second time, the message about the load is the same
+        rig.fake->setCpuLoad(1.2);
+        rig.controller->importPart(rig.id(), "no part");
+        REQUIRE(rig.status().failed);
+        rig.edit(73 + i);
+        const auto revision = rig.controller->revision();
+        rig.wait(2.1);
+        rig.controller->waitUntilIdle();
+        CHECK_FALSE(rig.status().failed);
+        CHECK(rig.status().message.starts_with("After your changes, the track needs 120 percent"));
+        CHECK(rig.controller->revision() > revision);
+    }
+}
+
+TEST_CASE("After an edit, the next load measures again (F6)") {
+    ClockRig rig;
+    rig.import("One");
+    rig.import("Two");
+    rig.controller->prepare({48000.0, 64});
+    CHECK_FALSE(rig.wasMeasured("Two"));
+    rig.edit(72);
+    rig.controller->prepare({48000.0, 512});
+    CHECK(rig.wasMeasured("Two"));
+    rig.wait(2.1); // this load was the measurement
+    CHECK_FALSE(rig.controller->isBusy());
+    rig.controller->prepare({48000.0, 64});
+    CHECK_FALSE(rig.wasMeasured("Two"));
+
+    rig.edit(73);
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    rig.wait(2.1); // the other version has no edit
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK_FALSE(rig.wasMeasured("One"));
+    rig.controller->selectVersion(rig.id(), 1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.wasMeasured("Two"));
+
+    rig.edit(74);
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    rig.controller->prepare({48000.0, 512});
+    CHECK_FALSE(rig.wasMeasured("Two"));
+    rig.edit(75);
+    rig.controller->duplicateTrack(rig.id());
+    rig.controller->waitUntilIdle();
+    CHECK(rig.wasMeasured("Two"));
+}
+
+TEST_CASE("A new edit cancels the measurement (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    rig.fake->setCpuLoad(1.2);
+    rig.fake->loadGate.close();
+    rig.edit(72);
+    rig.wait(2.1);
+    REQUIRE(rig.fake->loadGate.waitForArrivals(1));
+    SECTION("an edit") {
+        rig.edit(73);
+    }
+    SECTION("a removal of the track") {
+        rig.controller->removeTrack(rig.id());
+        rig.controller->addTrack();
+    }
+    SECTION("a different session") {
+        rig.controller->newSession();
+    }
+    SECTION("a different backend") {
+        rig.controller->setBackend("other");
+    }
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    CHECK(rig.status().message.find("After your changes") == std::string::npos);
+    CHECK(rig.fake->liveInstruments() <= 1);
+    const bool wasEdited = rig.track().current() != nullptr && rig.session().backendId == "fake";
+    rig.wait(2.1);
+    rig.controller->waitUntilIdle();
+    CHECK(contains(rig.status().message, "After your changes") == wasEdited);
+}
+
+TEST_CASE("The measurement after an edit waits for the other work of the track (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    const auto playing = rig.fake->lastLoad("Pad");
+    SECTION("a new part") {
+        rig.fake->checkGate.close();
+        rig.controller->importPart(rig.id(), Rig::json("New"));
+        rig.edit(72);
+        rig.wait(2.1);
+        rig.controller->cancelWork(rig.id());
+        rig.fake->checkGate.open();
+        CHECK(rig.fake->loadCount() == 1);
+    }
+    SECTION("a runtime error") {
+        rig.edit(72);
+        playing->hasFailed = true;
+        rig.wait(0.1);
+        rig.wait(2.1);
+        rig.controller->waitUntilIdle();
+        CHECK(rig.fake->loadCount() == 1);
+        playing->hasFailed = false; // after a reset of the host
+    }
+    rig.wait(0.1);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.fake->loadCount() == 2);
+    CHECK(rig.fake->lastLoad("Pad") != playing);
+    CHECK(rig.wasMeasured("Pad"));
+}
+
+TEST_CASE("An edit during a load is measured after the load (F6)") {
+    ClockRig rig;
+    rig.import("Pad");
+    rig.fake->loadGate.close();
+    rig.controller->replaceSession(Session(rig.session()));
+    REQUIRE(rig.fake->loadGate.waitForArrivals(1));
+    rig.edit(72);
+    rig.wait(2.1);
+    CHECK(rig.fake->loadCalls() == 2);
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle(); // the load of the session, and then the measurement
+    CHECK(rig.fake->loadCount() == 3);
+    rig.controller->prepare({48000.0, 512});
+    CHECK_FALSE(rig.wasMeasured("Pad"));
+    // Without the measurement, the load from before the edit does not count.
+    rig.fake->loadGate.close();
+    rig.controller->replaceSession(Session(rig.session()));
+    REQUIRE(rig.fake->loadGate.waitForArrivals(1));
+    rig.edit(73);
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    rig.controller->prepare({48000.0, 512});
+    CHECK(rig.wasMeasured("Pad"));
+}
+
+TEST_CASE("Each track has its own probabilities, also a duplicate (F6)") {
+    Rig rig;
+    rig.import("Pad");
+    const auto half = [](PatternData& data, const Scale&) { return setCondition(data, 0, StepCondition{}); };
+    REQUIRE(rig.controller->editPattern(targetOf(rig), 0, half).changed);
+    rig.controller->duplicateTrack(rig.id());
+    rig.controller->waitUntilIdle();
+    std::array<std::vector<int>, 2> cycles;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto load = rig.fake->loads()[i];
+        for (int cycle = 0; cycle < 16; ++cycle) {
+            const auto count = load->instrument->heard().size();
+            rig.play(rig.track(i).slot, 6000, cycle * 4.0);
+            const bool plays = load->instrument->heard().size() > count;
+            CHECK(plays == isTrue(StepCondition{}, rig.id(i), 0, cycle));
+            if (plays)
+                cycles[i].push_back(cycle);
+        }
+    }
+    CHECK_FALSE(cycles[0].empty());
+    CHECK(cycles[0] != cycles[1]);
+}
+
+TEST_CASE("Undo and redo of each edit give exactly the same version") {
+    Rig rig;
+    rig.import("Pad");
+    rig.controller->setScale({2, ScaleType::major}); // an edit of a pitch also changes the scale of the part
+    const std::vector<PatternAction> actions{
+        adding(1, 72),
+        [](PatternData& d, const Scale& s) {
+            Note note = d.notes[1]; // the new one: its pitch is already in the scale of the session
+            return changeNote(d, note, {0.0, 0.5, 74, 0.3}, s);
+        },
+        [](PatternData& d, const Scale& s) { return removeNote(d, d.notes[1], s); },
+        [](PatternData& d, const Scale&) { return removeNotes(d, 4); },
+        [](PatternData& d, const Scale&) { return setStepMuted(d, 3, true); },
+        [](PatternData& d, const Scale&) { return exchangeSteps(d, 0, 3); },
+        shifting(0, -0.25),
+        [](PatternData& d, const Scale&) { return setRetrig(d, 8, Retrig{}); },
+        [](PatternData& d, const Scale&) { return setCondition(d, 8, StepCondition{}); },
+        [](PatternData& d, const Scale&) { return setStepValue(d, 8, 1, 0.25); },
+        [](PatternData& d, const Scale&) { return clearStepValues(d, 8); },
+        [](PatternData& d, const Scale&) { return setSteps(d, 12, 4); },
+        [](PatternData& d, const Scale&) { return setPages(d, 2, 4); },
+        [](PatternData& d, const Scale&) { return resetNotes(d); }};
+    std::vector<Session> states{rig.session()};
+    for (const PatternAction& action : actions) {
+        CAPTURE(states.size());
+        REQUIRE(rig.controller->editPattern(targetOf(rig), 0, action).changed);
+        states.push_back(rig.session());
+    }
+    for (std::size_t i = states.size() - 1; i > 0; --i) {
+        CAPTURE(i);
+        CHECK(rig.controller->undo() == rig.id());
+        CHECK(rig.session() == states[i - 1]);
+    }
+    CHECK_FALSE(rig.controller->canUndo());
+    for (std::size_t i = 1; i < states.size(); ++i) {
+        CAPTURE(i);
+        CHECK(rig.controller->redo() == rig.id());
+        CHECK(rig.session() == states[i]);
+    }
+    CHECK_FALSE(rig.controller->canRedo());
+    CHECK(rig.fake->loadCount() == 1);
+}
+
+TEST_CASE("Undo changes the sound at once") {
+    Rig rig;
+    rig.import("Pad");
+    const auto& heard = rig.fake->lastLoad("Pad")->instrument->heard();
+    rig.controller->toggleStep(rig.id(), 0);
+    rig.play(0, 24000);
+    CHECK(heard.empty());
+    rig.controller->undo();
+    rig.play(0, 24000);
+    CHECK(heard.size() == 1);
+    rig.controller->redo();
+    rig.play(0, 24000);
+    CHECK(heard.size() == 1);
+}
+
+TEST_CASE("One gesture is one change for undo") {
+    Rig rig;
+    rig.import("Pad");
+    auto& c = *rig.controller;
+    const Session before = rig.session();
+    for (const double shift : {0.1, 0.2, 0.3})
+        c.editPattern(targetOf(rig), 7, shifting(0, shift));
+    const Session dragged = rig.session();
+    c.editPattern(targetOf(rig), 8, shifting(0, 0.4));
+    const Session second = rig.session();
+    c.editPattern(targetOf(rig), 0, shifting(0, 0.45));
+    c.editPattern(targetOf(rig), 0, shifting(0, 0.5));
+    c.undo();
+    c.undo();
+    CHECK(rig.session() == second);
+    c.undo();
+    CHECK(rig.session() == dragged);
+    c.undo();
+    CHECK(rig.session() == before);
+    CHECK_FALSE(c.canUndo());
+    c.redo();
+    CHECK(rig.session() == dragged);
+
+    // The number of a gesture counts only for one version of one track.
+    c.addTrack();
+    rig.import("Other", 1);
+    rig.import("Next");
+    const Session versions = rig.session();
+    c.editPattern(targetOf(rig, 1), 5, shifting(0, 0.1));
+    const Session other = rig.session();
+    c.editPattern(targetOf(rig), 5, shifting(0, 0.1));
+    CHECK(c.undo() == rig.id());
+    CHECK(rig.session() == other);
+    CHECK(c.undo() == rig.id(1));
+    CHECK(rig.session() == versions);
+    c.editPattern(targetOf(rig), 6, shifting(0, 0.1));
+    c.selectVersion(rig.id(), 0);
+    c.waitUntilIdle();
+    const Session first = rig.session();
+    c.editPattern(targetOf(rig), 6, shifting(0, 0.35));
+    CHECK(c.undo() == rig.id());
+    CHECK(rig.session() == first);
+}
+
+TEST_CASE("A drag that continues after an undo is a new change") {
+    Rig rig;
+    rig.import("Pad");
+    auto& c = *rig.controller;
+    c.editPattern(targetOf(rig), 7, shifting(0, 0.1));
+    const Session dragged = rig.session();
+    c.editPattern(targetOf(rig), 0, shifting(0, 0.2));
+    c.undo();
+    for (const double shift : {0.15, 0.17}) {
+        c.editPattern(targetOf(rig), 9, shifting(0, shift));
+        CHECK_FALSE(c.canRedo());
+        c.undo();
+        CHECK(rig.session() == dragged);
+    }
+}
+
+TEST_CASE("Undo goes across the tracks and returns the track that changed") {
+    Rig rig;
+    rig.controller->loadExampleSession();
+    rig.controller->waitUntilIdle();
+    auto& c = *rig.controller;
+    CHECK_FALSE(c.canUndo());
+    const Session before = rig.session();
+    c.toggleStep(rig.id(0), 0);
+    c.setBars(2);
+    c.toggleStep(rig.id(2), 4);
+    const Session after = rig.session();
+    CHECK(c.undo() == rig.id(2));
+    CHECK_FALSE(c.undo()); // the global length has no track
+    CHECK(rig.session().bars == 4);
+    CHECK(c.undo() == rig.id(0));
+    CHECK(rig.session() == before);
+    c.redo();
+    c.redo();
+    CHECK(rig.session().bars == 2);
+    c.redo();
+    CHECK(rig.session() == after);
+
+    c.undo();
+    REQUIRE(c.canRedo());
+    c.setBars(3); // a new change
+    CHECK_FALSE(c.canRedo());
+    c.undo();
+    CHECK(rig.session().bars == 2);
+}
+
+TEST_CASE("Undo brings the 8 bars of an old session back") { // T6
+    Rig rig;
+    Session session = rig.session();
+    session.bars = kLegacyBars;
+    rig.controller->replaceSession(session);
+    rig.controller->setBars(4);
+    rig.controller->undo();
+    CHECK(rig.session().bars == 8);
+    rig.controller->redo();
+    CHECK(rig.session().bars == 4);
+}
+
+TEST_CASE("An edit of a different version waits in the history until the user selects this version") {
+    Rig rig;
+    auto& c = *rig.controller;
+    rig.import("One");
+    c.setBars(3);
+    c.toggleStep(rig.id(), 0);
+    c.toggleStep(rig.id(), 4);
+    rig.import("Two");
+    c.toggleStep(rig.id(), 8);
+    c.undo();
+    CHECK(rig.part().mutedSteps.empty());
+    CHECK(c.canUndo());
+    c.undo(); // the edits of version 1 are not usable
+    CHECK(rig.session().bars == 4);
+    CHECK_FALSE(c.canUndo());
+    CHECK(rig.track().versions[0].part.mutedSteps == std::vector<int>{0, 4});
+
+    c.selectVersion(rig.id(), 0);
+    c.waitUntilIdle();
+    c.undo();
+    CHECK(rig.part().mutedSteps == std::vector<int>{0});
+    c.undo();
+    CHECK(rig.part().mutedSteps.empty());
+    CHECK_FALSE(c.canUndo());
+    c.redo();
+    CHECK(rig.part().mutedSteps == std::vector<int>{0});
+}
+
+TEST_CASE("The history has the removal of a track in its order (T2)") {
+    Rig rig;
+    rig.controller->loadExampleSession();
+    rig.controller->waitUntilIdle();
+    auto& c = *rig.controller;
+    const auto id = rig.id(1);
+    const Session before = rig.session();
+    c.toggleStep(id, 0);
+    const Session edited = rig.session();
+    c.removeTrack(id);
+    const Session removed = rig.session();
+    c.toggleStep(rig.id(0), 4);
+
+    SECTION("undo and redo") {
+        c.undo();
+        CHECK(rig.session() == removed);
+        CHECK(c.undo() == id);
+        CHECK(rig.session() == edited);
+        CHECK(c.undo() == id);
+        CHECK(rig.session() == before);
+        CHECK(c.redo() == id);
+        CHECK(rig.session() == edited);
+        CHECK_FALSE(c.redo()); // the track is not in the session any more
+        CHECK(rig.session() == removed);
+        CHECK(c.canUndoRemove());
+        c.redo();
+        CHECK(rig.part(0).mutedSteps == std::vector<int>{4});
+        c.undo();
+        CHECK(c.undo() == id);
+        CHECK(rig.session() == edited);
+        c.waitUntilIdle();
+        CHECK(rig.status(1).phase == TrackPhase::ready);
+    }
+    SECTION("the button takes the track back before the newer changes") {
+        c.undoRemove();
+        CHECK_FALSE(c.canUndoRemove());
+        CHECK(rig.session().find(id) != nullptr);
+        CHECK(rig.part(0).mutedSteps == std::vector<int>{4});
+        CHECK(c.undo() == rig.id(0));
+        CHECK(c.undo() == id); // the edit from before the removal
+        CHECK(rig.session() == before);
+        CHECK_FALSE(c.canUndo());
+    }
+    SECTION("the edits of a removed track are not usable, and a removal needs a free slot") {
+        while (c.addTrack()) {
+        }
+        c.undo();
+        CHECK_FALSE(c.canUndo());
+        c.removeTrack(rig.session().tracks.back().id);
+        CHECK(c.canUndo());
+    }
+}
+
+TEST_CASE("The history has 100 changes") {
+    Rig rig;
+    rig.import("Pad");
+    auto& c = *rig.controller;
+    for (int i = 0; i < 120; ++i)
+        c.toggleStep(rig.id(), i % 16);
+    int count = 0;
+    for (; c.canUndo(); ++count)
+        c.undo();
+    CHECK(count == 100);
+    CHECK(rig.part().mutedSteps == std::vector<int>{4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
+}
+
+TEST_CASE("The last 16 removed tracks can come back (T2)") {
+    Rig rig;
+    auto& c = *rig.controller;
+    std::vector<std::uint64_t> ids;
+    for (int i = 0; i < 20; ++i) {
+        ids.push_back(*c.addTrack());
+        c.removeTrack(ids.back());
+    }
+    c.removeTrack(rig.id());
+    for (int i = 0; i < 16; ++i)
+        c.undoRemove();
+    CHECK(rig.session().tracks.size() == 16);
+    for (std::size_t i = 5; i < ids.size(); ++i)
+        CHECK(rig.session().find(ids[i]) != nullptr);
+}
+
+TEST_CASE("A different session clears the history") {
+    Rig rig;
+    rig.import("Pad");
+    auto& c = *rig.controller;
+    c.toggleStep(rig.id(), 0);
+    c.toggleStep(rig.id(), 1);
+    c.undo();
+    REQUIRE(c.canUndo());
+    REQUIRE(c.canRedo());
+    SECTION("a new one") {
+        c.newSession();
+    }
+    SECTION("a state from the host with the same tracks") {
+        c.replaceSession(rig.session());
+    }
+    SECTION("the examples") {
+        c.loadExampleSession();
+    }
+    CHECK_FALSE(c.canUndo());
+    CHECK_FALSE(c.canRedo());
+}
+
+TEST_CASE("Edits of a version for a different backend work and stay silent") {
+    Rig rig;
+    Session session = rig.session();
+    TrackVersion version;
+    version.part = FakeBackend::makePart("Old");
+    version.backendId = "gone";
+    session.tracks[0].versions = {version};
+    session.tracks[0].currentVersion = 0;
+    rig.controller->replaceSession(session);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.controller->editPattern(targetOf(rig), 0, adding(1, 72)).changed);
+    CHECK(rig.part().notes.size() == 5);
+    CHECK_FALSE(rig.sounds(0));
+    CHECK(rig.controller->undo() == rig.id());
+    CHECK(rig.session() == session);
 }
 
 TEST_CASE("Values outside their limits do not get into the session") {
@@ -719,7 +1545,9 @@ TEST_CASE("Values outside their limits do not get into the session") {
     rig.controller->setKnobPosition(rig.id(), -1, 0.1, true);
     rig.controller->resetKnob(rig.id(), 4);
     rig.controller->setKnobLocked(rig.id(), -1, true);
-    rig.controller->setBars(3);
+    rig.controller->setBars(8); // only an old session has them
+    rig.controller->setBars(0);
+    rig.controller->setBars(5);
     rig.controller->toggleStep(rig.id(), -1);
     rig.controller->toggleStep(rig.id(), 16);
     rig.controller->selectVersion(rig.id(), 1);
@@ -728,6 +1556,63 @@ TEST_CASE("Values outside their limits do not get into the session") {
     rig.controller->loadExample(rig.id(), -1);
     CHECK(rig.session() == before);
     CHECK(rig.controller->revision() == revision);
+}
+
+TEST_CASE("An old session keeps its 8 bars until the user selects a different length") {
+    Rig rig;
+    Session session = rig.session();
+    session.bars = kLegacyBars;
+    rig.controller->replaceSession(session);
+    CHECK(rig.session().bars == 8);
+    rig.import("Pad"); // the text has its own length
+    CHECK(rig.part().bars == 1);
+    auto json = nlohmann::json::parse(Rig::json("Lead"));
+    json.erase("bars");
+    json.erase("steps");
+    rig.controller->importPart(rig.id(), json.dump());
+    rig.controller->waitUntilIdle();
+    CHECK(rig.title() == "Lead");
+    CHECK(rig.part().bars == 4); // a new part has 4 bars at most
+    CHECK(rig.part().steps == 64);
+    rig.controller->setBars(4);
+    CHECK(rig.session().bars == 4);
+    rig.controller->setBars(8);
+    CHECK(rig.session().bars == 4);
+}
+
+TEST_CASE("A track repeats its own length (T6)") {
+    Rig rig;
+    Part part = FakeBackend::makePart("Twelve"); // a note on each beat
+    part.steps = 12;
+    rig.controller->importPart(rig.id(), writePart(part, ""));
+    rig.controller->waitUntilIdle();
+    rig.play(0, 6 * 24000);
+    std::vector<int> pitches;
+    for (const auto& note : rig.fake->lastLoad("Twelve")->instrument->heard())
+        pitches.push_back(note.pitch);
+    CHECK(pitches == std::vector<int>{60, 63, 67, 60, 63, 67});
+}
+
+TEST_CASE("A new lock removes the step values of the knob that it replaces (K4)") {
+    Rig rig;
+    rig.import("Old");
+    Part part = FakeBackend::makePart("New");
+    part.knobs[0].label = "Other";
+    StepSettings settings;
+    settings.values = {0.25, 0.75, std::nullopt, std::nullopt};
+    part.stepSettings = {settings};
+    rig.fake->checkGate.close();
+    rig.controller->importPart(rig.id(), writePart(part, ""));
+    REQUIRE(rig.fake->checkGate.waitForArrivals(1));
+    rig.controller->setKnobLocked(rig.id(), 0, true);
+    rig.controller->setKnobLocked(rig.id(), 1, true);
+    rig.fake->checkGate.open();
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "New");
+    CHECK(rig.part().knobs[0].label == "Knob A");
+    REQUIRE(rig.part().stepSettings.size() == 1);
+    CHECK_FALSE(rig.part().stepSettings[0].values[0]);
+    CHECK(rig.part().stepSettings[0].values[1] == 0.75); // the knob has the same meaning
 }
 
 TEST_CASE("Calls for a track that does not exist do nothing") {

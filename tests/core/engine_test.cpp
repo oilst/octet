@@ -260,12 +260,13 @@ TEST_CASE("Start at bar 3 plays bar 3 of the pattern") { // H2
     CHECK(host.slot0.left[32] == Approx(0.8f)); // after the latency of the instrument
 }
 
-TEST_CASE("A shorter part repeats and a longer part is cut") { // T6
+TEST_CASE("A part repeats its own length, and a short session cuts it") { // T6
     Engine engine;
     engine.prepare(kRate, kMaxBlock);
     Part part;
     part.pitched = false;
     part.bars = 2;
+    part.steps = 32;
     part.notes = {{0.0, 0.25, 1, 0.8}, {4.0, 0.25, 2, 0.8}};
     const auto repeats = makeFake(FakeSound::impulse);
     const auto cut = makeFake(FakeSound::impulse);
@@ -292,6 +293,68 @@ TEST_CASE("The host loop wraps inside a block at the exact sample") { // H1
     CHECK(samplesOf(*fake) == std::vector<std::int64_t>{0, 24000, 48000, 72000, 96000, 120000});
     CHECK(pitchesOf(*fake) == std::vector<int>{4, 5, 4, 5, 4, 5});
     CHECK(fake->releases() == std::vector<std::int64_t>{48000, 96000});
+}
+
+TEST_CASE("The end of the host loop does not stop a note that a shift moved before its step (F6)") { // H1
+    // 48 steps in the host loop. The track has 16 steps, and step 0 starts half a step early.
+    const int block = GENERATE(64, 500, 512);
+    CAPTURE(block);
+    Part part;
+    part.pitched = false;
+    part.bars = 1;
+    part.steps = 16;
+    part.notes = {{0.0, 0.25, 1, 0.8}, {2.0, 0.25, 2, 0.8}};
+    StepSettings early;
+    early.shift = -0.5;
+    part.stepSettings = {early};
+    double loopStart = 4.0;
+    double loopEnd = 16.0;
+    bool plays = true;
+    SECTION("full cycles of the track") {}
+    SECTION("the host rounds the loop to samples") {
+        loopEnd += 0.7 / 24000.0;
+    }
+    SECTION("full cycles that start in the middle of the track") {
+        loopStart = 2.0;
+        loopEnd = 6.0;
+        part.stepSettings[0].step = 8;
+    }
+    SECTION("the loop ends in the middle of the track") {
+        loopEnd = 6.0;
+        plays = false;
+    }
+    SECTION("no note is early") {
+        part.stepSettings[0].shift = 0.5;
+        plays = false;
+    }
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    engine.setProgram(0, makeProgram(fake, buildPattern(part, {}, 4)));
+    Host host(engine);
+    host.looping = true;
+    host.loopStart = loopStart;
+    host.loopEnd = loopEnd;
+    host.moveTo(loopStart);
+    const double length = loopEnd - loopStart;
+    host.runBeats(2.0 * length + 1.0, block);
+    CHECK(fake->releases().size() == (plays ? 0U : 2U));
+    if (plays) { // the early note is there in each pass, just before the wrap
+        const auto wrap = std::llround(length * 24000.0);
+        const auto samples = samplesOf(*fake);
+        for (const std::int64_t pass : {1, 2})
+            CHECK(std::ranges::any_of(samples, [&](std::int64_t sample) {
+                return std::abs(sample - (pass * wrap - 3000)) <= 1;
+            }));
+    }
+    // A stop and a jump release the notes as before.
+    const auto releases = fake->releases().size();
+    host.moveTo(loopStart + 1.5);
+    host.run(512);
+    CHECK(fake->releases().size() == releases + 1);
+    host.playing = false;
+    host.run(512);
+    CHECK(fake->releases().size() == releases + 2);
 }
 
 TEST_CASE("A host that divides its block at the loop end gives the same output") { // H1
@@ -750,6 +813,7 @@ TEST_CASE("A new scale moves the notes while the instrument plays") { // T4
     engine.prepare(kRate, kMaxBlock);
     Part part;
     part.bars = 1;
+    part.steps = 16;
     part.notes = {{0.0, 0.25, 63, 0.8}};
     const auto fake = makeFake(FakeSound::impulse);
     engine.setProgram(0, makeProgram(fake, buildPattern(part, {0, ScaleType::minor}, 1)));
@@ -860,7 +924,7 @@ TEST_CASE("The slot output does not go above full scale") {
 TEST_CASE("The slot limiter turns a hot sound down and keeps its waveform") { // G8
     Engine engine;
     engine.prepare(kRate, kMaxBlock);
-    const Pattern longNote{{{0.0, 8.0, 69, 1.0f}}, 16.0};
+    const Pattern longNote = makePattern(16.0, {{0.0, 69}}, 8.0);
     engine.setProgram(0, makeProgram(makeFake(FakeSound::tone, 0.5f, 100.0), longNote, 40.0));
     Host host(engine);
     host.run(kSecond / 2);
@@ -1503,4 +1567,222 @@ TEST_CASE("Denormal numbers are off only during process") {
     CHECK(watch->flushed);
     const volatile float smallest = FLT_MIN;
     CHECK(smallest * 0.5f != 0.0f);
+}
+
+// --- step values ---
+
+namespace {
+
+StepSettings stepWith(int step, double value) {
+    StepSettings settings;
+    settings.step = step;
+    settings.values[0] = value;
+    return settings;
+}
+
+StepValues knobOne(double value) {
+    return {{value, 0.0, 0.0, 0.0}, 1};
+}
+
+/// 12 steps of 6000 samples. The steps 0 and 6 have values, and step 8 has only a note.
+Part valuePart() {
+    Part part;
+    part.pitched = false;
+    part.bars = 1;
+    part.steps = 12;
+    part.notes = {{0.0, 0.25, 1, 0.8}, {2.0, 0.25, 2, 0.8}};
+    part.stepSettings = {stepWith(0, 0.25), stepWith(6, 0.75)};
+    return part;
+}
+
+using HeardValues = FakeInstrument::HeardValues;
+
+} // namespace
+
+TEST_CASE("The instrument gets each step value at its exact sample") { // H2, H3
+    const int block = GENERATE(1, 17, 480, 512);
+    CAPTURE(block);
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    Host host(engine);
+    host.run(2 * 72000, block);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, knobOne(0.25)},
+                                                          {36000, knobOne(0.75)},
+                                                          {48000, {}},
+                                                          {72000, knobOne(0.25)},
+                                                          {108000, knobOne(0.75)},
+                                                          {120000, {}}});
+}
+
+TEST_CASE("Step values are correct after a start, a jump and a host loop") { // H1, H2
+    const int block = GENERATE(17, 480, 512);
+    CAPTURE(block);
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    Host host(engine);
+    host.moveTo(4.6); // the second pass, after its step 6
+    host.run(1200, block);
+    host.moveTo(3.5); // after its step 0
+    host.run(1200, block);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, knobOne(0.75)}, {1200, knobOne(0.25)}});
+
+    // The loop starts in step 7 and ends in step 9.
+    host.looping = true;
+    host.loopStart = 1.75;
+    host.loopEnd = 2.25;
+    host.moveTo(1.75);
+    host.run(24000, block);
+    CHECK(fake->heardValues().size() == 6);
+    CHECK(std::vector<HeardValues>(fake->heardValues().begin() + 2, fake->heardValues().end()) ==
+          std::vector<HeardValues>{
+              {2400, knobOne(0.75)}, {8400, {}}, {14400, knobOne(0.75)}, {20400, {}}});
+}
+
+TEST_CASE("A step that is shifted before the start of the song acts from beat 0") {
+    Part part = valuePart();
+    part.stepSettings[0].shift = -0.5;
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    engine.setProgram(0, makeProgram(fake, buildPattern(part, {}, 4)));
+    Host host(engine);
+    host.moveTo(-1.0); // some hosts have a count-in
+    host.run(24000 + 72000);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{24000, knobOne(0.25)},
+                                                          {60000, knobOne(0.75)},
+                                                          {72000, {}},
+                                                          {93000, knobOne(0.25)}});
+}
+
+TEST_CASE("Random step values do not depend on the blocks and agree with their position") { // H2, H3
+    std::mt19937 random(13);
+    Part part = valuePart();
+    part.bars = 2;
+    part.steps = 29;
+    part.stepSettings.clear();
+    for (int step = 0; step < 29; ++step) {
+        StepSettings settings = stepWith(step, step + 1.0);
+        settings.shift = (static_cast<int>(random() % 9) - 4) / 8.0;
+        settings.condition =
+            StepCondition{StepCondition::Kind::probability, 1 + static_cast<int>(random() % 99), 1, 2, false};
+        part.stepSettings.push_back(settings);
+    }
+    const auto pattern = buildPattern(part, {}, 4, 5);
+    const auto render = [&](const std::function<int()>& nextBlock) {
+        Engine engine;
+        engine.prepare(kRate, kMaxBlock);
+        const auto fake = makeFake(FakeSound::tone);
+        engine.setProgram(0, makeProgram(fake, pattern));
+        Host host(engine);
+        host.run(10 * 29 * 6000, nextBlock);
+        return std::pair{fake->heardValues(), host.slot0};
+    };
+    const auto expected = render([] { return 512; });
+    REQUIRE(expected.first.size() > 50);
+    for (const HeardValues& heard : expected.first)
+        CHECK(stepValuesAt(pattern, heard.sample / 24000.0) == heard.values);
+    CHECK((render([] { return 1; }) == expected));
+    std::uniform_int_distribution<int> anySize(1, 700);
+    CHECK((render([&] { return anySize(random); }) == expected));
+}
+
+TEST_CASE("The last step values stay after a stop and go away with a reset") { // H3
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::constant);
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    Host host(engine);
+    host.run(40000); // in step 6
+    host.playing = false;
+    host.run(48000);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, knobOne(0.25)}, {36000, knobOne(0.75)}});
+    engine.reset();
+    host.run(1000);
+    CHECK(fake->heardValues().size() == 2); // the reset of the instrument removed them
+    host.playing = true;
+    host.moveTo(2.0); // step 8 has no values
+    host.run(1000);
+    CHECK(fake->heardValues().size() == 2);
+}
+
+TEST_CASE("The transport stops in the block of a step value") {
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::constant);
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    Host host(engine);
+    host.run(36100, 512); // the last block starts before step 6
+    host.playing = false;
+    host.run(5000, 512);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, knobOne(0.25)}, {36000, knobOne(0.75)}});
+}
+
+TEST_CASE("A tail keeps its last step values") {
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::constant);
+    const auto next = makeFake(FakeSound::constant);
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    Host host(engine);
+    host.run(12000); // in step 2
+    engine.setProgram(0, makeProgram(next, beatPattern(4)));
+    host.run(72000);
+    CHECK(fake->renderedSamples() == 84000);
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, knobOne(0.25)}});
+    CHECK(next->heardValues().empty());
+
+    // If it becomes the current one again while the transport stands, it still has them.
+    host.playing = false;
+    engine.setProgram(0, makeProgram(fake, buildPattern(valuePart(), {}, 4)));
+    host.run(1000);
+    CHECK(fake->heardValues().size() == 1);
+}
+
+TEST_CASE("A new pattern changes the step values at the next block") {
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    Part part = valuePart();
+    engine.setProgram(0, makeProgram(fake, buildPattern(part, {}, 4)));
+    Host host(engine);
+    host.run(10240);
+    part.stepSettings[0] = stepWith(0, 0.5);
+    engine.setProgram(0, makeProgram(fake, buildPattern(part, {}, 4)));
+    host.run(10240);
+    part.mutedSteps = {0, 6};
+    engine.setProgram(0, makeProgram(fake, buildPattern(part, {}, 4)));
+    host.run(10240);
+    CHECK(fake->heardValues() ==
+          std::vector<HeardValues>{{0, knobOne(0.25)}, {10240, knobOne(0.5)}, {20480, {}}});
+}
+
+TEST_CASE("A step value covers the automation of the host only while it acts") { // K5
+    const auto render = [](bool withStepValue, bool withAutomation) {
+        Part part = valuePart();
+        part.notes = {{0.0, 0.5, 60, 0.8}, {2.0, 0.5, 60, 0.8}};
+        part.stepSettings.clear();
+        if (withStepValue)
+            part.stepSettings = {stepWith(0, 0.5)}; // the value of the knob without automation
+        Engine engine;
+        engine.prepare(kRate, kMaxBlock);
+        engine.setProgram(0, makeProgram(makeFake(FakeSound::tone), buildPattern(part, {}, 4)));
+        Host host(engine);
+        for (int i = 0; i < 6; ++i) {
+            engine.setKnob(0, 0, withAutomation ? 0.1f * static_cast<float>(i) : 0.5f);
+            host.run(12000);
+        }
+        return host.slot0.left;
+    };
+    const auto fixed = render(false, false);
+    const auto covered = render(true, true);
+    CHECK((render(true, false) == fixed));
+    CHECK(std::equal(fixed.begin(), fixed.begin() + 48000, covered.begin()));
+    CHECK_FALSE(std::equal(fixed.begin() + 48000, fixed.end(), covered.begin() + 48000));
+    const auto automated = render(false, true);
+    CHECK_FALSE(std::equal(fixed.begin(), fixed.begin() + 48000, automated.begin()));
+    CHECK(std::equal(automated.begin() + 48000, automated.end(), covered.begin() + 48000));
 }

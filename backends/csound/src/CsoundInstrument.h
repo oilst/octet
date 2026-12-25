@@ -42,7 +42,7 @@ std::string describeErrors(const std::string& log, const Orchestra& orchestra);
 /// Csound calculates frames of 32 samples. The instrument collects the events of a frame and calculates the
 /// frame when it is complete. Thus the output comes 32 samples later for each host block size, and a note
 /// starts at its exact sample. The instrument reads the knobs and the tempo at the first sample of each
-/// frame, so the output does not depend on the block size.
+/// frame, and the step values at its last sample, so the output does not depend on the block size.
 class CsoundInstrument final : public Instrument {
 public:
     struct Created {
@@ -91,9 +91,12 @@ private:
     std::string compileOnLargeStack();
     std::string compile();
     std::string warmUp();
+    int countWarmUpVoices(std::size_t bytesPerVoice) const;
     void resetSound();
 
     void readControls(const RenderBlock& block);
+    void collectStepValues(const RenderBlock& block, int blockStart, int count);
+    void updateTargets();
     void smoothKnobs();
     void collectNotes(const RenderBlock& block, int blockStart, int count);
     void addEvent(const FrameEvent& event);
@@ -115,7 +118,13 @@ private:
     int eventCount_ = 0;
     int framePosition_ = 0;
     bool snapKnobs_ = true;
-    double smoothing_ = 0.0;
+    double smoothing_ = 0.0;     // the part of the distance that a knob moves in a frame
+    double fastSmoothing_ = 0.0; // the same after a change of its step value
+    int fastFrames_ = 0;         // the time of the fast speed
+    std::array<double, kKnobCount> normalKnobs_{}; // without the step values, in the range of the knob
+    StepValues stepValues_;                        // at the last sample that arrived
+    StepValues usedStepValues_;                    // of the last frame
+    std::array<int, kKnobCount> fastFramesLeft_{};
     std::array<float, kFrameSize> readyLeft_{};
     std::array<float, kFrameSize> readyRight_{};
     bool hasInvalidOutput_ = false;

@@ -37,24 +37,27 @@ struct LoadedProgram {
         std::transform(program.knobs.begin(), program.knobs.end(), ranges.begin(),
                        [](const Knob& knob) { return KnobRange(knob); });
         gain = program.gain > 0.0 && std::isfinite(program.gain) ? static_cast<float>(program.gain) : 0.0f;
-        notes.reserve(noteCapacity(program.pattern));
+        notes.reserve(capacityFor(program.pattern.events.size()));
+        values.reserve(capacityFor(program.pattern.changes.size()));
     }
     Instrument* instrument() const noexcept { return program.instrument.get(); }
 
     Engine::Program program;
     std::array<KnobRange, kKnobCount> ranges;
     float gain = 1.0f;
-    std::uint32_t owner = 0;       // counts the tracks that had the slot; see Engine::releaseSlot
-    std::uint32_t serial = 0;      // of the instrument in the slot, for Engine::stoppedByOverload
-    std::vector<NoteEvent> notes;  // the notes of one segment
-    LoadedProgram* next = nullptr; // for the list of GarbageQueue
+    std::uint32_t owner = 0;            // counts the tracks that had the slot; see Engine::releaseSlot
+    std::uint32_t serial = 0;           // of the instrument in the slot, for Engine::stoppedByOverload
+    std::vector<NoteEvent> notes;       // the notes of one segment
+    std::vector<StepValueEvent> values; // the changes of the step values in the same segment
+    LoadedProgram* next = nullptr;      // for the list of GarbageQueue
 
 private:
     /// Enough for a block of eight beats. A usual block has less than one beat.
-    static std::size_t noteCapacity(const Pattern& pattern) {
+    std::size_t capacityFor(std::size_t entries) const {
         constexpr double kBeats = 8.0;
-        const double repeats = pattern.loopBeats > 0.0 ? std::ceil(kBeats / pattern.loopBeats) + 1.0 : 1.0;
-        return pattern.events.size() * static_cast<std::size_t>(std::min(repeats, 256.0));
+        const double loop = program.pattern.loopBeats;
+        const double repeats = loop > 0.0 ? std::ceil(kBeats / loop) + 1.0 : 1.0;
+        return entries * static_cast<std::size_t>(std::min(repeats, 256.0));
     }
 };
 

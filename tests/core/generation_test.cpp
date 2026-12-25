@@ -4,6 +4,7 @@
 #include "octet/core/SessionController.h"
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <nlohmann/json.hpp>
 #include <thread>
 #include <vector>
 
@@ -339,8 +340,8 @@ TEST_CASE("A part with a knob that does nothing plays while the model repairs it
     CHECK(contains(rig.status().message, std::string(kSilentKnob) + " " + result));
 }
 
-TEST_CASE("A repaired part starts at the start of the loop (K7)") {
-    RepairRig rig; // four bars at 120 beats per minute
+TEST_CASE("A repaired part starts at the start of the track (K7)") {
+    RepairRig rig; // the track has one bar, the session has four, at 120 beats per minute
     rig.play(3.0);
     rig.answerRepair();
     // The check and the load end, but the change stays.
@@ -351,11 +352,11 @@ TEST_CASE("A repaired part starts at the start of the loop (K7)") {
     CHECK(rig.controller->hasPendingChange());
 
     bool replaces = true;
-    SECTION("the end of the loop is near") {
-        rig.play(15.7);
+    SECTION("the end of the track is near") {
+        rig.play(7.7);
         rig.controller->update();
         CHECK(rig.title() == "First");
-        rig.play(15.9);
+        rig.play(7.9);
     }
     SECTION("the transport stops") {
         std::vector<float> left(64), right(64);
@@ -364,7 +365,10 @@ TEST_CASE("A repaired part starts at the start of the loop (K7)") {
         rig.engine.process({}, buffers, 64);
     }
     SECTION("the interface missed two loops") {
-        FakeClock::moveSeconds(17.0);
+        FakeClock::moveSeconds(3.9);
+        rig.controller->update();
+        CHECK(rig.title() == "First");
+        FakeClock::moveSeconds(0.2);
     }
     SECTION("the host has new settings") {
         rig.controller->prepare({44100.0, 512, false});
@@ -377,6 +381,52 @@ TEST_CASE("A repaired part starts at the start of the loop (K7)") {
     CHECK(rig.title() == (replaces ? "Second" : "First"));
     CHECK(rig.track().versions.size() == 2);
     CHECK_FALSE(rig.controller->hasPendingChange());
+}
+
+namespace {
+
+PatternResult addNoteToStep1(PatternData& data, const Scale& scale) {
+    return addNote(data, 1, 72, scale);
+}
+
+} // namespace
+
+TEST_CASE("The measurement after an edit waits for the end of a generation (F6)") {
+    Rig rig;
+    rig.playVersion("First");
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.provider->waitForRequests(1));
+    rig.controller->editPattern({rig.id(), 1}, 0, addNoteToStep1);
+    const int loads = rig.backend->loadCalls();
+    FakeClock::moveSeconds(2.1);
+    rig.controller->update();
+    CHECK_FALSE(rig.controller->isBusy());
+    CHECK(rig.backend->loadCalls() == loads);
+    rig.controller->cancelWork(rig.id());
+    rig.controller->update();
+    rig.controller->waitUntilIdle();
+    CHECK(rig.backend->loadCalls() == loads + 1);
+    CHECK(rig.backend->lastLoad("First")->settings.measureLoad);
+}
+
+TEST_CASE("An edit during a generation stays in the old version (F6)") {
+    Rig rig;
+    rig.playVersion("First");
+    rig.controller->editPattern({rig.id(), 1}, 0, addNoteToStep1);
+    rig.controller->generate(rig.id());
+    rig.answerNames();
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::writing; }));
+    rig.controller->toggleStep(rig.id(), 4);
+    const TrackVersion edited = *rig.track().current();
+    CHECK(rig.phase() == TrackPhase::writing); // the generation continues
+    rig.provider->answer(Rig::json("Second"));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Second");
+    CHECK_FALSE(rig.track().current()->modelNotes);
+    CHECK(rig.track().current()->part.mutedSteps.empty());
+    CHECK(rig.track().versions[0] == edited);
+    CHECK(edited.modelNotes.has_value());
+    CHECK_FALSE(rig.controller->canUndo()); // the edits are not of the version that plays
 }
 
 TEST_CASE("A repaired part does not undo the work of the user (K7)") {
@@ -394,6 +444,13 @@ TEST_CASE("A repaired part does not undo the work of the user (K7)") {
     }
     SECTION("a step") {
         rig.controller->toggleStep(rig.id(), 0);
+    }
+    SECTION("a note") {
+        CHECK(rig.controller->editPattern({rig.id(), 1}, 0, addNoteToStep1).changed);
+    }
+    SECTION("an edit that the user takes back") {
+        rig.controller->toggleStep(rig.id(), 0);
+        rig.controller->undo();
     }
     SECTION("a different version") {
         rig.controller->loadExample(rig.id(), 0);
@@ -773,7 +830,7 @@ TEST_CASE("A generation keeps its provider and its session values") {
     rig.controller->generate(rig.id());
     REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::writing; }));
     rig.controller->setProvider(std::make_shared<FakeProvider>(), "other model");
-    rig.controller->setBars(8);
+    rig.controller->setBars(2);
     rig.controller->setScale({5, ScaleType::major});
     rig.provider->answer(
         R"({"title":"Pad","pitched":true,"voice":"code","fx":"","notes":[{"t":0,"dur":1,"note":60,"vel":0.8}],"knobs":[{"label":"A","min":0,"max":1,"value":0.5,"unit":""},{"label":"B","min":0,"max":1,"value":0.5,"unit":""},{"label":"C","min":0,"max":1,"value":0.5,"unit":""},{"label":"D","min":0,"max":1,"value":0.5,"unit":""}]})");
@@ -782,6 +839,30 @@ TEST_CASE("A generation keeps its provider and its session values") {
     CHECK(rig.track().current()->part.bars == 4);
     CHECK(rig.track().current()->part.scale == Scale{});
     CHECK(rig.track().current()->model == "model-1");
+}
+
+TEST_CASE("A generation in an old session with 8 bars makes a part with 4 bars") {
+    Rig rig;
+    Session session = rig.controller->session();
+    session.bars = kLegacyBars;
+    rig.controller->replaceSession(session);
+    rig.controller->setPrompt(rig.id(), "a pad");
+    rig.answerNames();
+    auto answer = nlohmann::json::parse(Rig::json("Pad"));
+    answer.erase("bars");
+    answer["steps"] = 7; // the answer format does not have these members
+    answer["stepSettings"] = nlohmann::json::parse(R"([{"step": 0, "shift": 0.5}])");
+    rig.provider->answer(answer.dump());
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Pad");
+    CHECK(contains(rig.provider->lastRequest().prompt, "4 bars, which is 16 beats"));
+    const Part& part = rig.track().current()->part;
+    CHECK(part.bars == 4);
+    CHECK(part.steps == 64);
+    CHECK(part.stepSettings.empty());
+    CHECK_FALSE(rig.track().current()->modelNotes);
+    CHECK(rig.controller->session().bars == 8);
 }
 
 TEST_CASE("Without a provider, a generation stops in each step (M1, Q8)") {

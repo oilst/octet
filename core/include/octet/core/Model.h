@@ -2,9 +2,12 @@
 #pragma once
 #include "octet/core/Scale.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace octet {
@@ -16,7 +19,20 @@ inline constexpr int kBeatsPerBar = 4;
 inline constexpr int kMaxVersions = 10; // for each backend of a track (G9, S3)
 inline constexpr double kMinTempo = 60.0;
 inline constexpr double kMaxTempo = 180.0;
-inline constexpr std::array<int, 4> kBarChoices{1, 2, 4, 8};
+/// The global length, and the pages of a track.
+inline constexpr std::array<int, 4> kBarChoices{1, 2, 3, 4};
+inline constexpr int kLegacyBars = 8; // only from a session of the format version 1
+inline constexpr int kMaxSteps = kBarChoices.back() * kStepsPerBar;
+inline constexpr int kMaxStoredSteps = kLegacyBars * kStepsPerBar; // a part has no notes after them
+inline constexpr std::size_t kMaxNotes = 400; // of a part, with the notes after its end
+/// Limits of a note.
+inline constexpr double kMinNoteBeats = 0.02;
+inline constexpr double kMaxNoteBeats = 32.0;
+inline constexpr double kMinVelocity = 0.05;
+/// Limits of StepCondition.
+inline constexpr int kMaxPercent = 99;
+inline constexpr int kMinRatioCycles = 2;
+inline constexpr int kMaxRatioCycles = 8;
 /// Limits of Part::gain. The check accepts a peak up to 1e6, and 0.85 / 1e6 is the gain that it needs (G8).
 inline constexpr double kMinPartGain = 0.85e-6;
 inline constexpr double kMaxPartGain = 32.0;
@@ -58,21 +74,97 @@ using TrackCode = std::vector<CodeSection>;
 /// Text of the section, or an empty string.
 const std::string& codeSection(const TrackCode&, std::string_view name);
 
+/// The time between two hits of a retrig, as a note value. "t" is a triplet.
+enum class RetrigRate { r8, r8t, r16, r16t, r32, r32t, r64, r64t };
+inline constexpr std::array<RetrigRate, 8> kRetrigRates{RetrigRate::r8,  RetrigRate::r8t, RetrigRate::r16,
+                                                        RetrigRate::r16t, RetrigRate::r32, RetrigRate::r32t,
+                                                        RetrigRate::r64, RetrigRate::r64t};
+/// For example "1/32T". The interface and the files use this text.
+std::string_view name(RetrigRate);
+/// The time between two hits, in steps.
+double intervalSteps(RetrigRate);
+
+/// Repeats the notes of a step.
+struct Retrig {
+    RetrigRate rate = RetrigRate::r32;
+    int length = 1;    // 1..kMaxSteps steps
+    double fade = 0.0; // -1..1: below 0 the velocity fades out, above 0 it fades in
+    bool operator==(const Retrig&) const = default;
+};
+
+/// The number of hits for each note, also after the end of the track.
+int countHits(const Retrig&);
+
+/// Decides in each cycle of the track if a step plays. The numbers that `kind` does not use keep their
+/// defaults, because the files do not have them.
+struct StepCondition {
+    enum class Kind { probability, ratio, first };
+    Kind kind = Kind::probability;
+    int percent = 50; // probability: 1..99
+    int a = 1;        // ratio (A:B): 1..b
+    int b = 2;        // ratio: 2..8
+    bool inverted = false;
+    bool operator==(const StepCondition&) const = default;
+};
+
+/// The settings of one step. They act on all notes of the step.
+struct StepSettings {
+    int step = 0;       // from the start of the part, below kMaxStoredSteps
+    double shift = 0.0; // -0.5..0.5 steps. The notes keep their start
+    std::optional<Retrig> retrig;
+    std::optional<StepCondition> condition;
+    std::array<std::optional<double>, kKnobCount> values; // step values, in the unit of the knob
+    bool operator==(const StepSettings&) const = default;
+
+    bool hasValue() const;
+    /// True if the step has no setting. Such an entry must not be in Part::stepSettings.
+    bool isEmpty() const { return shift == 0.0 && !retrig && !condition && !hasValue(); }
+};
+
+/// The settings of the step, or null. The list must be ascending by step.
+const StepSettings* findSettings(const std::vector<StepSettings>&, int step);
+
+/// Notes with all that gives them a meaning.
+struct NoteSet {
+    std::vector<Note> notes;
+    Scale scale;
+    int bars = 4;
+    int steps = 64;
+    bool operator==(const NoteSet&) const = default;
+};
+
 /// One generated part: everything needed to play it.
 struct Part {
     std::string title;
     bool pitched = true;
     TrackCode code;
-    std::vector<Note> notes; // ascending by start
+    std::vector<Note> notes; // ascending by start; also the notes after the end, which do not play
     std::array<Knob, kKnobCount> knobs;
-    int bars = 4;
+    int bars = 4;                // the pages of 16 steps: 1 to 4, or 8 in an old session
+    int steps = 64;              // the track length: the part repeats after them; 1 to bars * kStepsPerBar
     Scale scale;                 // the scale in which the notes were written
     std::vector<int> mutedSteps; // T8: sixteenth steps from the start of the part, ascending, unique
+    std::vector<StepSettings> stepSettings; // ascending by step, unique; only the steps that have a setting
     double gain = 1.0;           // from the level measurement of the check (G8)
     bool operator==(const Part&) const = default;
 
-    double lengthInBeats() const { return static_cast<double>(bars * kBeatsPerBar); }
+    double lengthInBeats() const { return static_cast<double>(steps) * kBeatsPerBar / kStepsPerBar; }
 };
+
+/// The steps that a track plays before it repeats (T6). A shorter session does not change the part, so the
+/// hidden steps come back later.
+int playedSteps(const Part&, int sessionBars);
+/// The step that shows the note, also after the end of the part. -1 for a start that is not usable.
+int stepOf(const Part&, const Note&);
+/// The same for notes that are not in a part. `bars` is the number of pages.
+int stepOf(int bars, const Note&);
+/// The number of notes before the end of the track, also on muted steps.
+int countNotes(const Part&);
+/// Puts a different knob at this position. The step values of the old knob go away, except if the label, the
+/// unit and the range are the same.
+void replaceKnob(Part&, std::size_t index, const Knob&);
+/// "1 bar" or "4 bars" for full bars, or else the number of steps, for example "12 steps".
+std::string displayLength(int steps);
 
 enum class VersionOrigin { example, imported, generated, repaired };
 std::string_view name(VersionOrigin);
@@ -85,6 +177,8 @@ struct TrackVersion {
     std::string model;
     VersionOrigin origin = VersionOrigin::example;
     Part part;
+    /// The notes from before the first change of a note by the user, or empty if there was no change.
+    std::optional<NoteSet> modelNotes;
     bool operator==(const TrackVersion&) const = default;
 };
 
@@ -109,7 +203,7 @@ struct Track {
 struct Session {
     double tempo = 120.0;
     Scale scale;
-    int bars = 4;
+    int bars = 4; // the global length, the maximum for each track: 1 to 4, or 8 in an old session
     std::string backendId = "csound";
     std::vector<Track> tracks; // display order
     std::uint64_t nextTrackId = 1;
@@ -120,6 +214,10 @@ struct Session {
     /// Lowest slot without a track, or -1.
     int freeSlot() const;
 };
+
+/// The length of a part without its own length, for example a new part of a model: the global length, but not
+/// the 8 bars of an old session.
+int newPartBars(const Session&);
 
 /// A session with one empty track (T1).
 Session makeNewSession(std::string backendId);

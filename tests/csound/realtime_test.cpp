@@ -114,6 +114,33 @@ TEST_CASE("Playback of Wood harp does not allocate", "[csound][realtime]") {
     requireNoAllocation(example("Wood harp"));
 }
 
+TEST_CASE("A part without notes plays new notes without the system allocator", "[csound][realtime]") { // H7
+    // The user can add any notes to an instrument that has none. "Grain cloud" needs the most memory.
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        Part part = version.part;
+        part.notes.clear();
+        const auto instrument = load(part);
+        REQUIRE(instrument);
+        Player player(*instrument);
+        player.block.knobs = startValues(part);
+        std::vector<NoteEvent> chord;
+        for (int i = 0; i < 64; ++i)
+            chord.push_back({i * 4, 24 + i, 0.7F, 10.0});
+        int calls = 0;
+        for (int i = 0; i < 400; ++i) { // all voices sound, then dense repeats replace them
+            player.block.stepValues = {{part.knobs[0].min, 0.0, 0.0, part.knobs[3].max}, 0b1001};
+            const std::array changes{StepValueEvent{i % 256, {}}};
+            player.block.stepValueEvents = changes;
+            const bool hasNotes = i == 0 || i >= 200;
+            player.play({chord.data(), hasNotes ? chord.size() : 0});
+            calls += AllocationWatch::calls();
+        }
+        CHECK(calls == 0);
+        CHECK_FALSE(instrument->failed());
+    }
+}
+
 TEST_CASE("Playback does not allocate for code that takes new memory in each note", "[csound][realtime]") {
     // The size of the delay line depends on the pitch. The branches use opcodes that the first notes do
     // not use.

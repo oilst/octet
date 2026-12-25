@@ -19,6 +19,7 @@ Part makePart(std::string title, bool pitched, std::string voice, std::string fx
     part.notes = std::move(notes);
     part.knobs = std::move(knobs);
     part.bars = 4;
+    part.steps = part.bars * kStepsPerBar;
     part.scale = {0, ScaleType::minor};
     part.gain = gain;
     return part;

@@ -6,6 +6,7 @@
 #include "octet/core/Model.h"
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <span>
@@ -37,9 +38,29 @@ struct NoteEvent {
     double durationSeconds = 0.1;
 };
 
+/// The values that a step gives to some knobs. They replace the normal values while they act.
+struct StepValues {
+    std::array<double, kKnobCount> value{}; // native units; 0 for a knob without a value
+    std::uint8_t mask = 0;                  // bit i: knob i has a value
+    bool operator==(const StepValues&) const = default;
+
+    bool has(std::size_t knob) const noexcept { return ((mask >> knob) & 1U) != 0; }
+};
+
+/// From this sample on, `values` replaces the step values before it.
+struct StepValueEvent {
+    int sampleOffset = 0; // from the start of the block
+    StepValues values;
+    bool operator==(const StepValueEvent&) const = default;
+};
+
 struct RenderBlock {
     std::span<const NoteEvent> notes;       // ascending by sampleOffset
-    std::array<double, kKnobCount> knobs{}; // native units, not smoothed
+    std::array<double, kKnobCount> knobs{}; // the normal values: native units, not smoothed
+    /// At the start of the block, before its events. A note gets the exact step values of its sample, without
+    /// smoothing.
+    StepValues stepValues;
+    std::span<const StepValueEvent> stepValueEvents; // ascending; each acts before the notes of its sample
     double tempo = 120.0;
     float* left = nullptr; // the instrument overwrites both buffers
     float* right = nullptr;

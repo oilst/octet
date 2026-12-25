@@ -73,6 +73,90 @@ TEST_CASE("Knob values have readable text") {
     CHECK(makeKnob(0, 6, 2.4).displayValue() == "2.4");
 }
 
+TEST_CASE("The global length limits the played steps (T6)") {
+    Part part;
+    part.steps = 24;
+    CHECK(playedSteps(part, 4) == 24);
+    CHECK(playedSteps(part, 2) == 24);
+    CHECK(playedSteps(part, 1) == 16);
+    CHECK(part.lengthInBeats() == 6.0); // of the part, also in a shorter session
+    part.steps = 128;
+    CHECK(playedSteps(part, kLegacyBars) == 128);
+    CHECK(playedSteps(part, 4) == 64);
+    part.steps = -1;
+    CHECK(playedSteps(part, 4) == 0);
+}
+
+TEST_CASE("Each note has a step") {
+    Part part;
+    part.bars = 1;
+    const auto step = [&](double start) { return stepOf(part, {start, 0.25, 60, 0.8}); };
+    CHECK(step(0.0) == 0);
+    CHECK(step(0.2499999) == 1); // the step that the author meant
+    CHECK(step(0.249) == 0);
+    CHECK(step(1.1) == 4);
+    CHECK(step(3.9999999) == 15); // starts before the end of the pages
+    CHECK(step(4.0) == 16);
+    CHECK(step(31.9) == 127);
+    CHECK(step(1e300) > kMaxStoredSteps);
+    CHECK(step(-0.1) == -1);
+    CHECK(step(kNaN) == -1);
+}
+
+TEST_CASE("The number of notes is without the notes after the end") {
+    Part part;
+    part.steps = 12;
+    part.notes = {{0.0, 1.0, 60, 0.8}, {2.75, 1.0, 60, 0.8}, {3.0, 1.0, 60, 0.8}, {20.0, 1.0, 60, 0.8}};
+    part.mutedSteps = {0};
+    CHECK(countNotes(part) == 2);
+}
+
+TEST_CASE("A new knob keeps the step values only if it has the same meaning") {
+    Part part;
+    part.knobs[1] = makeKnob(100, 800, 200, "Hz");
+    StepSettings onlyValue;
+    onlyValue.step = 2;
+    onlyValue.values[1] = 300.0;
+    StepSettings more = onlyValue;
+    more.step = 5;
+    more.shift = 0.25;
+    more.values[0] = 0.5;
+    part.stepSettings = {onlyValue, more};
+
+    Knob knob = part.knobs[1];
+    knob.value = knob.def = 700.0;
+    knob.locked = true;
+    replaceKnob(part, 1, knob);
+    CHECK(part.knobs[1] == knob);
+    CHECK(part.stepSettings == std::vector{onlyValue, more});
+
+    SECTION("a different label") { knob.label = "Other"; }
+    SECTION("a different unit") { knob.unit = "s"; }
+    SECTION("a different minimum") { knob.min = 101; }
+    SECTION("a different maximum") { knob.max = 799; }
+    replaceKnob(part, 1, knob);
+    CHECK(part.knobs[1] == knob);
+    more.values[1].reset();
+    CHECK(part.stepSettings == std::vector{more}); // the other step has no setting any more
+}
+
+TEST_CASE("A length has a text in bars or in steps") {
+    CHECK(displayLength(16) == "1 bar");
+    CHECK(displayLength(64) == "4 bars");
+    CHECK(displayLength(12) == "12 steps");
+    CHECK(displayLength(1) == "1 step");
+}
+
+TEST_CASE("A new part has the global length, but 4 bars at most") {
+    Session session;
+    for (const int bars : {1, 2, 3, 4}) {
+        session.bars = bars;
+        CHECK(newPartBars(session) == bars);
+    }
+    session.bars = kLegacyBars;
+    CHECK(newPartBars(session) == 4);
+}
+
 TEST_CASE("codeSection finds a section or gives an empty text") {
     const TrackCode code{{"voice", "a"}, {"fx", "b"}};
     CHECK(codeSection(code, "fx") == "b");

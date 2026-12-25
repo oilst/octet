@@ -1,4 +1,5 @@
-// An instrument for tests. Its output is exact and does not depend on the block size. It records its notes.
+// An instrument for tests. Its output is exact and does not depend on the block size. It records its notes
+// and its step values. A step value acts at its exact sample, without smoothing.
 #pragma once
 #include "octet/core/Backend.h"
 #include <algorithm>
@@ -40,6 +41,12 @@ public:
         double durationSeconds = 0.0;
         bool operator==(const HeardNote&) const = default;
     };
+    /// The step values from this sample on.
+    struct HeardValues {
+        std::int64_t sample = 0; // without the latency
+        StepValues values;
+        bool operator==(const HeardValues&) const = default;
+    };
 
     FakeInstrument() : FakeInstrument(Options{}) {}
     explicit FakeInstrument(Options options)
@@ -53,8 +60,14 @@ public:
     void render(const RenderBlock& block) noexcept override {
         for (const NoteEvent& note : block.notes)
             start(note);
+        auto change = block.stepValueEvents.begin();
+        StepValues values = block.stepValues;
         for (int i = 0; i < block.numSamples; ++i) {
-            const float value = nextSample(static_cast<float>(block.knobs[0]));
+            for (; change != block.stepValueEvents.end() && change->sampleOffset <= i; ++change)
+                values = change->values;
+            use(values, i);
+            const double knob = stepValues_.has(0) ? stepValues_.value[0] : block.knobs[0];
+            const float value = nextSample(static_cast<float>(knob));
             block.left[i] = value;
             block.right[i] = options_.sound == FakeSound::tone ? value * 0.75f : value;
         }
@@ -76,6 +89,7 @@ public:
     /// The records continue. Only the sound starts again.
     void reset() noexcept override {
         voices_ = {};
+        stepValues_ = {};
         nextVoice_ = 0;
         random_ = 1;
         ++resets_;
@@ -86,6 +100,8 @@ public:
 
     // Read these only while no audio thread runs.
     const std::vector<HeardNote>& heard() const { return heard_; }
+    /// Only the changes. Before the first one, there are no step values.
+    const std::vector<HeardValues>& heardValues() const { return heardValues_; }
     const std::vector<std::int64_t>& releases() const { return releases_; }
     std::int64_t renderedSamples() const { return renderedSamples_; }
     int renderCalls() const { return renderCalls_; }
@@ -112,6 +128,12 @@ private:
         voice.phase = 0.0f;
         voice.step = static_cast<float>(440.0 * std::exp2((note.pitch - 69) / 12.0) / options_.sampleRate);
         voice.level = note.velocity;
+    }
+
+    void use(const StepValues& values, int offset) noexcept {
+        if (options_.record && values != stepValues_)
+            heardValues_.push_back({renderedSamples_ + offset, values});
+        stepValues_ = values;
     }
 
     float nextSample(float knob) noexcept {
@@ -164,7 +186,9 @@ private:
     int resets_ = 0;
     std::array<double, kKnobCount> lastKnobs_{};
     double lastTempo_ = 0.0;
+    StepValues stepValues_;
     std::vector<HeardNote> heard_;
+    std::vector<HeardValues> heardValues_;
     std::vector<std::int64_t> releases_;
 };
 

@@ -106,11 +106,11 @@ void TrackActions::moveBy(std::uint64_t id, int places) {
     });
 }
 
-void TrackActions::toggleStep(const TrackView& track, int loopStep) {
-    const auto step = static_cast<std::size_t>(loopStep);
-    if (track.partSteps <= 0 || step >= track.steps.size() || track.steps[step].velocity <= 0.0f)
+void TrackActions::toggleStep(const TrackView& track, int step) {
+    const auto index = static_cast<std::size_t>(step);
+    if (index >= track.steps.size() || track.steps[index].velocity <= 0.0f)
         return;
-    edit([&](SessionController& c) { c.toggleStep(track.id, loopStep % track.partSteps); });
+    edit([&](SessionController& c) { c.toggleStep(track.id, step); });
 }
 
 void TrackActions::setPrompt(std::uint64_t id, const juce::String& text) {

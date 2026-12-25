@@ -166,6 +166,7 @@ TEST_CASE("The check measures the processor load of the bars with the most notes
         note.start += 16.0;
     part.notes.insert(part.notes.begin(), {0.0, 4.0, 60, 0.8});
     part.bars = 8;
+    part.steps = 128;
     const CheckResult result = check(part);
     INFO(result.error);
     CHECK_FALSE(result.ok);
@@ -184,7 +185,140 @@ TEST_CASE("The check measures the processor load of the bars with the most notes
         held.notes[i] = {4.0 + 4.0 * (static_cast<double>(i) / 32.0), 24.0, 40 + static_cast<int>(i), 0.8};
     held.notes.insert(held.notes.begin(), {0.0, 4.0, 60, 0.8});
     held.bars = 8;
+    held.steps = 128;
     CHECK(check(held).cpuLoad > 0.25);
+}
+
+TEST_CASE("The check plays the length of the track with its repeats", "[csound][check]") { // T6
+    const auto isEqual = [](const CheckResult& a, const CheckResult& b) {
+        INFO(a.error << b.error);
+        CHECK(a.ok);
+        return a.ok && b.ok && a.rms == b.rms && a.peak == b.peak && a.gain == b.gain;
+    };
+    const std::string voice = "aL oscili 0.3 * iVel, iFreq\naR = aL";
+    Part part = partWithVoice(voice);
+    part.notes = {{0.0, 0.5, 60, 0.8}, {1.5, 0.5, 67, 0.6}};
+    part.bars = 1;
+    part.steps = 12;
+    Part repeated = part; // the two bars of the excerpt, without a repeat in them
+    repeated.bars = 2;
+    repeated.steps = 32;
+    repeated.notes = {{0.0, 0.5, 60, 0.8}, {1.5, 0.5, 67, 0.6}, {3.0, 0.5, 60, 0.8},
+                      {4.5, 0.5, 67, 0.6}, {6.0, 0.5, 60, 0.8}, {7.5, 0.5, 67, 0.6}};
+    const CheckResult result = check(part);
+    CHECK(isEqual(result, check(repeated)));
+
+    Part once = repeated;
+    once.notes.resize(2);
+    CHECK_FALSE(isEqual(result, check(once)));
+
+    // The notes after the end do not play. The user can switch a muted step on at any time.
+    part.notes.push_back({3.0, 0.5, 72, 1.0});
+    part.notes.push_back({6.0, 0.5, 72, 1.0});
+    part.mutedSteps = {6};
+    CHECK(isEqual(check(part), result));
+}
+
+TEST_CASE("The check plays the shifts and the retrigs", "[csound][check]") {
+    const auto isEqual = [](const CheckResult& a, const CheckResult& b) {
+        INFO(a.error << b.error);
+        CHECK(a.ok);
+        return a.ok && b.ok && a.rms == b.rms && a.peak == b.peak && a.gain == b.gain;
+    };
+    Part part = partWithVoice("aL oscili 0.3 * iVel, iFreq\naR = aL");
+    part.notes = {{0.0, 0.5, 60, 0.8}, {1.0, 0.5, 67, 0.8}, {7.95, 0.5, 72, 0.8}};
+    part.bars = 2;
+    part.steps = 32;
+    const CheckResult plain = check(part);
+    StepSettings first;
+    first.shift = -0.5;
+    StepSettings second;
+    second.step = 4;
+    second.shift = 0.5;
+    second.retrig = Retrig{RetrigRate::r16, 2, -0.5};
+    StepSettings last; // its note sounds only in the second pass, which is after the excerpt
+    last.step = 31;
+    last.shift = 0.5;
+    part.stepSettings = {first, second, last};
+    Part expected = part; // the same sound without settings. The note before beat 0 comes at the end
+    expected.stepSettings.clear();
+    expected.notes = {{1.125, 0.25, 67, 0.8}, {1.375, 0.25, 67, 0.4}, {7.875, 0.5, 60, 0.8}};
+    const CheckResult result = check(part);
+    CHECK(isEqual(result, check(expected)));
+    CHECK_FALSE(isEqual(result, plain));
+    part.mutedSteps = {4}; // the user can switch it on at any time
+    CHECK(isEqual(check(part), result));
+}
+
+TEST_CASE("The check finds a note that a shift moves into the second pass", "[csound][check]") {
+    Part part = partWithVoice("aL oscili 0.3 * iVel, iFreq\naR = aL");
+    part.notes = {{15.95, 0.5, 60, 0.8}};
+    part.bars = 4;
+    part.steps = 64;
+    StepSettings settings;
+    settings.step = 63;
+    settings.shift = 0.5;
+    part.stepSettings = {settings};
+    const CheckResult result = check(part); // the first bars of the part are silent
+    INFO(result.error);
+    CHECK(result.ok);
+}
+
+TEST_CASE("Step values and conditions do not change the check", "[csound][check]") { // K7
+    Part part = healthyPart();
+    const CheckResult plain = check(part);
+    REQUIRE(plain.ok);
+    for (int step = 0; step < 32; ++step) {
+        StepSettings settings;
+        settings.step = step;
+        settings.values = {0.0, 0.0, 0.0, 0.0};
+        settings.condition = StepCondition{StepCondition::Kind::ratio, 50, 8, 8, false};
+        part.stepSettings.push_back(settings);
+    }
+    const CheckResult result = check(part);
+    INFO(result.error);
+    CHECK(result.ok);
+    CHECK(result.knobAudible == std::array{true, true, true, true});
+    CHECK(result.rms == plain.rms);
+    CHECK(result.gain == plain.gain);
+}
+
+TEST_CASE("A retrig increases the load in the check", "[csound][check]") {
+    Part part = slowPart();
+    for (std::size_t i = 0; i < part.notes.size(); ++i)
+        part.notes[i] = {0.0, 0.125, 40 + static_cast<int>(i), 0.8};
+    part.bars = 2;
+    part.steps = 32;
+    const double once = check(part).cpuLoad;
+    StepSettings settings;
+    settings.retrig = Retrig{RetrigRate::r32, 32, 0.0};
+    part.stepSettings = {settings};
+    const CheckResult result = check(part);
+    CHECK_FALSE(result.ok);
+    CHECK_THAT(result.error, ContainsSubstring("processor time"));
+    CHECK(result.cpuLoad > 4.0 * once);
+}
+
+TEST_CASE("The check measures the load of a short track with its repeats", "[csound][check]") {
+    Part part = slowPart();
+    for (std::size_t i = 0; i < part.notes.size(); ++i)
+        part.notes[i] = {0.0, 0.25, 40 + static_cast<int>(i), 0.8};
+    part.bars = 1;
+    part.steps = 1;
+    const CheckResult repeated = check(part);
+    CHECK_FALSE(repeated.ok);
+    CHECK_THAT(repeated.error, ContainsSubstring("processor time"));
+    part.bars = 2;
+    part.steps = 32;
+    CHECK(repeated.cpuLoad > 4.0 * check(part).cpuLoad);
+
+    // The notes after the end can be as expensive as they want.
+    part = slowPart();
+    for (Note& note : part.notes)
+        note.start += 4.0;
+    part.notes.insert(part.notes.begin(), {0.0, 0.5, 60, 0.8});
+    part.steps = 16;
+    CHECK(check(part).cpuLoad < 0.25);
 }
 
 TEST_CASE("The gain gives each accepted part the same level", "[csound][check]") {
@@ -218,6 +352,7 @@ TEST_CASE("The check starts at the first bar with notes and accepts extreme temp
     for (Note& note : part.notes)
         note.start += 8.0;
     part.bars = 4;
+    part.steps = 64;
     CHECK(check(part).ok);
     for (const double tempo : {20.0, 60.0, 240.0, 400.0}) {
         const CheckResult result = check(healthyPart(), tempo);

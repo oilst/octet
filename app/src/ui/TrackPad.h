@@ -17,7 +17,7 @@ public:
     int slot() const noexcept { return view_.slot; }
 
     void setView(const TrackView&, bool isSelected);
-    void setPlayStep(int loopStep); // -1 if stopped
+    void setPlayBeat(double beat); // the position of the song, below 0 if stopped
     void addPeak(float peak) { meter_.addPeak(peak); }
 
     void paint(juce::Graphics&) override;
@@ -53,12 +53,12 @@ private:
     void layoutState();
     void showSteps();
     void chooseBar(int bar);
-    int loopBars() const;
+    int playStep() const; // of the track, or -1 if stopped
 
     TrackActions& actions_;
     TrackView view_;
     bool selected_ = false;
-    int playStep_ = -1;
+    double playBeat_ = -1.0;
     int pinnedBar_ = -1; // the bar that the user chose, or -1 to follow the playing bar
     int shownBar_ = 0;
 

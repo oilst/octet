@@ -523,6 +523,7 @@ TEST_CASE("Load accepts a slow part and reports its load", "[csound][instrument]
         note.start += 16.0;
     late.notes.insert(late.notes.begin(), {0.0, 0.1, 60, 0.8});
     late.bars = 8;
+    late.steps = 128;
     CHECK(backend().load(late, 120.0, {.measureLoad = true}).cpuLoad > 0.25);
 }
 
@@ -583,4 +584,167 @@ TEST_CASE("The sound has no gap at the start of the release", "[csound]") {
                 CHECK(largestStep < 0.002F);
                 CHECK(audio.left[14399] > 0.1F);
             }
+}
+
+namespace {
+
+StepValues knobOne(double value) {
+    return {{value, 0.0, 0.0, 0.0}, 1};
+}
+
+} // namespace
+
+TEST_CASE("A note reads the exact step value of its sample", "[csound][instrument]") {
+    // The left channel has the value of the note, the right channel has the smoothed value.
+    const auto instrument = load(makeTestPart("aL = iK1\naR = a(kK1)"));
+    REQUIRE(instrument);
+    constexpr int kStart = 100 * 32 + 17; // in the middle of a frame
+    const std::vector<NoteEvent> notes = {{32, 60, 0.8F, 0.03}, {kStart, 60, 0.8F, 0.05}};
+    const Stereo audio =
+        render(*instrument, notes, 12000, {512}, {0.1, 0.5, 0.5, 0.5}, {{kStart, knobOne(0.9)}});
+    CHECK(audio.left[64] == 0.1F);
+    CHECK(firstSound(audio.right) == 64);
+    CHECK(audio.left[kStart + 31] == 0.0F);
+    CHECK(audio.left[kStart + 32] == 0.9F);
+    const auto smoothed = [&](int samples) {
+        return audio.right[static_cast<std::size_t>(kStart + samples)];
+    };
+    CHECK(smoothed(32 + 48) > 0.1F);
+    CHECK(smoothed(32 + 48) < 0.5F); // the half time is 2 ms
+    CHECK(smoothed(32 + 96 + 32) > 0.5F);
+    CHECK(smoothed(32 + 960) > 0.1F + 0.99F * 0.8F);
+    CHECK(smoothed(32 + 960) < 0.9F);
+}
+
+TEST_CASE("The effect follows the start, the change and the end of a step value", "[csound][instrument]") {
+    const auto instrument = load(makeTestPart("aL = 0", "aL = a(kK1)\naR = a(kK2)"));
+    REQUIRE(instrument);
+    StepValues other;
+    other.value[1] = 1.0;
+    other.mask = 0b10;
+    const std::vector<StepValueEvent> events = {
+        {9600, knobOne(1.0)}, {19200, knobOne(0.0)}, {28800, {}}, {38400, other}};
+    const Stereo audio = render(*instrument, {}, 48000, {512}, {0.5, 0.25, 0.5, 0.5}, events);
+    const auto left = [&](int sample) { return audio.left[static_cast<std::size_t>(sample)]; };
+    const auto right = [&](int sample) { return audio.right[static_cast<std::size_t>(sample)]; };
+    const auto near = [](float value, double expected) { return std::abs(value - expected) < 0.01; };
+    CHECK(left(9600) == 0.5F);
+    CHECK(near(left(9600 + 32 + 960), 1.0));
+    CHECK(near(left(19200 + 32 + 960), 0.0));
+    CHECK(near(left(28800 + 32 + 960), 0.5));
+    CHECK(right(38400) == 0.25F); // the values of knob 1 do not change knob 2
+    CHECK(near(right(38400 + 32 + 960), 1.0));
+
+    // A new normal value keeps the slow speed, and a step value covers it.
+    const auto slow = render(*instrument, {}, 960 + 32, {512}, {1.0, 0.25, 0.5, 0.5}).left.back();
+    CHECK(slow > 0.7F);
+    CHECK(slow < 0.8F);
+    instrument->reset();
+    const std::vector<StepValueEvent> covered = {{0, knobOne(0.75)}};
+    render(*instrument, {}, 4800, {512}, {0.5, 0.5, 0.5, 0.5}, covered);
+    CHECK(render(*instrument, {}, 4800, {512}, {0.1, 0.5, 0.5, 0.5}, covered).left.back() == 0.75F);
+}
+
+TEST_CASE("The normal speed applies again after the change of a step value", "[csound][instrument]") {
+    const auto instrument = load(makeTestPart("aL = 0", "aL = a(kK1)\naR = a(kK2)"));
+    REQUIRE(instrument);
+    render(*instrument, {}, 4800, {512}, {0.0, 0.0, 0.5, 0.5}, {{0, knobOne(0.0)}});
+    // 20 ms after the end of the step value, a movement of the user is as slow as without it.
+    const Stereo audio = render(*instrument, {}, 960, {960}, {0.0, 0.0, 0.5, 0.5});
+    REQUIRE(audio.left.back() == 0.0F);
+    const Stereo moved = render(*instrument, {}, 4800, {960}, {1.0, 1.0, 0.5, 0.5});
+    CHECK(moved.left == moved.right);
+
+    // A reset also ends the fast speed. The knobs move less than 20 ms after it.
+    render(*instrument, {}, 512, {512}, kHalf, {{0, knobOne(0.75)}});
+    instrument->reset();
+    render(*instrument, {}, 64, {64}, {0.0, 0.0, 0.5, 0.5});
+    const Stereo afterReset = render(*instrument, {}, 4800, {960}, {1.0, 1.0, 0.5, 0.5});
+    CHECK(afterReset.left == afterReset.right);
+}
+
+TEST_CASE("Step values stay in the range of their knob", "[csound][instrument]") {
+    const auto instrument = load(makeTestPart("aL = iK1\naR = iK2"));
+    REQUIRE(instrument);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto level = [&](double first, double second) {
+        instrument->reset();
+        const Stereo audio = render(*instrument, {{0, 60, 0.8F, 0.05}}, 1024, {512}, kHalf,
+                                    {{0, {{first, second, 0.0, 0.0}, 0b11}}});
+        return std::pair{audio.left[500], audio.right[500]};
+    };
+    CHECK(level(50.0, -50.0) == std::pair{1.0F, 0.0F});
+    CHECK(level(nan, 0.25) == std::pair{0.5F, 0.25F});
+    // Two active steps in one frame: both notes get the values of the later step.
+    instrument->reset();
+    const std::vector<NoteEvent> notes = {{0, 60, 0.8F, 0.02}, {1000, 60, 0.8F, 0.02}};
+    const Stereo audio = render(*instrument, notes, 2048, {512}, kHalf,
+                                {{993, knobOne(0.25)}, {1010, knobOne(0.75)}});
+    CHECK(audio.left[500] == 0.5F);
+    CHECK(audio.left[1500] == 0.75F);
+}
+
+TEST_CASE("Step values do not depend on the block size, and a reset gives the same samples",
+          "[csound][instrument]") { // H3, C9
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        const Part& part = version.part;
+        std::vector<StepValueEvent> values;
+        for (int step = 0; step < 16; ++step) {
+            StepValues next;
+            next.mask = static_cast<std::uint8_t>(step % 5 == 4 ? 0 : 1 + step * 7 % 15);
+            for (std::size_t i = 0; i < kKnobCount; ++i)
+                if (next.has(i))
+                    next.value[i] = step % 2 == 0 ? part.knobs[i].min : part.knobs[i].max;
+            values.push_back({step * 6000 + step * 7 % 32, next});
+        }
+        const auto knobs = startValues(part);
+        const auto instrument = load(part);
+        REQUIRE(instrument);
+        const Stereo reference = render(*instrument, eventsOf(part), 96000, {512}, knobs, values);
+        CHECK_FALSE(reference == render(*load(part), eventsOf(part), 96000, {512}, knobs));
+        const std::vector<int> sizes = {1, 7, 64, 513, 31, 33};
+        CHECK(reference == render(*load(part), eventsOf(part), 96000, sizes, knobs, values));
+        render(*instrument, eventsOf(part), 10007, {512}, knobs, values); // the values of a step act now
+        instrument->reset();
+        CHECK(reference == render(*instrument, eventsOf(part), 96000, {4096}, knobs, values));
+        CHECK_FALSE(instrument->failed());
+    }
+}
+
+TEST_CASE("New notes in an instrument that plays sound as after a new load", "[csound][instrument]") { // H3
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        Part empty = version.part; // as after the user removed all notes
+        empty.notes.clear();
+        const auto edited = load(empty);
+        const auto loaded = load(version.part);
+        REQUIRE(edited);
+        REQUIRE(loaded);
+        const auto knobs = startValues(empty);
+        const auto events = eventsOf(version.part);
+        CHECK(render(*edited, events, 96000, {512}, knobs) == render(*loaded, events, 96000, {512}, knobs));
+    }
+}
+
+TEST_CASE("The measurement of the load plays the step values", "[csound][instrument]") {
+    // Each voice does 100 times more work while knob 1 is high.
+    std::string voice = "aL oscili 0.2, iFreq\nif kK1 > 0.5 then\n";
+    for (int i = 0; i < 100; ++i)
+        voice += "a1 tonex aL, 500, 8\n";
+    Part part = makeTestPart(voice + "aL = aL + a1 * 0.00001\nendif\naR = aL");
+    part.knobs[0] = testKnob(0.0, 1.0, 0.0);
+    part.notes = {{0.0, 8.0, 60, 0.8}, {0.0, 8.0, 64, 0.8}};
+    const auto loadOf = [&] { return backend().load(part, 120.0, {.measureLoad = true}).cpuLoad; };
+    const double normal = loadOf();
+    for (const int step : {0, 4}) {
+        CAPTURE(step);
+        StepSettings settings;
+        settings.step = step;
+        settings.values[0] = 1.0;
+        settings.condition = StepCondition{StepCondition::Kind::first, 50, 1, 2, true}; // it does not count
+        part.stepSettings = {settings};
+        part.mutedSteps = {step}; // the user can switch it on
+        CHECK(loadOf() > 5.0 * normal);
+    }
 }

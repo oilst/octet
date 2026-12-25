@@ -8,8 +8,7 @@ namespace octet {
 namespace {
 
 constexpr std::size_t kMaxPartTextBytes = 2'000'000;
-constexpr int kMaxJsonDepth = 12; // a session uses 8 levels
-constexpr std::size_t kMaxNotes = 400;
+constexpr int kMaxJsonDepth = 12; // a session uses 9 levels
 constexpr std::size_t kMaxCodeSections = 8;
 constexpr std::size_t kMaxVoiceLength = 8000;
 constexpr std::size_t kMaxFxLength = 6000;
@@ -21,6 +20,10 @@ constexpr std::size_t kMaxSectionNameLength = 32;
 constexpr double kMaxKnobMagnitude = 1e9;
 constexpr double kMinKnobRange = 1e-9;
 constexpr double kDefaultGain = 0.6; // for a part without a level measurement
+constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
+constexpr const char* kProbability = "probability"; // the kinds of a condition
+constexpr const char* kRatio = "ratio";
+constexpr const char* kFirst = "first";
 
 /// Cuts between characters (Unicode code points), never inside one.
 std::string cutText(const std::string& text, std::size_t maxCharacters) {
@@ -73,9 +76,10 @@ std::string readPrompt(const Json& value) {
 
 int readBars(const Json& value, int fallback) {
     const auto usable = [](int bars) {
-        return std::find(kBarChoices.begin(), kBarChoices.end(), bars) != kBarChoices.end();
+        return bars == kLegacyBars ||
+               std::find(kBarChoices.begin(), kBarChoices.end(), bars) != kBarChoices.end();
     };
-    const auto bars = readInteger(value, kBarChoices.front(), kBarChoices.back());
+    const auto bars = readInteger(value, kBarChoices.front(), kLegacyBars);
     if (bars && usable(*bars))
         return *bars;
     return usable(fallback) ? fallback : 4;
@@ -121,8 +125,8 @@ using namespace jsonio;
 std::optional<Note> readNote(const Json& value, double lengthInBeats) {
     Note note;
     note.start = readNumber(member(value, "t"), -1.0);
-    note.duration = readNumber(member(value, "dur"), 0.25, 0.02, 32.0);
-    note.velocity = readNumber(member(value, "vel"), 0.8, 0.05, 1.0);
+    note.duration = readNumber(member(value, "dur"), 0.25, kMinNoteBeats, kMaxNoteBeats);
+    note.velocity = readNumber(member(value, "vel"), 0.8, kMinVelocity, 1.0);
     const double pitch = std::floor(readNumber(member(value, "note"), -1.0) + 0.5);
     if (!(note.start >= 0.0 && note.start < lengthInBeats) || !(pitch >= 0.0 && pitch <= 127.0))
         return std::nullopt;
@@ -172,16 +176,92 @@ Knob readKnob(const Json& value) {
     return knob;
 }
 
-std::vector<int> readMutedSteps(const Json& value, int bars) {
+std::vector<int> readMutedSteps(const Json& value, int numSteps) {
     std::vector<int> steps;
     if (!value.is_array())
         return steps;
     for (const Json& entry : value)
-        if (const auto step = readInteger(entry, 0, bars * kStepsPerBar - 1))
+        if (const auto step = readInteger(entry, 0, numSteps - 1))
             steps.push_back(*step);
     std::sort(steps.begin(), steps.end());
     steps.erase(std::unique(steps.begin(), steps.end()), steps.end());
     return steps;
+}
+
+/// A whole number in its range. A fraction is rounded, as for the pitch of a note.
+int readCount(const Json& value, int fallback, int low, int high) {
+    return static_cast<int>(std::floor(readNumber(value, fallback, low, high) + 0.5));
+}
+
+/// Without a usable number, the part plays all of its bars.
+int readSteps(const Json& value, int bars) {
+    const int all = bars * kStepsPerBar;
+    return readCount(value, all, 1, all);
+}
+
+/// Empty if the rate is unknown.
+std::optional<Retrig> readRetrig(const Json& value) {
+    const std::string text = readText(member(value, "rate"), kMaxLabelLength);
+    const auto rate =
+        std::find_if(kRetrigRates.begin(), kRetrigRates.end(), [&](RetrigRate r) { return name(r) == text; });
+    if (rate == kRetrigRates.end())
+        return std::nullopt;
+    const Retrig defaults;
+    return Retrig{*rate, readCount(member(value, "length"), defaults.length, 1, kMaxSteps),
+                  readNumber(member(value, "fade"), defaults.fade, -1.0, 1.0)};
+}
+
+/// Empty if the kind is unknown.
+std::optional<StepCondition> readCondition(const Json& value) {
+    StepCondition condition;
+    const std::string kind = readText(member(value, "kind"), kMaxLabelLength);
+    if (kind == kProbability) {
+        condition.kind = StepCondition::Kind::probability;
+        condition.percent = readCount(member(value, "percent"), condition.percent, 1, kMaxPercent);
+    } else if (kind == kRatio) {
+        condition.kind = StepCondition::Kind::ratio;
+        condition.b = readCount(member(value, "b"), condition.b, kMinRatioCycles, kMaxRatioCycles);
+        condition.a = readCount(member(value, "a"), condition.a, 1, condition.b);
+    } else if (kind == kFirst) {
+        condition.kind = StepCondition::Kind::first;
+    } else {
+        return std::nullopt;
+    }
+    condition.inverted = member(value, "inverted") == true;
+    return condition;
+}
+
+StepSettings readSettingsOfStep(const Json& value, int step, const std::array<Knob, kKnobCount>& knobs) {
+    StepSettings settings;
+    settings.step = step;
+    settings.shift = readNumber(member(value, "shift"), 0.0, -0.5, 0.5);
+    settings.retrig = readRetrig(member(value, "retrig"));
+    settings.condition = readCondition(member(value, "condition"));
+    const Json& values = member(value, "values");
+    for (std::size_t i = 0; i < std::min(values.is_array() ? values.size() : 0, knobs.size()); ++i)
+        if (values[i].is_number())
+            settings.values[i] = readNumber(values[i], knobs[i].value, knobs[i].min, knobs[i].max);
+    return settings;
+}
+
+/// The first entry of a step counts. The result is ascending by step.
+std::vector<StepSettings> readStepSettings(const Json& value, int numSteps,
+                                           const std::array<Knob, kKnobCount>& knobs) {
+    std::vector<StepSettings> list;
+    if (!value.is_array())
+        return list;
+    std::vector<bool> isUsed(static_cast<std::size_t>(numSteps));
+    for (const Json& entry : value) {
+        const auto step = readInteger(member(entry, "step"), 0, numSteps - 1);
+        if (!step || isUsed[static_cast<std::size_t>(*step)])
+            continue;
+        isUsed[static_cast<std::size_t>(*step)] = true;
+        if (StepSettings settings = readSettingsOfStep(entry, *step, knobs); !settings.isEmpty())
+            list.push_back(std::move(settings));
+    }
+    std::sort(list.begin(), list.end(),
+              [](const StepSettings& a, const StepSettings& b) { return a.step < b.step; });
+    return list;
 }
 
 std::size_t maxCodeLength(std::string_view section) {
@@ -197,16 +277,25 @@ TrackCode readVoiceAndFx(const Json& object) {
     return code;
 }
 
-/// Everything except the code.
-Part readPartData(const Json& object, int defaultBars, const Scale& defaultScale) {
+/// Which text gives the length of the part and the notes after its end.
+enum class LengthRules {
+    fullBars, // no "steps": the part plays all of its bars and has nothing after them
+    ownSteps  // "steps" is the length, and everything before kMaxStoredSteps stays
+};
+
+/// Everything except the code and the step settings.
+Part readPartData(const Json& object, int bars, LengthRules rules, const Scale& defaultScale) {
+    const bool hasOwnSteps = rules == LengthRules::ownSteps;
     Part part;
     part.title = readText(member(object, "title"), kMaxTitleLength);
     part.pitched = member(object, "pitched") != false;
-    part.bars = readBars(member(object, "bars"), defaultBars);
+    part.bars = bars;
+    part.steps = hasOwnSteps ? readSteps(member(object, "steps"), bars) : bars * kStepsPerBar;
     part.scale = readScale(member(object, "key"), defaultScale);
     part.gain = readNumber(member(object, "gain"), kDefaultGain, kMinPartGain, kMaxPartGain);
-    part.notes = readNotes(member(object, "notes"), part.lengthInBeats());
-    part.mutedSteps = readMutedSteps(member(object, "off"), part.bars);
+    const int storedSteps = hasOwnSteps ? kMaxStoredSteps : part.steps;
+    part.notes = readNotes(member(object, "notes"), storedSteps / kStepsPerBeat);
+    part.mutedSteps = readMutedSteps(member(object, "off"), storedSteps);
     const Json& knobs = member(object, "knobs");
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
         part.knobs[i] = readKnob(knobs.is_array() && i < knobs.size() ? knobs[i] : Json());
@@ -233,15 +322,65 @@ OrderedJson writeKnobs(const std::array<Knob, kKnobCount>& knobs) {
     return list;
 }
 
+OrderedJson writeCondition(const StepCondition& condition) {
+    OrderedJson object;
+    switch (condition.kind) {
+    case StepCondition::Kind::probability:
+        object = {{"kind", kProbability}, {"percent", condition.percent}};
+        break;
+    case StepCondition::Kind::ratio:
+        object = {{"kind", kRatio}, {"a", condition.a}, {"b", condition.b}};
+        break;
+    case StepCondition::Kind::first:
+        object = {{"kind", kFirst}};
+        break;
+    }
+    if (condition.inverted)
+        object["inverted"] = true;
+    return object;
+}
+
+OrderedJson writeRetrig(const Retrig& retrig) {
+    OrderedJson object{{"rate", name(retrig.rate)}};
+    if (retrig.length != Retrig{}.length)
+        object["length"] = retrig.length;
+    if (retrig.fade != Retrig{}.fade)
+        object["fade"] = retrig.fade;
+    return object;
+}
+
+OrderedJson writeStepSettings(const std::vector<StepSettings>& list) {
+    auto result = OrderedJson::array();
+    for (const StepSettings& settings : list) {
+        OrderedJson object{{"step", settings.step}};
+        if (settings.shift != 0.0)
+            object["shift"] = settings.shift;
+        if (settings.retrig)
+            object["retrig"] = writeRetrig(*settings.retrig);
+        if (settings.condition)
+            object["condition"] = writeCondition(*settings.condition);
+        if (settings.hasValue()) {
+            auto& values = object["values"] = OrderedJson::array();
+            for (const auto& value : settings.values)
+                values.push_back(value ? OrderedJson(*value) : OrderedJson());
+        }
+        result.push_back(std::move(object));
+    }
+    return result;
+}
+
 /// Everything except the code.
 void writePartData(OrderedJson& object, const Part& part) {
     object["title"] = part.title;
     object["pitched"] = part.pitched;
     object["bars"] = part.bars;
+    object["steps"] = part.steps;
     object["key"] = writeScale(part.scale);
     object["gain"] = part.gain;
     object["knobs"] = writeKnobs(part.knobs);
     object["off"] = part.mutedSteps;
+    if (!part.stepSettings.empty())
+        object["stepSettings"] = writeStepSettings(part.stepSettings);
     object["notes"] = writeNotes(part.notes);
 }
 
@@ -250,7 +389,7 @@ void applyLockedKnobs(Part& part, const PartImportOptions& options) {
         return;
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
         if ((*options.currentKnobs)[i].locked)
-            part.knobs[i] = (*options.currentKnobs)[i];
+            replaceKnob(part, i, (*options.currentKnobs)[i]);
 }
 
 void nameUnnamed(Part& part) {
@@ -285,7 +424,7 @@ std::string findStructureProblem(const Json& object) {
 }
 
 /// The lowest number of bars that contains the start of each note, but not less than `lowest` (T6). Notes
-/// that start after the highest number of bars do not count.
+/// that start after the highest number of bars do not count. An old session with 8 bars gets 4 bars.
 int barsForNotes(const std::vector<Note>& notes, int lowest) {
     double lastStart = 0.0;
     for (const Note& note : notes)
@@ -295,6 +434,13 @@ int barsForNotes(const std::vector<Note>& notes, int lowest) {
         if (bars >= lowest && lastStart < bars * kBeatsPerBar)
             return bars;
     return kBarChoices.back();
+}
+
+/// The answer of a model has 4 bars at most.
+int readBarsOfText(const Json& object, const std::vector<Note>& allNotes, const PartImportOptions& options) {
+    const int bars = barsForNotes(allNotes, readBars({}, options.defaultBars));
+    const int result = readBars(member(object, "bars"), bars);
+    return result == kLegacyBars && !options.acceptsSteps ? bars : result;
 }
 
 PartImportResult parsePartText(std::string_view text, const PartImportOptions& options) {
@@ -315,22 +461,27 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
     if (!object)
         return failure(error);
 
-    // With the notes that no part can have, because they start after the highest number of bars.
+    // With the notes that no part can have, because they start too late.
     const auto allNotes = readNotes(member(*object, "notes"), std::numeric_limits<double>::infinity());
-    const int defaultBars = barsForNotes(allNotes, readBars({}, options.defaultBars));
-    Part part = readPartData(*object, defaultBars, options.defaultScale);
+    const bool hasOwnSteps = options.acceptsSteps && member(*object, "steps").is_number();
+    const LengthRules rules = hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars;
+    Part part =
+        readPartData(*object, readBarsOfText(*object, allNotes, options), rules, options.defaultScale);
+    if (options.acceptsSteps)
+        part.stepSettings = readStepSettings(member(*object, "stepSettings"),
+                                             hasOwnSteps ? kMaxStoredSteps : part.steps, part.knobs);
     part.code = readVoiceAndFx(*object);
     if (isBlank(codeSection(part.code, "voice")))
         return failure("The track has no voice code.");
     if (std::string problem = findStructureProblem(*object); !problem.empty())
         return failure(std::move(problem));
-    if (part.notes.empty())
-        return failure("The track has no usable notes in its " + std::to_string(part.bars) +
-                       (part.bars == 1 ? " bar." : " bars."));
+    if (countNotes(part) == 0)
+        return failure("The track has no usable notes in its " + displayLength(part.steps) + ".");
     applyLockedKnobs(part, options);
     nameUnnamed(part);
     PartImportResult result;
     result.removedNotes = static_cast<int>(allNotes.size() - part.notes.size());
+    result.lastBar = hasOwnSteps ? kLegacyBars : part.bars;
     result.hasTooManyNotes = member(*object, "notes").size() > kMaxNotes;
     result.prompt = readPrompt(member(*object, "prompt"));
     result.part = std::move(part);
@@ -352,8 +503,16 @@ OrderedJson writeSessionPart(const Part& part) {
 }
 
 /// Accepts a part without code or notes: a saved version must not disappear.
-Part readSessionPart(const Json& object, int defaultBars, const Scale& defaultScale) {
-    Part part = readPartData(object, defaultBars, defaultScale);
+Part readSessionPart(const Json& object, int formatVersion, int sessionBars, const Scale& defaultScale) {
+    const int bars = readBars(member(object, "bars"), sessionBars);
+    const bool hasOwnSteps = formatVersion >= 2;
+    Part part =
+        readPartData(object, bars, hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars, defaultScale);
+    if (hasOwnSteps)
+        part.stepSettings =
+            readStepSettings(member(object, "stepSettings"), kMaxStoredSteps, part.knobs);
+    else // the session cut a longer part (T6). Its other notes stay
+        part.steps = std::min(bars, sessionBars) * kStepsPerBar;
     const Json& code = member(object, "code");
     if (!code.is_array())
         return part;
@@ -364,6 +523,22 @@ Part readSessionPart(const Json& object, int defaultBars, const Scale& defaultSc
             part.code.push_back({std::move(section), std::move(text)});
     }
     return part;
+}
+
+OrderedJson writeNoteSet(const NoteSet& set) {
+    return {{"bars", set.bars},
+            {"steps", set.steps},
+            {"key", writeScale(set.scale)},
+            {"notes", writeNotes(set.notes)}};
+}
+
+NoteSet readNoteSet(const Json& object, const Part& part) {
+    NoteSet set;
+    set.bars = readBars(member(object, "bars"), part.bars);
+    set.steps = readSteps(member(object, "steps"), set.bars);
+    set.scale = readScale(member(object, "key"), part.scale);
+    set.notes = readNotes(member(object, "notes"), kMaxStoredSteps / kStepsPerBeat);
+    return set;
 }
 
 } // namespace jsonio

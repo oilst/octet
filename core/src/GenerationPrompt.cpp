@@ -1,5 +1,6 @@
 #include "octet/core/GenerationPrompt.h"
 #include "json_io.h"
+#include "octet/core/Sequencer.h"
 #include <algorithm>
 #include <cstdio>
 #include <set>
@@ -42,13 +43,14 @@ std::string noteWithOctave(int pitch) {
     return std::to_string(pitch) + " (" + std::string(noteName(pitch)) + std::to_string(pitch / 12 - 1) + ")";
 }
 
-/// The notes as the session plays them: the scale of the session applies to all pitched parts (T5).
-std::string describeNotes(const Part& part, const Scale& sessionScale) {
-    std::string text = std::to_string(part.notes.size()) + " notes in " + std::to_string(part.bars) +
-                       (part.bars == 1 ? " bar" : " bars");
+/// The notes and the length as the session plays them (T5, T6, T8).
+std::string describeNotes(const Part& part, const Session& session) {
+    const NoteCycle cycle = makeNoteCycle(part, session.scale, session.bars);
+    std::string text = std::to_string(cycle.notes.size()) + " notes in " +
+                       displayLength(playedSteps(part, session.bars));
     std::set<int> pitches;
-    for (const Note& note : part.notes)
-        pitches.insert(part.pitched ? remapNote(note.pitch, part.scale, sessionScale) : note.pitch);
+    for (const Note& note : cycle.notes)
+        pitches.insert(note.pitch);
     if (pitches.empty())
         return text;
     if (part.pitched)
@@ -66,7 +68,7 @@ std::string describeOtherTracks(const Session& session, const Track& track) {
         const TrackVersion* version = other.id == track.id ? nullptr : other.current();
         if (version == nullptr)
             continue;
-        text += "- " + quote(version->part.title) + ": " + describeNotes(version->part, session.scale);
+        text += "- " + quote(version->part.title) + ": " + describeNotes(version->part, session);
         // Nobody looked for names in the text of an imported part (G2).
         if (!version->prompt.empty() && version->origin != VersionOrigin::imported)
             text += ", prompt " + quote(cut(version->prompt, kMaxOtherPromptBytes));
@@ -162,12 +164,12 @@ THE SOUND ENGINE
 }
 
 std::string writingRequest(const Session& session, const Track& track, std::string_view prompt) {
-    const int beats = session.bars * kBeatsPerBar;
+    const int bars = newPartBars(session);
+    const int beats = bars * kBeatsPerBar;
     std::string text = "THE REQUEST: " + quote(cut(prompt, kMaxPromptBytes)) + "\n\nTHE SESSION\n";
     text += "- Tempo: " + number(session.tempo) + " beats per minute, 4/4.\n";
     text += "- Scale: " + displayName(session.scale) + ". Its notes: " + scaleNotes(session.scale) + ".\n";
-    text += "- Loop: " + std::to_string(session.bars) + (session.bars == 1 ? " bar" : " bars") +
-            ", which is " + std::to_string(beats) +
+    text += "- Loop: " + displayLength(bars * kStepsPerBar) + ", which is " + std::to_string(beats) +
             " beats. Each note starts at beat 0 or later and before beat " + std::to_string(beats) + ".\n\n";
     text += describeOtherTracks(session, track);
     return text;

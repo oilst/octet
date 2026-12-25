@@ -2,6 +2,7 @@
 #include "plugin/KnobText.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
+#include <cmath>
 
 namespace octet {
 namespace {
@@ -123,8 +124,12 @@ void TrackPad::connectKnob(int index) {
     knob.onLockChange = [this, index](bool locked) { actions_.setKnobLocked(view_.id, index, locked); };
 }
 
-int TrackPad::loopBars() const {
-    return juce::jmax(1, static_cast<int>(view_.steps.size()) / kStepsPerBar);
+/// Each track repeats its own length from beat 0 of the song (T6).
+int TrackPad::playStep() const {
+    if (playBeat_ < 0.0 || view_.playedSteps <= 0)
+        return -1;
+    constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
+    return static_cast<int>(std::fmod(std::floor(playBeat_ * kStepsPerBeat), view_.playedSteps));
 }
 
 void TrackPad::chooseBar(int bar) {
@@ -146,8 +151,10 @@ void TrackPad::setView(const TrackView& view, bool isSelected) {
     showView();
 }
 
-void TrackPad::setPlayStep(int loopStep) {
-    if (std::exchange(playStep_, loopStep) != loopStep)
+void TrackPad::setPlayBeat(double beat) {
+    const int oldStep = playStep();
+    playBeat_ = beat;
+    if (playStep() != oldStep)
         showSteps();
 }
 
@@ -220,17 +227,18 @@ void TrackPad::layoutState() {
 }
 
 void TrackPad::showSteps() {
-    const int bars = loopBars();
+    const int bars = view_.pages;
     if (pinnedBar_ >= bars)
         pinnedBar_ = -1;
-    const int playingBar = playStep_ >= 0 ? playStep_ / kStepsPerBar : -1;
+    const int step = playStep();
+    const int playingBar = step >= 0 ? step / kStepsPerBar : -1;
     if (pinnedBar_ >= 0)
         shownBar_ = pinnedBar_;
     else if (playingBar >= 0)
         shownBar_ = playingBar;
     shownBar_ = juce::jmin(shownBar_, bars - 1);
     bars_.setBars(bars, shownBar_, playingBar);
-    steps_.setSteps(view_.steps, shownBar_, playingBar == shownBar_ ? playStep_ % kStepsPerBar : -1);
+    steps_.setSteps(view_.steps, shownBar_, playingBar == shownBar_ ? step % kStepsPerBar : -1);
 }
 
 void TrackPad::resized() {

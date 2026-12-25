@@ -66,11 +66,11 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
         root_.addItem(juce::String(noteName(note).data()), note + 1);
     for (int type = 0; type < kScaleTypeCount; ++type)
         scaleType_.addItem(juce::String(name(static_cast<ScaleType>(type)).data()), type + 1);
-    for (const int bars : kBarChoices)
-        bars_.addItem(juce::String(bars), bars);
+    showBars(Session{}.bars);
     root_.setTitle("Root note of the scale");
     scaleType_.setTitle("Type of the scale");
     bars_.setTitle("Number of bars in the loop");
+    bars_.setTooltip("The maximum length of the tracks. A track can be shorter and repeats by itself.");
     meter_.setTitle("Output level");
 
     addChildComponent(session_);
@@ -186,8 +186,21 @@ void HeaderBar::setView(const SessionView& view) {
     showTempo();
     root_.setSelectedId(view.scale.root + 1, juce::dontSendNotification);
     scaleType_.setSelectedId(static_cast<int>(view.scale.type) + 1, juce::dontSendNotification);
-    bars_.setSelectedId(view.bars, juce::dontSendNotification);
+    showBars(view.bars);
     showBackend();
+}
+
+/// The list has the 8 bars of an old session only until the user selects a different value.
+void HeaderBar::showBars(int bars) {
+    const bool needsLegacy = bars == kLegacyBars;
+    if (bars_.getNumItems() == 0 || needsLegacy != (bars_.indexOfItemId(kLegacyBars) >= 0)) {
+        bars_.clear(juce::dontSendNotification);
+        for (const int choice : kBarChoices)
+            bars_.addItem(juce::String(choice), choice);
+        if (needsLegacy)
+            bars_.addItem(juce::String(kLegacyBars), kLegacyBars);
+    }
+    bars_.setSelectedId(bars, juce::dontSendNotification);
 }
 
 void HeaderBar::setModel(const ModelConnection::View& view, int waiting) {

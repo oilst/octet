@@ -25,7 +25,7 @@ struct BeatGrid {
     }
 };
 
-/// A range of samples of a grid, and the beats [fromBeat, toBeat) whose notes start in it.
+/// A range of samples of a grid, and the beats [fromBeat, toBeat) whose events are in it.
 struct NoteWindow {
     double fromBeat = 0.0;
     double toBeat = 0.0;
@@ -34,9 +34,10 @@ struct NoteWindow {
     double tempo = 120.0;
 };
 
-/// Adds the notes of the window. A note that is up to one sample outside the sample range moves to its end.
+/// Adds the notes and the changes of the step values in the window. An event that is up to one sample outside
+/// the sample range moves to its end. Does not allocate: each list stops at its capacity.
 void collectWindow(const Pattern&, const BeatGrid&, const NoteWindow&, int firstSample,
-                   std::vector<NoteEvent>& out) noexcept;
+                   std::vector<NoteEvent>& notes, std::vector<StepValueEvent>& values) noexcept;
 
 /// Follows the host transport. sync() reads the host position one time for each host block. next() then
 /// divides the block into segments without a position jump. The clock counts samples from the last jump or
@@ -46,9 +47,12 @@ public:
     struct Segment {
         int numSamples = 0;
         bool playing = false;
-        bool releaseFirst = false; // the position jumps at the first sample
+        bool startsAfterWrap = false; // the host loop goes back to its start at the first sample
         NoteWindow notes;
     };
+
+    /// How the song position moved at the start of a host block.
+    enum class Move { none, loopWrap, jump };
 
     void reset(double sampleRate) noexcept {
         *this = Timeline{};
@@ -56,14 +60,14 @@ public:
         grid_.beatsPerSample = beatsPerSample();
     }
 
-    /// Returns true if the notes that sound now must be released: after a stop or a position jump.
-    bool sync(const Transport& host) noexcept {
+    /// If the result is not `none`, the notes that sound now must be released. A stop counts as a jump.
+    Move sync(const Transport& host) noexcept {
         const bool wasPlaying = playing_;
         playing_ = host.playing;
         if (host.tempo >= kMinTempoFromHost && host.tempo <= kMaxTempoFromHost)
             tempo_ = host.tempo;
         if (!playing_)
-            return wasPlaying;
+            return wasPlaying ? Move::jump : Move::none;
 
         readLoop(host);
         const double beat = std::abs(host.beat) <= kMaxBeat ? host.beat : position();
@@ -78,7 +82,7 @@ public:
         hostError_ = beat - position();
         samplesSinceSync_ = 0;
         wrappedSinceSync_ = false;
-        return wasPlaying && move != Move::none;
+        return wasPlaying ? move : Move::none;
     }
 
     /// The next part of the block. A host loop that ends inside the block ends the segment at that sample.
@@ -92,7 +96,7 @@ public:
         if (looping_ && !afterJump_ && loopEndIndex() == index_) {
             wrapTo(wrappedPosition());
             wrappedSinceSync_ = true;
-            segment.releaseFirst = true;
+            segment.startsAfterWrap = true;
         }
         double toBeat = grid_.edge(index_ + maxSamples);
         const std::int64_t untilWrap = loopEndIndex() - index_;
@@ -110,10 +114,10 @@ public:
     bool playing() const noexcept { return playing_; }
     double tempo() const noexcept { return tempo_; }
     double position() const noexcept { return grid_.position(index_); }
+    /// In beats, only while the host loops.
+    double loopLength() const noexcept { return loopEnd_ - loopStart_; }
 
 private:
-    enum class Move { none, loopWrap, jump };
-
     static constexpr double kMinTempoFromHost = 1.0;
     static constexpr double kMaxTempoFromHost = 10000.0;
     static constexpr double kMaxBeat = 1e9;

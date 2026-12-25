@@ -10,7 +10,7 @@ namespace octet {
 
 struct OfflineOptions {
     double sampleRate = 48000.0;
-    int bars = 0;                     // 0: the loop length of the session
+    int bars = 0;                     // 0: the global length of the session
     std::vector<int> blockSizes{512}; // used in turn; each from 1
 };
 

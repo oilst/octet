@@ -1,6 +1,7 @@
 #include "CsoundInstrument.h"
 #include "LargeStack.h"
 #include "csound.h"
+#include "octet/core/Sequencer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -23,6 +24,9 @@ constexpr double kSeedInstrument = 5.0;
 constexpr double kFrameSeconds = 0.0001; // a length for instruments that act only at their start
 constexpr double kEndless = -1.0;
 constexpr double kPortHalfTime = 0.02; // seconds, as in the prototype
+// A step value must act at the start of its step, but a jump gives a click in an effect.
+constexpr double kStepHalfTime = 0.002;
+constexpr double kStepSeconds = 0.02; // then the normal half time applies again
 constexpr double kLoudestValidSample = 1.0e6;
 
 /// Very small numbers make filters slow. The state is per thread, so it is set for each call: audio must be
@@ -58,23 +62,47 @@ private:
     Register saved_;
 };
 
+double limited(double value, const Knob& knob) {
+    return std::clamp(value, std::min(knob.min, knob.max), std::max(knob.min, knob.max));
+}
+
 double beatSecondsFor(double tempo) {
     const double safeTempo = std::isfinite(tempo) && tempo > 0.0 ? tempo : 120.0;
     return 60.0 / std::clamp(safeTempo, 10.0, 999.0);
 }
 
-/// The largest number of notes that sound at the same time, with an allowance for releases.
-int estimatePolyphony(const Part& part, double beatSeconds) {
-    constexpr double kReleaseAllowance = 2.0;
-    const auto endOf = [&](const Note& note) {
-        return note.start + note.duration + kReleaseAllowance / beatSeconds;
-    };
-    int most = 0;
-    for (const Note& note : part.notes)
-        most = std::max(most, static_cast<int>(std::ranges::count_if(part.notes, [&](const Note& other) {
-                            return other.start <= note.start && endOf(other) > note.start;
-                        })));
-    return most;
+/// The part of the distance to the target that a knob moves in one frame.
+double smoothingFor(double halfTime, double sampleRate) {
+    return 1.0 - std::pow(0.5, kFrameSize / (sampleRate * halfTime));
+}
+
+/// The largest number of notes that sound at the same time, with an allowance for releases. The track
+/// repeats, so a note can also sound in the next passes. The muted steps count, because the user can switch
+/// them on.
+int estimatePolyphony(Part part, double beatSeconds) {
+    constexpr double kReleaseSeconds = 2.0;
+    part.mutedSteps.clear();
+    const Pattern pattern = buildPattern(part, part.scale, kLegacyBars);
+    const double loop = pattern.loopBeats;
+    double active = 0.0; // at the start of a pass, with the notes of the passes before
+    std::vector<double> ends;
+    ends.reserve(pattern.events.size());
+    for (const Pattern::Event& event : pattern.events) {
+        const double end = event.beat + event.durationBeats + kReleaseSeconds / beatSeconds;
+        const double passes = std::floor(end / loop);
+        active += passes;
+        ends.push_back(end - passes * loop);
+    }
+    std::ranges::sort(ends);
+    double most = 0.0;
+    auto end = ends.begin();
+    for (const Pattern::Event& event : pattern.events) {
+        for (; end != ends.end() && *end <= event.beat; ++end)
+            active -= 1.0;
+        active += 1.0;
+        most = std::max(most, active);
+    }
+    return static_cast<int>(std::min(most, 1.0e6));
 }
 
 } // namespace
@@ -110,7 +138,9 @@ void MessageLog::clear() {
 
 CsoundInstrument::CsoundInstrument(const Part& part, double sampleRate, std::size_t memoryLimit)
     : part_(part), sampleRate_(sampleRate), host_(memoryLimit),
-      smoothing_(1.0 - std::pow(0.5, kFrameSize / (sampleRate * kPortHalfTime))) {}
+      smoothing_(smoothingFor(kPortHalfTime, sampleRate)),
+      fastSmoothing_(smoothingFor(kStepHalfTime, sampleRate)),
+      fastFrames_(static_cast<int>(std::ceil(kStepSeconds * sampleRate / kFrameSize))) {}
 
 CsoundInstrument::~CsoundInstrument() {
     // After an error exit Csound holds its own lock, and a destroy call would wait for it without end. The
@@ -201,17 +231,24 @@ std::string CsoundInstrument::compile() {
 }
 
 /// Makes the voices that the playback needs, so that notes do not need new memory. Then restarts everything,
-/// so that each load of a part gives the same audio.
+/// so that each load of a part gives the same audio. A part without notes also gets voices, because the user
+/// can add notes while the instrument plays.
 std::string CsoundInstrument::warmUp() {
-    if (!part_.notes.empty()) {
-        const int voices = std::clamp(2 * estimatePolyphony(part_, host_.beatSeconds) + 8, 16, kMaxVoices);
-        for (int i = 0; i < voices; ++i) {
-            const Note& note = part_.notes[static_cast<std::size_t>(i) % part_.notes.size()];
-            addEvent({kVoiceInstrument, 0, static_cast<double>(note.pitch), note.velocity,
-                      note.duration * host_.beatSeconds});
-        }
-    }
+    const std::vector<Note> notes = part_.notes.empty() ? std::vector<Note>(1) : part_.notes;
+    const auto addVoice = [&](int index) {
+        const Note& note = notes[static_cast<std::size_t>(index) % notes.size()];
+        addEvent({kVoiceInstrument, 0, static_cast<double>(note.pitch), note.velocity,
+                  note.duration * host_.beatSeconds});
+    };
     addEvent({kFxInstrument, 0, 0.0, 0.0, kEndless});
+    runFrame();
+    const std::size_t withoutVoices = host_.arena.used();
+    addVoice(0);
+    runFrame();
+    const int voices = countWarmUpVoices(host_.arena.used() - withoutVoices);
+    resetSound();
+    for (int i = 0; i < voices; ++i)
+        addVoice(i);
     constexpr int kWarmUpFrames = 4;
     for (int i = 0; i < kWarmUpFrames && !failed(); ++i)
         runFrame();
@@ -224,6 +261,19 @@ std::string CsoundInstrument::warmUp() {
     return {};
 }
 
+/// The number of voices is only an estimate, and it is large for a dense retrig. It must not decide if a part
+/// with large voices loads. For this reason, the voices of the estimate use a part of the memory at most. A
+/// note that needs one more voice then takes it from the rest during the playback.
+int CsoundInstrument::countWarmUpVoices(std::size_t bytesPerVoice) const {
+    constexpr int kFewestVoices = 16;
+    const int wanted = 2 * estimatePolyphony(part_, host_.beatSeconds) + 8;
+    const std::size_t limit = host_.arena.capacity() / 4 * 3;
+    const std::size_t left = limit - std::min(limit, host_.arena.used());
+    const std::size_t possible = 1 + left / std::max<std::size_t>(bytesPerVoice, 1);
+    const int highest = static_cast<int>(std::min<std::size_t>(possible, kMaxVoices));
+    return std::clamp(wanted, kFewestVoices, std::max(kFewestVoices, highest));
+}
+
 void CsoundInstrument::resetSound() {
     // First, because the new effect reads the bus and an old invalid value would stop the instrument.
     host_.busLeft.fill(0.0);
@@ -234,6 +284,7 @@ void CsoundInstrument::resetSound() {
     runFrame();
     addEvent({kFxInstrument, 0, 0.0, 0.0, kEndless});
     snapKnobs_ = true;
+    fastFramesLeft_.fill(0);
     readyLeft_.fill(0.0F);
     readyRight_.fill(0.0F);
 }
@@ -254,10 +305,13 @@ void CsoundInstrument::render(const RenderBlock& block) noexcept {
         return;
     }
     const FlushSmallNumbers flush;
+    if (block.numSamples > 0)
+        stepValues_ = block.stepValues;
     for (int position = 0; position < block.numSamples;) {
         if (framePosition_ == 0)
             readControls(block);
         const int count = std::min(block.numSamples - position, kFrameSize - framePosition_);
+        collectStepValues(block, position, count);
         collectNotes(block, position, count);
         std::copy_n(readyLeft_.begin() + framePosition_, count, block.left + position);
         std::copy_n(readyRight_.begin() + framePosition_, count, block.right + position);
@@ -288,6 +342,7 @@ void CsoundInstrument::reset() noexcept {
     hasInvalidOutput_ = false;
     log_.clear();
     failed_.store(false, std::memory_order_relaxed);
+    stepValues_ = {};
     const FlushSmallNumbers flush;
     resetSound();
 }
@@ -296,9 +351,30 @@ void CsoundInstrument::readControls(const RenderBlock& block) {
     for (std::size_t i = 0; i < kKnobCount; ++i) {
         const Knob& knob = part_.knobs[i];
         const double value = std::isfinite(block.knobs[i]) ? block.knobs[i] : knob.def;
-        host_.knobTargets[i] = std::clamp(value, std::min(knob.min, knob.max), std::max(knob.min, knob.max));
+        normalKnobs_[i] = limited(value, knob);
     }
     host_.beatSeconds = beatSecondsFor(block.tempo);
+}
+
+void CsoundInstrument::collectStepValues(const RenderBlock& block, int blockStart, int count) {
+    for (const StepValueEvent& event : block.stepValueEvents) {
+        const int sample = std::clamp(event.sampleOffset, 0, block.numSamples - 1);
+        if (sample >= blockStart && sample < blockStart + count)
+            stepValues_ = event.values;
+    }
+}
+
+/// The step values at the end of the frame act on the complete frame. The notes that start in the frame read
+/// the targets, so they get the exact values of their step.
+void CsoundInstrument::updateTargets() {
+    for (std::size_t i = 0; i < kKnobCount; ++i) {
+        const bool isUsable = stepValues_.has(i) && std::isfinite(stepValues_.value[i]);
+        host_.knobTargets[i] = isUsable ? limited(stepValues_.value[i], part_.knobs[i]) : normalKnobs_[i];
+        if (stepValues_.has(i) != usedStepValues_.has(i) ||
+            stepValues_.value[i] != usedStepValues_.value[i])
+            fastFramesLeft_[i] = fastFrames_;
+    }
+    usedStepValues_ = stepValues_;
 }
 
 /// The same curve as the opcode port. The notes and the effect use the same values.
@@ -309,7 +385,8 @@ void CsoundInstrument::smoothKnobs() {
         if (snapKnobs_ || std::abs(distance) <= kSettled * std::abs(host_.knobTargets[i]))
             host_.knobs[i] = host_.knobTargets[i];
         else
-            host_.knobs[i] += smoothing_ * distance;
+            host_.knobs[i] += (fastFramesLeft_[i] > 0 ? fastSmoothing_ : smoothing_) * distance;
+        fastFramesLeft_[i] = std::max(0, fastFramesLeft_[i] - 1);
     }
     snapKnobs_ = false;
 }
@@ -340,6 +417,7 @@ void CsoundInstrument::addEvent(const FrameEvent& event) {
 void CsoundInstrument::runFrame() {
     if (failed())
         return;
+    updateTargets();
     smoothKnobs();
     const bool performed = performFrame();
     eventCount_ = 0;

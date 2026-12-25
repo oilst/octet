@@ -84,6 +84,38 @@ TEST_CASE("The request has a summary of the other tracks that show a version (G3
     CHECK_FALSE(contains(writingRequest(session, session.tracks[1], "pad"), "Pad"));
 }
 
+TEST_CASE("The request asks for 4 bars at most") {
+    Session session = makeSession();
+    session.bars = kLegacyBars;
+    CHECK(contains(writingRequest(session, session.tracks[0], "pad"), "- Loop: 4 bars, which is 16 beats."));
+    session.bars = 1;
+    CHECK(contains(writingRequest(session, session.tracks[0], "pad"), "- Loop: 1 bar, which is 4 beats."));
+}
+
+TEST_CASE("The summary has the length and the notes that play (T6, T8)") {
+    Session session = makeSession();
+    Part part = FakeBackend::makePart("Pad"); // one note on each beat of one bar
+    part.scale = session.scale;
+    const auto summary = [&] {
+        session.tracks.resize(1);
+        session.tracks.push_back(makeTrack(2, part, ""));
+        return writingRequest(session, session.tracks[0], "bass");
+    };
+    part.steps = 12;
+    CHECK(contains(summary(), "\"Pad\": 3 notes in 12 steps, pitched, MIDI notes from 60 (C4) to 67 (G4)"));
+    part.mutedSteps = {8};
+    CHECK(contains(summary(), "\"Pad\": 2 notes in 12 steps, pitched, MIDI notes from 60 (C4) to 63 (D#4)"));
+    part.steps = 16;
+    part.mutedSteps = {0, 4, 8, 12};
+    CHECK(contains(summary(), "\"Pad\": 0 notes in 1 bar"));
+
+    part.mutedSteps.clear();
+    part.bars = 4;
+    part.steps = 64;
+    part.notes[3].start = 9.0; // after the end of the session
+    CHECK(contains(summary(), "\"Pad\": 3 notes in 2 bars, pitched"));
+}
+
 TEST_CASE("The summary does not have the prompt of an imported part (G2)") {
     Session session = makeSession();
     session.tracks.push_back(makeTrack(2, FakeBackend::makePart("Lead"), "lead like Somebody"));

@@ -118,8 +118,26 @@ meanings:
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
 
+## Step sequencer (F6)
+
+The [step sequencer](specs/F6-sequencer.md) is not complete. Its data and its engine exist, and automatic tests cover
+them. **The interface of the sequencer comes later**, so the user cannot use it yet.
+
+| Part | State | Note |
+|---|---|---|
+| Own length of a track, shifts, retrigs, conditions and step values in playback | Tested | They come only from a session file or a pasted track. A probability and a jump always give the same notes (H2, H3) |
+| Edits, "Reset notes", undo and redo | Tested | Only in `core`. The interface uses them for the mute of a step and for a removed track |
+| Measurement of the load 2 seconds after an edit | Tested | With test instruments, and one test with Csound. Not in the running app |
+| Sequencer below the pads and the page "Step" | Open | |
+| Step values together with recorded automation in a DAW | Open | Not tested in a host |
+
 ## Known limits
 
+- A step value changes a knob in some milliseconds. With the filter `butterlp`, a fast step from a low to a high cutoff
+  gives a loud click. The knob "Tone" of the example "Grain cloud" has this fault. See the measurement in
+  [F6](specs/F6-sequencer.md#the-half-time-of-a-step-value).
+- A host loop that does not have full cycles of a track stops the note that a negative shift moved before the first step
+  of the loop. Such a note is then very short.
 - The example part "Grain cloud" and the instrument "Grain pad" of the reference text need more than 25 percent of one
   core at 176.4 kHz and above, so they do not pass the check there. The user can load "Grain cloud" as an example,
   because examples do not go through the check.
@@ -133,5 +151,6 @@ meanings:
 - The title of a pasted track goes to the model with the summary of the other tracks. Octet does not look for names of
   artists in it (G2).
 - A recording has full bars, but it is not always a loop without a break: it has no tail after the last bar, and a
-  recording from bar 1 has no tail of a bar before it.
+  recording from bar 1 has no tail of a bar before it. Tracks with different lengths also do not start again together
+  after each full bar.
 - The plugin code runs only on an Apple silicon Mac in the tests. The universal build was not tested on an Intel Mac.

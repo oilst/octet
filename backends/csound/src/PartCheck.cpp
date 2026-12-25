@@ -1,5 +1,6 @@
 #include "PartCheck.h"
 #include "CsoundInstrument.h"
+#include "octet/core/Sequencer.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -14,7 +15,7 @@ namespace {
 
 constexpr int kBlockSize = 512;
 
-constexpr int kMaxBars = 2;
+constexpr int kExcerptBars = 2;
 constexpr double kTailSeconds = 1.2;
 constexpr double kMaxRenderSeconds = 20.0; // for very slow tempos
 constexpr double kSilence = 0.0004;
@@ -48,30 +49,44 @@ double threadSeconds() {
 /// Two bars of a part as events, with positions from the start of the excerpt.
 struct Excerpt {
     std::vector<NoteEvent> notes; // ascending by sampleOffset
+    StepValues startValues;
+    std::vector<StepValueEvent> values; // ascending by sampleOffset
     int numSamples = 0;
 };
 
-/// The part in time: which bars to render and with which notes.
+/// The part in time: which bars to render and with which notes. The part has its own length and repeats, as
+/// in a session that does not cut it (T6), with its shifts and retrigs. The muted steps play, and also the
+/// steps with a condition, because the user can switch them on at any time.
 class Timeline {
 public:
-    Timeline(const Part& part, double tempo, double sampleRate)
-        : part_(part), sampleRate_(sampleRate), beatSeconds_(60.0 / std::clamp(tempo, 10.0, 999.0)),
-          excerptBeats_(std::clamp(part.bars, 1, kMaxBars) * kBeatsPerBar) {}
+    /// A step value would hide a knob from the check (K7), so only the measurement of the load uses them.
+    enum class Knobs { normal, withStepValues };
+
+    Timeline(Part part, double tempo, double sampleRate, Knobs knobs)
+        : sampleRate_(sampleRate), beatSeconds_(60.0 / std::clamp(tempo, 10.0, 999.0)) {
+        part.mutedSteps.clear();
+        for (StepSettings& settings : part.stepSettings) {
+            settings.condition.reset();
+            if (knobs == Knobs::normal)
+                settings.values = {};
+        }
+        pattern_ = buildPattern(part, part.scale, kLegacyBars);
+    }
 
     /// The bar with the first note.
     int firstBar() const {
-        double first = 1.0e9;
-        for (const Note& note : part_.notes)
-            first = std::min(first, note.start);
-        return part_.notes.empty() ? 0 : barOf(first);
+        double first = pattern_.loopBeats;
+        for (const Pattern::Event& event : pattern_.events)
+            first = std::min(first, firstBeat(event));
+        return pattern_.events.empty() ? 0 : barOf(first);
     }
 
     /// The start of the bars in which most notes sound at the same time, on average. The processor load is
     /// about proportional to this number.
     int densestBar() const {
         int last = 0;
-        for (const Note& note : part_.notes)
-            last = std::max(last, barOf(note.start));
+        for (const Pattern::Event& event : pattern_.events)
+            last = std::max(last, barOf(firstBeat(event)));
         int densest = firstBar();
         double most = soundIn(densest);
         for (int bar = densest + 1; bar <= last; ++bar)
@@ -84,42 +99,67 @@ public:
 
     /// A note that sounds already at the start of the excerpt begins with the excerpt.
     Excerpt excerptFrom(int bar) const {
-        const double seconds = excerptBeats_ * beatSeconds_ + kTailSeconds;
+        const double seconds = kExcerptBeats * beatSeconds_ + kTailSeconds;
         Excerpt excerpt;
         excerpt.numSamples = static_cast<int>(std::min(seconds, kMaxRenderSeconds) * sampleRate_);
-        for (const Note& note : part_.notes) {
-            const double end = note.start + note.duration - bar * kBeatsPerBar;
-            const double beat = std::max(0.0, note.start - bar * kBeatsPerBar);
-            if (beat < excerptBeats_ && beat < end)
-                excerpt.notes.push_back({static_cast<int>(std::lround(beat * beatSeconds_ * sampleRate_)),
-                                         note.pitch, static_cast<float>(note.velocity),
-                                         (end - beat) * beatSeconds_});
-        }
+        const auto sampleAt = [&](double beat) {
+            return static_cast<int>(std::lround(beat * beatSeconds_ * sampleRate_));
+        };
+        forEachIn(pattern_.events, bar, [&](const Pattern::Event& event, double start) {
+            const double end = start + event.durationBeats;
+            const double beat = std::max(0.0, start);
+            if (beat < end)
+                excerpt.notes.push_back(
+                    {sampleAt(beat), event.pitch, event.velocity, (end - beat) * beatSeconds_});
+        });
         std::ranges::stable_sort(excerpt.notes, {}, &NoteEvent::sampleOffset);
+        excerpt.startValues = stepValuesAt(pattern_, bar * kBeatsPerBar);
+        forEachIn(pattern_.changes, bar, [&](const Pattern::Change& change, double start) {
+            if (start > 0.0) // no step has a condition here, so each change acts
+                excerpt.values.push_back({sampleAt(start), change.values});
+        });
         return excerpt;
     }
 
 private:
-    static int barOf(double beat) {
-        return static_cast<int>(std::floor(std::clamp(beat, 0.0, 1.0e6) / kBeatsPerBar));
+    static constexpr double kExcerptBeats = kExcerptBars * kBeatsPerBar;
+
+    static int barOf(double beat) { return static_cast<int>(std::floor(beat / kBeatsPerBar)); }
+
+    /// The position in the song at which an event or a change acts for the first time. A shift can move it
+    /// into the second pass of the track.
+    template <typename Item> double firstBeat(const Item& item) const {
+        return item.beat + (item.cycleOffset < 0 ? pattern_.loopBeats : 0.0);
+    }
+
+    /// Gives each event or change from the start of the song to the end of the excerpt. Its position counts
+    /// from the start of the excerpt.
+    template <typename Item, typename Use>
+    void forEachIn(const std::vector<Item>& items, int bar, const Use& use) const {
+        if (items.empty())
+            return;
+        const double excerptStart = bar * kBeatsPerBar;
+        for (double pass = 0.0; pass < excerptStart + kExcerptBeats; pass += pattern_.loopBeats)
+            for (const Item& item : items)
+                if (const double beat = pass + item.beat;
+                    beat >= firstBeat(item) && beat - excerptStart < kExcerptBeats)
+                    use(item, beat - excerptStart);
     }
 
     /// The sum of the times in which the notes sound in the excerpt, with an allowance for releases.
     double soundIn(int bar) const {
         constexpr double kReleaseSeconds = 1.0;
-        const double start = bar * kBeatsPerBar;
         double sum = 0.0;
-        for (const Note& note : part_.notes) {
-            const double end = note.start + note.duration + kReleaseSeconds / beatSeconds_;
-            sum += std::max(0.0, std::min(end, start + excerptBeats_) - std::max(note.start, start));
-        }
+        forEachIn(pattern_.events, bar, [&](const Pattern::Event& event, double start) {
+            const double end = start + event.durationBeats + kReleaseSeconds / beatSeconds_;
+            sum += std::max(0.0, std::min(end, kExcerptBeats) - std::max(start, 0.0));
+        });
         return sum;
     }
 
-    const Part& part_;
+    Pattern pattern_; // one cycle; without notes, its length can be 0
     double sampleRate_;
     double beatSeconds_;
-    double excerptBeats_;
 };
 
 /// Plays an excerpt in blocks and measures the processor time. The function `next` gets each block before the
@@ -129,7 +169,10 @@ template <typename Next>
 CpuLoad play(Instrument& instrument, const Excerpt& excerpt, RenderBlock block, double sampleRate,
              double stopSeconds, const Next& next) {
     std::vector<NoteEvent> events;
+    std::vector<StepValueEvent> values;
     std::size_t note = 0;
+    std::size_t change = 0;
+    block.stepValues = excerpt.startValues;
     double load = 0.0;
     std::array<double, kSlowBlocks> slowest{}; // in seconds, the shortest one first
     const double begin = threadSeconds();
@@ -143,11 +186,21 @@ CpuLoad play(Instrument& instrument, const Excerpt& excerpt, RenderBlock block, 
             events.back().sampleOffset -= position;
         }
         block.notes = events;
+        values.clear();
+        for (; change < excerpt.values.size() &&
+               excerpt.values[change].sampleOffset < position + block.numSamples;
+             ++change) {
+            values.push_back(excerpt.values[change]);
+            values.back().sampleOffset -= position;
+        }
+        block.stepValueEvents = values;
         if (!next(block, position))
             break;
         const double start = threadSeconds();
         instrument.render(block);
         end = threadSeconds();
+        if (!values.empty())
+            block.stepValues = values.back().values;
         // The last block can be shorter than the others.
         if (position > 0 && block.numSamples == kBlockSize && end - start > slowest.front()) {
             slowest.front() = end - start;
@@ -382,7 +435,7 @@ CheckResult checkPart(const CheckRequest& request) {
         result.error = "the tempo is not valid";
         return result;
     }
-    const Timeline timeline(request.part, request.tempo, request.sampleRate);
+    const Timeline timeline(request.part, request.tempo, request.sampleRate, Timeline::Knobs::normal);
     const Renderer renderer(request);
     // Returns false if the check must stop.
     const auto accept = [&result](const Rendering& rendering) {
@@ -422,7 +475,7 @@ CheckResult checkPart(const CheckRequest& request) {
 CpuLoad measureCpuLoad(Instrument& instrument, const Part& part, double tempo, double sampleRate) {
     // A part with a load from 25 to 100 percent plays, so its slow blocks are also important.
     constexpr double kStopSeconds = 1.0;
-    const Timeline timeline(part, tempo, sampleRate);
+    const Timeline timeline(part, tempo, sampleRate, Timeline::Knobs::withStepValues);
     std::array<float, kBlockSize> left{};
     std::array<float, kBlockSize> right{};
     RenderBlock block;

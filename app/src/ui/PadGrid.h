@@ -12,8 +12,8 @@ public:
 
     void setView(const SessionView&);
     /// Moves the step marks and the meters. Takes the peaks from the engine, and returns the selected track's
-    /// peak.
-    float showPlayback(Engine&, int playStep);
+    /// peak. `beat` is the position of the song, below 0 if the transport is stopped.
+    float showPlayback(Engine&, double beat);
     void scrollToSelected();
 
     void resized() override;

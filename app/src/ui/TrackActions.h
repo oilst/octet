@@ -27,7 +27,7 @@ public:
     void moveTo(std::uint64_t id, int index);
     void moveBy(std::uint64_t id, int places);
 
-    void toggleStep(const TrackView&, int loopStep);
+    void toggleStep(const TrackView&, int step);
     void setPrompt(std::uint64_t id, const juce::String&);
     /// Writes a new version from the prompt (G1). Without a provider, it calls onModelNeeded.
     void generate(std::uint64_t id);

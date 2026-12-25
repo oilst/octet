@@ -33,7 +33,12 @@ std::optional<Json> parseJson(std::string_view text, std::string& error);
 /// Writes text that is always valid UTF-8 and valid JSON. A number that is not finite becomes null.
 std::string toText(const OrderedJson& value);
 OrderedJson writeSessionPart(const Part& part);
-Part readSessionPart(const Json& object, int defaultBars, const Scale& defaultScale);
+/// Version 1 of the session has no length of a track. The part then plays as many steps as it did in the
+/// session of that time.
+Part readSessionPart(const Json& object, int formatVersion, int sessionBars, const Scale& defaultScale);
+OrderedJson writeNoteSet(const NoteSet& set);
+/// Members that are missing get the value of the part of the same version.
+NoteSet readNoteSet(const Json& object, const Part& part);
 
 } // namespace jsonio
 } // namespace octet

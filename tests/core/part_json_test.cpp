@@ -51,10 +51,60 @@ void requireFailure(std::string_view text) {
     REQUIRE_FALSE(result.error.empty());
 }
 
+bool settingsAreSafe(const Part& part) {
+    int last = -1;
+    for (const StepSettings& s : part.stepSettings) {
+        bool safe = s.step > last && s.step < kMaxStoredSteps && !s.isEmpty() && std::abs(s.shift) <= 0.5;
+        if (s.retrig)
+            safe = safe && s.retrig->length >= 1 && s.retrig->length <= kMaxSteps &&
+                   std::abs(s.retrig->fade) <= 1.0;
+        if (const auto& c = s.condition)
+            safe = safe && c->percent >= 1 && c->percent <= 99 && c->a >= 1 && c->a <= c->b && c->b >= 2 &&
+                   c->b <= 8;
+        for (std::size_t i = 0; i < part.knobs.size(); ++i)
+            if (s.values[i])
+                safe = safe && *s.values[i] >= part.knobs[i].min && *s.values[i] <= part.knobs[i].max;
+        if (!safe)
+            return false;
+        last = s.step;
+    }
+    return true;
+}
+
+StepSettings randomSettings(std::mt19937_64& random, int step, const std::array<Knob, kKnobCount>& knobs) {
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    const auto oneOf = [&](int count) { return static_cast<int>(random() % static_cast<unsigned>(count)); };
+    StepSettings settings;
+    settings.step = step;
+    if (oneOf(2) == 0)
+        settings.shift = unit(random) - 0.5;
+    if (oneOf(2) == 0)
+        settings.retrig = {kRetrigRates[random() % kRetrigRates.size()], 1 + oneOf(kMaxSteps),
+                           oneOf(3) == 0 ? 0.0 : 2.0 * unit(random) - 1.0};
+    if (oneOf(2) == 0) {
+        StepCondition condition;
+        condition.kind = static_cast<StepCondition::Kind>(oneOf(3));
+        if (condition.kind == StepCondition::Kind::probability)
+            condition.percent = 1 + oneOf(99);
+        if (condition.kind == StepCondition::Kind::ratio) {
+            condition.b = 2 + oneOf(7);
+            condition.a = 1 + oneOf(condition.b);
+        }
+        condition.inverted = oneOf(2) == 0;
+        settings.condition = condition;
+    }
+    for (std::size_t i = 0; i < knobs.size(); ++i)
+        if (oneOf(3) == 0)
+            settings.values[i] = knobs[i].fromNormalised(unit(random));
+    if (settings.isEmpty())
+        settings.shift = 0.5;
+    return settings;
+}
+
 /// The properties that the audio engine trusts.
 bool isSafe(const Part& part) {
     const auto noteIsSafe = [&](const Note& n) {
-        return n.start >= 0.0 && n.start < part.lengthInBeats() && n.duration >= 0.02 && n.duration <= 32.0 &&
+        return n.start >= 0.0 && n.start < 32.0 && n.duration >= 0.02 && n.duration <= 32.0 &&
                n.pitch >= 0 && n.pitch <= 127 && n.velocity >= 0.05 && n.velocity <= 1.0;
     };
     const auto knobIsSafe = [](const Knob& k) {
@@ -71,7 +121,8 @@ bool isSafe(const Part& part) {
                           [](const Note& a, const Note& b) { return a.start < b.start; }) &&
            std::all_of(part.knobs.begin(), part.knobs.end(), knobIsSafe) &&
            std::adjacent_find(steps.begin(), steps.end(), std::greater_equal<>()) == steps.end() &&
-           (steps.empty() || (steps.front() >= 0 && steps.back() < part.bars * kStepsPerBar)) &&
+           (steps.empty() || (steps.front() >= 0 && steps.back() < kMaxStoredSteps)) &&
+           part.steps >= 1 && part.steps <= part.bars * kStepsPerBar && settingsAreSafe(part) &&
            part.gain >= kMinPartGain && part.gain <= kMaxPartGain;
 }
 
@@ -82,6 +133,7 @@ TEST_CASE("A model answer becomes a part") {
     CHECK(part.title == "Disco bass");
     CHECK(part.pitched);
     CHECK(part.bars == 4);
+    CHECK(part.steps == 64);
     CHECK(codeSection(part.code, "voice") == "aL = 0\naR = 0");
     CHECK(codeSection(part.code, "fx") == "aL = aL * 0.5");
     REQUIRE(part.notes.size() == 2);
@@ -137,11 +189,12 @@ TEST_CASE("Notes must be inside the bars of the part") {
     Json track = makeTrack();
     track["notes"] = Json::parse(
         R"([{"t": 3.9, "note": 60}, {"t": 4, "note": 60}, {"t": 31, "note": 60}, {"t": 32, "note": 60}])");
-    for (const auto& [bars, notes] : {std::pair{1, 1}, {2, 2}, {4, 2}, {8, 3}}) {
+    for (const auto& [bars, notes] : {std::pair{1, 1}, {2, 2}, {3, 2}, {4, 2}, {8, 3}}) {
         track["bars"] = bars;
         const auto result = parsePart(track.dump());
         REQUIRE(result.part);
         CHECK(result.part->bars == bars);
+        CHECK(result.part->steps == bars * 16);
         CHECK(static_cast<int>(result.part->notes.size()) == notes);
         CHECK(result.removedNotes == 4 - notes);
     }
@@ -151,24 +204,24 @@ TEST_CASE("Without \"bars\" the part is long enough for all its notes (T6)") {
     const auto barsFor = [](double lastStart, int defaultBars) {
         Json track = makeTrack();
         track["notes"] = {
-            {{"t", lastStart}, {"note", 60}}, {{"t", 0}, {"note", 60}}, {{"t", 32}, {"note", 60}}};
+            {{"t", lastStart}, {"note", 60}}, {{"t", 0}, {"note", 60}}, {{"t", 16}, {"note", 60}}};
         PartImportOptions options;
         options.defaultBars = defaultBars;
         const auto result = parsePart(track.dump(), options);
         REQUIRE(result.part);
         CHECK(result.part->notes.size() == 2);
-        CHECK(result.removedNotes == 1); // no part can have the note at beat 32
-        track["bars"] = 3;               // the same as no value
+        CHECK(result.removedNotes == 1); // no new part has the note at beat 16
+        track["bars"] = 5;               // the same as no value
         CHECK(parsePart(track.dump(), options).part == result.part);
         return result.part->bars;
     };
     CHECK(barsFor(3.99, 1) == 1);
     CHECK(barsFor(4.0, 1) == 2);
+    CHECK(barsFor(8.0, 1) == 3);
     CHECK(barsFor(12.0, 1) == 4);
-    CHECK(barsFor(16.0, 1) == 8);
-    CHECK(barsFor(31.9, 2) == 8);
-    CHECK(barsFor(1.0, 2) == 2); // not shorter than the session loop
-    CHECK(barsFor(5.0, 8) == 8);
+    CHECK(barsFor(15.9, 2) == 4);
+    CHECK(barsFor(1.0, 2) == 2); // not shorter than the session
+    CHECK(barsFor(5.0, 8) == 4); // only an old session has 8 bars
 }
 
 TEST_CASE("Each lost note counts, also after the longest part (T6)") {
@@ -192,6 +245,7 @@ TEST_CASE("Each lost note counts, also after the longest part (T6)") {
     REQUIRE(withBars.part);
     CHECK(withBars.part->notes.size() == 1);
     CHECK(withBars.removedNotes == 2);
+    CHECK(withBars.lastBar == withBars.part->bars);
     CHECK(import({0, 15.9}).removedNotes == 0);
 }
 
@@ -252,7 +306,7 @@ TEST_CASE("Missing and bad optional members get defaults") {
     CHECK(codeSection(part.code, "fx").empty());
     CHECK(part.knobs[2] == Knob{"Knob 3", 0, 1, 0.5, 0.5, "", false});
 
-    track["bars"] = 3;
+    track["bars"] = 5;
     track["key"] = {{"root", 1.5}, {"mode", "minor"}};
     track["title"] = 5;
     track["gain"] = "loud";
@@ -288,6 +342,7 @@ TEST_CASE("Text without the pitched flag or without four complete knobs is not a
 TEST_CASE("Optional members are read") {
     CHECK_FALSE(parseWith("pitched", false).pitched);
     CHECK(parseWith("bars", 8).bars == 8);
+    CHECK(parseWith("bars", 3).bars == 3);
     CHECK(parseWith("bars", 2.0).bars == 2);
     CHECK(parseWith("key", {{"root", 7}, {"mode", "harmonic minor"}}).scale ==
           Scale{7, ScaleType::harmonicMinor});
@@ -304,6 +359,99 @@ TEST_CASE("Optional members are read") {
 TEST_CASE("Muted steps are sorted, unique and inside the part (T8)") {
     const Json off = Json::parse(R"([63, 5, 5, 0, 64, -1, 2.5, "7", null, 1e99])");
     CHECK(parseWith("off", off).mutedSteps == std::vector<int>{0, 5, 63});
+}
+
+TEST_CASE("The track length is a part of the text (T6)") {
+    Json track = makeTrack();
+    track["bars"] = 2;
+    track["steps"] = 12;
+    track["notes"] = Json::parse(
+        R"([{"t": 0, "note": 60}, {"t": 3.5, "note": 61}, {"t": 9, "note": 62}, {"t": 32, "note": 63}])");
+    track["off"] = {1, 13, 40, 127, 128};
+    track["stepSettings"] = {{{"step", 14}, {"shift", 0.1}}, {{"step", 127}, {"shift", 0.2}}};
+    const auto result = parsePart(track.dump());
+    REQUIRE(result.part);
+    CHECK(result.part->bars == 2);
+    CHECK(result.part->steps == 12);
+    CHECK(result.part->notes.size() == 3); // the notes after the end stay
+    CHECK(result.removedNotes == 1);
+    CHECK(result.lastBar == 8);
+    CHECK(result.part->mutedSteps == std::vector<int>{1, 13, 40, 127});
+    CHECK(result.part->stepSettings.size() == 2);
+
+    CHECK(parseWith("steps", 0).steps == 1);
+    CHECK(parseWith("steps", 1000).steps == 64);
+    CHECK(parseWith("steps", "12").steps == 64);
+
+    track["notes"].erase(0);
+    CHECK(parsePart(track.dump()).error == "The track has no usable notes in its 12 steps.");
+}
+
+TEST_CASE("An answer of a model has no length and no step settings (G4)") {
+    Json track = makeTrack();
+    track["steps"] = 12;
+    track["stepSettings"] = {{{"step", 1}, {"shift", 0.1}}};
+    track["notes"].push_back({{"t", 15}, {"note", 60}});
+    PartImportOptions options;
+    options.acceptsSteps = false;
+    const Part part = parseValid(track, options);
+    CHECK(part.steps == 64);
+    CHECK(part.notes.size() == 3);
+    CHECK(part.stepSettings.empty());
+    CHECK(parseWith("bars", 8, options).bars == 4);
+    CHECK(parseWith("bars", 2, options).steps == 32);
+    CHECK(parseValid(track).stepSettings.size() == 1); // a pasted part has them
+}
+
+TEST_CASE("Bad step settings are ignored, and numbers go into their ranges") {
+    const Json list = Json::parse(R"([
+        {"step": 9, "shift": -7, "values": [1e9, null, "x", -5, 8]},
+        {"step": 9, "shift": 0.25},
+        {"step": 4, "retrig": {"rate": "1/32T", "length": 99, "fade": 3}},
+        {"step": 5, "retrig": {"rate": "1/5"}, "condition": {"kind": "sometimes"}},
+        {"step": 6, "retrig": {"rate": "1/5"}, "condition": {"kind": "ratio", "a": 7, "b": 4}},
+        {"step": 7, "condition": {"kind": "probability", "percent": 100, "inverted": 1}},
+        {"step": 8, "condition": {"kind": "ratio", "b": 99}},
+        {"step": 0, "condition": {"kind": "first", "inverted": true}, "shift": "x", "values": 4},
+        {"step": 10}, {"step": 64, "shift": 0.1}, {"step": -1, "shift": 0.1}, {"step": 1.5, "shift": 0.1},
+        {"shift": 0.1}, 7, null, []])");
+    const Part part = parseWith("stepSettings", list);
+    CHECK(isSafe(part));
+    REQUIRE(part.stepSettings.size() == 6);
+    const auto& s = part.stepSettings;
+    CHECK(s[0].step == 0);
+    CHECK(s[0].condition == StepCondition{StepCondition::Kind::first, 50, 1, 2, true});
+    CHECK(s[1].retrig == Retrig{RetrigRate::r32t, 64, 1.0});
+    CHECK(s[2].step == 6);
+    CHECK_FALSE(s[2].retrig);
+    CHECK(s[2].condition == StepCondition{StepCondition::Kind::ratio, 50, 4, 4, false});
+    CHECK(s[3].condition == StepCondition{StepCondition::Kind::probability, 99, 1, 2, false});
+    CHECK(s[4].condition == StepCondition{StepCondition::Kind::ratio, 50, 1, 8, false});
+    CHECK(s[5].step == 9); // the first entry of the step counts
+    CHECK(s[5].shift == -0.5);
+    CHECK(s[5].values == std::array<std::optional<double>, kKnobCount>{3000.0, {}, {}, 0.0});
+    CHECK(parseWith("stepSettings", 5).stepSettings.empty());
+}
+
+TEST_CASE("The text has only the step settings that are not the default") {
+    Part part = parseValid(makeTrack());
+    const auto json = [&] { return Json::parse(writePart(part, "")); };
+    CHECK(json().at("steps") == 64);
+    CHECK_FALSE(json().contains("stepSettings"));
+    StepSettings settings;
+    settings.step = 4;
+    settings.retrig.emplace();
+    settings.condition.emplace();
+    part.stepSettings = {settings};
+    CHECK(json().at("stepSettings") == Json::parse(R"([{"step": 4, "retrig": {"rate": "1/32"},
+        "condition": {"kind": "probability", "percent": 50}}])"));
+    settings = {};
+    settings.step = 5;
+    settings.shift = -0.25;
+    settings.values[3] = 0.4;
+    part.stepSettings = {settings};
+    CHECK(json().at("stepSettings") ==
+          Json::parse(R"([{"step": 5, "shift": -0.25, "values": [null, null, null, 0.4]}])"));
 }
 
 TEST_CASE("Bad knob ranges become 0 to 1") {
@@ -342,6 +490,22 @@ TEST_CASE("Locked knobs of the current version stay at their position (K4)") {
     CHECK_FALSE(part.knobs[2].locked);
 }
 
+TEST_CASE("A locked knob removes the step values of the knob that it replaces (K4)") {
+    Json track = makeTrack();
+    track["stepSettings"] = Json::parse(
+        R"([{"step": 0, "values": [200, 0.5, null, null]}, {"step": 1, "values": [300, null, null, null]}])");
+    PartImportOptions options;
+    options.currentKnobs = parseValid(track).knobs;
+    (*options.currentKnobs)[0].locked = true;
+    (*options.currentKnobs)[0].value = 999.0;
+    CHECK(parseValid(track, options).stepSettings == parseValid(track).stepSettings); // the same knob
+    (*options.currentKnobs)[0].max = 2000.0;
+    const Part part = parseValid(track, options);
+    REQUIRE(part.stepSettings.size() == 1);
+    CHECK_FALSE(part.stepSettings[0].values[0]);
+    CHECK(part.stepSettings[0].values[1] == 0.5);
+}
+
 TEST_CASE("A lock in the text is kept only if it is true") {
     CHECK(parseKnob({{"locked", true}}).locked);
     CHECK_FALSE(parseKnob({{"locked", false}}).locked);
@@ -371,7 +535,11 @@ TEST_CASE("Hostile text never crashes") {
 
 TEST_CASE("Random damage gives a safe part or a message") {
     std::mt19937 random(7);
-    const std::string source = writePart(parseValid(makeTrack()), "bass");
+    Part original = parseValid(makeTrack());
+    std::mt19937_64 settings(7);
+    for (const int step : {0, 6, 20})
+        original.stepSettings.push_back(randomSettings(settings, step, original.knobs));
+    const std::string source = writePart(original, "bass");
     int accepted = 0;
     int unsafe = 0;
     for (int i = 0; i < 20'000; ++i) {
@@ -397,6 +565,7 @@ TEST_CASE("Writing and reading a part loses nothing") {
                  "bung \"1\"";
     part.pitched = false;
     part.bars = 8;
+    part.steps = 128;
     part.scale = {9, ScaleType::blues};
     part.mutedSteps = {0, 17, 127};
     part.gain = 0.1 + 0.2;
@@ -436,6 +605,26 @@ TEST_CASE("Random numbers in a part round trip exactly") {
         knob.max = knob.min + 1.0 + 5000.0 * unit(random);
         knob.def = knob.fromNormalised(unit(random));
         knob.value = knob.fromNormalised(unit(random));
+        REQUIRE(parsePart(writePart(part, "")).part == part);
+    }
+}
+
+TEST_CASE("Random step settings and lengths round trip exactly") {
+    std::mt19937_64 random(2);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    Part part = parseValid(makeTrack());
+    for (int i = 0; i < 300; ++i) {
+        part.bars = 1 + static_cast<int>(random() % 4);
+        part.steps = 1 + static_cast<int>(random() % static_cast<unsigned>(part.bars * kStepsPerBar));
+        part.notes = {{0.0, 0.25, 60, 0.5}, {0.1 + 31.8 * unit(random), 0.25, 60, 0.5}};
+        part.mutedSteps.clear();
+        part.stepSettings.clear();
+        for (int step = 0; step < kMaxStoredSteps; ++step) {
+            if (random() % 8 == 0)
+                part.mutedSteps.push_back(step);
+            if (random() % 8 == 0)
+                part.stepSettings.push_back(randomSettings(random, step, part.knobs));
+        }
         REQUIRE(parsePart(writePart(part, "")).part == part);
     }
 }

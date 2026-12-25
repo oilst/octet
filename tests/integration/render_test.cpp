@@ -1,5 +1,6 @@
 // The complete path with the real backend: session, controller, Csound, engine.
 #include "FakeBackend.h"
+#include "FakeClock.h"
 #include "OfflineRenderer.h"
 #include "octet/core/SessionCodec.h"
 #include "octet/core/SessionController.h"
@@ -83,6 +84,14 @@ Audio render(const Session& session, std::vector<int> blockSizes, double sampleR
     return audio;
 }
 
+/// The path starts at the folder of the project.
+std::string readFile(const std::string& path) {
+    std::ifstream file(std::filesystem::path(OCTET_SOURCE_DIR) / path);
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
 // CHECK(a == b) prints all samples if it fails.
 bool isEqual(const Audio& a, const Audio& b) {
     return a == b;
@@ -114,6 +123,34 @@ TEST_CASE("A session that was saved and opened gives the same samples") { // H6,
     const Audio expected = render(session, {512});
     CHECK(isEqual(expected, render(*loaded.session, {512})));
     CHECK_FALSE(isEqual(expected, render(exampleSession(), {512})));
+}
+
+TEST_CASE("Two renders with probabilities and step values are equal") { // H3, F6
+    Session session = exampleSession();
+    session.bars = 2;
+    for (Track& track : session.tracks) {
+        Part& part = track.current()->part;
+        for (int step = 0; step < 16; ++step) {
+            StepSettings settings;
+            settings.step = step;
+            settings.shift = step % 3 == 0 ? -0.25 : 0.0;
+            settings.condition =
+                StepCondition{StepCondition::Kind::probability, 30 + step * 4, 1, 2, step % 5 == 0};
+            const auto knob = static_cast<std::size_t>(step) % kKnobCount;
+            settings.values[knob] = part.knobs[knob].fromNormalised(step / 15.0);
+            if (step % 4 == 1)
+                settings.retrig = Retrig{RetrigRate::r32t, 2, -0.5};
+            part.stepSettings.push_back(settings);
+        }
+    }
+    const auto loaded = loadSession(saveSession(session));
+    REQUIRE(loaded.session);
+    const Audio expected = render(session, {512});
+    CHECK(isEqual(expected, render(*loaded.session, {512})));
+    CHECK(isEqual(expected, render(session, {17, 1, 480, 33, 1024, 7, 256})));
+    for (Track& track : session.tracks)
+        track.id += 100; // different sequences of the probabilities
+    CHECK_FALSE(isEqual(expected, render(session, {512})));
 }
 
 TEST_CASE("No output goes above full scale") { // Q7, G8
@@ -158,10 +195,66 @@ TEST_CASE("An offline render keeps a track that is slower than real time") { // 
 }
 
 TEST_CASE("The file examples/default.octet is the example session") {
-    std::ifstream file(std::filesystem::path(OCTET_SOURCE_DIR) / "examples/default.octet");
-    std::ostringstream text;
-    text << file.rdbuf();
-    const auto loaded = loadSession(text.str());
+    const std::string text = readFile("examples/default.octet");
+    const auto loaded = loadSession(text);
     REQUIRE(loaded.session);
-    CHECK(*loaded.session == exampleSession()); // If this fails, run octet_render --write-example again.
+    // If one of these checks fails, run octet_render --write-example again.
+    CHECK(*loaded.session == exampleSession());
+    CHECK(text == saveSession(exampleSession()) + "\n");
+}
+
+TEST_CASE("A session of version 1 gives the same samples as the session of today") { // D4, H6
+    const std::string text = readFile("tests/integration/session-v1.octet");
+    REQUIRE(text.find("\"version\": 1,") != std::string::npos);
+    const auto old = loadSession(text);
+    const auto now = loadSession(readFile("examples/default.octet"));
+    REQUIRE(old.session);
+    REQUIRE(now.session);
+    CHECK(isEqual(render(*old.session, {512}), render(*now.session, {512})));
+}
+
+TEST_CASE("A track with large voices still loads after a dense retrig (F6)") {
+    // The check accepts the part. With the retrig, the estimate of its voices is larger than the memory.
+    Part part;
+    part.title = "Echo";
+    part.pitched = false;
+    part.bars = 1;
+    part.steps = kStepsPerBar;
+    part.notes = {{0.0, 0.2, 60, 0.8}, {1.0, 0.2, 62, 0.8}, {2.0, 0.2, 64, 0.8}, {3.0, 0.2, 65, 0.8}};
+    part.code = {{"voice", "aenv linsegr 0, 0.002, 1, 0.1, 0\n"
+                           "a1 vco2 0.2 * iVel * (0.3 + kK1), iFreq * (1 + kK2)\n"
+                           "a2 vdelay3 a1, a(200), 1500\n"
+                           "a3 vdelay3 a1, a(300), 1500\n"
+                           "aL = (a1 + a2 * 0.5) * aenv * (0.3 + kK3)\n"
+                           "aR = (a1 + a3 * 0.5) * aenv * (0.3 + kK4)"}};
+    for (Knob& knob : part.knobs)
+        knob = {"Knob", 0.0, 1.0, 0.5, 0.5, ""};
+    Engine engine;
+    engine.prepare(48000.0, 512);
+    SessionController controller(registry(), engine, test::FakeClock::now);
+    const std::uint64_t id = controller.session().tracks[0].id;
+    controller.importPart(id, writePart(part, ""));
+    controller.waitUntilIdle();
+    INFO(controller.status(id).message);
+    REQUIRE(controller.status(id).phase == TrackPhase::ready);
+
+    const auto addRoll = [](PatternData& data, const Scale&) {
+        return setRetrig(data, 12, Retrig{RetrigRate::r64, 4, -0.5});
+    };
+    REQUIRE(controller.editPattern({id, 1}, 0, addRoll).changed);
+    test::FakeClock::moveSeconds(2.1);
+    controller.update();
+    controller.waitUntilIdle();
+    CHECK(controller.status(id).phase == TrackPhase::ready);
+    CHECK(controller.status(id).message.empty());
+    controller.prepare({96000.0, 512});
+    controller.prepare({48000.0, 512});
+    CHECK(controller.status(id).phase == TrackPhase::ready);
+
+    const auto saved = loadSession(saveSession(controller.session()));
+    REQUIRE(saved.session);
+    controller.replaceSession(*saved.session);
+    controller.waitUntilIdle();
+    CHECK(controller.status(controller.session().tracks[0].id).phase == TrackPhase::ready);
+    CHECK(render(controller.session(), {512}).peak() > 0.01f);
 }
