@@ -43,18 +43,32 @@ void PluginEditor::NoticeBar::resized() {
 
 PluginEditor::PluginEditor(PluginProcessor& processor)
     : AudioProcessorEditor(processor), processor_(processor), watcher_(processor.connection()),
-      actions_(processor, *this), header_(processor), pads_(actions_), side_(actions_),
-      setup_(processor.connection()), presetName_(processor.presets()) {
+      actions_(processor, *this), header_(processor), pads_(actions_),
+      sequencer_(actions_), side_(actions_), setup_(processor.connection()),
+      presetName_(processor.presets()) {
     setLookAndFeel(&lookAndFeel_);
     setWantsKeyboardFocus(true);
     setTitle("Octet");
     addAndMakeVisible(header_);
     addChildComponent(notice_);
     addAndMakeVisible(pads_);
+    addAndMakeVisible(sequencer_);
     addAndMakeVisible(side_);
     addChildComponent(setup_);
     addChildComponent(presetName_);
+    // The Tab key goes from the pads to the sequencer and then to the side panel, which is above it.
+    int focusOrder = 0;
+    juce::Component* const inOrder[] = {&header_, &notice_, &pads_, &sequencer_, &side_};
+    for (auto* component : inOrder)
+        component->setExplicitFocusOrder(++focusOrder);
     actions_.onSelectionChanged = [this] { selectionChanged_ = true; };
+    actions_.onStepSelected = [this] { stepChanged_ = true; };
+    sequencer_.setHidden(processor.isSequencerHidden());
+    sequencer_.onHiddenChange = [this](bool isHidden) {
+        processor_.setSequencerHidden(isHidden);
+        sequencer_.setHidden(isHidden);
+        resized();
+    };
     actions_.onModelNeeded = header_.onOpenModel = [this] { openModelSetup(true); };
     actions_.onPresetSave = [this](Preset preset, const juce::String& proposal,
                                    const juce::String& description) {
@@ -97,7 +111,7 @@ juce::Component* PluginEditor::cover() {
 
 /// A screen reader must not find the controls behind the model screen or the window for a preset.
 void PluginEditor::setContentAccessible(bool isAccessible) {
-    juce::Component* const content[] = {&header_, &notice_, &pads_, &side_};
+    juce::Component* const content[] = {&header_, &notice_, &pads_, &sequencer_, &side_};
     for (auto* component : content)
         component->setAccessible(isAccessible);
 }
@@ -121,22 +135,23 @@ void PluginEditor::refreshView() {
     processor_.gate().tryRead([&](const SessionController& controller) {
         const bool busy = controller.isBusy();
         isNew = controller.revision() != seenRevision_ || busy != seenBusy_ || withModel != seenModel_ ||
-                selectionChanged_;
+                selectionChanged_ || stepChanged_;
         if (!isNew)
             return;
         seenRevision_ = controller.revision();
         seenBusy_ = busy;
         seenModel_ = withModel;
-        actions_.keepSelectionValid(controller.session());
+        actions_.keepSelectionValid(controller);
         view = makeSessionView(controller, actions_.selected(), withModel);
     });
     if (!isNew)
         return;
 
     const bool scroll = std::exchange(selectionChanged_, false);
-    canUndoRemove_ = view.canUndoRemove;
+    stepChanged_ = false;
     header_.setView(view);
     pads_.setView(view);
+    sequencer_.setView(view.sequencer);
     side_.setView(view);
     if (scroll)
         pads_.scrollToSelected();
@@ -158,7 +173,9 @@ void PluginEditor::timerCallback() {
     showNotice();
     auto& engine = processor_.engine();
     header_.showPlayback(engine.takeMainPeak());
-    side_.addPeak(pads_.showPlayback(engine, engine.playPosition()));
+    const double beat = engine.playPosition();
+    sequencer_.showPlayback(beat);
+    side_.addPeak(pads_.showPlayback(engine, beat));
 }
 
 void PluginEditor::paint(juce::Graphics& g) {
@@ -177,7 +194,37 @@ void PluginEditor::resized() {
     }
     side_.setBounds(area.removeFromRight(juce::jlimit(286, 400, area.getWidth() * 30 / 100)));
     area.removeFromRight(theme::spaceM);
+    sequencer_.setBounds(area.removeFromBottom(sequencer_.heightFor(area.getHeight())));
+    area.removeFromBottom(theme::spaceM);
     pads_.setBounds(area);
+}
+
+/// The user can write in the field, so the keys act only on its text.
+bool PluginEditor::hasTextFieldFocus() {
+    const auto* field = dynamic_cast<juce::TextEditor*>(getCurrentlyFocusedComponent());
+    return field != nullptr && !field->isReadOnly();
+}
+
+/// Undo and redo of the session (F6). A text field has its own history, also if it is empty at this moment.
+bool PluginEditor::useHistory(const juce::KeyPress& key) {
+    constexpr int kCommand = juce::ModifierKeys::commandModifier;
+    const bool isUndo = key == juce::KeyPress('z', kCommand, 0);
+    const bool isRedo = key == juce::KeyPress('z', kCommand | juce::ModifierKeys::shiftModifier, 0);
+    if (!isUndo && !isRedo)
+        return false;
+    if (hasTextFieldFocus())
+        return true;
+    return isUndo ? actions_.undo() : actions_.redo();
+}
+
+/// Copies or pastes the selected step (F6). The sequencer has the keys while its steps have the focus.
+bool PluginEditor::useStepCopy(const juce::KeyPress& key) {
+    const bool isCopy = isCopyKey(key);
+    if (!isCopy && !isPasteKey(key))
+        return false;
+    if (hasTextFieldFocus())
+        return true;
+    return isCopy ? sequencer_.copySelectedStep() : sequencer_.pasteOnSelectedStep();
 }
 
 bool PluginEditor::keyPressed(const juce::KeyPress& key) {
@@ -191,11 +238,7 @@ bool PluginEditor::keyPressed(const juce::KeyPress& key) {
         header_.toggleTransport();
         return true;
     }
-    if (key == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0) && canUndoRemove_) {
-        actions_.undoRemove();
-        return true;
-    }
-    return false; // the host can use all other keys
+    return useHistory(key) || useStepCopy(key); // the host can use all other keys
 }
 
 } // namespace octet

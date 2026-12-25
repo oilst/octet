@@ -123,7 +123,10 @@ if(OCTET_BUILD_TESTS)
         tests/PresetViewTests.cpp
         tests/ProcessorTests.cpp
         tests/RecorderTests.cpp
+        tests/SequencerTests.cpp
         tests/SessionDocumentTests.cpp
+        tests/StepCopyTests.cpp
+        tests/StepPageTests.cpp
         src/standalone/AgentServer.cpp
         src/standalone/BarCapture.cpp
         src/standalone/Recorder.cpp

@@ -2,6 +2,7 @@
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/Chip.h"
+#include "ui/ChoiceBox.h"
 #include "ui/Fader.h"
 #include "ui/LevelMeter.h"
 #include "ui/ModelState.h"
@@ -34,7 +35,11 @@ private:
     void showTempo();
     void leaveTempo();
     void showRecording();
+    void showScale();
     void showBars(int bars);
+    /// For the lists and the tempo. The session can be a different one before the header shows it, and then
+    /// the edit does nothing.
+    template <typename Action> void editShownSession(Action&&);
     void showBackend();
     void showBackendMenu();
     void askToChangeBackend(const std::string& id, const juce::String& name);
@@ -57,10 +62,10 @@ private:
     Fader tempo_{Fader::Style::horizontal};
     juce::Label hostTempo_;
     juce::Label scaleLabel_;
-    juce::ComboBox root_;
-    juce::ComboBox scaleType_;
+    ChoiceBox root_;
+    ChoiceBox scaleType_;
     juce::Label barsLabel_;
-    juce::ComboBox bars_;
+    ChoiceBox bars_;
     MenuButton backend_;
     juce::Label levelLabel_;
     LevelMeter meter_{LevelMeter::Direction::horizontal};

@@ -6,10 +6,10 @@ namespace octet {
 namespace {
 
 /// A screen reader reads the title. The title has the state of the cell that the keyboard selected.
-class StripHandler final : public juce::AccessibilityHandler {
+class CursorHandler final : public juce::AccessibilityHandler {
 public:
-    StripHandler(juce::Component& component, std::function<juce::String()> describe,
-                 std::function<void()> press)
+    CursorHandler(juce::Component& component, std::function<juce::String()> describe,
+                  std::function<void()> press)
         : AccessibilityHandler(
               component, juce::AccessibilityRole::button,
               juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press, std::move(press))),
@@ -21,6 +21,12 @@ private:
 };
 
 } // namespace
+
+std::unique_ptr<juce::AccessibilityHandler> makeCursorHandler(juce::Component& component,
+                                                              std::function<juce::String()> describe,
+                                                              std::function<void()> press) {
+    return std::make_unique<CursorHandler>(component, std::move(describe), std::move(press));
+}
 
 CellStrip::CellStrip() : accent_(theme::accent) {
     setWantsKeyboardFocus(true);
@@ -42,6 +48,10 @@ juce::Rectangle<int> CellStrip::cellArea(int cell) const {
     const int left = cell * getWidth() / numCells_;
     const int right = (cell + 1) * getWidth() / numCells_;
     return {left, 0, right - left, getHeight()};
+}
+
+int CellStrip::cellAt(int x) const {
+    return juce::jlimit(0, numCells_ - 1, x * numCells_ / std::max(1, getWidth()));
 }
 
 void CellStrip::announceCell() {
@@ -71,7 +81,7 @@ void CellStrip::focusGained(FocusChangeType) {
 void CellStrip::mouseUp(const juce::MouseEvent& event) {
     if (!isEnabled() || event.mods.isPopupMenu() || !getLocalBounds().contains(event.getPosition()))
         return;
-    moveCursor(event.x * numCells_ / std::max(1, getWidth()));
+    moveCursor(cellAt(event.x));
     if (onCell)
         onCell(cursor_);
 }
@@ -91,7 +101,7 @@ bool CellStrip::keyPressed(const juce::KeyPress& key) {
 }
 
 std::unique_ptr<juce::AccessibilityHandler> CellStrip::createAccessibilityHandler() {
-    return std::make_unique<StripHandler>(
+    return makeCursorHandler(
         *this, [this] { return describeCell(cursor_); },
         [this] {
             if (onCell)
@@ -101,23 +111,35 @@ std::unique_ptr<juce::AccessibilityHandler> CellStrip::createAccessibilityHandle
 
 // --- steps ---
 
-StepStrip::StepStrip() {
-    setNumCells(kStepsPerBar);
-    setTooltip("The steps of the shown bar. Click a step to switch it off or on.");
+void drawAfterEnd(juce::Graphics& g, juce::Rectangle<float> area) {
+    g.setColour(theme::dim.withAlpha(kAfterEndAlpha));
+    g.drawLine({area.getBottomLeft(), area.getTopRight()}, 1.0f);
 }
 
-void StepStrip::setSteps(const std::vector<StepView>& loop, int bar, int playingStep) {
+void drawEndLine(juce::Graphics& g, juce::Rectangle<float> area) {
+    g.setColour(theme::dim);
+    g.fillRect(area.withWidth(2.5f));
+}
+
+StepStrip::StepStrip() {
+    setNumCells(kStepsPerBar);
+    setTooltip("The steps of the shown page. Click a step with a note to switch it off or on.");
+}
+
+void StepStrip::setSteps(const std::vector<StepView>& allSteps, int playedSteps, int page,
+                         int playingStep) {
     std::array<StepView, kStepsPerBar> steps{};
-    const auto first = static_cast<std::size_t>(bar * kStepsPerBar);
-    for (std::size_t i = 0; i < steps.size() && first + i < loop.size(); ++i)
-        steps[i] = loop[first + i];
-    if (steps == steps_ && bar == bar_ && playingStep == playingStep_)
+    const auto first = static_cast<std::size_t>(page * kStepsPerBar);
+    for (std::size_t i = 0; i < steps.size() && first + i < allSteps.size(); ++i)
+        steps[i] = allSteps[first + i];
+    const bool samePattern = steps == steps_ && page == page_ && playedSteps == playedSteps_;
+    if (samePattern && playingStep == playingStep_)
         return;
 
-    const bool samePattern = steps == steps_ && bar == bar_;
     const int oldStep = std::exchange(playingStep_, playingStep);
     steps_ = steps;
-    bar_ = bar;
+    playedSteps_ = playedSteps;
+    page_ = page;
     if (samePattern) {
         for (const int step : {oldStep, playingStep})
             if (step >= 0)
@@ -130,19 +152,25 @@ void StepStrip::setSteps(const std::vector<StepView>& loop, int bar, int playing
 
 void StepStrip::paintCell(juce::Graphics& g, int cell, juce::Rectangle<float> area) const {
     const auto& step = steps_[static_cast<std::size_t>(cell)];
+    const bool isAfterEnd = cell >= firstAfterEnd();
+    const auto colour = accentColour().withMultipliedAlpha(isAfterEnd ? kAfterEndAlpha : 1.0f);
     const float full = area.getHeight();
     const float height = step.velocity > 0.0f ? full * (0.2f + 0.8f * step.velocity) : 3.0f;
     const auto bar = area.withTop(area.getBottom() - height);
     if (step.velocity <= 0.0f) {
-        g.setColour(accentColour().withAlpha(cell % kBeatsPerBar == 0 ? 0.4f : 0.22f));
+        g.setColour(colour.withMultipliedAlpha(cell % kBeatsPerBar == 0 ? 0.4f : 0.22f));
         g.fillRoundedRectangle(bar, 1.0f);
     } else if (step.muted) {
-        g.setColour(accentColour());
+        g.setColour(colour);
         g.drawRoundedRectangle(bar.reduced(0.5f), 1.5f, 1.0f);
     } else {
-        g.setColour(accentColour());
+        g.setColour(colour);
         g.fillRoundedRectangle(bar, 1.5f);
     }
+    if (isAfterEnd)
+        drawAfterEnd(g, area);
+    if (cell == firstAfterEnd())
+        drawEndLine(g, area);
     if (cell == playingStep_) {
         g.setColour(theme::text);
         g.drawRoundedRectangle(area.reduced(0.5f), 2.0f, 1.0f);
@@ -151,40 +179,40 @@ void StepStrip::paintCell(juce::Graphics& g, int cell, juce::Rectangle<float> ar
 
 juce::String StepStrip::describeCell(int cell) const {
     const auto& step = steps_[static_cast<std::size_t>(cell)];
-    const auto position = "step " + juce::String(cell + 1) + " of bar " + juce::String(bar_ + 1);
-    if (step.velocity <= 0.0f)
-        return position + ", no note";
-    return position + (step.muted ? ", note off" : ", note on");
+    auto text = "step " + juce::String(cell + 1) + " of page " + juce::String(page_ + 1);
+    text << (step.velocity <= 0.0f ? ", no note" : step.muted ? ", note off" : ", note on");
+    return text + (cell >= firstAfterEnd() ? ", after the end of the track" : "");
 }
 
-// --- bars ---
+// --- pages ---
 
 BarStrip::BarStrip() {
-    setTooltip("The bars of the loop. Click a bar to show it. Click it again to follow the playing bar.");
+    setTooltip(
+        "The pages of the track. Click a page to show it. Click it again to follow the playing page.");
 }
 
-void BarStrip::setBars(int count, int shownBar, int playingBar) {
-    if (count == numCells() && shownBar == shownBar_ && playingBar == playingBar_)
+void BarStrip::setPages(int count, int shownPage, int playingPage) {
+    if (count == numCells() && shownPage == shownPage_ && playingPage == playingPage_)
         return;
     setNumCells(count);
-    shownBar_ = shownBar;
-    playingBar_ = playingBar;
+    shownPage_ = shownPage;
+    playingPage_ = playingPage;
     repaint();
 }
 
 void BarStrip::paintCell(juce::Graphics& g, int cell, juce::Rectangle<float> area) const {
     const auto bar = area.withSizeKeepingCentre(area.getWidth() - 2.0f, juce::jmin(6.0f, area.getHeight()));
-    g.setColour(accentColour().withAlpha(cell == shownBar_ ? 1.0f : 0.25f));
+    g.setColour(accentColour().withAlpha(isShown(cell) ? 1.0f : 0.25f));
     g.fillRoundedRectangle(bar, theme::radiusS);
-    if (cell == playingBar_) {
+    if (isPlaying(cell)) {
         g.setColour(theme::text);
         g.drawRoundedRectangle(bar.reduced(0.5f), theme::radiusS, 1.0f);
     }
 }
 
 juce::String BarStrip::describeCell(int cell) const {
-    return "bar " + juce::String(cell + 1) + " of " + juce::String(numCells()) +
-           (cell == shownBar_ ? ", shown" : "") + (cell == playingBar_ ? ", plays" : "");
+    return "page " + juce::String(cell + 1) + " of " + juce::String(numCells()) +
+           (isShown(cell) ? ", shown" : "") + (isPlaying(cell) ? ", plays" : "");
 }
 
 } // namespace octet

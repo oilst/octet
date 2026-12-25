@@ -1,5 +1,8 @@
 #include "ui/TrackView.h"
 #include <algorithm>
+#include <cmath>
+#include <set>
+#include <tuple>
 
 namespace octet {
 namespace {
@@ -41,6 +44,79 @@ std::vector<StepView> makeSteps(const Part& part, int pages) {
     return steps;
 }
 
+/// The number of steps on the pages of the view that have their own value of each knob.
+std::array<int, kKnobCount> countStepValues(const Part& part, int pages) {
+    std::array<int, kKnobCount> counts{};
+    for (const auto& settings : part.stepSettings)
+        for (std::size_t i = 0; i < counts.size(); ++i)
+            if (settings.step < pages * kStepsPerBar && settings.values[i])
+                ++counts[i];
+    return counts;
+}
+
+/// Ascending, and each pitch one time.
+std::vector<int> pitchesOf(const std::vector<Note>& notes) {
+    std::set<int> pitches;
+    for (const Note& note : notes)
+        pitches.insert(note.pitch);
+    return {pitches.begin(), pitches.end()};
+}
+
+/// Puts the content of the part into the steps of the view.
+void fillSteps(SequencerView& view, const Part& part) {
+    const auto stepAt = [&](int step) {
+        const bool isShown = step >= 0 && step < static_cast<int>(view.steps.size());
+        return isShown ? &view.steps[static_cast<std::size_t>(step)] : nullptr;
+    };
+    for (Note note : part.notes)
+        if (auto* step = stepAt(stepOf(part, note))) {
+            if (part.pitched)
+                note.pitch = remapNote(note.pitch, part.scale, view.scale);
+            step->notes.push_back(note);
+        }
+    // Stable: two equal notes keep their order while the user changes one of them.
+    for (auto& step : view.steps)
+        std::stable_sort(step.notes.begin(), step.notes.end(), [](const Note& a, const Note& b) {
+            return std::tie(a.pitch, a.start) < std::tie(b.pitch, b.start);
+        });
+    for (const int muted : part.mutedSteps)
+        if (auto* step = stepAt(muted))
+            step->muted = true;
+    for (const auto& settings : part.stepSettings)
+        if (auto* step = stepAt(settings.step))
+            step->settings = settings;
+}
+
+SequencerView makeSequencerView(const SessionController& controller, const Track& track) {
+    const Session& session = controller.session();
+    SequencerView view;
+    view.sessionNumber = controller.sessionNumber();
+    view.trackId = track.id;
+    view.slot = track.slot;
+    view.scale = session.scale;
+    view.sessionBars = session.bars;
+    view.pages = session.bars;
+    const auto* version = track.current();
+    if (version != nullptr) {
+        const Part& part = version->part;
+        view.version = version->number;
+        view.pitched = part.pitched;
+        view.pages = std::clamp(part.bars, 1, session.bars);
+        view.playedSteps = playedSteps(part, session.bars);
+        view.canResetNotes = version->modelNotes.has_value();
+        if (!part.pitched)
+            view.drums = pitchesOf(part.notes);
+    } else {
+        view.playedSteps = view.pages * kStepsPerBar;
+    }
+    view.steps.resize(static_cast<std::size_t>(view.pages * kStepsPerBar));
+    for (std::size_t i = 0; i < view.steps.size(); ++i)
+        view.steps[i].settings.step = static_cast<int>(i);
+    if (version != nullptr)
+        fillSteps(view, version->part);
+    return view;
+}
+
 juce::String stateText(const Track& track, const TrackStatus& status) {
     const auto* version = track.current();
     if (status.phase != TrackPhase::ready || version == nullptr)
@@ -68,6 +144,7 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
     const auto status = controller.status(track.id);
     const int sessionBars = controller.session().bars;
     TrackView view;
+    view.sessionNumber = controller.sessionNumber();
     view.id = track.id;
     view.slot = track.slot;
     view.prompt = toText(track.prompt);
@@ -91,6 +168,7 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
         view.title = toText(part.title);
         view.knobs = part.knobs;
         view.pages = std::clamp(part.bars, 1, sessionBars);
+        view.stepsWithValue = countStepValues(part, view.pages);
         view.playedSteps = playedSteps(part, sessionBars);
         view.steps = makeSteps(part, view.pages);
     } else {
@@ -136,6 +214,13 @@ VersionView makeVersionView(const TrackVersion& version, bool isCurrent, const s
 
 } // namespace
 
+int playingStep(double beat, int playedSteps) {
+    if (beat < 0.0 || playedSteps <= 0)
+        return -1;
+    constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
+    return static_cast<int>(std::fmod(std::floor(beat * kStepsPerBeat), playedSteps));
+}
+
 juce::String name(GenerateAction action) {
     switch (action) {
     case GenerateAction::connectModel:
@@ -160,6 +245,7 @@ const TrackView* SessionView::find(std::uint64_t id) const {
 SessionView makeSessionView(const SessionController& controller, std::uint64_t selectedTrack, bool hasModel) {
     const auto& session = controller.session();
     SessionView view;
+    view.sessionNumber = controller.sessionNumber();
     view.tempo = session.tempo;
     view.scale = session.scale;
     view.bars = session.bars;
@@ -174,6 +260,7 @@ SessionView makeSessionView(const SessionController& controller, std::uint64_t s
         for (int i = static_cast<int>(track->versions.size()) - 1; i >= 0; --i)
             view.versions.push_back(makeVersionView(track->versions[static_cast<std::size_t>(i)],
                                                     i == track->currentVersion, session.backendId));
+        view.sequencer = makeSequencerView(controller, *track);
         if (const auto* version = track->current())
             view.code = makeCode(*version);
     }

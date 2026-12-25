@@ -54,6 +54,9 @@ public:
     const Session& session() const noexcept;
     /// Increases with each change of session or status, so the interface knows when to draw.
     std::uint64_t revision() const noexcept;
+    /// Increases when a different session opens. The ids of the tracks and the numbers of the versions start
+    /// again in each session, so they do not tell the interface that a track is a different one.
+    std::uint64_t sessionNumber() const noexcept;
     TrackStatus status(std::uint64_t trackId) const;
     /// True while a track waits for a version that is not in the session yet: a new part, an example or a
     /// version from the list. A save at this time does not have the change. isBusy() is not the same, because

@@ -1,12 +1,13 @@
 #include "ui/ValueControl.h"
 #include "ui/Theme.h"
+#include <algorithm>
 
 namespace octet {
 namespace {
 
 constexpr double kDragPixels = 140.0; // the distance for the full range
-constexpr double kFineFactor = 0.1;
-constexpr double kWheelFactor = 0.25;
+constexpr double kWheelStep = 0.01; // the largest step that has the usual way of the wheel
+constexpr int kWheelPauseMs = 500;  // the next movement of the wheel is then a new gesture
 
 } // namespace
 
@@ -34,13 +35,25 @@ ValueControl::ValueControl() : accent_(theme::accent) {
 }
 
 ValueControl::~ValueControl() {
-    endDrag(); // the host must get the end of each gesture
+    endMovement(); // the host must get the end of each gesture
 }
 
 void ValueControl::setPosition(double position) {
-    // While the user drags, the control leads. A rounded value from the session would stop slow movements.
-    if (!dragging_)
+    // While the user moves it, the control leads. A rounded value from the session would stop slow movements.
+    if (isMoving())
+        nextPosition_ = position;
+    else
         showPosition(position);
+}
+
+void ValueControl::setKeyStep(double step) noexcept {
+    keyStep_ = step;
+    fineKeyStep_ = step * kFineFactor;
+}
+
+void ValueControl::setFullSteps(double step) noexcept {
+    keyStep_ = fineKeyStep_ = step;
+    wheelFactor_ = kWheelFactor * std::max(1.0, step / kWheelStep);
 }
 
 void ValueControl::showPosition(double position) {
@@ -64,6 +77,7 @@ juce::String ValueControl::valueText() const {
 }
 
 void ValueControl::changeTo(double position) {
+    nextPosition_.reset(); // it is older
     showPosition(position);
     if (onChange)
         onChange(position_);
@@ -72,7 +86,8 @@ void ValueControl::changeTo(double position) {
 /// A key can change the value during a drag. The change is then a part of the gesture of the drag, because a
 /// host does not accept a gesture in a gesture.
 void ValueControl::doInGesture(const std::function<void()>& change) {
-    const bool isOwnGesture = !dragging_;
+    endWheel();
+    const bool isOwnGesture = !isMoving();
     if (isOwnGesture && onGestureStart)
         onGestureStart();
     change();
@@ -92,47 +107,64 @@ void ValueControl::reset() {
 
 void ValueControl::mouseDown(const juce::MouseEvent& event) {
     dragCancelled_ = false;
+    endWheel();
     if (!isEnabled() || (event.mods.isPopupMenu() && handleContextClick(event)))
         return;
     clickOnValue_ = valueArea().contains(event.getPosition());
-    lastDragPoint_ = event.position;
+    lastDragPoint_ = localPointToGlobal(event.position);
 }
 
 void ValueControl::mouseDrag(const juce::MouseEvent& event) {
     if (!isEnabled() || dragCancelled_ || event.mods.isPopupMenu())
         return;
-    if (!dragging_) {
+    if (!isMoving()) {
         if (!event.mouseWasDraggedSinceMouseDown())
             return;
-        dragging_ = true;
-        if (onGestureStart)
-            onGestureStart();
+        startMovement(Movement::drag);
     }
     // Each step adds to the current value, so the knob does not jump when the user presses or releases Shift.
-    const auto moved = event.position - lastDragPoint_;
-    lastDragPoint_ = event.position;
+    // A message can move the control during the drag, so only the way on the screen counts.
+    const auto point = localPointToGlobal(event.position);
+    const auto moved = point - lastDragPoint_;
+    lastDragPoint_ = point;
     const double pixels = dragsHorizontally_ ? moved.x - moved.y : -moved.y;
     changeTo(position_ + pixels / kDragPixels * (event.mods.isShiftDown() ? kFineFactor : 1.0));
 }
 
-void ValueControl::endDrag() {
-    if (!std::exchange(dragging_, false))
+void ValueControl::startMovement(Movement movement) {
+    movement_ = movement;
+    if (onGestureStart)
+        onGestureStart();
+}
+
+/// The view can have a different value in the meantime, for example after an undo.
+void ValueControl::endMovement() {
+    wheelPause_.stopTimer();
+    if (std::exchange(movement_, Movement::none) == Movement::none)
         return;
     repaint();
+    if (const auto next = std::exchange(nextPosition_, std::nullopt))
+        showPosition(*next);
+    movementEnded();
     if (onGestureEnd)
         onGestureEnd();
 }
 
+void ValueControl::endWheel() {
+    if (movement_ == Movement::wheel)
+        endMovement();
+}
+
 void ValueControl::cancelInteraction() {
-    endDrag();
+    endMovement();
     closeValueEditor(false);
     dragCancelled_ = true;
     clickOnValue_ = false;
 }
 
 void ValueControl::mouseUp(const juce::MouseEvent& event) {
-    const bool wasDrag = dragging_;
-    endDrag();
+    const bool wasDrag = movement_ == Movement::drag;
+    endMovement();
     if (!wasDrag && clickOnValue_ && event.getNumberOfClicks() == 1 && isEnabled())
         showValueEditor();
     clickOnValue_ = false;
@@ -150,15 +182,33 @@ void ValueControl::mouseWheelMove(const juce::MouseEvent& event, const juce::Mou
     }
     if (wheel.isInertial) // the user does not touch the trackpad any more
         return;
-    const double amount = (wheel.isReversed ? -wheel.deltaY : wheel.deltaY) * kWheelFactor;
-    if (amount != 0.0 && !dragging_)
-        changeInOneStep(position_ + amount * (event.mods.isShiftDown() ? kFineFactor : 1.0));
+    const double amount = (wheel.isReversed ? -wheel.deltaY : wheel.deltaY) * wheelFactor_;
+    if (amount == 0.0 || movement_ == Movement::drag)
+        return;
+    // One movement of the fingers gives many events. They are one gesture, so that undo takes back all of
+    // them, and so that small amounts add up to a full step.
+    if (!isMoving())
+        startMovement(Movement::wheel);
+    wheelPause_.startTimer(kWheelPauseMs);
+    changeTo(position_ + amount * (event.mods.isShiftDown() ? kFineFactor : 1.0));
+}
+
+void ValueControl::focusLost(FocusChangeType) {
+    endWheel();
+    repaint();
+}
+
+/// A button of the control can have the focus.
+void ValueControl::focusOfChildComponentChanged(FocusChangeType) {
+    if (!hasKeyboardFocus(true))
+        endWheel();
 }
 
 bool ValueControl::keyPressed(const juce::KeyPress& key) {
     if (!isEnabled() || key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
         return false;
-    const double step = keyStep_ * (key.getModifiers().isShiftDown() ? kFineFactor : 1.0);
+    endWheel(); // before the key reads the position
+    const double step = key.getModifiers().isShiftDown() ? fineKeyStep_ : keyStep_;
     if (key.isKeyCode(juce::KeyPress::upKey) || key.isKeyCode(juce::KeyPress::rightKey))
         changeInOneStep(position_ + step);
     else if (key.isKeyCode(juce::KeyPress::downKey) || key.isKeyCode(juce::KeyPress::leftKey))
@@ -175,6 +225,7 @@ bool ValueControl::keyPressed(const juce::KeyPress& key) {
 void ValueControl::showValueEditor() {
     if (editor_ != nullptr || !positionForText || !isEnabled())
         return;
+    endWheel();
     editor_ = std::make_unique<juce::TextEditor>("Value");
     editor_->setTitle(getTitle() + " value");
     editor_->setFont(theme::font(theme::typeSmall));

@@ -830,6 +830,37 @@ TEST_CASE("An edit without a change of a note does not store the notes of the mo
     CHECK_FALSE(rig.track().current()->modelNotes);
 }
 
+TEST_CASE("A paste of a step is one change, and Reset notes takes back its notes (F6)") {
+    Rig rig;
+    rig.import("Pad");
+    rig.controller->editPattern(targetOf(rig), 0, shifting(0, 0.25));
+    auto& c = *rig.controller;
+    const Session before = rig.session();
+    const TrackVersion version = *rig.track().current();
+    const auto copy = copyStep(patternOf(version), 0, version.part.knobs);
+    REQUIRE(copy);
+    const auto pasteOn = [&](int step) {
+        return c.editPattern(targetOf(rig), 0, [&, step](PatternData& data, const Scale& scale) {
+            return pasteStep(data, step, *copy, version.part.knobs, scale).edit;
+        });
+    };
+    CHECK_FALSE(pasteOn(0).changed); // equal content makes no entry
+    CHECK(rig.session() == before);
+    CHECK(pasteOn(4).changed); // it has a note
+    CHECK(rig.part().notes.size() == version.part.notes.size());
+    CHECK(rig.part().stepSettings.size() == 2);
+    REQUIRE(rig.track().current()->modelNotes);
+    CHECK(rig.track().current()->modelNotes->notes == version.part.notes);
+    const Session pasted = rig.session();
+    CHECK(c.undo() == rig.id());
+    CHECK(rig.session() == before);
+    CHECK(c.redo() == rig.id());
+    CHECK(rig.session() == pasted);
+    c.editPattern(targetOf(rig), 0, [](PatternData& data, const Scale&) { return resetNotes(data); });
+    CHECK(rig.part().notes == version.part.notes);
+    CHECK(rig.part().stepSettings.size() == 2); // the settings stay
+}
+
 TEST_CASE("An edit that cannot be done changes nothing") {
     Rig rig;
     rig.import("One");
@@ -1310,6 +1341,52 @@ TEST_CASE("One gesture is one change for undo") {
     c.editPattern(targetOf(rig), 6, shifting(0, 0.35));
     CHECK(c.undo() == rig.id());
     CHECK(rig.session() == first);
+}
+
+TEST_CASE("A drag that comes back to its start is no change for undo") {
+    Rig rig;
+    rig.import("Pad");
+    auto& c = *rig.controller;
+    c.toggleStep(rig.id(), 0);
+    const Session before = rig.session();
+    Note note = rig.part().notes.at(0);
+    const double start = note.velocity;
+    const auto drag = [&](double velocity) {
+        c.editPattern(targetOf(rig), 7, [&](PatternData& data, const Scale& scale) {
+            Note wanted = note;
+            wanted.velocity = velocity;
+            return changeNote(data, note, wanted, scale);
+        });
+    };
+    drag(0.31);
+    REQUIRE_FALSE(rig.session() == before);
+    drag(start);
+    CHECK(rig.session() == before); // also "Reset notes" has nothing to bring back
+    SECTION("and undo takes back the change before it") {
+        CHECK(c.undo() == rig.id());
+        CHECK(rig.part().mutedSteps.empty());
+        CHECK_FALSE(c.canUndo());
+    }
+    SECTION("and the rest of the drag is one change") {
+        drag(0.32);
+        drag(0.33);
+        CHECK(c.undo() == rig.id());
+        CHECK(rig.session() == before);
+    }
+}
+
+TEST_CASE("Each session has its own number, also with the same tracks") {
+    Rig rig;
+    auto& c = *rig.controller;
+    const auto first = c.sessionNumber();
+    c.setBars(2);
+    c.addTrack();
+    c.undo();
+    CHECK(c.sessionNumber() == first);
+    c.replaceSession(rig.session());
+    CHECK(c.sessionNumber() == first + 1);
+    c.newSession();
+    CHECK(c.sessionNumber() == first + 2);
 }
 
 TEST_CASE("A drag that continues after an undo is a new change") {

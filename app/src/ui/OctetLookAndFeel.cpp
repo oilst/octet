@@ -48,6 +48,45 @@ void drawFocus(juce::Graphics& g, const juce::Component& component, float radius
                            theme::strokeFocus);
 }
 
+/// The other shapes can be behind the diamond, so it has an edge in the colour of the background.
+void drawDiamond(juce::Graphics& g, juce::Rectangle<float> area, bool isOutline) {
+    juce::Path diamond;
+    diamond.addPolygon(area.getCentre(), 4, area.getWidth() * 0.5f);
+    g.setColour(theme::panel);
+    g.strokePath(diamond, juce::PathStrokeType(3.0f));
+    if (isOutline)
+        g.fillPath(diamond);
+    g.setColour(theme::text);
+    if (isOutline)
+        g.strokePath(diamond, juce::PathStrokeType(1.0f));
+    else
+        g.fillPath(diamond);
+}
+
+void makeSectionTitle(juce::Label& label, const juce::String& text) {
+    label.setText(text, juce::dontSendNotification);
+    label.setFont(theme::font(theme::typeSmall, true));
+    label.setColour(juce::Label::textColourId, theme::dim);
+    label.setBorderSize({});
+}
+
+void scrollToFocus() {
+    const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+    if (focused == nullptr)
+        return;
+    for (auto* viewport = focused->findParentComponentOfClass<juce::Viewport>(); viewport != nullptr;
+         viewport = viewport->findParentComponentOfClass<juce::Viewport>()) {
+        const auto* content = viewport->getViewedComponent();
+        if (content == nullptr || !content->isParentOf(focused))
+            continue; // a scroll bar has the focus
+        const auto wanted = content->getLocalArea(focused, focused->getLocalBounds());
+        const auto shown = viewport->getViewArea();
+        const int top =
+            juce::jmax(juce::jmin(shown.getY(), wanted.getY()), wanted.getBottom() - shown.getHeight());
+        viewport->setViewPosition(shown.getX(), top);
+    }
+}
+
 OctetLookAndFeel::OctetLookAndFeel() : LookAndFeel_V4(makeScheme()) {
     setColour(juce::TextButton::buttonColourId, theme::button);
     setColour(juce::TextButton::buttonOnColourId, theme::text);

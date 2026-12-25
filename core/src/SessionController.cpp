@@ -329,6 +329,7 @@ struct SessionController::Impl {
     std::size_t indexOf(std::uint64_t id) const;
 
     // --- history ---
+    void remember(OtherPattern before, PatternData& after, std::uint64_t gesture);
     void changePattern(Track&, PatternData);
     void changeBars(int bars);
     bool isUsable(const History::Entry&) const;
@@ -438,6 +439,7 @@ struct SessionController::Impl {
     std::shared_ptr<ModelProvider> provider;
     std::string model;
     std::uint64_t revision = 0;
+    std::uint64_t sessionNumber = 0;
     std::uint64_t versionChanges = 0;
     std::uint64_t lastGeneration = 0;
     Worker worker;
@@ -505,6 +507,7 @@ void SessionController::Impl::open(Session next) {
         clearMix(track.slot, track.solo);
     states.clear();
     history.clear();
+    ++sessionNumber;
     session = std::move(next);
     repair(session);
     findBackend();
@@ -611,6 +614,21 @@ std::size_t SessionController::Impl::indexOf(std::uint64_t id) const {
 
 /// An edit, or the way back from it. The instrument stays, and there is no check. The known load is not
 /// correct any more, so update() measures it again after the last edit.
+/// Writes the change into the history. If a drag comes back to its start, there is nothing to take back, and
+/// the notes are not changed notes for "Reset notes".
+void SessionController::Impl::remember(OtherPattern before, PatternData& after, std::uint64_t gesture) {
+    if (const PatternData* start = history.startOf(before, gesture)) {
+        PatternData same = after;
+        same.modelNotes = start->modelNotes;
+        if (same == *start) {
+            after = std::move(same);
+            history.dropNewest();
+            return;
+        }
+    }
+    history.add(std::move(before), gesture);
+}
+
 void SessionController::Impl::changePattern(Track& track, PatternData data) {
     setPattern(*track.current(), std::move(data));
     TrackState& state = states[track.id];
@@ -1702,6 +1720,9 @@ const Session& SessionController::session() const noexcept {
 std::uint64_t SessionController::revision() const noexcept {
     return impl_->revision;
 }
+std::uint64_t SessionController::sessionNumber() const noexcept {
+    return impl_->sessionNumber;
+}
 
 bool SessionController::hasPendingChange() const noexcept {
     return std::any_of(impl_->states.begin(), impl_->states.end(),
@@ -1854,7 +1875,7 @@ PatternResult SessionController::editPattern(PatternTarget target, std::uint64_t
     // A new scale is also a change: the same numbers then have a different pitch.
     if (!before.modelNotes && (after.notes != before.notes || after.scale != before.scale))
         after.modelNotes = NoteSet{before.notes, before.scale, before.bars, before.steps};
-    impl_->history.add({target.trackId, target.version, std::move(before)}, gesture);
+    impl_->remember({target.trackId, target.version, std::move(before)}, after, gesture);
     impl_->changePattern(*track, std::move(after));
     return result;
 }

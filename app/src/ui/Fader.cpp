@@ -45,7 +45,7 @@ void Fader::paint(juce::Graphics& g) {
         const auto fill = fillArea(groove);
         g.setColour(accentColour().withMultipliedAlpha(isEnabled() ? 0.75f : 0.3f));
         g.fillRect(fill);
-        g.setColour(theme::text);
+        g.setColour(theme::text.withMultipliedAlpha(isEnabled() ? 1.0f : 0.45f));
         if (style_ == Style::vertical)
             g.fillRect(fill.withHeight(2.0f));
         else
@@ -57,7 +57,7 @@ void Fader::paint(juce::Graphics& g) {
     g.strokePath(shape, juce::PathStrokeType(1.0f));
 
     if (style_ != Style::vertical) {
-        g.setColour(theme::text);
+        g.setColour(theme::text.withMultipliedAlpha(isEnabled() ? 1.0f : 0.45f));
         g.setFont(theme::mono(theme::typeSmall, true));
         g.drawText(valueText(), valueArea(), juce::Justification::centredLeft, true);
     }

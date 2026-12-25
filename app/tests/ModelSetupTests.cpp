@@ -502,9 +502,12 @@ TEST_CASE("The focus stays on the model screen and goes from the routes to the m
                              "API key for Claude API", "Save key", "Remove key", "Check again", "Not now",
                              "Use the Claude API"})
               .joinIntoString("|"));
+    auto& sequencer = *findAll<StepSequencer>(host.editor).front();
     CHECK_FALSE(host.sidePanel().isAccessible());
+    CHECK_FALSE(sequencer.isAccessible());
     click(setup, "Not now");
     CHECK(host.sidePanel().isAccessible());
+    CHECK(sequencer.isAccessible());
 }
 
 TEST_CASE("A click on a different route while the model list is open leaves the focus on the route") { // U6

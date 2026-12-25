@@ -178,6 +178,53 @@ TEST_CASE("A value field with text for one track does not change a different tra
     CHECK(host.session().tracks[0].volume == other.tracks[0].volume);
 }
 
+TEST_CASE("A drag and a value field end when a session with the same tracks opens") { // H6, U7
+    const bool isPad = GENERATE(true, false);
+    const bool isVolume = GENERATE(true, false);
+    const bool isUpdated = GENERATE(true, false); // false: the event comes before the update of the view
+    CAPTURE(isPad, isVolume, isUpdated);
+    OpenEditor host;
+    auto other = host.session(); // the ids, the outputs and the versions are the same
+    other.tracks[0].versions[0].part.title = "Other";
+    juce::Component& area =
+        isPad ? static_cast<juce::Component&>(padOf(host.editor, other.tracks[0].id)) : host.sidePanel();
+    auto& knob = *findAll<KnobControl>(area).front();
+    auto& control = isVolume ? static_cast<ValueControl&>(*findAll<Fader>(area).front()) : knob;
+    const auto openOther = [&] {
+        host.setState(saveSession(other));
+        if (isUpdated)
+            host.update();
+    };
+    SECTION("a drag") {
+        startDrag(control);
+        openOther();
+        const auto expected = host.session();
+        moveOn(control);
+        release(control);
+        host.update();
+        CHECK(host.session() == expected);
+    }
+    SECTION("a value field") {
+        control.showValueEditor();
+        auto& field = *findAll<juce::TextEditor>(control).front();
+        field.setText("11", juce::dontSendNotification);
+        openOther();
+        const auto expected = host.session();
+        CHECK(findAll<juce::TextEditor>(control).empty() == isUpdated);
+        if (!isUpdated)
+            field.onReturnKey();
+        host.update();
+        CHECK(host.session() == expected);
+    }
+    // The control shows the value of the new session, and it works again.
+    startDrag(control);
+    release(control);
+    host.update();
+    const Track track = host.session().tracks[0];
+    CHECK_FALSE((isVolume ? track.volume == other.tracks[0].volume
+                          : track.current()->part.knobs[0] == other.tracks[0].current()->part.knobs[0]));
+}
+
 TEST_CASE("The wheel scrolls the side panel and does not move its controls") {
     OpenEditor host;
     host.editor.setSize(800, 512);
@@ -212,6 +259,53 @@ TEST_CASE("The wheel moves a control only while the user touches the trackpad") 
     wheel.isInertial = false;
     fader.mouseWheelMove(mouseAt(fader, {5.0f, 5.0f}, {5.0f, 5.0f}), wheel);
     CHECK(changes == 1);
+}
+
+TEST_CASE("One movement of the wheel is one gesture for the host") { // K5, U7
+    OpenEditor host;
+    auto& knob = *findAll<KnobControl>(host.sidePanel()).front();
+    juce::MouseWheelDetails wheel{};
+    wheel.deltaY = 0.1f;
+    FakeWindow window(host.editor);
+    window.activate();
+    knob.grabKeyboardFocus();
+    host.log.clear();
+    const auto scroll = [&] {
+        for (int i = 0; i < 3; ++i)
+            knob.mouseWheelMove(mouseAt(knob, {5.0f, 5.0f}, {5.0f, 5.0f}), wheel);
+    };
+    scroll();
+    CHECK(host.log.gestures == std::vector<std::string>{"begin 4"});
+    SECTION("until a pause") {
+        runMessages(0.7);
+    }
+    SECTION("until the focus goes to a different control") {
+        findAll<KnobControl>(host.sidePanel())[1]->grabKeyboardFocus();
+    }
+    CHECK(host.log.gestures == std::vector<std::string>{"begin 4", "end 4"});
+    knob.grabKeyboardFocus();
+    scroll();
+    knob.keyPressed(juce::KeyPress(juce::KeyPress::downKey)); // a gesture of its own
+    CHECK(host.log.gestures ==
+          std::vector<std::string>{"begin 4", "end 4", "begin 4", "end 4", "begin 4", "end 4"});
+}
+
+TEST_CASE("A control shows the newest value of the view after a movement") { // U7
+    Fader fader(Fader::Style::vertical);
+    fader.setPosition(0.5);
+    startDrag(fader);
+    const double dragged = fader.position();
+    REQUIRE(dragged != 0.5);
+    fader.setPosition(0.3);
+    CHECK(fader.position() == dragged); // the control leads
+    release(fader);
+    CHECK(fader.position() == 0.3);
+    startDrag(fader);
+    fader.setPosition(0.2);
+    moveOn(fader);
+    const double moved = fader.position();
+    release(fader); // the last value of the view is older than the last change
+    CHECK(fader.position() == moved);
 }
 
 TEST_CASE("A value field that the user does not edit changes nothing") { // K4
@@ -277,6 +371,54 @@ TEST_CASE("The keyboard selects, moves and restores tracks") { // T1, T2, U6
     CHECK(host.session().tracks[2].id == id);
 }
 
+TEST_CASE("Command+Z after an edit and a removal, in both orders") { // F6, T2
+    OpenEditor host;
+    const auto before = host.session();
+    const auto id = before.tracks[1].id;
+    auto& strip = *findAll<StepStrip>(padOf(host.editor, before.tracks[0].id)).front();
+    const auto edit = [&] {
+        const juce::Point<float> first(1.0f, 5.0f);
+        strip.mouseUp(mouseAt(strip, first, first));
+        host.update();
+        REQUIRE(host.session().tracks[0].current()->part.mutedSteps == std::vector<int>{0});
+    };
+    const auto remove = [&] {
+        CHECK(padOf(host.editor, id).handleKey(juce::KeyPress(juce::KeyPress::deleteKey), true));
+        host.update();
+        REQUIRE(host.session().tracks.size() == 3);
+    };
+    const auto press = [&](int modifiers) {
+        const bool isUsed = host.editor.keyPressed(juce::KeyPress('z', modifiers, 0));
+        host.update();
+        return isUsed;
+    };
+    constexpr int kUndo = juce::ModifierKeys::commandModifier;
+    constexpr int kRedo = juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier;
+    const auto isEdited = [&] { return !host.session().tracks[0].current()->part.mutedSteps.empty(); };
+    const auto isRemoved = [&] { return host.session().tracks.size() == 3; };
+    const bool editIsFirst = GENERATE(true, false);
+    if (editIsFirst) {
+        edit();
+        remove();
+    } else {
+        remove();
+        edit();
+    }
+    CHECK(press(kUndo));
+    CHECK(isEdited() == editIsFirst);
+    CHECK(isRemoved() == !editIsFirst);
+    CHECK(press(kUndo));
+    CHECK(host.session() == before);
+    CHECK_FALSE(press(kUndo)); // the host can use the key
+    CHECK(press(kRedo));
+    CHECK(isEdited() == editIsFirst);
+    CHECK(isRemoved() == !editIsFirst);
+    CHECK(press(kRedo));
+    CHECK(isEdited());
+    CHECK(isRemoved());
+    CHECK_FALSE(press(kRedo));
+}
+
 TEST_CASE("The space key starts and stops the transport of the standalone app") { // A1
     Host host(juce::AudioProcessor::wrapperType_Standalone);
     auto& editor = host.openEditor();
@@ -311,8 +453,8 @@ TEST_CASE("Each pad shows its own pages and its own position") { // T6, U2
     host.setState(saveSession(session));
     host.waitUntilIdle();
     const auto pageOf = [&](std::size_t track) { // the text for a screen reader
-        auto& bars = *findAll<BarStrip>(padOf(host.editor, session.tracks[track].id)).front();
-        return bars.createAccessibilityHandler()->getTitle().fromFirstOccurrenceOf("bar ", false, false);
+        auto& pages = *findAll<BarStrip>(padOf(host.editor, session.tracks[track].id)).front();
+        return pages.createAccessibilityHandler()->getTitle().fromFirstOccurrenceOf("page ", false, false);
     };
     const auto pictureOf = [&](std::size_t track, double beat) {
         auto& pad = padOf(host.editor, session.tracks[track].id);
@@ -406,6 +548,110 @@ TEST_CASE("The list of the bars has 8 only for an old session") { // T6
     CHECK(host.session().bars == 3);
     CHECK(choices() == "1 2 3 4");
     CHECK(bars.getText() == "3");
+}
+
+TEST_CASE("An update of the header does not take back a choice in a list") { // T4, T6
+    OpenEditor host;
+    const auto listOf = [&](const juce::String& title) -> juce::ComboBox& {
+        const auto lists = findAll<juce::ComboBox>(host.header());
+        const auto found = std::find_if(lists.begin(), lists.end(), [&](const auto* list) {
+            return list->getTitle().startsWith(title);
+        });
+        REQUIRE(found != lists.end());
+        return **found;
+    };
+    auto& root = listOf("Root");
+    auto& type = listOf("Type");
+    auto& bars = listOf("Number of bars");
+    const auto showSession = [&] { // before the messages of the lists
+        SessionView view;
+        host.processor->gate().edit([&](const SessionController& c) {
+            view = makeSessionView(c, c.session().tracks[0].id, true);
+        });
+        host.header().setView(view);
+    };
+    const auto before = host.session();
+    REQUIRE(before.scale != Scale{4, ScaleType::dorian});
+    root.setSelectedId(5); // as the menu does it: JUCE sends the choice later
+    type.setSelectedId(static_cast<int>(ScaleType::dorian) + 1);
+    bars.setSelectedId(2);
+    const auto choices = [&] {
+        return std::array{root.getSelectedId(), type.getSelectedId(), bars.getSelectedId()};
+    };
+    const auto chosen = choices();
+    SECTION("an update of the same session") {
+        host.processor->editSession([](SessionController& c) { c.setTempo(99.0); });
+        showSession();
+        CHECK(choices() == chosen);
+        host.update();
+        CHECK(host.session().scale == Scale{4, ScaleType::dorian});
+        CHECK(host.session().bars == 2);
+        CHECK(choices() == chosen);
+        host.processor->editSession([](SessionController& c) { c.setBars(3); }); // the lists follow again
+        host.update();
+        CHECK(bars.getSelectedId() == 3);
+    }
+    SECTION("a choice that comes before the update") {
+        host.update();
+        host.setState(saveSession(before));
+        root.setSelectedId(8, juce::sendNotificationSync);
+        bars.setSelectedId(1, juce::sendNotificationSync);
+        CHECK(host.session() == before);
+        host.update();
+        CHECK(root.getSelectedId() == before.scale.root + 1);
+        CHECK(bars.getSelectedId() == before.bars);
+    }
+    SECTION("a different session") {
+        host.setState(saveSession(before));
+        const bool isUpdated = GENERATE(true, false);
+        CAPTURE(isUpdated);
+        if (isUpdated)
+            showSession();
+        host.update();
+        CHECK(host.session() == before);
+        CHECK(choices() == std::array{before.scale.root + 1, static_cast<int>(before.scale.type) + 1,
+                                      before.bars});
+    }
+}
+
+TEST_CASE("The tempo control does not change a session that opens in the meantime") { // T3, H6
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    auto& tempo = tempoControl(host.openEditor());
+    auto other = host.session();
+    other.tempo = 90.0;
+    const bool isUpdated = GENERATE(true, false); // false: the event comes before the update of the view
+    CAPTURE(isUpdated);
+    const auto openOther = [&] {
+        host.setState(saveSession(other));
+        if (isUpdated)
+            runMessages(0.1);
+    };
+    SECTION("a drag") {
+        startDrag(tempo);
+        openOther();
+        moveOn(tempo);
+        release(tempo);
+    }
+    SECTION("a value field") {
+        tempo.showValueEditor();
+        auto& field = *findAll<juce::TextEditor>(tempo).front();
+        field.setText("150", juce::dontSendNotification);
+        openOther();
+        CHECK(findAll<juce::TextEditor>(tempo).empty() == isUpdated);
+        if (!isUpdated)
+            field.onReturnKey();
+    }
+    SECTION("a double-click") {
+        openOther();
+        if (!isUpdated)
+            tempo.mouseDoubleClick(mouseAt(tempo, {5.0f, 5.0f}, {5.0f, 5.0f}));
+    }
+    CHECK(host.tempo() == 90.0);
+    runMessages(0.1);
+    CHECK(tempo.valueText() == "90 BPM");
+    startDrag(tempo); // the control works again
+    release(tempo);
+    CHECK(host.tempo() > 90.0);
 }
 
 TEST_CASE("The header shows the tempo of the host") { // T3
@@ -601,14 +847,38 @@ TEST_CASE("The prompt field does not lose text that the session does not have ye
     juce::StringArray sent;
     prompt.onPromptChange = [&](const juce::String& text) { sent.add(text); };
     auto& field = *findAll<juce::TextEditor>(prompt).back();
-    prompt.setPrompt(1, "a");
+    prompt.setPrompt(1, 1, "a");
     field.setText("ab");
-    prompt.setPrompt(1, "a"); // an update of the session before the message about the new text
+    prompt.setPrompt(1, 1, "a"); // an update of the session before the message about the new text
     CHECK(field.getText() == "ab");
     runMessages(0.05);
     CHECK(sent == juce::StringArray("ab"));
-    prompt.setPrompt(1, "z");
+    prompt.setPrompt(1, 1, "z");
     CHECK(field.getText() == "z");
-    prompt.setPrompt(2, "q");
+    prompt.setPrompt(1, 2, "q");
     CHECK(field.getText() == "q");
+}
+
+TEST_CASE("The prompt does not go to a session that opens in the meantime") { // H6
+    OpenEditor host;
+    auto& field = *findAll<juce::TextEditor>(*findAll<PromptSection>(host.editor).front()).back();
+    auto other = host.session(); // the ids are the same
+    const bool hasSamePrompt = GENERATE(true, false);
+    CAPTURE(hasSamePrompt);
+    if (!hasSamePrompt)
+        other.tracks[0].prompt = "the other session";
+    const juce::String expected(other.tracks[0].prompt);
+    field.setText("a text for the old session"); // JUCE tells it later, with a message
+    host.setState(saveSession(other));
+    SECTION("the message comes before the update of the view") {
+        field.onTextChange();
+    }
+    SECTION("the message comes with the update or after it") {}
+    CHECK(juce::String(host.session().tracks[0].prompt) == expected);
+    host.update();
+    CHECK(juce::String(host.session().tracks[0].prompt) == expected);
+    CHECK(field.getText() == expected);
+    field.setText("a new text");
+    host.update();
+    CHECK(host.session().tracks[0].prompt == "a new text");
 }

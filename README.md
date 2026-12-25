@@ -24,6 +24,19 @@ load a preset, or paste a track as JSON.
 With "Adapt current sound", the model changes the sound that plays now, for example with the prompt "darker". With "Keep
 composition", the notes stay the same.
 
+## Step sequencer
+
+The step sequencer below the pads shows the selected track. Click an empty step to add a note. Click a step to select
+it, and click it again to mute it. Drag a step to move it. Command+C copies a step, and Command+V pastes it on a
+different step, also in a different track.
+
+The side panel then shows the page "Step". There you change the notes with a small keyboard or a drum list. You can also
+shift the step, repeat it (retrig), and set a condition, for example a probability. A turn of a large knob changes the
+sound only for this step.
+
+Each track has its own length of 1 to 64 steps and repeats it by itself. Command+Z takes back a change. "Reset notes"
+brings back the notes from the time before your first change.
+
 ## Presets
 
 The button "Presets" of a track saves the sound, the notes, or both in a file. It also loads such a file into a track of

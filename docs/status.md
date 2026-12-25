@@ -53,7 +53,7 @@ meanings:
 | K1 | Tested | |
 | K2, K3, K6 | Tested | |
 | K4 | Tested | Also for a knob that the user touches while a new part is in its check, and for an adapted sound (F4) |
-| K5 | Partial | The parameters have fixed identities. Recorded automation was not tested in a host |
+| K5 | Partial | The parameters have fixed identities. A step value does not change them (F6). Recorded automation was not tested in a host |
 | K7 | Tested | The part plays while the model repairs the knob |
 
 ## Backends
@@ -113,9 +113,9 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), Cancel and the state of the model |
-| U6 | Partial | Tests cover the keys of the pads, the knobs, the transport and the record button. It was not tested with a screen reader |
-| U7 | Tested | |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), Cancel, the state of the model and the page "Step" (F6) |
+| U6 | Partial | Tests cover the keys of the pads, the knobs, the step sequencer, the page "Step", the transport and the record button. It was not tested with a screen reader |
+| U7 | Tested | Also the wheel: one movement is one gesture for the host and one change for undo |
 | U9 | Partial | The first run, the model settings, the view for a missing backend and the standalone transport exist. The other screens are open |
 
 ## Quality
@@ -172,15 +172,22 @@ A test costs money, so the owner starts it. These facts need a real model or a p
 
 ## Step sequencer (F6)
 
-The [step sequencer](specs/F6-sequencer.md) is not complete. Its data and its engine exist, and automatic tests cover
-them. **The interface of the sequencer comes later**, so the user cannot use it yet.
+[F6](specs/F6-sequencer.md) is complete, and automatic tests cover it. These facts need a DAW, an audio device or a
+person, or have a limit:
 
 | Part | State | Note |
 |---|---|---|
-| Own length of a track, shifts, retrigs, conditions and step values in playback | Tested | They come only from a session file or a pasted track. A probability and a jump always give the same notes (H2, H3) |
-| Edits, "Reset notes", undo and redo | Tested | Only in `core`. The interface uses them for the mute of a step and for a removed track |
+| Own length of a track, shifts, retrigs, conditions and step values in playback | Tested | A probability and a jump always give the same notes (H2, H3) |
+| Edits, "Reset notes", undo and redo | Tested | In `core` and with the keys of the editor. Not tested in a host, which can keep Command+Z for itself |
 | Measurement of the load 2 seconds after an edit | Tested | With test instruments, and one test with Csound. Not in the running app |
-| Sequencer below the pads and the page "Step" | Open | |
+| Sequencer below the pads: pages, Follow, click, keys, drag, length, Hide | Tested | Without a window. The pictures show the three sizes. Not tested with a screen reader |
+| Page "Step" of the side panel: keyboard, drum list, list of notes, step values, shift, retrig, condition | Tested | Without a window. The pictures show the three sizes |
+| Copy and paste of a step with Command+C and Command+V | Tested | Without a window. Not tested in a host, which can keep the keys for itself |
+| Command+Z, Shift+Command+Z, Command+C and Command+V in Logic Pro and in a VST3 host | Open | If a host keeps the keys for undo, Octet needs two buttons |
+| Drags, menus and value fields in a real window with a mouse | Open | The tests send the events directly to the components |
+| A screen reader reads the steps, the keyboard and the drum list | Open | Test with VoiceOver |
+| The state "Engine: working" during the measurement after an edit does not disturb | Open | Look at it with "Grain cloud" |
+| The examples sound good with fast step values | Open | Nobody listened to them |
 | Step values together with recorded automation in a DAW | Open | Not tested in a host |
 
 ## Sound modules (F8, F9)

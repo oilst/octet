@@ -613,6 +613,7 @@ TEST_CASE("Escape, Cancel and a click outside close the window without a file, a
     CHECK(rig.nameField().hasKeyboardFocus(false));
     CHECK_FALSE(rig.sidePanel().isAccessible()); // a screen reader stays in the window
     CHECK_FALSE(rig.header().isAccessible());
+    CHECK_FALSE(findAll<StepSequencer>(rig.editor).front()->isAccessible());
 
     auto* panel = findButton(nameWindow, "Cancel");
     const auto inside = panel->getBounds().getTopLeft().translated(-10, 0).toFloat();
@@ -636,6 +637,7 @@ TEST_CASE("Escape, Cancel and a click outside close the window without a file, a
     CHECK_FALSE(rig.presetFolder.exists());
     CHECK(button->hasKeyboardFocus(false));
     CHECK(rig.sidePanel().isAccessible());
+    CHECK(findAll<StepSequencer>(rig.editor).front()->isAccessible());
 }
 
 TEST_CASE("The keyboard stays in the window for the name") { // F3, U6, A1

@@ -46,14 +46,24 @@ public:
     /// The same. All changes with one `gesture` number, except 0, are one entry if no other change is between
     /// them. The first one has the state that comes back.
     void add(OtherPattern entry, std::uint64_t gesture) {
-        const auto* newest = undo_.empty() ? nullptr : std::get_if<OtherPattern>(&undo_.back());
-        const bool continues = gesture != 0 && gesture == newestGesture_ && newest != nullptr &&
-                               newest->trackId == entry.trackId && newest->version == entry.version;
         redo_.clear();
-        if (continues)
+        if (startOf(entry, gesture) != nullptr)
             return;
         push(std::move(entry));
         newestGesture_ = gesture;
+    }
+    /// The state from before the first change of this gesture, if the change of `next` continues it. If not,
+    /// null. The next call of a function that is not const makes the pointer invalid.
+    const PatternData* startOf(const OtherPattern& next, std::uint64_t gesture) const {
+        const auto* newest = undo_.empty() ? nullptr : std::get_if<OtherPattern>(&undo_.back());
+        const bool continues = gesture != 0 && gesture == newestGesture_ && newest != nullptr &&
+                               newest->trackId == next.trackId && newest->version == next.version;
+        return continues ? &newest->data : nullptr;
+    }
+    /// The changes of the last gesture took back each other.
+    void dropNewest() {
+        undo_.pop_back();
+        newestGesture_ = 0;
     }
 
     template <typename IsUsable> bool canUndo(const IsUsable& isUsable) const {

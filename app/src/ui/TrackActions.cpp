@@ -72,6 +72,22 @@ bool hasDrums(const Preset& preset) {
     return (preset.patch && !preset.patch->pitched) || (preset.composition && !preset.composition->pitched);
 }
 
+// --- the step sequencer (F6) ---
+
+/// The version that the view shows, or null if the session has a different one in the meantime.
+const TrackVersion* findVersion(const SessionController& controller, const SequencerView& view) {
+    const auto* track = controller.session().find(view.trackId);
+    const auto* version = track != nullptr ? track->current() : nullptr;
+    const bool isShown = controller.sessionNumber() == view.sessionNumber && version != nullptr &&
+                         version->number == view.version;
+    return isShown ? version : nullptr;
+}
+
+/// The data can be newer than the view.
+bool isAfterEnd(const PatternData& data, const SequencerView& view, int step) {
+    return step >= std::min(data.steps, view.sessionBars * kStepsPerBar);
+}
+
 void addDisabledItem(juce::PopupMenu& menu, const juce::String& text) {
     menu.addItem(text, false, false, nullptr);
 }
@@ -93,6 +109,10 @@ TrackActions::TrackActions(PluginProcessor& processor, juce::Component& owner)
         menu.setLookAndFeel(&owner_.getLookAndFeel());
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target));
     };
+    onAnnounce = [](const juce::String& text) {
+        juce::AccessibilityHandler::postAnnouncement(
+            text, juce::AccessibilityHandler::AnnouncementPriority::medium);
+    };
 }
 
 template <typename Action> void TrackActions::edit(Action&& action) {
@@ -101,6 +121,13 @@ template <typename Action> void TrackActions::edit(Action&& action) {
 
 template <typename Action> void TrackActions::editParameter(Action&& action) {
     processor_.editParameter(std::forward<Action>(action));
+}
+
+template <typename Action> void TrackActions::editValue(Action&& action) {
+    editParameter([&](SessionController& c) {
+        if (c.sessionNumber() == sessionNumber_)
+            action(c);
+    });
 }
 
 template <typename Action>
@@ -126,13 +153,32 @@ TrackActions::Param TrackActions::knobParam(int knob) {
 }
 
 void TrackActions::select(std::uint64_t id) {
-    if (std::exchange(selected_, id) != id && onSelectionChanged)
+    if (std::exchange(selected_, id) == id)
+        return;
+    selectStep(-1);
+    if (onSelectionChanged)
         onSelectionChanged();
 }
 
-void TrackActions::keepSelectionValid(const Session& session) {
+void TrackActions::selectStep(int step) {
+    step = std::max(-1, step);
+    if (std::exchange(selectedStep_, step) != step && onStepSelected)
+        onStepSelected();
+}
+
+void TrackActions::keepSelectionValid(const SessionController& controller) {
+    const Session& session = controller.session();
+    if (std::exchange(sessionNumber_, controller.sessionNumber()) != controller.sessionNumber()) {
+        selectStep(-1);
+        lastPitches_.clear();
+    }
     if (session.find(selected_) == nullptr && !session.tracks.empty())
         select(session.tracks.front().id);
+    const auto* track = session.find(selected_);
+    const auto* version = track != nullptr ? track->current() : nullptr;
+    const int pages = version != nullptr ? std::min(version->part.bars, session.bars) : 0;
+    if (selectedStep_ >= pages * kStepsPerBar)
+        selectStep(-1);
 }
 
 void TrackActions::addTrack() {
@@ -152,15 +198,15 @@ void TrackActions::duplicate(std::uint64_t id) {
 }
 
 void TrackActions::remove(std::uint64_t id) {
+    std::uint64_t next = selected_;
     edit([&](SessionController& c) {
         const int index = indexOf(c.session(), id);
         const auto& tracks = c.session().tracks;
         if (selected_ == id && tracks.size() > 1)
-            selected_ = tracks[static_cast<std::size_t>(index > 0 ? index - 1 : 1)].id;
+            next = tracks[static_cast<std::size_t>(index > 0 ? index - 1 : 1)].id;
         c.removeTrack(id);
     });
-    if (onSelectionChanged)
-        onSelectionChanged();
+    select(next);
 }
 
 void TrackActions::undoRemove() {
@@ -191,8 +237,178 @@ void TrackActions::toggleStep(const TrackView& track, int step) {
     edit([&](SessionController& c) { c.toggleStep(track.id, step); });
 }
 
+// --- the step sequencer (F6) ---
+
+/// The host hears only of an edit that changed something. A click that only selects a step is not an edit.
+/// The view can still show the session from before a state of the host, and then the edit does nothing.
+bool TrackActions::editVersion(const SequencerView& view, std::uint64_t gesture,
+                               const VersionAction& action) {
+    PatternResult result;
+    editParameter([&](SessionController& c) {
+        if (const auto* version = findVersion(c, view))
+            result = c.editPattern(view.target(), gesture, [&](PatternData& data, const Scale& scale) {
+                return action(data, version->part, scale);
+            });
+    });
+    if (result.changed)
+        processor_.markProjectChanged();
+    if (!result.problem.empty())
+        processor_.setNotice(juce::String::fromUTF8(result.problem.c_str()));
+    return result.changed;
+}
+
+bool TrackActions::editPattern(const SequencerView& view, std::uint64_t gesture,
+                               const PatternAction& action) {
+    return editVersion(view, gesture, [&](PatternData& data, const Part&, const Scale& scale) {
+        return action(data, scale);
+    });
+}
+
+/// The history lives longer than the interface, so a new interface must not use the same numbers.
+std::uint64_t TrackActions::newGesture() noexcept {
+    static std::uint64_t last = 0;
+    return ++last;
+}
+
+/// The action reads the data of the version and not the view, because the view can be one update older.
+void TrackActions::clickStep(const SequencerView& view, int step) {
+    const bool wasSelected = selectedStep_ == step;
+    selectStep(step);
+    editPattern(view, 0, [&](PatternData& data, const Scale& scale) -> PatternResult {
+        if (isAfterEnd(data, view, step))
+            return {};
+        if (isStepEmpty(data, step)) {
+            const int pitch = newPitch(view, data, step);
+            setStepMuted(data, step, false);
+            return addNote(data, step, pitch, scale);
+        }
+        return wasSelected ? setStepMuted(data, step, !isMuted(data, step)) : PatternResult{};
+    });
+}
+
+void TrackActions::moveStep(const SequencerView& view, int from, int to) {
+    const int numSteps = static_cast<int>(view.steps.size());
+    if (from == to || from < 0 || from >= numSteps || to < 0 || to >= view.playedSteps)
+        return;
+    bool isMoved = false;
+    editPattern(view, 0, [&](PatternData& data, const Scale&) -> PatternResult {
+        if (isStepEmpty(data, from) && !isMuted(data, from))
+            return {};
+        isMoved = true;
+        return exchangeSteps(data, from, to);
+    });
+    if (isMoved)
+        selectStep(to);
+}
+
+void TrackActions::removeNotes(const SequencerView& view, int step) {
+    editPattern(view, 0, [&](PatternData& data, const Scale&) { return octet::removeNotes(data, step); });
+}
+
+/// The copy also comes from the data of the version and not from the view.
+void TrackActions::copyStep(const SequencerView& view, int step) {
+    std::optional<StepCopy> copy;
+    processor_.gate().edit([&](SessionController& c) {
+        if (const auto* version = findVersion(c, view))
+            copy = octet::copyStep(patternOf(*version), step, version->part.knobs);
+    });
+    if (!copy)
+        return;
+    copiedStep_ = std::move(copy);
+    onAnnounce("Step " + juce::String(step + 1) + " copied.");
+}
+
+bool TrackActions::pasteStep(const SequencerView& view, int step) {
+    if (!copiedStep_)
+        return false;
+    bool isPasted = false;
+    editVersion(view, 0, [&](PatternData& data, const Part& part, const Scale& scale) -> PatternResult {
+        if (isAfterEnd(data, view, step))
+            return {};
+        const auto result = octet::pasteStep(data, step, *copiedStep_, part.knobs, scale);
+        isPasted = result.isPasted;
+        return result.edit;
+    });
+    if (!isPasted)
+        return false;
+    selectStep(step);
+    onAnnounce("Step " + juce::String(step + 1) + " pasted.");
+    return true;
+}
+
+void TrackActions::resetNotes(const SequencerView& view) {
+    editPattern(view, 0, [](PatternData& data, const Scale&) { return octet::resetNotes(data); });
+}
+
+void TrackActions::togglePitch(const SequencerView& view, int step, int pitch) {
+    bool isAdded = false;
+    editPattern(view, 0, [&](PatternData& data, const Scale& scale) -> PatternResult {
+        const auto removed = octet::removeNotes(data, step, pitch, scale);
+        if (removed.changed)
+            return removed;
+        const auto added = addNote(data, step, pitch, scale);
+        isAdded = added.changed;
+        return added;
+    });
+    if (isAdded)
+        rememberPitch(view, pitch);
+}
+
+bool TrackActions::setSteps(const SequencerView& view, int steps, std::uint64_t gesture) {
+    return editPattern(view, gesture, [&](PatternData& data, const Scale&) {
+        return octet::setSteps(data, steps, view.sessionBars);
+    });
+}
+
+void TrackActions::setPages(const SequencerView& view, int pages) {
+    editPattern(view, 0, [&](PatternData& data, const Scale&) {
+        return octet::setPages(data, pages, view.sessionBars);
+    });
+}
+
+int TrackActions::newPitch(const SequencerView& view, const PatternData& data, int step) const {
+    const auto last = lastPitches_.find(view.trackId);
+    if (last == lastPitches_.end() || last->second.pitched != data.pitched)
+        return proposePitch(data, step, view.scale, view.sessionBars);
+    const auto& [pitch, pitched, scale] = last->second;
+    return pitched ? remapNote(pitch, scale, view.scale) : pitch;
+}
+
+void TrackActions::rememberPitch(const SequencerView& view, int pitch) {
+    lastPitches_[view.trackId] = {pitch, view.pitched, view.scale};
+}
+
+bool TrackActions::undo() {
+    return useHistory(&SessionController::canUndo, &SessionController::undo);
+}
+
+bool TrackActions::redo() {
+    return useHistory(&SessionController::canRedo, &SessionController::redo);
+}
+
+bool TrackActions::useHistory(bool (SessionController::*canDo)() const, HistoryStep step) {
+    bool isPossible = false;
+    std::optional<std::uint64_t> changed;
+    editParameter([&](SessionController& c) {
+        isPossible = (c.*canDo)();
+        if (isPossible)
+            changed = (c.*step)();
+    });
+    if (isPossible)
+        processor_.markProjectChanged();
+    if (changed)
+        select(*changed);
+    return isPossible;
+}
+
 void TrackActions::setPrompt(std::uint64_t id, const juce::String& text) {
-    edit([&](SessionController& c) { c.setPrompt(id, text.toStdString()); });
+    bool isShown = false;
+    editValue([&](SessionController& c) {
+        isShown = true;
+        c.setPrompt(id, text.toStdString());
+    });
+    if (isShown)
+        processor_.markProjectChanged();
 }
 
 void TrackActions::setMatchHarmony(std::uint64_t id, bool isOn) {
@@ -256,11 +472,11 @@ void TrackActions::loadExample(std::uint64_t id, int index) {
 }
 
 void TrackActions::setVolume(std::uint64_t id, double value) {
-    editParameter([&](SessionController& c) { c.setVolume(id, value); });
+    editValue([&](SessionController& c) { c.setVolume(id, value); });
 }
 
 void TrackActions::setPan(std::uint64_t id, double value) {
-    editParameter([&](SessionController& c) { c.setPan(id, value); });
+    editValue([&](SessionController& c) { c.setPan(id, value); });
 }
 
 void TrackActions::toggleMute(const TrackView& track) {
@@ -278,7 +494,7 @@ void TrackActions::setKnob(std::uint64_t id, int knob, double position) {
         return version != nullptr && version->part.knobs[static_cast<std::size_t>(knob)].locked;
     };
     bool lockChanged = false;
-    editParameter([&](SessionController& c) {
+    editValue([&](SessionController& c) {
         const bool before = isLocked(c.session());
         c.setKnobPosition(id, knob, position, true);
         lockChanged = isLocked(c.session()) != before;
@@ -289,7 +505,7 @@ void TrackActions::setKnob(std::uint64_t id, int knob, double position) {
 }
 
 void TrackActions::resetKnob(std::uint64_t id, int knob) {
-    editParameter([&](SessionController& c) { c.resetKnob(id, knob); });
+    editValue([&](SessionController& c) { c.resetKnob(id, knob); });
 }
 
 void TrackActions::setKnobLocked(std::uint64_t id, int knob, bool locked) {

@@ -4,6 +4,8 @@
 #include "ui/TrackView.h"
 #include "ui/ValueControl.h"
 #include <functional>
+#include <map>
+#include <optional>
 
 namespace octet {
 
@@ -17,8 +19,15 @@ public:
     void select(std::uint64_t id);
     /// Called after the selected track changed.
     std::function<void()> onSelectionChanged;
-    /// Selects a track that exists, if the selected track is gone.
-    void keepSelectionValid(const Session&);
+    /// Selects a track that exists, if the selected track is gone. Ends the selection of a step that the
+    /// current version does not have, and forgets the step and the last pitches of a different session.
+    void keepSelectionValid(const SessionController&);
+
+    /// The step that the user edits, from 0, or -1. A different track ends the selection (F6).
+    int selectedStep() const noexcept { return selectedStep_; }
+    void selectStep(int step); // of the selected track. -1 ends the selection
+    /// Called after the selected step changed, also because of a different track.
+    std::function<void()> onStepSelected;
 
     void addTrack();
     void duplicate(std::uint64_t id);
@@ -28,6 +37,44 @@ public:
     void moveBy(std::uint64_t id, int places);
 
     void toggleStep(const TrackView&, int step);
+
+    // --- the step sequencer (F6) ---
+    /// Changes the version that the view shows. It is one change for undo(), and all changes with the same
+    /// `gesture` number are also one change. A problem goes to the notice bar. False: nothing changed.
+    bool editPattern(const SequencerView&, std::uint64_t gesture, const PatternAction&);
+    /// A new number for a drag or for a typed value.
+    static std::uint64_t newGesture() noexcept;
+    /// Selects the step. An empty step gets a note, and the step that was selected before gets a mute or
+    /// loses it. A step after the end of the track does not change.
+    void clickStep(const SequencerView&, int step);
+    /// Moves the notes, the mute and the settings to a different step, and selects this step. Two steps with
+    /// content exchange their places. A step after the end is not a target.
+    void moveStep(const SequencerView&, int from, int to);
+    void removeNotes(const SequencerView&, int step);
+    /// Copies the content of the step for pasteStep(). The copy belongs to this window, and it stays after a
+    /// change of the track, the version or the session.
+    void copyStep(const SequencerView&, int step);
+    /// Replaces the content of the step with the copy, and selects the step. Without a copy, nothing occurs.
+    /// A step after the end is not a target. False: the step is not pasted.
+    bool pasteStep(const SequencerView&, int step);
+    /// Tells a screen reader what occurred. The tests replace it, because it needs a running screen reader.
+    std::function<void(const juce::String&)> onAnnounce;
+    void resetNotes(const SequencerView&);
+    /// Adds a note with this sounding pitch, or removes all notes of the step with it.
+    void togglePitch(const SequencerView&, int step, int pitch);
+    /// False: nothing changed.
+    bool setSteps(const SequencerView&, int steps, std::uint64_t gesture);
+    void setPages(const SequencerView&, int pages);
+    /// The pitch for a new note in the step: the last one that the user set in this track, or a pitch that
+    /// fits (proposePitch).
+    int newPitch(const SequencerView&, const PatternData&, int step) const;
+    /// The user set this pitch. It is a sounding pitch.
+    void rememberPitch(const SequencerView&, int pitch);
+
+    /// Takes back the last change of the session, or does it again, and selects the track that changed.
+    /// False: there is no such change.
+    bool undo();
+    bool redo();
     void setPrompt(std::uint64_t id, const juce::String&);
     void setMatchHarmony(std::uint64_t id, bool);
     void setAdapt(std::uint64_t id, bool);           // F4
@@ -88,11 +135,32 @@ private:
     void savePreset(std::uint64_t id, PresetContent);
     template <typename Action> void edit(Action&&);
     template <typename Action> void editParameter(Action&&);
+    /// For the controls that the user moves, and for the prompt. The view can still show the session from
+    /// before a state of the host, and then the edit does nothing.
+    template <typename Action> void editValue(Action&&);
     template <typename Action> void editInGesture(const TrackView&, Param kind, Action&&);
+
+    using VersionAction = std::function<PatternResult(PatternData&, const Part&, const Scale& sessionScale)>;
+    /// editPattern() with an action that also reads the rest of the part.
+    bool editVersion(const SequencerView&, std::uint64_t gesture, const VersionAction&);
+
+    using HistoryStep = std::optional<std::uint64_t> (SessionController::*)();
+    bool useHistory(bool (SessionController::*canDo)() const, HistoryStep);
+
+    /// A pitch means something else for a different kind of notes, and it moves with the scale (T5).
+    struct SetPitch {
+        int pitch = 0;
+        bool pitched = true;
+        Scale scale;
+    };
 
     PluginProcessor& processor_;
     juce::Component& owner_;
     std::uint64_t selected_ = 0;
+    int selectedStep_ = -1;
+    std::uint64_t sessionNumber_ = 0; // of the session that the interface shows
+    std::map<std::uint64_t, SetPitch> lastPitches_; // for each track of this session
+    std::optional<StepCopy> copiedStep_;
 };
 
 } // namespace octet

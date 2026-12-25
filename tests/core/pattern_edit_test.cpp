@@ -5,6 +5,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <limits>
+#include <string>
+#include <utility>
 #include <vector>
 
 using namespace octet;
@@ -251,6 +253,17 @@ TEST_CASE("A step gets a mute and loses it") { // T8
     CHECK(data.mutedSteps == std::vector<int>{0, 15});
 }
 
+TEST_CASE("A step with only a mute is empty") {
+    PatternData data = makeData(2, {note(0.3), note(7.99999999)});
+    data.mutedSteps = {2};
+    data.stepSettings = {shiftOf(3, 0.25)};
+    CHECK_FALSE(isStepEmpty(data, 1)); // the note is late in its step
+    CHECK(isStepEmpty(data, 0));
+    CHECK(isStepEmpty(data, 2));
+    CHECK_FALSE(isStepEmpty(data, 3));
+    CHECK_FALSE(isStepEmpty(data, 31)); // stepOf() keeps the note in the last step
+}
+
 TEST_CASE("Two steps exchange their notes, their mute and their settings") {
     PatternData data = makeData(2, {note(0.0, 1), note(0.25, 2), note(0.375, 3), note(4.5, 4), note(5.0, 5)});
     data.mutedSteps = {1, 3};
@@ -368,6 +381,312 @@ TEST_CASE("The number of hits is exact for each rate") {
         CHECK(countHits({kRetrigRates[i], 4, 0.0}) == hitsInFourSteps[i]);
         CHECK(countHits({kRetrigRates[i], 64, 0.0}) == hitsInAllSteps[i]);
     }
+}
+
+// --- copy and paste of a step ---
+
+namespace {
+
+std::vector<Knob> makeKnobs() {
+    std::vector<Knob> knobs;
+    for (int i = 0; i < kKnobCount; ++i) {
+        Knob knob;
+        knob.label = "Knob " + std::to_string(i);
+        knob.unit = "Hz";
+        knob.min = 10.0;
+        knob.max = 1000.0 + i;
+        knobs.push_back(knob);
+    }
+    return knobs;
+}
+
+/// A step with all settings and a value for each knob.
+StepSettings fullSettings(int step) {
+    StepSettings settings = shiftOf(step, -0.25);
+    settings.retrig = Retrig{RetrigRate::r16t, 3, 0.5};
+    settings.condition = StepCondition{StepCondition::Kind::ratio, 50, 2, 5, true};
+    for (std::size_t i = 0; i < settings.values.size(); ++i)
+        settings.values[i] = 100.0 + static_cast<double>(i);
+    return settings;
+}
+
+StepCopy copyOf(const PatternData& data, int step) {
+    const auto copy = copyStep(data, step, makeKnobs());
+    REQUIRE(copy);
+    return *copy;
+}
+
+} // namespace
+
+TEST_CASE("A pasted step has the complete content of the copied step") { // F6
+    PatternData data = makeData(2, {note(0.3, 60, 0.7, 0.4), note(0.3, 63), note(5.0, 70), note(6.0, 72)});
+    data.mutedSteps = {1};
+    data.stepSettings = {fullSettings(1), shiftOf(20, 0.5)};
+    const PatternData before = data;
+    const StepCopy copy = copyOf(data, 1);
+    // A later change of the source does not change the copy.
+    removeNotes(data, 1);
+    setStepMuted(data, 1, false);
+    setShift(data, 1, 0.0);
+    data = before;
+
+    const PasteResult result = pasteStep(data, 20, copy, makeKnobs(), kCMinor);
+    CHECK(result.isPasted);
+    CHECK(result.edit.changed);
+    CHECK(result.edit.problem.empty());
+    // The note keeps its small distance from the start of the step.
+    REQUIRE(data.notes.size() == 5);
+    CHECK(data.notes[2].start == 5.0 + (0.3 - 0.25));
+    CHECK(data.notes[2].duration == 0.7);
+    CHECK(data.notes[2].velocity == 0.4);
+    CHECK(pitchesIn(data, kCMinor) == std::vector<int>{60, 63, 60, 63, 72});
+    CHECK(data.mutedSteps == std::vector<int>{1, 20});
+    CHECK(data.stepSettings == std::vector<StepSettings>{fullSettings(1), fullSettings(20)});
+    CHECK(data.steps == before.steps);
+    CHECK_FALSE(data.modelNotes); // editPattern() makes them
+}
+
+TEST_CASE("A copy of an empty step makes the target empty") { // F6
+    PatternData data = makeData(1, {note(0.0), note(1.0), note(1.0, 63)});
+    data.mutedSteps = {4};
+    data.stepSettings = {fullSettings(4)};
+    CHECK(pasteStep(data, 4, copyOf(data, 9), makeKnobs(), kCMinor).edit.changed);
+    CHECK(data == makeData(1, {note(0.0)}));
+    data.mutedSteps = {9}; // a mute without content is also a part of the copy
+    CHECK(pasteStep(data, 0, copyOf(data, 9), makeKnobs(), kCMinor).edit.changed);
+    CHECK(data.notes.empty());
+    CHECK(data.mutedSteps == std::vector<int>{0, 9});
+}
+
+TEST_CASE("A paste of equal content changes nothing") { // F6
+    const Scale session{2, ScaleType::minorPentatonic};
+    PatternData data = makeData(1, {note(0.85, 60), note(0.85, 63), note(0.9, 67), note(2.0, 65)});
+    data.mutedSteps = {3};
+    data.stepSettings = {fullSettings(3)};
+    PatternData before = data;
+    SECTION("on the same step, also if the part has a different scale") {
+        const PasteResult result = pasteStep(data, 3, copyOf(data, 3), makeKnobs(), session);
+        CHECK(result.isPasted);
+        CHECK_FALSE(result.edit.changed);
+    }
+    SECTION("a second time on a different step") {
+        const StepCopy copy = copyOf(data, 3);
+        REQUIRE(pasteStep(data, 7, copy, makeKnobs(), kCMinor).edit.changed);
+        before = data;
+        CHECK_FALSE(pasteStep(data, 7, copy, makeKnobs(), kCMinor).edit.changed);
+    }
+    SECTION("with a different order of the chord") {
+        StepCopy copy = copyOf(data, 3);
+        std::swap(copy.notes[0], copy.notes[1]);
+        CHECK_FALSE(pasteStep(data, 3, copy, makeKnobs(), kCMinor).edit.changed);
+    }
+    CHECK(data == before);
+}
+
+TEST_CASE("A pasted note keeps its sounding pitch in a part with a different scale") { // F6, T5
+    PatternData source = makeData(1, {note(0.0, 61), note(0.0, 65)});
+    source.scale = {1, ScaleType::major};
+    PatternData target = makeData(1, {note(1.0, 63), note(2.0, 62), note(3.0, 70)});
+    target.scale = {7, ScaleType::minorPentatonic};
+    const Scale session{4, ScaleType::dorian};
+    const auto copied = pitchesIn(source, session);
+    auto expected = pitchesIn(target, session);
+    expected.erase(expected.begin());
+    expected.insert(expected.begin(), copied.begin(), copied.end());
+    CHECK(pasteStep(target, 4, copyOf(source, 0), makeKnobs(), session).edit.changed);
+    CHECK(pitchesIn(target, session) == expected);
+    CHECK(target.scale == session);
+}
+
+TEST_CASE("A copy moves with the scale of the session") { // F6, T5
+    PatternData data = makeData(1, {note(0.0, 63)});
+    const StepCopy copy = copyOf(data, 0);
+    const Scale later{2, ScaleType::major};
+    CHECK(pasteStep(data, 5, copy, makeKnobs(), later).edit.changed);
+    const int moved = remapNote(63, kCMinor, later);
+    REQUIRE(moved != 63);
+    CHECK(pitchesIn(data, later) == std::vector<int>{moved, moved}); // as the note of the source
+    PatternData drums = makeData(1, {note(0.0, 42)});
+    drums.pitched = false;
+    CHECK(pasteStep(drums, 5, copyOf(drums, 0), makeKnobs(), later).edit.changed);
+    CHECK(pitchesIn(drums, later) == std::vector<int>{42, 42}); // drums never move
+}
+
+TEST_CASE("A copy does not depend on the scale of the session at its time") { // F6, T5
+    // In a scale of 5 notes, two notes can have the same sound. The copy must not lose their difference.
+    PatternData data = makeData(1, {note(0.0, 62), note(0.0, 63), note(0.0, 68)});
+    const StepCopy copy = copyOf(data, 0);
+    CHECK(copy.scale == data.scale);
+    for (const Scale session : {Scale{0, ScaleType::minorPentatonic}, kCMinor, Scale{2, ScaleType::major}}) {
+        PatternData pasted = data;
+        CHECK_FALSE(pasteStep(pasted, 0, copy, makeKnobs(), session).edit.changed); // its own source
+        CHECK(pasteStep(pasted, 4, copy, makeKnobs(), session).edit.changed);
+        auto expected = pitchesIn(data, session);
+        expected.insert(expected.end(), expected.begin(), expected.end());
+        CHECK(pitchesIn(pasted, session) == expected);
+    }
+    CHECK(pitchesIn(data, kCMinor) == std::vector<int>{62, 63, 68});
+}
+
+TEST_CASE("Notes do not go between a part with pitches and a part without pitches") { // F6
+    PatternData pitched = makeData(1, {note(0.0, 60)});
+    pitched.stepSettings = {fullSettings(3)};
+    PatternData drums = makeData(1, {note(0.0, 36), note(1.0, 38)});
+    drums.pitched = false;
+    for (auto [source, target] : {std::pair(pitched, drums), std::pair(drums, pitched)}) {
+        const PatternData before = target;
+        const PasteResult result = pasteStep(target, 4, copyOf(source, 0), makeKnobs(), kCMinor);
+        CHECK_FALSE(result.isPasted);
+        CHECK_FALSE(result.edit.changed);
+        CHECK(result.edit.problem ==
+              "This step does not fit here. One track plays pitches, and the other one plays drums.");
+        CHECK(target == before);
+    }
+    // A step without notes has no such limit.
+    CHECK(pasteStep(drums, 4, copyOf(pitched, 3), makeKnobs(), kCMinor).edit.changed);
+    CHECK(drums.notes == std::vector<Note>{note(0.0, 36)});
+    CHECK(drums.stepSettings == std::vector<StepSettings>{fullSettings(4)});
+}
+
+TEST_CASE("A step value goes with the copy only if its knob has the same meaning") { // F6
+    PatternData data = makeData(1, {note(0.0)});
+    data.stepSettings = {fullSettings(0)};
+    const StepCopy copy = copyOf(data, 0);
+    auto knobs = makeKnobs();
+    StepSettings expected = fullSettings(4);
+    std::string problem;
+    SECTION("the values and the lock of the knob are not important") {
+        knobs[0].value = knobs[0].def = 77.0;
+        knobs[0].locked = true;
+    }
+    SECTION("one knob is different") {
+        problem = "The step is pasted, but some knob values are missing, because this track has different "
+                  "knobs.";
+        expected.values[1].reset();
+        SECTION("the label") { knobs[1].label = "Other"; }
+        SECTION("the unit") { knobs[1].unit = "s"; }
+        SECTION("the smallest value") { knobs[1].min = 11.0; }
+        SECTION("the largest value") { knobs[1].max = 1.0e4; }
+    }
+    SECTION("no knob fits") {
+        problem = "The step is pasted without its knob values, because this track has different knobs.";
+        expected.values = {};
+        SECTION("because all are different") {
+            for (Knob& knob : knobs)
+                knob.label += " B";
+        }
+        SECTION("because the target has fewer knobs") { knobs.pop_back(); }
+        SECTION("because the target has more knobs") { knobs.push_back(knobs.back()); }
+        SECTION("because the target has no knobs") { knobs.clear(); }
+    }
+    const PasteResult result = pasteStep(data, 4, copy, knobs, kCMinor);
+    CHECK(result.isPasted);
+    CHECK(result.edit.changed);
+    CHECK(result.edit.problem == problem);
+    CHECK(data.stepSettings == std::vector<StepSettings>{fullSettings(0), expected});
+}
+
+TEST_CASE("Different knobs give no message if the step has no value") { // F6
+    PatternData data = makeData(1, {note(0.0)});
+    const StepCopy copy = copyOf(data, 0);
+    CHECK(pasteStep(data, 4, copy, {}, kCMinor).edit.problem.empty());
+    CHECK(data.stepSettings.empty());
+}
+
+TEST_CASE("A paste gives the track 400 notes at most") { // F6
+    auto notes = manyNotes(398); // 25 notes on step 0, and 24 on the last step
+    PatternData data = makeData(1, notes);
+    data.steps = 8; // the notes after the end count also
+    PatternData source = makeData(1, std::vector<Note>(26, note(0.0)));
+    PatternData before = data;
+    REQUIRE(pasteStep(data, 15, copyOf(source, 0), makeKnobs(), kCMinor).edit.changed);
+    CHECK(data.notes.size() == 400); // the notes of the target go away first
+    data = before;
+    source.notes.push_back(note(0.0));
+    const PasteResult result = pasteStep(data, 15, copyOf(source, 0), makeKnobs(), kCMinor);
+    CHECK_FALSE(result.isPasted);
+    CHECK_FALSE(result.edit.changed);
+    CHECK(result.edit.problem ==
+          "A track can have 400 notes at most. Remove a note, then add the new one.");
+    CHECK(data == before);
+}
+
+TEST_CASE("A paste cannot make too many events") { // F6
+    PatternData data = makeData(1, std::vector<Note>(8, note(0.0)));
+    REQUIRE(setRetrig(data, 0, Retrig{RetrigRate::r64t, 64, 0.0}).changed); // 3072 events
+    PatternData before = data;
+    const StepCopy copy = copyOf(data, 0);
+    const PasteResult result = pasteStep(data, 5, copy, makeKnobs(), kCMinor);
+    CHECK_FALSE(result.isPasted);
+    CHECK(result.edit.problem ==
+          "This retrig gives too many notes. Use a slower rate or a shorter length.");
+    CHECK(data == before);
+    // A part from a file can have more events already. A paste can then make them fewer.
+    data.notes.insert(data.notes.end(), 8, note(0.0));
+    REQUIRE(countEvents(data) > 4096);
+    REQUIRE(pasteStep(data, 0, copy, makeKnobs(), kCMinor).edit.changed);
+    CHECK(data == before);
+}
+
+TEST_CASE("A copied note at the edge of its step gets into the correct step") { // F6
+    // The first note is a little before its step, and the second one is directly before the end.
+    PatternData data = makeData(1, {note(1.25 - 1e-7), note(3.99999999, 62)});
+    for (const int source : {5, 15})
+        for (int target = 0; target < 16; ++target) {
+            CAPTURE(source, target);
+            PatternData copy = data;
+            REQUIRE(pasteStep(copy, target, copyOf(data, source), makeKnobs(), kCMinor).isPasted);
+            const int pitch = source == 5 ? 60 : 62;
+            CHECK(std::count_if(copy.notes.begin(), copy.notes.end(), [&](const Note& n) {
+                      return stepOf(copy.bars, n) == target && n.pitch == pitch && n.start >= 0.0;
+                  }) == 1);
+        }
+}
+
+TEST_CASE("A step that goes to a different step and back is equal to its source") { // F6
+    // Not each of these starts has an exact sum with the start of a step. The last three are at the edge.
+    for (const double start : {0.25, 0.28, 0.3, 0.333, 0.35, 0.4, 1.25 - 1e-7, 1.5 - 1e-8, 15.9999999}) {
+        PatternData data = makeData(4, {note(start, 60, 0.7), note(start, 63), note(start, 67)});
+        const int source = stepOf(data.bars, data.notes[0]);
+        for (int target = 0; target < 64; ++target) {
+            if (target == source)
+                continue;
+            CAPTURE(start, target);
+            PatternData there = data;
+            REQUIRE(pasteStep(there, target, copyOf(there, source), makeKnobs(), kCMinor).edit.changed);
+            const PatternData before = there;
+            const PasteResult back = pasteStep(there, source, copyOf(there, target), makeKnobs(), kCMinor);
+            CHECK(back.isPasted);
+            CHECK_FALSE(back.edit.changed);
+            CHECK(there == before);
+        }
+    }
+}
+
+TEST_CASE("A small difference between two notes is a change") { // F6
+    const PatternData data = makeData(1, {note(0.0), note(1.0)});
+    PatternData other = data;
+    SECTION("the start") { other.notes[1].start += 1e-5; }
+    SECTION("the length") { other.notes[1].duration += 1e-9; }
+    SECTION("the velocity") { other.notes[1].velocity += 1e-9; }
+    SECTION("the pitch") { other.notes[1].pitch += 2; }
+    SECTION("the number of equal notes") { other.notes.push_back(other.notes[1]); }
+    CHECK(pasteStep(other, 4, copyOf(data, 0), makeKnobs(), kCMinor).edit.changed);
+    CHECK(pasteStep(other, 0, copyOf(makeData(1, {note(0.0), note(0.0)}), 0), makeKnobs(), kCMinor)
+              .edit.changed);
+}
+
+TEST_CASE("Only a step of the pages can be copied or pasted") { // F6
+    PatternData data = makeData(1, {note(0.0)});
+    CHECK_FALSE(copyStep(data, -1, makeKnobs()));
+    CHECK_FALSE(copyStep(data, 16, makeKnobs()));
+    const PatternData before = data;
+    for (const int step : {-1, 16}) {
+        const PasteResult result = pasteStep(data, step, copyOf(data, 0), makeKnobs(), kCMinor);
+        CHECK_FALSE(result.isPasted);
+        CHECK(result.edit.problem.empty());
+    }
+    CHECK(data == before);
 }
 
 // --- length ---

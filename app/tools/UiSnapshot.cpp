@@ -13,6 +13,7 @@
 #include "ui/SidePanel.h"
 #include "ui/Theme.h"
 #include <CoreFoundation/CoreFoundation.h>
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -131,6 +132,114 @@ public:
             section.text = juce::String(section.text).replace("kK4", "0.3").toStdString();
         fake.agent->answer(octet::writePart(part, ""), "fake-model-2");
     }
+    /// The first track gets each form of a step (F6), and it ends after 12 steps of its second page.
+    void showAllSteps() {
+        using octet::StepCondition;
+        auto current = session();
+        auto& part = current.tracks.front().versions.front().part;
+        part.pitched = true; // for the keyboard of the page "Step"
+        part.scale = current.scale;
+        part.bars = 2;
+        part.steps = 28;
+        part.notes.clear();
+        const auto add = [&](int step, int pitch, double velocity) {
+            part.notes.push_back({step * 0.25, 0.25, pitch, velocity});
+        };
+        add(0, 48, 1.0);
+        for (const int pitch : {48, 51, 55})
+            add(2, pitch, 0.9);
+        for (const int step : {4, 5, 7, 8, 9, 10, 11, 14, 17, 20, 22, 25, 28, 30})
+            add(step, 48, 0.3 + 0.7 * (step % 8) / 7.0);
+        part.mutedSteps = {5, 9, 13, 30};
+        const octet::Retrig retrig;
+        const StepCondition condition;
+        const auto set = [&](int step, double shift, bool hasRetrig, bool hasCondition, bool hasValue) {
+            octet::StepSettings settings{step, shift, {}, {}, {}};
+            if (hasRetrig)
+                settings.retrig = retrig;
+            if (hasCondition)
+                settings.condition = condition;
+            if (hasValue)
+                settings.values[0] = part.knobs[0].max;
+            part.stepSettings.push_back(settings);
+        };
+        part.stepSettings.clear();
+        set(2, 0.25, true, true, true);
+        set(6, 0.0, false, false, true);
+        set(7, 0.0, true, false, false);
+        set(8, -0.25, false, false, false);
+        set(9, 0.0, false, true, true);
+        set(10, 0.5, false, false, false);
+        set(28, 0.0, true, false, true);
+        hasFailed |= !processor->loadSessionText(octet::saveSession(current));
+        editor();
+        waitForPhase(TrackPhase::ready);
+        runTimers(0.1);
+    }
+    /// Changes the first track in a session with the sound and the checkboxes of adapt().
+    void changePart(const std::function<void(octet::Part&)>& change) {
+        auto current = session();
+        auto& track = current.tracks.front();
+        track.adapt = true;
+        track.keepComposition = true;
+        change(track.versions.front().part);
+        hasFailed |= !processor->loadSessionText(octet::saveSession(current));
+        editor();
+        waitForPhase(TrackPhase::ready);
+        runTimers(0.1);
+    }
+    void showStepWithManyNotes() {
+        changePart([scale = session().scale](octet::Part& part) {
+            part.pitched = true;
+            part.scale = scale;
+            for (int i = 0; i < 9; ++i)
+                part.notes.push_back({1.0, 0.25 * i + 0.1, 41 + 3 * i, 0.2 + 0.1 * i});
+            std::stable_sort(part.notes.begin(), part.notes.end(),
+                             [](const octet::Note& a, const octet::Note& b) { return a.start < b.start; });
+            octet::StepSettings settings;
+            settings.step = 4;
+            settings.condition = octet::StepCondition{octet::StepCondition::Kind::ratio, 50, 3, 4, true};
+            settings.values[1] = part.knobs[1].min;
+            part.stepSettings = {settings};
+        });
+    }
+    /// A part with the usual drums and some others.
+    void showDrums() {
+        changePart([](octet::Part& part) {
+            part.pitched = false;
+            part.notes = {{0.0, 0.25, 36, 1.0}, {0.0, 0.1, 42, 0.5}, {0.0, 0.5, 56, 0.8}};
+            for (const int pitch : {41, 60, 61, 62, 63, 64})
+                part.notes.push_back({1.0, 0.25, pitch, 0.7});
+            octet::StepSettings settings;
+            settings.condition = octet::StepCondition{octet::StepCondition::Kind::first};
+            part.stepSettings = {settings};
+        });
+    }
+    void selectStep(int step) { dynamic_cast<octet::PluginEditor&>(editor()).actions().selectStep(step); }
+    /// The user holds the mouse button and moves a step of the shown page to a different one.
+    void startStepDrag(int from, int to) {
+        auto& strip = *findPart<octet::SequencerStrip>(editor());
+        const auto placeOf = [&](int cell) {
+            const auto width = static_cast<float>(strip.getWidth()) / octet::kStepsPerBar;
+            return juce::Point<float>((static_cast<float>(cell) + 0.5f) * width, 10.0f);
+        };
+        const auto now = juce::Time::getCurrentTime();
+        const auto eventAt = [&](juce::Point<float> place) {
+            return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), place,
+                                    juce::ModifierKeys::leftButtonModifier, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                    &strip, &strip, now, placeOf(from), now, 1, true);
+        };
+        strip.mouseDown(eventAt(placeOf(from)));
+        strip.mouseDrag(eventAt(placeOf(to)));
+    }
+    template <typename C> C* findPart(juce::Component& root) {
+        if (auto* match = dynamic_cast<C*>(&root))
+            return match;
+        for (auto* child : root.getChildren())
+            if (auto* match = findPart<C>(*child))
+                return match;
+        return nullptr;
+    }
     /// Opens the window for the name of a preset (F3). `proposal` is the name in its field.
     void openPresetName(const juce::String& proposal) {
         auto& actions = dynamic_cast<octet::PluginEditor&>(editor()).actions();
@@ -194,7 +303,7 @@ public:
             if (dynamic_cast<octet::PresetNameWindow*>(child) != nullptr)
                 child->grabKeyboardFocus();
     }
-    /// In the smallest window, the version list is below the visible part.
+    /// In the smallest window, the version list and the settings of a step are below the visible part.
     void scrollSidePanelToEnd() {
         editor().setSize(kSmallest.x, kSmallest.y);
         runTimers(0.1);
@@ -385,6 +494,95 @@ std::vector<Scene> makeScenes() {
                  [&, id = stage.firstTrack()](auto& c) { c.loadPreset(id, *entry.preset); });
              stage.waitFor([&] { return stage.session().tracks.front().versions.size() == 2; });
              stage.waitForPhase(TrackPhase::ready);
+         },
+         kAllSizes},
+        {"sequencer", true, // step 3 is selected and has the focus of the keyboard
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.selectStep(2);
+             stage.runTimers(0.1);
+             auto& strip = *stage.findPart<octet::SequencerStrip>(stage.editor());
+             stage.focus("Hide sequencer"); // makes the window
+             strip.grabKeyboardFocus();
+         },
+         kAllSizes},
+        {"sequencer-end", true, // the page with the end of the track
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.selectStep(28);
+         },
+         kAllSizes},
+        {"sequencer-drag", true, // step 3 moves to step 7
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.startStepDrag(2, 6);
+         },
+         kAllSizes},
+        {"sequencer-values", true, // no step is selected: the diamonds on the knobs of the track
+         [](Stage& stage) { stage.showAllSteps(); }, kAllSizes},
+        {"sequencer-step", true, // a step with all settings
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.selectStep(2);
+         },
+         kAllSizes},
+        {"sequencer-step-settings", true, // below the knobs, in the smallest window
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.selectStep(2);
+             stage.runTimers(0.1);
+             stage.scrollSidePanelToEnd();
+         },
+         {kSmallest}},
+        {"sequencer-step-ratio", true, // more notes than rows, and the checkboxes of F4
+         [](Stage& stage) {
+             stage.showStepWithManyNotes();
+             stage.selectStep(4);
+             stage.runTimers(0.1);
+             stage.focus("Back to the track"); // makes the window
+             stage.findPart<octet::NoteKeyboard>(stage.editor())->grabKeyboardFocus();
+         },
+         kAllSizes},
+        {"sequencer-step-empty", true,
+         [](Stage& stage) {
+             stage.showAllSteps();
+             stage.selectStep(3);
+         },
+         kAllSizes},
+        {"sequencer-drums", true,
+         [](Stage& stage) {
+             stage.showDrums();
+             stage.selectStep(0);
+         },
+         kAllSizes},
+        {"sequencer-step-message", true, // the message moves the knobs of both pages
+         [](Stage& stage) {
+             stage.adapt();
+             stage.click("Keep composition");
+             stage.answerNewNotes();
+             stage.generate();
+             stage.waitForPhase(TrackPhase::ready);
+             stage.runTimers(0.1);
+             stage.selectStep(0);
+         },
+         kAllSizes},
+        {"sequencer-old-session", true,
+         [](Stage& stage) {
+             auto session = stage.session();
+             session.bars = octet::kLegacyBars;
+             auto& part = session.tracks.front().versions.front().part;
+             part.bars = octet::kLegacyBars;
+             part.steps = octet::kMaxStoredSteps;
+             stage.hasFailed |= !stage.processor->loadSessionText(octet::saveSession(session));
+             stage.editor();
+         },
+         {kSmallest, kDefault}},
+        {"sequencer-hidden", true, [](Stage& stage) { stage.click("Hide sequencer"); }, kAllSizes},
+        {"sequencer-empty", true,
+         [](Stage& stage) {
+             stage.editor();
+             stage.runTimers(0.1);
+             stage.click("Add track");
          },
          kAllSizes},
         {"no-track", true,

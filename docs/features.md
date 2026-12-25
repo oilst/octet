@@ -13,7 +13,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [x] **F3** [Store a track as a preset](#f3-store-a-track-as-a-preset)
 - [x] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
 - [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
-- [ ] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
+- [x] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
 
 ## F1: Record to a WAV file
 
@@ -128,7 +128,8 @@ Spec: [F6](specs/F6-sequencer.md)
   length of a track is not longer than the global length.
 - Each track repeats its own length freely. The tracks do not start again together at the end of the global length.
 - An old session with 8 bars opens and plays all 8 bars. If the user changes the length, the choice is 1 to 4 bars.
+- Command+C copies a step, and Command+V pastes it on a different step.
 - An edit changes the current version. Octet keeps the notes of the model, and "Reset notes" brings them back.
 
-Today, the user can only mute the steps of a track. Each track has its own length in the data, and it repeats this
-length. The interface has no control for it yet.
+In the interface, the trig page has the name "Step". The tests in a DAW and with a screen reader are still open. See
+[Status](status.md#step-sequencer-f6).

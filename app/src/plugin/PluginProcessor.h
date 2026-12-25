@@ -103,6 +103,11 @@ public:
     juce::String notice() const;
     void setNotice(const juce::String&);
 
+    /// The interface of this instance shows only the button of the step sequencer (F6). This is not a part of
+    /// the session, but it stays when the user closes the window and opens it again.
+    bool isSequencerHidden() const noexcept { return isSequencerHidden_; }
+    void setSequencerHidden(bool isHidden) noexcept { isSequencerHidden_ = isHidden; }
+
     void setShell(StandaloneShell* shell) noexcept { shell_ = shell; }
     StandaloneShell* shell() const noexcept { return shell_; }
 
@@ -137,6 +142,7 @@ private:
     std::atomic<std::uint32_t> blockCount_{0};
     std::uint64_t seenVersionChanges_ = 0; // message thread
     bool projectChanged_ = false;          // message thread
+    bool isSequencerHidden_ = false;       // message thread
     StandaloneShell* shell_ = nullptr;
     OutputTap* outputTap_ = nullptr; // changes only with the callback lock, which JUCE holds in each block
 

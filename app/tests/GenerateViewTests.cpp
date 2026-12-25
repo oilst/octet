@@ -258,7 +258,8 @@ TEST_CASE("The user can work with the track while a generation runs") { // G9, G
         CHECK(button->isEnabled());
     }
     for (auto* knob : findAll<KnobControl>(rig.sidePanel()))
-        CHECK(knob->isEnabled());
+        if (isVisibleIn(rig.sidePanel(), *knob))
+            CHECK(knob->isEnabled());
 
     const auto id = rig.track().id;
     if (GENERATE(true, false))
@@ -347,9 +348,9 @@ TEST_CASE("A new text of the session does not remove letters that the session do
     juce::StringArray sent;
     prompt.onPromptChange = [&](const juce::String& text) { sent.add(text); };
     auto& field = *findAll<juce::TextEditor>(prompt).back();
-    prompt.setPrompt(1, "like Somebody");
+    prompt.setPrompt(1, 1, "like Somebody");
     field.setText("like Somebody, dark");
-    prompt.setPrompt(1, "funk"); // before the message about the new text
+    prompt.setPrompt(1, 1, "funk"); // before the message about the new text
     CHECK(field.getText() == "like Somebody, dark");
     runMessages(0.05);
     CHECK(sent == juce::StringArray("like Somebody, dark"));

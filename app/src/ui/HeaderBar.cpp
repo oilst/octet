@@ -121,23 +121,34 @@ void HeaderBar::connectControls() {
         if (isTempoLocked())
             showTempo(); // the control shows the new value already
         else
-            processor_.editSession([&](SessionController& c) { c.setTempo(tempo); });
+            editShownSession([&](SessionController& c) { c.setTempo(tempo); });
     };
     tempo_.onChange = [setTempo](double position) { setTempo(tempoAt(position)); };
     tempo_.onReset = [setTempo] { setTempo(Session{}.tempo); };
 
-    root_.onChange = scaleType_.onChange = [this] {
+    root_.onChoice = scaleType_.onChoice = [this](int) {
         const Scale scale{root_.getSelectedId() - 1, static_cast<ScaleType>(scaleType_.getSelectedId() - 1)};
-        processor_.editSession([&](SessionController& c) { c.setScale(scale); });
+        editShownSession([&](SessionController& c) { c.setScale(scale); });
     };
-    bars_.onChange = [this] {
-        processor_.editSession([bars = bars_.getSelectedId()](SessionController& c) { c.setBars(bars); });
+    bars_.onChoice = [this](int bars) {
+        editShownSession([&](SessionController& c) { c.setBars(bars); });
     };
     backend_.onClick = [this] { showBackendMenu(); };
     modelState_.onClick = [this] {
         if (onOpenModel)
             onOpenModel();
     };
+}
+
+template <typename Action> void HeaderBar::editShownSession(Action&& action) {
+    bool isShown = false;
+    processor_.editParameter([&](SessionController& c) {
+        isShown = c.sessionNumber() == view_.sessionNumber;
+        if (isShown)
+            action(c);
+    });
+    if (isShown)
+        processor_.markProjectChanged();
 }
 
 void HeaderBar::toggleTransport() {
@@ -182,16 +193,29 @@ void HeaderBar::showRecording() {
 }
 
 void HeaderBar::setView(const SessionView& view) {
+    if (view.sessionNumber != view_.sessionNumber) {
+        tempo_.cancelInteraction();
+        for (auto* box : {&root_, &scaleType_, &bars_})
+            box->cancelChoice();
+    }
     view_ = view;
     showTempo();
-    root_.setSelectedId(view.scale.root + 1, juce::dontSendNotification);
-    scaleType_.setSelectedId(static_cast<int>(view.scale.type) + 1, juce::dontSendNotification);
+    showScale();
     showBars(view.bars);
     showBackend();
 }
 
+void HeaderBar::showScale() {
+    if (!root_.hasNewChoice())
+        root_.showId(view_.scale.root + 1);
+    if (!scaleType_.hasNewChoice())
+        scaleType_.showId(static_cast<int>(view_.scale.type) + 1);
+}
+
 /// The list has the 8 bars of an old session only until the user selects a different value.
 void HeaderBar::showBars(int bars) {
+    if (bars_.hasNewChoice())
+        return;
     const bool needsLegacy = bars == kLegacyBars;
     if (bars_.getNumItems() == 0 || needsLegacy != (bars_.indexOfItemId(kLegacyBars) >= 0)) {
         bars_.clear(juce::dontSendNotification);
@@ -200,7 +224,7 @@ void HeaderBar::showBars(int bars) {
         if (needsLegacy)
             bars_.addItem(juce::String(kLegacyBars), kLegacyBars);
     }
-    bars_.setSelectedId(bars, juce::dontSendNotification);
+    bars_.showId(bars);
 }
 
 void HeaderBar::setModel(const ModelConnection::View& view, int waiting) {

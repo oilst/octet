@@ -13,11 +13,16 @@ struct StepView {
     bool operator==(const StepView&) const = default;
 };
 
+/// The step of the track that plays at this position of the song, or -1 if the transport is stopped. Each
+/// track repeats its own length from beat 0 (T6).
+int playingStep(double beat, int playedSteps);
+
 /// What the Generate button of a track does.
 enum class GenerateAction { connectModel, generate, generateAgain, adapt, adaptAgain };
 juce::String name(GenerateAction);
 
 struct TrackView {
+    std::uint64_t sessionNumber = 0; // of the controller: a different session can use the same ids
     std::uint64_t id = 0;
     int slot = 0;
     juce::String title;
@@ -32,6 +37,7 @@ struct TrackView {
     bool keepsComposition = false; // F4: the saved state, also while its checkbox is hidden
     bool hasPart = false;
     std::array<Knob, kKnobCount> knobs;
+    std::array<int, kKnobCount> stepsWithValue{}; // F6: for each knob, the steps with their own value
     int pages = 1;               // of 16 steps, up to the global length
     int playedSteps = 0;         // the track repeats after this number of steps
     std::vector<StepView> steps; // one entry for each step of all pages
@@ -42,7 +48,10 @@ struct TrackView {
     GenerateAction generateAction = GenerateAction::connectModel;
     bool operator==(const TrackView&) const = default;
 
-    bool isSameTrack(const TrackView& other) const { return id == other.id && slot == other.slot; }
+    /// If not, all drags and open value fields of the user belong to something else, and they end.
+    bool isSameTrack(const TrackView& other) const {
+        return sessionNumber == other.sessionNumber && id == other.id && slot == other.slot;
+    }
     int number() const { return slot + 1; } // the same number as the host output and the parameters
 };
 
@@ -56,7 +65,44 @@ struct VersionView {
     bool operator==(const VersionView&) const = default;
 };
 
+/// One step of the selected track, with all that the user can edit (F6).
+struct SequencerStep {
+    std::vector<Note> notes; // with their sounding pitches (T5), ascending by pitch
+    bool muted = false;
+    StepSettings settings; // also without a setting: then it has only the number of the step
+    bool operator==(const SequencerStep&) const = default;
+
+    /// Something that a move of the step takes to a different step.
+    bool hasContent() const { return !notes.empty() || muted || !settings.isEmpty(); }
+};
+
+/// The selected track for the step sequencer and the page "Step" (F6).
+struct SequencerView {
+    std::uint64_t sessionNumber = 0; // of the controller: a different session can use the same ids
+    std::uint64_t trackId = 0; // 0: there is no track
+    int slot = 0;
+    int version = 0; // TrackVersion::number, or 0: the track is empty
+    bool pitched = true;
+    Scale scale; // of the session, as the pitches of the notes
+    int sessionBars = 4;
+    int pages = 1; // of 16 steps, up to the global length
+    int playedSteps = kStepsPerBar;
+    bool canResetNotes = false;       // the user changed a note
+    std::vector<SequencerStep> steps; // one entry for each step of all pages
+    std::vector<int> drums;           // the pitches of a part without pitches, also after the last page
+    bool operator==(const SequencerView&) const = default;
+
+    bool isEmpty() const { return version == 0; }
+    int trackNumber() const { return slot + 1; }
+    PatternTarget target() const { return {trackId, version}; }
+    /// If not, all drags, open value fields and choices of the user belong to something else, and they end.
+    bool isSameVersion(const SequencerView& other) const {
+        return sessionNumber == other.sessionNumber && trackId == other.trackId && version == other.version;
+    }
+};
+
 struct SessionView {
+    std::uint64_t sessionNumber = 0; // of the controller
     double tempo = 120.0;
     Scale scale;
     int bars = 4;
@@ -66,6 +112,7 @@ struct SessionView {
     std::vector<TrackView> tracks;
     std::vector<VersionView> versions; // of the selected track, newest first
     juce::String code;                 // of the selected track
+    SequencerView sequencer;           // of the selected track
 
     const TrackView* find(std::uint64_t id) const;
 };

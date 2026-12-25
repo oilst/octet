@@ -13,8 +13,8 @@ public:
     PromptSection();
 
     /// Shows the prompt of the session, for example after the model replaced the names in it (G2). Text that
-    /// the user typed stays until it is in the session.
-    void setPrompt(std::uint64_t trackId, const juce::String&);
+    /// the user typed stays until it is in the session, but it does not go to a different session.
+    void setPrompt(std::uint64_t sessionNumber, std::uint64_t trackId, const juce::String&);
     void setTrackName(const juce::String&); // for the accessible names
     void setMatchHarmony(bool);
     std::function<void(bool)> onMatchHarmonyChange;
@@ -50,6 +50,7 @@ private:
     juce::ToggleButton matchHarmony_{"Match harmony to existing tracks"};
     juce::ToggleButton adapt_{"Adapt current sound"};
     juce::ToggleButton keepComposition_{"Keep composition"};
+    std::uint64_t sessionNumber_ = 0; // a different session can use the same ids
     std::uint64_t trackId_ = 0;
     juce::String sessionPrompt_;
     juce::String knownText_; // the text of the field when it was the same as in the session

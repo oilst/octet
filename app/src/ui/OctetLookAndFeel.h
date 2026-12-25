@@ -33,5 +33,11 @@ public:
 
 /// Draws the frame that shows the keyboard focus (U6).
 void drawFocus(juce::Graphics&, const juce::Component&, float radius);
+/// The sign of a step value (F6). An outline: the step is muted.
+void drawDiamond(juce::Graphics&, juce::Rectangle<float> area, bool isOutline);
+/// The small, dim title of a section or a row in the side panel.
+void makeSectionTitle(juce::Label&, const juce::String& text);
+/// Moves the viewports around the component with the keyboard focus, so that the user can see it.
+void scrollToFocus();
 
 } // namespace octet

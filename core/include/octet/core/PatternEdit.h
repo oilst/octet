@@ -1,11 +1,12 @@
 // The edits of the notes and the steps of one version. Pure functions: no engine, no threads and no history.
 //
-// Each pitch is a sounding pitch: the interface shows a pitched part in the scale of the session (T5). A note
-// has no name, so the interface gives its complete value. If the note does not exist any more, nothing
-// changes. A step is a number from 0 to the last page. All other steps change nothing.
+// Each pitch from the interface is a sounding pitch, because it shows a pitched part in the scale of the
+// session (T5). A note has no name, so the interface gives its complete value. If the note does not exist any
+// more, nothing changes. A step is a number from 0 to the last page. All other steps change nothing.
 #pragma once
 #include "octet/core/Model.h"
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,8 @@ PatternResult resetNotes(PatternData&);
 int proposePitch(const PatternData&, int step, const Scale& sessionScale, int sessionBars);
 
 // --- steps ---
+/// True if the step has no note and no setting. It can have a mute, which then has no effect.
+bool isStepEmpty(const PatternData&, int step);
 bool isMuted(const PatternData&, int step);
 PatternResult setStepMuted(PatternData&, int step, bool muted);
 /// Moves the notes, the mute and the settings of each of the two steps to the other one.
@@ -62,6 +65,31 @@ PatternResult setCondition(PatternData&, int step, std::optional<StepCondition>)
 /// The value is in the unit of the knob. The caller must limit it to the range of the knob.
 PatternResult setStepValue(PatternData&, int step, int knob, std::optional<double> value);
 PatternResult clearStepValues(PatternData&, int step);
+
+// --- copy and paste of a step ---
+/// The complete content of a step. It has only values, so it stays the same after a change of its version,
+/// and it can go to a different track or session.
+struct StepCopy {
+    bool pitched = true;
+    Scale scale;             // of the part
+    std::vector<Note> notes; // the pitches are in `scale`. The start counts from the start of the step
+    bool muted = false;
+    StepSettings settings;   // the number of the step has no meaning
+    std::vector<Knob> knobs; // of the version: they give the step values their meaning
+};
+/// No value: the step does not exist.
+std::optional<StepCopy> copyStep(const PatternData&, int step, std::span<const Knob> knobs);
+
+struct PasteResult {
+    bool isPasted = false; // false: the step is refused. True also if the target had this content already
+    PatternResult edit;
+};
+/// Replaces the complete content of the step, also with nothing. `knobs` are the knobs of the target. A step
+/// value goes with the copy only if the knob at the same place has the same meaning (Knob::hasSameMeaning)
+/// and both versions have the same number of knobs. If a value is missing, the result has a problem.
+/// Pitches do not go to a part without pitches, and drums do not go to a part with pitches.
+PasteResult pasteStep(PatternData&, int step, const StepCopy&, std::span<const Knob> knobs,
+                      const Scale& sessionScale);
 
 // --- length ---
 /// Both functions change the length that the interface shows: the length of the track, limited by the global

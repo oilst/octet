@@ -111,15 +111,53 @@ of a note, the version stores its notes, its scale and its length for "Reset not
 
 The history has the last 100 changes of the session: the edits, the global length and the removal of tracks. An entry
 has the other state, and undo and redo exchange it with the session. An entry of a version that is not current stays in
-the list until the user selects this version. The history is not in the file, and a different session clears it.
+the list until the user selects this version. The history is not in the file, and a different session clears it. If a
+drag comes back to its start, its entry goes away.
 
 An edit has no check, and the instrument plays on. But more notes and repeats need more processor time. For this reason,
 the controller measures the load of the version again, 2 seconds after its last edit. It loads a second instrument on
 the worker, measures it and drops it. If the load is too high or the test fails, the track shows a message and plays
 on. A reload before this time measures the load itself, with the same result.
 
-The interface of the sequencer comes later. The user can only mute the steps with a note on the pads, and Command+Z only
-restores a removed track. The other edits and the history exist only in `core`.
+`StepSequencer` in the app shows one page of the selected track below the pads. Its data is `SessionView::sequencer`, a
+copy as the rest of the view. `TrackActions` has the selected step and all edits. An edit reads the data of the version
+and not the view, because the view can be one update older. A click on an empty step removes an old mute and adds a note
+in one edit, so one undo takes back both. A drag or one movement of the wheel gives the same gesture number to all its
+edits, and they are one entry in the history. The wheel has no end event, so its movement ends after a pause of 500 ms,
+or with a key, a click or a loss of the focus. The host hears only of an edit that changes something, not of a selection
+(H6).
+
+A different session can have tracks and versions with the same numbers. For this reason,
+`SessionController::sessionNumber` is a part of the view. With a new number, the selection of the step, all open drags
+and all open value fields end. An edit of a step, a movement of a knob, a fader or the tempo, a choice in a list of the
+header, and a new text of the prompt do nothing if they come from an older view.
+
+Command+Z and Shift+Command+Z in the editor use this history. If a text field has the focus, the keys act only on its
+text.
+
+Command+C and Command+V copy and paste one step. `copyStep` and `pasteStep` in `PatternEdit.h` have the rules. A
+`StepCopy` has only values: the notes with their scale, the mute, the settings and the knobs of the version. A pasted
+note thus moves with the scale of the session as its source does. The copy can go to a different track, version or
+session. A paste is one edit. It keeps a step value only if both versions have the same knob at this place
+(`Knob::hasSameMeaning`, the rule of F3 and F4). `TrackActions` has the copy, so it goes away with the window. The strip
+of the steps uses the keys for the step at the cursor. `PluginEditor` uses them for the selected step in all other
+places, and gives them to the host if no step is selected.
+
+The side panel has the pages "Track" and "Step". `SidePanel` shows `StepPage` while a step is selected, and gives it the
+places of the title, the message and the large knobs, so they do not move. `StepPage` reads the same
+`SessionView::sequencer` and sends all edits through `TrackActions::editPattern`:
+
+- A large knob on this page is a `KnobControl` in the mode "step". It changes the step value and never the parameter:
+  the host gets no gesture, and the knob does not lock (K4, K5). The value stays in the range of the knob.
+- `NotePicker` is the common part of the keyboard and the drum list. It shows the pitches that sound. The edit
+  calculates the pitch in the data from the scale (T5).
+- `NumberField` is a `ValueControl` with stops, for example each percent, or each quarter of a step for a short note.
+- A control leads during a drag, and the view does not move it. At the end, the control shows the newest value of the
+  view. This is the value of the step if the controller refused the last change, for example a retrig with too many
+  notes, or if the user took back the change during the drag.
+- `ChoiceBox` is a list. JUCE tells a choice later, and an update of the view before that does not take the choice back.
+  The lists of the scale and the bars in `HeaderBar` use it also.
+- A drag measures the way on the screen, because a message can move the panel during a drag.
 
 ## Generation
 
@@ -327,7 +365,7 @@ The format has the version 2. Octet also reads the version 1, in which the track
 track gets the length that it had in its session, so an old session sounds the same. An older Octet refuses the version
 2 with a message, because it would remove notes. The version 2 already has the step settings and the notes of the model
 of [F6](specs/F6-sequencer.md). All step settings of a file change the sound: the shifts, the retrigs, the conditions
-and the step values. The interface that shows and changes them comes later.
+and the step values.
 
 If the plugin gets a state that it cannot read, it shows an empty session and keeps the bytes. It gives the same bytes
 back when the host saves the project. This stops when the user changes the session, when a new version arrives, or when

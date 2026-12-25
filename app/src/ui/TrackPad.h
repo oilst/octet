@@ -62,15 +62,15 @@ private:
     void showGenerate(const juce::String& trackName);
     void layoutState();
     void showSteps();
-    void chooseBar(int bar);
+    void choosePage(int page);
     int playStep() const; // of the track, or -1 if stopped
 
     TrackActions& actions_;
     TrackView view_;
     bool selected_ = false;
     double playBeat_ = -1.0;
-    int pinnedBar_ = -1; // the bar that the user chose, or -1 to follow the playing bar
-    int shownBar_ = 0;
+    int pinnedPage_ = -1; // the page that the user chose, or -1 to follow the playing page
+    int shownPage_ = 0;
 
     juce::TextButton solo_{"S"};
     juce::TextButton mute_{"M"};
@@ -80,7 +80,7 @@ private:
     std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
     Fader volume_{Fader::Style::vertical};
     StepStrip steps_;
-    BarStrip bars_;
+    BarStrip pages_;
     LevelMeter meter_{LevelMeter::Direction::horizontal};
 
     juce::Rectangle<int> numberArea_;

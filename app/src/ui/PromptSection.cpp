@@ -121,10 +121,13 @@ void PromptSection::sendText() {
         onPromptChange(text);
 }
 
-void PromptSection::setPrompt(std::uint64_t trackId, const juce::String& prompt) {
+void PromptSection::setPrompt(std::uint64_t sessionNumber, std::uint64_t trackId,
+                              const juce::String& prompt) {
     // onTextChange comes later than the change of the text. An update of the session between the two must not
     // remove the new text.
-    const bool isSameTrack = std::exchange(trackId_, trackId) == trackId;
+    const bool isSameTrack = sessionNumber == sessionNumber_ && trackId == trackId_;
+    sessionNumber_ = sessionNumber;
+    trackId_ = trackId;
     if (isSameTrack && prompt == sessionPrompt_)
         return;
     sessionPrompt_ = prompt;

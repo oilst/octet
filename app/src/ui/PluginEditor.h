@@ -1,4 +1,4 @@
-// The window of Octet: header, pads and side panel (requirements U1 to U8).
+// The window of Octet: header, pads, step sequencer and side panel (requirements U1 to U8, F6).
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/HeaderBar.h"
@@ -7,6 +7,7 @@
 #include "ui/PadGrid.h"
 #include "ui/PresetNameWindow.h"
 #include "ui/SidePanel.h"
+#include "ui/StepSequencer.h"
 #include "ui/TextBlock.h"
 
 namespace octet {
@@ -52,6 +53,9 @@ private:
     juce::Component* cover();
     void setContentAccessible(bool);
     void showNotice();
+    static bool hasTextFieldFocus();
+    bool useHistory(const juce::KeyPress&);
+    bool useStepCopy(const juce::KeyPress&);
 
     PluginProcessor& processor_;
     const ModelConnection::Watcher watcher_; // while the editor is open, the state of the model is new (M8)
@@ -60,6 +64,7 @@ private:
     HeaderBar header_;
     NoticeBar notice_;
     PadGrid pads_;
+    StepSequencer sequencer_;
     SidePanel side_;
     ModelSetup setup_;
     PresetNameWindow presetName_;
@@ -70,8 +75,8 @@ private:
     bool seenModel_ = false;
     ModelConnection::View model_;
     int waitingForModel_ = 0;
-    bool canUndoRemove_ = false;
     bool selectionChanged_ = true;
+    bool stepChanged_ = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginEditor)
 };

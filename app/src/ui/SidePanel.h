@@ -1,9 +1,11 @@
-// Everything about the selected track (requirement U4). It scrolls if the window is low.
+// Everything about the selected track (requirement U4), or about the selected step (F6). It scrolls if the
+// window is low.
 #pragma once
 #include "ui/Fader.h"
 #include "ui/KnobControl.h"
 #include "ui/LevelMeter.h"
 #include "ui/PromptSection.h"
+#include "ui/StepPage.h"
 #include "ui/TextBlock.h"
 #include "ui/TrackActions.h"
 #include "ui/VersionList.h"
@@ -19,6 +21,8 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    void focusOfChildComponentChanged(FocusChangeType) override;
+    bool keyPressed(const juce::KeyPress&) override;
 
 private:
     /// A coloured box with the reason of a failure, or with information (G7).
@@ -30,18 +34,21 @@ private:
         juce::String lead_;
     };
 
-    /// The scrolling content.
+    /// The scrolling content: the page "Track" or, while a step is selected, the page "Step". The message and
+    /// the places of the large knobs are the same on both.
     class Content final : public juce::Component {
     public:
         explicit Content(TrackActions&);
-        void setView(const TrackView*, const std::vector<VersionView>&, const juce::String& code);
-        /// Sets the bounds of all parts. The code view takes the height that remains.
+        void setView(const SessionView&);
+        /// Sets the bounds of all parts. On the page "Track", the code view takes the height that remains.
         void layout(int width, int availableHeight);
         void addPeak(float peak);
         void paint(juce::Graphics&) override;
 
     private:
         void addSection(juce::Label&, const juce::String& text);
+        void showPage(bool showsStep);
+        void cancelInteraction();
         void connectButtons();
         void showGenerate();
         void generate();
@@ -52,6 +59,8 @@ private:
         TrackView view_;
         bool hasTrack_ = false;
 
+        juce::Component trackPage_; // all parts that the page "Step" replaces
+        StepPage stepPage_;
         juce::Rectangle<int> numberArea_;
         juce::Rectangle<int> titleArea_;
         juce::Rectangle<int> stateArea_;
@@ -77,7 +86,6 @@ private:
         VersionList versions_;
     };
 
-    TrackActions& actions_;
     juce::Viewport viewport_;
     Content content_;
 };

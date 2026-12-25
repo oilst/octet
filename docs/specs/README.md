@@ -132,8 +132,9 @@ All checkboxes use the same drawing from `OctetLookAndFeel`, with a visible focu
 
 - The audio thread does not allocate, lock, or use files (H7).
 - Each change of the saved session goes through `PluginProcessor::editSession`, so that the host knows it (H6). A host
-  parameter keeps its present way through `editParameter`. The audio file of F5 is not in the saved session, so it uses
-  `SessionGate::edit`.
+  parameter keeps its present way through `editParameter`. An edit that can have no effect, for example an edit of a
+  step (F6), also uses `editParameter`, and then calls `markProjectChanged` only after a real change. The audio file of
+  F5 is not in the saved session, so it uses `SessionGate::edit`.
 - The user can do each action with the keyboard. Each control has a name for a screen reader. Colour is never the only
   signal (U6).
 - Text and code of the user go to a model as JSON text, as data and not as instructions.

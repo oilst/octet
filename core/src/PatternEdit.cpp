@@ -9,6 +9,8 @@ namespace octet {
 namespace {
 
 constexpr double kBeatsPerStep = static_cast<double>(kBeatsPerBar) / kStepsPerBar;
+constexpr double kStepEdge = 1e-6;             // see moveNote()
+constexpr double kSameStart = 2.0 * kStepEdge; // less than one sample, so nobody can hear it
 constexpr double kNewVelocity = 0.8;
 constexpr int kLowestNewRoot = 48;
 constexpr int kKick = 36;
@@ -16,6 +18,12 @@ constexpr const char* kTooManyNotes =
     "A track can have 400 notes at most. Remove a note, then add the new one.";
 constexpr const char* kTooManyHits =
     "This retrig gives too many notes. Use a slower rate or a shorter length.";
+constexpr const char* kOtherKindOfNotes =
+    "This step does not fit here. One track plays pitches, and the other one plays drums.";
+constexpr const char* kNoKnobValues =
+    "The step is pasted without its knob values, because this track has different knobs.";
+constexpr const char* kSomeKnobValues =
+    "The step is pasted, but some knob values are missing, because this track has different knobs.";
 
 /// Calls `change` with a copy of the data. The copy replaces the data only if it is different.
 template <typename Change> PatternResult apply(PatternData& data, const Change& change) {
@@ -66,9 +74,8 @@ void sortNotes(std::vector<Note>& notes) {
 Note moveNote(Note note, int fromStep, int toStep, int bars) {
     note.start = std::max(0.0, note.start + (toStep - fromStep) * kBeatsPerStep);
     // A note at the edge of its step can get into the step beside the correct one, see stepOf().
-    constexpr double kEdge = 1e-6;
     if (stepOf(bars, note) != toStep)
-        note.start = std::clamp(note.start, toStep * kBeatsPerStep, (toStep + 1) * kBeatsPerStep - kEdge);
+        note.start = std::clamp(note.start, toStep * kBeatsPerStep, (toStep + 1) * kBeatsPerStep - kStepEdge);
     return note;
 }
 
@@ -153,6 +160,60 @@ void changeBars(PatternData& data, int bars) {
     }
     sortNotes(data.notes);
     data.bars = bars;
+}
+
+/// The notes of the step, with their pitches in the scale of the part.
+std::vector<Note> notesOf(const PatternData& data, int step) {
+    std::vector<Note> notes;
+    std::copy_if(data.notes.begin(), data.notes.end(), std::back_inserter(notes),
+                 [&](const Note& note) { return stepOf(data.bars, note) == step; });
+    return notes;
+}
+
+/// The order of the notes in a chord is not important. moveNote() can change a start a little, so a note that
+/// goes to a different step and back does not have exactly its old start.
+bool haveSameSound(const std::vector<Note>& a, const std::vector<Note>& b) {
+    return std::is_permutation(a.begin(), a.end(), b.begin(), b.end(), [](const Note& x, const Note& y) {
+        return x.pitch == y.pitch && x.duration == y.duration && x.velocity == y.velocity &&
+               std::abs(x.start - y.start) < kSameStart;
+    });
+}
+
+/// Equal notes stay as they are. The part then also keeps its scale, so nothing changes.
+void pasteNotes(PatternData& data, int step, const StepCopy& copy, const Scale& sessionScale) {
+    std::vector<Note> notes;
+    for (Note note : copy.notes) {
+        if (copy.pitched)
+            note.pitch = remapNote(note.pitch, copy.scale, sessionScale);
+        notes.push_back(moveNote(note, 0, step, data.bars));
+    }
+    std::vector<Note> present = notesOf(data, step);
+    for (Note& note : present)
+        note.pitch = soundingPitch(data, note, sessionScale);
+    if (haveSameSound(notes, present))
+        return;
+    removeNotes(data, step);
+    if (notes.empty())
+        return;
+    moveToScale(data, sessionScale);
+    data.notes.insert(data.notes.end(), notes.begin(), notes.end());
+    sortNotes(data.notes);
+}
+
+/// Removes the step values that mean something else for the knobs of the target. Gives the text for the
+/// notice bar, or an empty text.
+std::string removeOtherValues(StepSettings& settings, std::span<const Knob> from, std::span<const Knob> to) {
+    int numRemoved = 0;
+    for (std::size_t i = 0; i < settings.values.size(); ++i) {
+        const bool fits = from.size() == to.size() && i < to.size() && from[i].hasSameMeaning(to[i]);
+        if (settings.values[i] && !fits) {
+            settings.values[i].reset();
+            ++numRemoved;
+        }
+    }
+    if (numRemoved == 0)
+        return {};
+    return settings.hasValue() ? kSomeKnobValues : kNoKnobValues;
 }
 
 /// The length that the interface shows.
@@ -275,6 +336,12 @@ int proposePitch(const PatternData& data, int step, const Scale& sessionScale, i
 
 // --- steps ---
 
+bool isStepEmpty(const PatternData& data, int step) {
+    return findSettings(data.stepSettings, step) == nullptr &&
+           std::none_of(data.notes.begin(), data.notes.end(),
+                        [&](const Note& note) { return stepOf(data.bars, note) == step; });
+}
+
 bool isMuted(const PatternData& data, int step) {
     return std::binary_search(data.mutedSteps.begin(), data.mutedSteps.end(), step);
 }
@@ -358,6 +425,47 @@ PatternResult setStepValue(PatternData& data, int step, int knob, std::optional<
 
 PatternResult clearStepValues(PatternData& data, int step) {
     return changeSettings(data, step, [](StepSettings& entry) { entry.values = {}; });
+}
+
+// --- copy and paste of a step ---
+
+std::optional<StepCopy> copyStep(const PatternData& data, int step, std::span<const Knob> knobs) {
+    if (!hasStep(data, step))
+        return std::nullopt;
+    StepCopy copy;
+    copy.pitched = data.pitched;
+    copy.scale = data.scale;
+    copy.notes = notesOf(data, step);
+    for (Note& note : copy.notes)
+        note.start -= step * kBeatsPerStep;
+    copy.muted = isMuted(data, step);
+    if (const StepSettings* settings = findSettings(data.stepSettings, step))
+        copy.settings = *settings;
+    copy.knobs.assign(knobs.begin(), knobs.end());
+    return copy;
+}
+
+PasteResult pasteStep(PatternData& data, int step, const StepCopy& copy, std::span<const Knob> knobs,
+                      const Scale& sessionScale) {
+    const auto refuse = [](std::string problem) { return PasteResult{false, {false, std::move(problem)}}; };
+    if (!hasStep(data, step))
+        return refuse({});
+    if (!copy.notes.empty() && copy.pitched != data.pitched)
+        return refuse(kOtherKindOfNotes);
+    PatternData next = data;
+    pasteNotes(next, step, copy, sessionScale);
+    setStepMuted(next, step, copy.muted);
+    StepSettings settings = copy.settings;
+    settings.step = step;
+    std::string problem = removeOtherValues(settings, copy.knobs, knobs);
+    changeSettings(next, step, [&](StepSettings& entry) { entry = settings; });
+    if (next.notes.size() > kMaxNotes)
+        return refuse(kTooManyNotes);
+    if (hasTooManyEvents(data, next))
+        return refuse(kTooManyHits);
+    const bool changed = next != data;
+    data = std::move(next);
+    return {true, {changed, std::move(problem)}};
 }
 
 // --- length ---

@@ -12,6 +12,9 @@ constexpr int kLargeDial = 54;
 constexpr int kSideBySideWidth = 84; // from this width, the text of a small knob is beside the dial
 constexpr int kThreeLineHeight = 54; // from this height, a small knob shows its value below the label
 constexpr int kLockMarkWidth = 9;
+constexpr float kLargeDiamond = 8.0f;
+constexpr float kSmallDiamond = 6.0f;
+constexpr float kDimmedAlpha = 0.45f;
 
 float angleAt(double position) {
     return kStartAngle + static_cast<float>(position) * (kEndAngle - kStartAngle);
@@ -19,7 +22,7 @@ float angleAt(double position) {
 
 } // namespace
 
-KnobControl::KnobControl(Size size) : size_(size) {
+KnobControl::KnobControl(Size size, Mode mode) : size_(size), mode_(mode) {
     setWheelNeedsFocus(true); // the pads and the side panel scroll
     textForPosition = [this](double position) {
         return juce::String::fromUTF8(knobTextAt(knob_, position).c_str());
@@ -28,44 +31,82 @@ KnobControl::KnobControl(Size size) : size_(size) {
         return parseKnobPosition(knob_, text.toStdString());
     };
     if (size == Size::large) {
-        lockButton_.setHasFocusOutline(false);
-        lockButton_.onClick = [this] { toggleLock(); };
-        addAndMakeVisible(lockButton_);
+        button_.setHasFocusOutline(false);
+        button_.onClick = [this] { mode_ == Mode::step ? reset() : toggleLock(); };
+        addAndMakeVisible(button_);
     }
     setNoKnob();
 }
 
-void KnobControl::setKnob(const Knob& knob, const juce::String& context) {
+void KnobControl::setKnob(const Knob& knob, const juce::String& context, int stepsWithValue) {
     const bool sameText = knob.label == knob_.label && knob.locked == knob_.locked && knob.unit == knob_.unit;
+    const bool sameSteps = std::exchange(stepsWithValue_, stepsWithValue) == stepsWithValue;
     knob_ = knob;
     setEnabled(true);
     setPosition(knob.toNormalised(knob.value));
-    setTitle(juce::String::fromUTF8(knob.label.c_str()) + ", " + context + (knob.locked ? ", locked" : ""));
-    setTooltip(juce::String::fromUTF8(knob.label.c_str()) + ": " + valueText() +
-               (knob.locked ? " (locked)" : "") +
-               ". Drag up or down. Hold Shift for small steps. Double-click to reset.");
-    updateLockButton();
-    if (!sameText)
+    const auto label = juce::String::fromUTF8(knob.label.c_str());
+    const auto steps = stepsWithValue == 1 ? juce::String("1 step has its own value.")
+                       : stepsWithValue > 1
+                           ? juce::String(stepsWithValue) + " steps have their own value."
+                           : juce::String();
+    setTitle(label + ", " + context + (knob.locked ? ", locked" : ""));
+    setDescription(steps);
+    setTooltip((label + ": " + valueText() + (knob.locked ? " (locked)" : "") +
+                ". Drag up or down. Hold Shift for small steps. Double-click to reset. " + steps)
+                   .trimEnd());
+    updateButton();
+    if (!sameText || !sameSteps)
+        repaint();
+}
+
+void KnobControl::setStepKnob(const Knob& knob, std::optional<double> value, int step) {
+    const bool sameText = knob.label == knob_.label && knob.unit == knob_.unit;
+    const bool sameState = std::exchange(isDimmed_, !value) == !value;
+    knob_ = knob;
+    knob_.value = value.value_or(knob.value);
+    setEnabled(true);
+    setPosition(knob_.toNormalised(knob_.value));
+    const auto label = juce::String::fromUTF8(knob.label.c_str());
+    const auto stepName = "step " + juce::String(step + 1);
+    const auto state = value ? "The value of " + stepName + "." : juce::String("The value of the track.");
+    setTitle(label + " of " + stepName);
+    setDescription(state);
+    setTooltip(label + ": " + valueText() + ". " + state + " Drag up or down to change it only for " +
+               stepName + ". Hold Shift for small steps. Double-click to remove the value of the step.");
+    updateButton();
+    if (!sameText || !sameState)
         repaint();
 }
 
 void KnobControl::setNoKnob() {
     knob_ = Knob{};
     knob_.label = "-";
+    stepsWithValue_ = 0;
+    isDimmed_ = false;
     setPosition(0.0);
     setTitle("No knob");
+    setDescription({});
     setTooltip({});
     setEnabled(false);
-    updateLockButton();
+    updateButton();
     repaint();
 }
 
-void KnobControl::updateLockButton() {
-    lockButton_.setButtonText(knob_.locked ? "Locked" : "Lock");
-    lockButton_.setToggleState(knob_.locked, juce::dontSendNotification);
-    lockButton_.setTitle((knob_.locked ? "Unlock " : "Lock ") + juce::String::fromUTF8(knob_.label.c_str()));
-    lockButton_.setTooltip(
-        "A locked knob keeps its meaning, range and value when the track gets a new version.");
+void KnobControl::updateButton() {
+    const auto label = juce::String::fromUTF8(knob_.label.c_str());
+    if (mode_ == Mode::step) {
+        if (isDimmed_ && button_.hasKeyboardFocus(false))
+            grabKeyboardFocus(); // a disabled button gives the focus to no component (U6)
+        button_.setButtonText(isDimmed_ ? "Track value" : "Reset");
+        button_.setEnabled(!isDimmed_);
+        button_.setTitle(isDimmed_ ? label + " has the value of the track" : "Reset " + label);
+        button_.setTooltip("Removes the value of the step. The knob then has the value of the track.");
+        return;
+    }
+    button_.setButtonText(knob_.locked ? "Locked" : "Lock");
+    button_.setToggleState(knob_.locked, juce::dontSendNotification);
+    button_.setTitle((knob_.locked ? "Unlock " : "Lock ") + label);
+    button_.setTooltip("A locked knob keeps its meaning, range and value when the track gets a new version.");
 }
 
 void KnobControl::toggleLock() {
@@ -74,7 +115,7 @@ void KnobControl::toggleLock() {
 }
 
 bool KnobControl::keyPressed(const juce::KeyPress& key) {
-    if (isEnabled() && key == juce::KeyPress('l')) {
+    if (mode_ == Mode::track && isEnabled() && key == juce::KeyPress('l')) {
         toggleLock();
         return true;
     }
@@ -89,14 +130,17 @@ bool KnobControl::handleContextClick(const juce::MouseEvent&) {
         if (self != nullptr)
             self->showValueEditor();
     });
-    menu.addItem("Reset to the starting value", [self] {
-        if (self != nullptr)
-            self->keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
-    });
-    menu.addItem(knob_.locked ? "Unlock" : "Lock", [self] {
-        if (self != nullptr)
-            self->toggleLock();
-    });
+    const bool isStep = mode_ == Mode::step;
+    menu.addItem(isStep ? "Remove the value of the step" : "Reset to the starting value", !isDimmed_, false,
+                 [self] {
+                     if (self != nullptr)
+                         self->reset();
+                 });
+    if (!isStep)
+        menu.addItem(knob_.locked ? "Unlock" : "Lock", [self] {
+            if (self != nullptr)
+                self->toggleLock();
+        });
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this));
     return true;
 }
@@ -111,7 +155,7 @@ juce::Rectangle<int> KnobControl::editorArea() const {
 void KnobControl::resized() {
     auto area = getLocalBounds();
     if (size_ == Size::large) {
-        lockButton_.setBounds(area.removeFromBottom(theme::smallControlHeight).reduced(theme::spaceS, 0));
+        button_.setBounds(area.removeFromBottom(theme::smallControlHeight).reduced(theme::spaceS, 0));
         area.removeFromBottom(theme::spaceXs);
         valueArea_ = area.removeFromBottom(theme::labelHeight);
         labelArea_ = area.removeFromBottom(theme::labelHeight);
@@ -176,10 +220,20 @@ void KnobControl::paintLockMark(juce::Graphics& g, juce::Rectangle<float> area) 
     g.strokePath(shackle, juce::PathStrokeType(1.0f));
 }
 
+/// At the top right of the dial, where the arc leaves a gap.
+juce::Rectangle<float> KnobControl::diamondArea() const {
+    const float size = size_ == Size::large ? kLargeDiamond : kSmallDiamond;
+    return dialArea_.toFloat().removeFromTop(size).removeFromRight(size);
+}
+
 void KnobControl::paint(juce::Graphics& g) {
     if (!isEnabled())
         g.beginTransparencyLayer(0.35f);
+    if (isDimmed_)
+        g.beginTransparencyLayer(kDimmedAlpha);
     paintDial(g);
+    if (isDimmed_)
+        g.endTransparencyLayer();
 
     const bool large = size_ == Size::large;
     const auto justification = sideBySide_ ? juce::Justification::centredLeft : juce::Justification::centred;
@@ -201,14 +255,16 @@ void KnobControl::paint(juce::Graphics& g) {
     g.setColour(theme::text);
     g.setFont(labelFont);
     // A narrow pad has no room for the value, so the value replaces the label while the user holds the knob.
-    const bool showValue = valueArea_.isEmpty() && isDragging();
+    const bool showValue = valueArea_.isEmpty() && isMoving();
     g.drawFittedText(showValue ? valueText() : juce::String::fromUTF8(knob_.label.c_str()), label,
                      justification, 1, 0.8f);
     if (!valueArea_.isEmpty()) {
-        g.setColour(theme::dim);
+        g.setColour(theme::dim.withMultipliedAlpha(isDimmed_ ? kDimmedAlpha : 1.0f));
         g.setFont(theme::mono(large ? theme::typeSmall : theme::typeTiny));
         g.drawText(isEnabled() ? valueText() : juce::String(), valueArea_, justification, true);
     }
+    if (stepsWithValue_ > 0)
+        drawDiamond(g, diamondArea(), false);
     if (!isEnabled())
         g.endTransparencyLayer();
     if (hasKeyboardFocus(false)) {
@@ -217,6 +273,11 @@ void KnobControl::paint(juce::Graphics& g) {
             dialArea_.toFloat().expanded(1.0f).getIntersection(getLocalBounds().toFloat()).reduced(1.0f),
             theme::radiusM, theme::strokeFocus);
     }
+}
+
+juce::Rectangle<int> knobArea(juce::Rectangle<int> row, int index) {
+    const int width = row.getWidth() / kKnobCount;
+    return {row.getX() + index * row.getWidth() / kKnobCount, row.getY(), width, row.getHeight()};
 }
 
 } // namespace octet

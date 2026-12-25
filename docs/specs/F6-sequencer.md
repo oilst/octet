@@ -50,11 +50,16 @@ The sequencer shows one page of 16 steps. It has a button for each page, the but
   that is not pitched.
 - Delete and Backspace remove all notes of the step. The step stays selected, and its step settings and its mute stay.
 - A drag moves the step with its notes, its mute and its step settings to a different step of the shown page. If that
-  step has content, both steps exchange their places. The selection follows. A step after the end is not a target.
+  step has content, both steps exchange their places. The selection follows: the moved step is then selected, also if no
+  step was selected before. A step after the end is not a target. A step without content has nothing to move.
+- While the user holds the mouse button, the shown page does not follow the playback. If a key or an undo shows a
+  different page, the drag ends, and the release of the button does nothing. The same occurs if a key changes the
+  content of a step, for example Delete or Command+V.
 - A muted step is fully off: no notes, no retrig, no step values. It keeps its data.
 - The steps on the pads stay. A pad shows the pages of its own track, and a click there mutes a step with a note (T8).
   It does not add a note and does not select a step.
-- Escape, a different track, or a version without this step ends the selection.
+- Escape, a different track, a version without this step, or a different session ends the selection. A different session
+  also forgets the pitch that the user set last.
 
 ### The page "Step" of the side panel
 
@@ -64,38 +69,71 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 |---|---|
 | Title row | Button `Track`, title `Step 5`, and at the right `track 3` |
 | Row 1 | Checkbox `Step on` (off: muted), button `Remove notes` |
-| Notes | For a pitched part a keyboard with two octaves and two octave buttons. The notes of the scale have a dot, the root has a ring, the notes of the step are filled. If not, a list of drums |
+| Notes | For a pitched part a keyboard with two octaves and two octave buttons. The notes of the scale have a dot, the root has a ring, the notes of the step are filled. A filled white key also has a dark frame. If not, a list of drums |
 | List | One row for each note: name, velocity from 5 to 100 percent, length in steps, button `Remove` |
 | `Sound of step 5` | The four large knobs. In the place of Lock, each has the button `Reset`. At the right of the title: `Reset all` |
 | `Shift` | -50 to 50 percent of a step |
-| `Retrig` | `Off`, `1/8`, `1/8T`, `1/16`, `1/16T`, `1/32`, `1/32T`, `1/64`, `1/64T`, and the length of 1 to 64 steps |
+| `Retrig` | `Off`, `1/8`, `1/8T`, `1/16`, `1/16T`, `1/32`, `1/32T`, `1/64`, `1/64T`, and the length of 1 to 64 steps. The length is disabled without a retrig |
 | `Fade` | -100 to 100 percent. Below 0 the retrig fades out, above 0 it fades in. Disabled without a retrig |
-| `Condition` | `Off`, `Probability` (1 to 99 percent), `A:B` (B from 2 to 8, A from 1 to B), `1ST`, and the checkbox `Not` |
+| `Condition` | `Off`, `Probability` (1 to 99 percent), `A:B` (B from 2 to 8, A from 1 to B), `1ST`, and the checkbox `Not`. `Not` is disabled without a condition |
 
 - A click on a key or on a drum adds this note, or removes all notes with this pitch from the step.
 - The drums are Kick 36, Snare 38, Clap 39, Closed 42, Open 46, Crash 49, Ride 51, Tom low 45, Tom mid 47, Tom high 50,
   Tambourine 54 and Shaker 70, then the other drum numbers of the part as `Drum 56`, 18 at most.
-- A new retrig has the rate 1/32, the length 1 and the fade 0. A new probability is 50 percent. A new A:B is 1:2.
+- The user makes a retrig with the selection of its rate in the list. The new retrig has the length 1 and the fade 0. A
+  different rate keeps the length and the fade.
+- A new probability is 50 percent. A new A:B is 1:2. A different kind of the condition keeps `Not`.
+- If a change of a control is not possible, the control shows the value of the step again.
 - A turn of a large knob gives the step its own value (step value). The button Reset or a double-click removes it. This
   does not lock the knob (K4), does not change the parameter of the host (K5), and does not move the knob on the pad.
 - A knob without a step value shows the value of the track, dimmed. Its button shows `Track value` and is disabled.
 - On the page "Track" and on the pad, a knob with step values has a small diamond. The tooltip adds
   `3 steps have their own value.`
-- For a step after the end, row 1 shows `This step is after the end of the track. It does not play.`
+- For a step after the end, row 1 shows `This step is after the end of the track. It does not play.` in the place of the
+  checkbox and the button. In a small window, the text has two lines.
+- The keyboard opens so that it shows the lowest note of the step, or of the nearest step with a note before it.
+- An empty list shows `No notes`.
+
+### Copy and paste a step
+
+- Command+C copies one step, and Command+V pastes it. While the steps have the focus, the keys act on the step at the
+  cursor. In all other places of the window, they act on the selected step. While a text field has the focus, the keys
+  act only on its text. If no step is selected, the keys go to the host, except while the steps have the focus.
+- The copy has the notes with their velocity and length, the mute, and all step settings: shift, retrig, condition and
+  step values. It is a copy of the values, so a later change of the source does not change it.
+- Command+V replaces the complete content of the target. A copy of an empty step thus makes the target empty. The target
+  is then selected. One Command+Z takes back the complete paste. The user can paste the same copy many times. If the
+  target has the same content already, the paste is not a change, and the history gets no entry.
+- A step after the end is not a target, as for a drag. The user can copy it.
+- The target can be on a different page, in a different version or in a different track:
+  - The notes keep their sounding pitch. If the scale of the session changed after the copy, they move to the new scale,
+    as the other notes do: a pasted note always sounds as its source.
+  - A step value goes with the copy only if the knob at the same place has the same label, unit and range, as in F4.
+    Both sounds must also have the same number of knobs.
+  - A step with notes does not go from a part with pitches to a part without pitches, and not the other way. Nothing
+    changes, and the notice bar tells the reason. A step without notes has no such limit.
+- If the target track gets more notes or repeats than the limits permit, nothing changes, and the notice bar tells it.
+- The copy belongs to the open window. It is not in the file and not in the clipboard of the computer, so the text there
+  stays for "Paste track". It stays after a change of the track, the version or the session. Before the first copy,
+  Command+V has no effect. The host does not get it if a step is selected or if the steps have the focus.
+- The screen reader says `Step 5 copied.` and `Step 9 pasted.`
 
 ### Undo, Reset notes and messages
 
 - Command+Z takes back the last change of a note, a mute, a step setting, a length or the global length, or the removal
-  of a track. Shift+Command+Z does it again. Octet selects the track that changed.
+  of a track. Shift+Command+Z does it again. Octet selects the track that changed. While a text field has the focus,
+  both keys act only on its text.
 - The history has 100 changes for the session. It is not in the file. New, Open and a state from the host clear it.
 - **Reset notes** brings back the notes that the version had before the first change of a note, with their scale and the
   length of that time. The mutes and the step settings stay. Octet disables the button if nobody changed a note.
 
 | Case | Text in the notice bar, or place |
 |---|---|
-| Note 401 | `A track can have 400 notes at most. Remove a note, then add the new one.` |
-| A retrig gives too many repeats | `This retrig gives too many notes. Use a slower rate or a shorter length.` |
+| Note 401, also from a paste | `A track can have 400 notes at most. Remove a note, then add the new one.` |
+| A retrig gives too many repeats, also from a paste | `This retrig gives too many notes. Use a slower rate or a shorter length.` |
 | A copied page does not fit | `Page 3 stays empty, because the track would have too many notes.` For more pages: `Pages 3 and 4 stay empty, because the track would have too many notes.` |
+| Paste between pitches and drums | `This step does not fit here. One track plays pitches, and the other one plays drums.` |
+| Paste with other knobs | `The step is pasted without its knob values, because this track has different knobs.` If only some knobs are different: `The step is pasted, but some knob values are missing, because this track has different knobs.` |
 | High load after a change, on the track | `After your changes, the track needs 120 percent of the processor time. The audio can have breaks. Use fewer notes or slower retrigs.` |
 | The load after a change fails, on the track | `After your changes, the track did not load in a test. Reason: … It plays on, but it can be silent when you open the session again.` |
 | Empty track, in the sequencer | `This track is empty. Generate a sound, paste a track, or load a preset or an example.` The other controls are disabled |
@@ -111,6 +149,8 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 | A step value acts until the next active step, jumps, and also works on a step without a note | owner |
 | Edits change the current version, "Reset notes", undo and redo that are not saved | owner |
 | Lower sequencer in a small window, a button to hide it, same minimum size | owner |
+| Command+C and Command+V copy and paste a step | owner |
+| One step for each copy, also to a different track. Step values only for equal knobs. An own copy, not the clipboard of the computer. Reason: "Paste track" uses that clipboard for text | spec |
 | A second click on a selected step that became empty adds a note. Reason: a mute of nothing has no effect | spec |
 | Octet looks back through 8 track lengths at most to find the last active step. Reason: a jump must give the same state as continuous playback, without the full history. A:B has 8 cycles at most, so it follows the rule of the owner exactly. A value ends earlier only if a probability or `1ST` gives no active step for 8 cycles | spec |
 | The button "Follow" shows the page that plays. Reason: a track has up to 4 pages, and the sequencer shows only one | spec |
@@ -124,7 +164,7 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 | Knobs of the full track are not in the history. Reason: the host has its own undo for parameters | spec |
 | A new sound gets the global length, not the length of the old notes. Reason: new notes come with their own length. F4 has its own rule | spec |
 | `octet_render` uses the global length. Reason: it is a full number of bars, it is never shorter than a track, and old sessions keep their length | spec |
-| The hidden state belongs to the open plugin instance and is not saved. Reason: it is not a part of the music | spec |
+| The hidden state belongs to the open plugin instance and is not saved. It stays if the user closes the window and opens it again. Reason: it is not a part of the music | spec |
 | The check ignores mutes, conditions and step values. Reason: the user can switch them at any time, and a step value would hide a knob from K7 | spec |
 
 ## Design
@@ -337,9 +377,9 @@ samples. If two active steps are in one frame, the notes of both get the values 
 
 A new module `PatternEdit.h` and `PatternEdit.cpp` in `core` has pure functions for one part: `addNote`, `changeNote`,
 `removeNote`, `removeNotes`, `setStepMuted`, `exchangeSteps`, `setShift`, `setRetrig`, `setCondition`, `setStepValue`,
-`clearStepValues`, `setSteps`, `setPages`, `resetNotes`, `proposePitch` and `countEvents`. They work on `PatternData`:
-the members `pitched`, `notes`, `scale`, `bars`, `steps`, `mutedSteps`, `stepSettings` and `modelNotes` of a version,
-but no code and no knobs. `SessionController` gets:
+`clearStepValues`, `copyStep`, `pasteStep`, `setSteps`, `setPages`, `resetNotes`, `proposePitch` and `countEvents`.
+They work on `PatternData`: the members `pitched`, `notes`, `scale`, `bars`, `steps`, `mutedSteps`, `stepSettings` and
+`modelNotes` of a version, but no code and no knobs. `SessionController` gets:
 
 ```cpp
 struct PatternTarget { std::uint64_t trackId = 0; int version = 0; }; // the version that the interface shows
@@ -371,6 +411,13 @@ std::optional<std::uint64_t> redo();
   A note very near to the end of a page can be in a different step with a new number of pages, because of the limit in
   `stepOf`. The note then goes to the edge of its old step.
   Both functions and `proposePitch` also need the global length, because the interface shows the limited length.
+- `copyStep` gives a `StepCopy`: the notes with their pitches in the scale of the part, this scale, and all knobs of the
+  version. Sounding pitches are not sufficient: in a scale with fewer notes, two notes can have the same sound, and
+  their difference must come back with the next scale. The start of a note counts from the start of the step, so a small
+  offset in the step stays. `pasteStep` replaces the content of a step. It gets the knobs of the target and compares
+  them with `Knob::hasSameMeaning`, the function of F3 and F4. Its result also tells if the step is pasted, because a
+  paste of equal content changes nothing but is not refused. Two starts are equal if their distance is less than
+  0.000002 beats: a step that goes to a different step and back can get a very small rounding error.
 - `countEvents` counts the hits of all notes of the part, also after the end of the track, and without the cut at the
   end. A longer track, a mute or an exchange of steps thus never fails at this limit. If a part from a file already has
   more events, the user can still make them fewer. `resetNotes` never fails: `buildPattern` then stops at the limit.
@@ -386,7 +433,10 @@ std::optional<std::uint64_t> redo();
 - Undo takes the newest entry that is usable. An entry is usable if its track exists and its version is current, or if a
   slot is free for a removed track. Other entries stay in the list, for example until the user selects their version.
 - Changes with the same `gesture` number (not 0) as the newest entry make no new entry. The interface gives a new number
-  to each drag and to each typed value.
+  to each drag, to each typed value and to each movement of the wheel. A pause of 500 ms, a key, a click or a loss of
+  the focus ends a movement of the wheel.
+- If a gesture comes back to its start, its entry goes away, and the version is as before the gesture. The redo list
+  stays empty.
 - Redo of a removal gives back no track, because the track is not in the session any more.
 - A new entry clears the redo list. After 100 entries, the oldest one goes. 16 removed tracks at most stay, as today.
 - The button on "Add track" restores the last removed track, also if newer entries exist, and removes its entry.
@@ -433,14 +483,21 @@ the `modelNotes` of the source, so "Reset notes" continues to work.
 
 | File in `app/src/ui` | Work |
 |---|---|
-| `StepSequencer.h`, `.cpp` (new) | The component below the pads: `PageStrip`, Follow, length, Reset notes, Hide, and `SequencerStrip`, a `CellStrip` with keys and drag |
-| `StepPage.h`, `.cpp` (new) | The page "Step" of the side panel, with `NoteKeyboard`, `DrumList` and the list of notes |
-| `SidePanel` | Shows one of two pages. `Content::layout` gives the position of the knobs to `StepPage` |
+| `StepSequencer.h`, `.cpp` (new) | The component below the pads: `PageStrip` (a `BarStrip` with numbers), Follow, length, Reset notes, Hide, and `SequencerStrip`, a `CellStrip` with keys and drag |
+| `StepText.h`, `.cpp` (new) | The list of the drums, the names of the notes, and the text of a step for a screen reader |
+| `StepPage.h`, `.cpp` (new) | The page "Step" of the side panel. It sends all edits through `TrackActions::editPattern` |
+| `NotePicker.h`, `.cpp` (new) | `NoteKeyboard` and `DrumList`, with the common cursor, keys and clicks |
+| `NoteList.h`, `.cpp` (new) | The rows of the notes of a step |
+| `NumberField.h`, `.cpp` (new) | A number that the user drags, moves with keys or types: velocity, length, percent, A and B |
+| `ChoiceBox.h` (new) | A list for the retrig, the condition and the number of pages, and for the scale and the bars in the header. JUCE tells a choice later, and an update of the view before that does not take the choice back |
+| `ValueControl` | One movement of the wheel is one gesture. A control with full steps moves at least one step with Shift and an arrow key. After a movement, the control shows the newest value of the view |
+| `SidePanel` | Shows one of two pages. `Content::layout` gives the position of the knobs to `StepPage`. The Tab key scrolls the panel and the list to the control with the focus |
 | `KnobControl` | The mode "step" with an optional value, the button Reset and no lock. The diamond for step values |
 | `CellStrip` | `StepStrip` gets the end of the track. `BarStrip` shows the pages. In their texts, "bar" becomes "page" |
 | `TrackView` | `playedSteps` and `pages` for each track. `SessionView::sequencer` has the notes with their sounding pitches, the mutes, the step settings and the version of the selected track |
-| `TrackActions` | `selectedStep`, `selectStep`, the edits through `edit()` and never through `connectGesture`, `undo`, `redo` |
+| `TrackActions` | `selectedStep`, `selectStep`, `undo`, `redo`, `copyStep`, `pasteStep`. It has the copy of a step, because it lives as long as the window. The edits of the notes and the steps go through `editPattern`, and never through `connectGesture`. It uses `editParameter`, and `markProjectChanged` only after a real change. An edit from the view of a different session does nothing |
 | `PluginEditor`, `PadGrid`, `TrackPad` | `showPlayback` gives the beat, not a step. Each track calculates `floor(beat * 4) mod playedSteps` |
+| `PluginEditor` | Command+Z, Shift+Command+Z, Command+C and Command+V in all places except the steps. A text field with the focus keeps them |
 | `HeaderBar` | The list "Bars" |
 
 **Layout.** The sequencer has the width of the pads. A gap of 8 pixels is above it. The height depends on the height of
@@ -455,7 +512,8 @@ the area below the header and the notice bar:
 
 A step is 29, 49 or 72 pixels wide. The head has from the left: the track number (20), the pages (112 for 4 or 8 pages),
 Follow (52), the length (104), Reset notes (84), and at the right end Hide (44). With gaps of 8, this is 456 of 470
-pixels in the smallest window. The normal and the large form use the same widths.
+pixels in the smallest window. The normal and the large form use the same widths. With 1 to 3 pages, the buttons of the
+pages keep their width of 28 pixels, and the rest of the place stays empty.
 
 The page "Step" keeps the title row, the message and the position of the knobs from the page "Track". Between them there
 are at least 164 pixels: row 1 (20), gap 4, keyboard or drums (48), gap 4, list (88: four rows, more rows scroll). Below
@@ -468,16 +526,19 @@ drum list has 6 columns and up to 3 rows. The rows of F2, F4 and F5 make the lis
 | State | Shape and colour |
 |---|---|
 | Empty | Flat line of 3 pixels in the slot colour, alpha 0.22, on each fourth step 0.4 |
-| Notes | Filled bar in the slot colour. The height is the largest velocity. More than one note: the number at the top left |
+| Notes | Filled bar in the slot colour. The height is the largest velocity. More than one note: the number at the top left, on a dark area |
 | Muted | The bar as an outline |
-| Step value | Diamond of 7 pixels at the top right in `theme::text`. Muted: an outline. Without a note: only the diamond and the flat line |
+| Step value | Diamond of 7 pixels at the top right in `theme::text`. Muted: an outline. Without a note: only the diamond and the flat line. If the number of the notes needs the place, the diamond is below the number |
 | Retrig, condition, shift | A row at the bottom: letter `R`, sign `?`, arrow to the left or to the right |
 | After the end | All shapes at alpha 0.35, with a diagonal line. The first such step has a thick line at its left side |
 | Plays | Bar of 3 pixels in `theme::text` at the top edge |
 | Selected | Frame of 2 pixels in the slot colour and a small triangle at the bottom |
 | Keyboard focus | Frame of 1.5 pixels in `theme::accent` outside the other shapes |
 
-**Keys of the sequencer.** Keys that do nothing go to the editor and then to the host.
+**Keys of the sequencer.** Other keys go to the editor and then to the host. A key of this table does not go to the
+host, also if it has no effect at this step. If not, Delete on an empty step would remove something in the project of
+the host. The only exception is Escape without a selection. The keys act on the step at the cursor. Page Up, Page Down
+and Escape work in each part of the sequencer, the others only in the steps.
 
 | Key | Action |
 |---|---|
@@ -485,6 +546,7 @@ drum list has 6 columns and up to 3 rows. The rows of F2, F4 and F5 make the lis
 | Return | The same as a click |
 | Delete, Backspace | Removes the notes of the step |
 | Command+Left, Command+Right | Moves the step by one step, as a drag does, also to the next page |
+| Command+C, Command+V | Copies the step, pastes the copy on the step. See [Copy and paste a step](#copy-and-paste-a-step) |
 | Page Up, Page Down | The page before or after, and Follow goes off |
 | Escape | Ends the selection |
 
@@ -499,13 +561,19 @@ step 6, page 1, no note
 step 13, page 1, 1 note, C3, off, after the end of the track
 ```
 
+The number of a step counts from the start of the track: the first step of page 2 is `step 17, page 2`. A step without a
+note says `on` or `off` only if it has a setting or a mute. In a part without pitches, the names of the drum list are in
+the place of the notes, for example `Kick`.
+
 A step with an inverted condition says `condition not 50 percent`, `condition not 1 of 4` or `condition not first
 cycle`. The other titles are `Pages of track 3`, `Follow the playing page`, `Steps that play`, `Steps of all pages`,
 `Notes of step 5`, `Velocity of D#3`, `Length of D#3`, `Cutoff of step 5`, `Shift of step 5`, `Retrig of step 5` and
 `Condition of step 5`. Names of notes use the rule of `noteWithOctave`: 60 is C4.
 
-Before the page "Step" shows a different step, track or version, open drags and value fields end
-(`cancelInteraction`). `PluginEditor::setContentAccessible` includes the sequencer.
+Before the page "Step" shows a different step, track or version, open drags and value fields end (`cancelInteraction`).
+If a control with the keyboard focus goes away or gets disabled, a control beside it gets the focus. If the page changes
+while a knob has the focus, the knob at the same place gets it. `PluginEditor::setContentAccessible` includes the
+sequencer.
 
 ## Limits and errors
 
@@ -520,6 +588,8 @@ Before the page "Step" shows a different step, track or version, open drags and 
 | A host loop that does not have full cycles of the track, with a shifted step at its start or its end | A note before the start of the loop stops at the end of the loop. A note that a shift moves from the last step to after the end of the loop does not sound |
 | A duplicate of a track | It has a new id, so its probabilities have a different sequence |
 | The version changes while the user drags | The drag ends. `editPattern` ignores a version that is not current |
+| A different session opens while the user drags or types | The drag and the value field end, also if the track and the version have the same numbers. This applies to the sequencer, both pages of the side panel, the pads and the tempo in the header. A prompt that the old session did not get yet goes away |
+| The user takes back a change during a drag | The step keeps the old value. If the drag continues, this is a new change. After the drag, the control shows the value of the step |
 | More than 64 voices, or 128 events in one frame | Csound stops the oldest voices or drops events, as today |
 | An older Octet opens a new file | The message of [SessionCodec.cpp](../../core/src/SessionCodec.cpp): "A newer version of Octet made this session. Update Octet to open it." |
 | The edited part needs more than 100 percent when the session opens | It does not play, with the message of today (Q9) |
@@ -554,23 +624,29 @@ Before the page "Step" shows a different step, track or version, open drags and 
 | | Conditions: the eight numbers of the example; A:B and 1ST for 16 cycles; each inverted result is the opposite; a chance of 25 percent for 16 tracks, 64 steps and 64 cycles is between 24 and 26.5 percent |
 | | `stepValuesAt` for each sixteenth of 20 cycles is equal to the state of continuous playback, with random conditions, mutes and shifts. A value with the condition 1:8 on the only active step acts for 8 cycles. A value with `1ST` ends after 8 track lengths |
 | `tests/core/pattern_edit_test.cpp` (new) | Each function, with undo by equality. Exchange of two steps with notes, mutes and settings. Copy of pages for 1 to 2, 1 to 4, 2 to 3 pages. 12 / 16 and back loses nothing. Note 401. Two equal pitches in one step. A pitch edit with a different scale keeps all other sounding pitches, for a scale of 7 and of 5 notes |
+| | Copy and paste of a step: the complete content with the offset of a note, an empty step, equal content, also after a paste to a different step and back, a part and a session with a different scale, a copy that does not depend on the scale of the session, pitches and drums, each part of the meaning of a knob, a different number of knobs, 400 notes, 4096 events, and a note at the edge of its step |
 | `tests/core/part_json_test.cpp`, `session_codec_test.cpp` | Round trip of all new members with random values. Bad and duplicate settings. Notes after the end stay. An answer of a model with `steps` and `stepSettings` ignores them. Version 1 gives `min(part.bars, session.bars) * 16`. Version 3 gives the message |
-| `tests/core/session_controller_test.cpp` | Edits keep the instrument and do not change `versionChanges`. Undo and redo across tracks, versions and a removed track. One entry for one gesture. "Reset notes". An edit during a generation and during a repair (K7). The measurement 2 seconds after an edit with the test clock. `setBars(3)` works, `setBars(8)` does not |
+| `tests/core/session_controller_test.cpp` | Edits keep the instrument and do not change `versionChanges`. Undo and redo across tracks, versions and a removed track. One entry for one gesture, and none for a gesture that comes back to its start. "Reset notes". An edit during a generation and during a repair (K7). The measurement 2 seconds after an edit with the test clock. A paste is one change, and "Reset notes" takes back its notes. `setBars(3)` works, `setBars(8)` does not |
 | `tests/core/generation_prompt_test.cpp`, `generation_test.cpp` | The request in an old session with 8 bars names 4 bars. A result after an edit is a new version without `modelNotes`, and the version before keeps the edit |
 | `tests/core/engine_test.cpp`, `engine_realtime_test.cpp` | Step values with blocks of 1, 17, 480 and 512 samples, a host loop, a jump, a stop and a reset. An early note in a host loop with full cycles. A tail keeps its last step values. No allocation with 4096 events, a track of one step and an edit in each block |
 | `tests/csound/instrument_test.cpp` | A note at sample 17 of a frame reads the exact step value in `iK1`. `kK1` has more than 99 percent of the change after 20 ms. The output does not depend on the block size. A reset gives the same samples |
 | `tests/csound/check_test.cpp`, `realtime_test.cpp` | A part of 12 steps repeats in the check. A retrig increases the load. Notes after the end do not count. A knob with step values on all steps is still audible for K7. A part without notes plays new notes without a call of the system allocator |
 | `tests/csound/internals_test.cpp` | The load makes 16 voices for a part without notes, and enough voices for the repeats of a short track and for muted steps. A part whose estimated voices are larger than the arena loads |
 | `tests/integration/render_test.cpp` | `session-v1.octet` (new, in the same folder, a copy of the present `default.octet`) gives the same samples as the new `default.octet`. Two renders with probabilities are equal |
-| `app/tests/SequencerTests.cpp` (new, add it to `app/CMakeLists.txt`) | Click on an empty step, on a selected step and on a step after the end. Delete, Return, arrows, Escape. A drag onto a step with content. A large knob in step mode sends no gesture, does not lock and does not move the parameter. The playhead of tracks with 12 and 16 steps. The keyboard, the drum list, the length, Follow and Hide. The knobs have the same bounds on both pages. No overlap at the three sizes. The three texts for the screen reader |
-| `app/tests/EditorTests.cpp`, `ProcessorTests.cpp` | Command+Z after an edit and a removal, in both orders. The present tests of the pads pass. An edit marks the project as changed (H6) |
+| `app/tests/SequencerTests.cpp` (new, add it to `app/CMakeLists.txt`) | Click on an empty step, on a selected step and on a step after the end. Delete, Return, arrows, Escape. A drag onto a step with content. A large knob in step mode sends no gesture, does not lock and does not move the parameter. The playhead of tracks with 12 and 16 steps. The keyboard, the drum list, the length, Follow and Hide. The knobs have the same bounds on both pages. A press while the page or the length changes, or while a key changes the step. A different session. No overlap at the three sizes. The three texts for the screen reader |
+| `app/tests/StepPageTests.cpp` (new) | The page "Step": all its controls, the limits, one undo for one drag and for one movement of the wheel, an undo during a drag, an update before the choice in a list, the marks of the keyboard, the refused retrig, the focus, the Tab key, and the bounds at the three sizes |
+| `app/tests/StepCopyTests.cpp` (new) | Command+C and Command+V with the focus in the steps, on the page "Step", on a pad and in a text field, with a hidden sequencer, without a step and without a copy. A step after the end, a different page, track, version and session, equal and different knobs, pitches and drums, undo, a new scale after the copy, a paste while the user holds the mouse button, and the texts for the screen reader |
+| `app/tests/EditorTests.cpp`, `ProcessorTests.cpp` | Command+Z after an edit and a removal, in both orders. A drag and a value field on the page "Track" and on a pad end when a session with the same tracks opens. An update of the header before the choice in a list. A drag of the tempo, its value field and a text in the prompt field do not change a session that opens in the meantime. The present tests of the pads pass. An edit marks the project as changed (H6) |
 
-`octet_ui_snapshot` gets the scenes `sequencer`, `sequencer-step`, `sequencer-drums`, `sequencer-hidden` and
-`sequencer-empty`.
+`octet_ui_snapshot` gets the scenes `sequencer`, `sequencer-end` (the page with the end of the track, and a selected
+step after it), `sequencer-old-session`, `sequencer-hidden`, `sequencer-empty`, `sequencer-drag` (the target of a drag)
+and `sequencer-values` (the diamonds on the page "Track"). The page "Step" has `sequencer-step`,
+`sequencer-step-settings` (the lower part in the smallest window), `sequencer-step-ratio` (many notes),
+`sequencer-step-empty`, `sequencer-step-message` and `sequencer-drums`.
 
 ## Work steps
 
-The steps 1 to 9 are ready. The interface of the sequencer (steps 10 to 16) comes later.
+All steps are ready.
 
 Part 1: data and engine. After these steps, the interface looks as before, except for the length of a pad.
 
@@ -596,11 +672,13 @@ Part 2: interface. It starts after F2, F3 and F4.
 14. Add the step mode of the large knobs and the diamond on the other knobs.
 15. Add Shift, Retrig, Fade and Condition.
 16. Add the pictures, then correct status.md, architecture.md and features.md.
+17. Add copy and paste of a step.
 
 ## Not in this version
 
 - The conditions FILL, PRE and NEI, swing, slide between step values, and a speed for each track.
-- A common restart of the tracks, copy and paste of steps, and a drag to a different page. The keys can cross a page.
+- A common restart of the tracks, copy and paste of several steps at the same time, and a drag to a different page. The
+  keys can cross a page.
 - Live recording, MIDI input and a sound when the user clicks a key.
 - A piano roll, and a control for the exact start of one note in a step. Such starts from a model stay.
 - Undo for the knobs, the mix, the prompt and new versions.
@@ -614,12 +692,13 @@ Part 2: interface. It starts after F2, F3 and F4.
 | New notes after a load without notes, and dense retrigs, stay in the arena of 64 MB | Verified. "Grain cloud" used 10.7 MB after the load without notes, and 42.0 MB after 64 voices and 2048 notes at retrig speed. All other examples used 10.3 MB at most. `realtime_test.cpp` plays 64 voices in each example without a call of the system allocator |
 | 4096 events do not make an edit slow | Verified on an Apple M5 Max. An edit without step values took 0.1 ms on average, and 0.8 ms at most. `buildPattern` and `setProgram` with 4096 events, 64 conditions and 64 changes took 0.05 ms on average, and 0.09 ms at most in 2000 calls. The limit is 5 ms |
 | The search through 8 track lengths is short on the audio thread | Verified on an Apple M5 Max. With 64 steps that all have a false condition, one call took 0.6 microseconds on average, and 6.4 at most in 20000 calls. The limit is 1 percent of a block of 64 samples, which is 13.3 microseconds at 48 kHz |
-| Hosts give Command+Z and Shift+Command+Z to the editor | Test in Logic Pro and in one VST3 host. If a host keeps them, only its own undo works there, and Octet needs two buttons |
+| Hosts give Command+Z, Shift+Command+Z, Command+C and Command+V to the editor | Test in Logic Pro and in one VST3 host. If a host keeps the keys for undo, only its own undo works there, and Octet needs two buttons |
 | The measurement after an edit does not disturb: the header shows "Engine: working" for its time | Look at the header while you edit "Grain cloud" |
-| The Tab key goes from the pads to the sequencer and then to the side panel | A test with `KeyboardFocusTraverser`. If not, set explicit orders in `PluginEditor` |
-| The calculated sizes fit the texts at 800 x 512 | The pictures of step 10 and step 13 |
+| The Tab key goes from the pads to the sequencer and then to the side panel | Verified by a test. `PluginEditor` sets explicit orders, because without them the side panel comes before the sequencer |
+| The calculated sizes fit the texts at 800 x 512 | Verified with the pictures of the sequencer and of the page "Step". A test finds no overlap at the three sizes, also with the rows of F4 and with a message |
+| Many notes do not make the interface slow | Verified on an Apple M5 Max with 16 tracks of 400 notes, also with all 400 notes in one step. An update of the side panel took 0.7 ms at most, an update of the sequencer 0.2 ms, and a complete picture of the side panel 1.4 ms on average |
 | Free repeats, host loops and recorded automation together with step values work in a DAW | Test by hand in the two hosts from above |
-| A screen reader reads the changing title of the strip | Test with VoiceOver. This test of U6 is still open |
+| A screen reader reads the changing title of the strip | Test with VoiceOver, also the keyboard and the drum list of the page "Step". This test of U6 is still open |
 
 ### The half time of a step value
 

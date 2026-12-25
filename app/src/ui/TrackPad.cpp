@@ -2,7 +2,6 @@
 #include "plugin/KnobText.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
-#include <cmath>
 
 namespace octet {
 namespace {
@@ -10,7 +9,7 @@ namespace {
 using Param = SessionController::Param;
 
 constexpr int kFaderWidth = 14;
-constexpr int kBarHeight = 10;
+constexpr int kPagesHeight = 10;
 constexpr int kStateHeight = 13;
 constexpr int kRoomyHeight = 230; // from this height, the pad has larger distances
 constexpr int kDragDistance = 6;
@@ -105,7 +104,7 @@ TrackPad::TrackPad(TrackActions& actions, const TrackView& view) : actions_(acti
     }
     addAndMakeVisible(volume_);
     addAndMakeVisible(steps_);
-    addAndMakeVisible(bars_);
+    addAndMakeVisible(pages_);
     addAndMakeVisible(meter_);
     solo_.setColour(juce::TextButton::buttonOnColourId, theme::solo);
     volume_.setWheelNeedsFocus(true);
@@ -142,9 +141,9 @@ void TrackPad::connectControls() {
 
     steps_.onCell = [this](int step) {
         actions_.select(view_.id);
-        actions_.toggleStep(view_, shownBar_ * kStepsPerBar + step);
+        actions_.toggleStep(view_, shownPage_ * kStepsPerBar + step);
     };
-    bars_.onCell = [this](int bar) { chooseBar(bar); };
+    pages_.onCell = [this](int page) { choosePage(page); };
 }
 
 void TrackPad::connectGesture(ValueControl& control, Param kind) {
@@ -163,17 +162,13 @@ void TrackPad::connectKnob(int index) {
     knob.onLockChange = [this, index](bool locked) { actions_.setKnobLocked(view_.id, index, locked); };
 }
 
-/// Each track repeats its own length from beat 0 of the song (T6).
 int TrackPad::playStep() const {
-    if (playBeat_ < 0.0 || view_.playedSteps <= 0)
-        return -1;
-    constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBar;
-    return static_cast<int>(std::fmod(std::floor(playBeat_ * kStepsPerBeat), view_.playedSteps));
+    return playingStep(playBeat_, view_.playedSteps);
 }
 
-void TrackPad::chooseBar(int bar) {
+void TrackPad::choosePage(int page) {
     actions_.select(view_.id);
-    pinnedBar_ = pinnedBar_ == bar ? -1 : bar;
+    pinnedPage_ = pinnedPage_ == page ? -1 : page;
     showSteps();
 }
 
@@ -218,7 +213,7 @@ void TrackPad::showView() {
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
         knobs_[i]->setAccentColour(colour);
         if (view_.hasPart)
-            knobs_[i]->setKnob(view_.knobs[i], context);
+            knobs_[i]->setKnob(view_.knobs[i], context, view_.stepsWithValue[i]);
         else
             knobs_[i]->setNoKnob();
     }
@@ -228,8 +223,8 @@ void TrackPad::showView() {
     volume_.setTooltip("Volume " + volume_.valueText());
     steps_.setAccentColour(colour);
     steps_.setTitle("Steps, " + context);
-    bars_.setAccentColour(colour);
-    bars_.setTitle("Bars, " + context);
+    pages_.setAccentColour(colour);
+    pages_.setTitle("Pages, " + context);
     meter_.setAccentColour(colour);
     meter_.setTitle("Level, " + context);
     showSteps();
@@ -276,18 +271,18 @@ void TrackPad::layoutState() {
 }
 
 void TrackPad::showSteps() {
-    const int bars = view_.pages;
-    if (pinnedBar_ >= bars)
-        pinnedBar_ = -1;
+    if (pinnedPage_ >= view_.pages)
+        pinnedPage_ = -1;
     const int step = playStep();
-    const int playingBar = step >= 0 ? step / kStepsPerBar : -1;
-    if (pinnedBar_ >= 0)
-        shownBar_ = pinnedBar_;
-    else if (playingBar >= 0)
-        shownBar_ = playingBar;
-    shownBar_ = juce::jmin(shownBar_, bars - 1);
-    bars_.setBars(bars, shownBar_, playingBar);
-    steps_.setSteps(view_.steps, shownBar_, playingBar == shownBar_ ? step % kStepsPerBar : -1);
+    const int playingPage = step >= 0 ? step / kStepsPerBar : -1;
+    if (pinnedPage_ >= 0)
+        shownPage_ = pinnedPage_;
+    else if (playingPage >= 0)
+        shownPage_ = playingPage;
+    shownPage_ = juce::jmin(shownPage_, view_.pages - 1);
+    pages_.setPages(view_.pages, shownPage_, playingPage);
+    steps_.setSteps(view_.steps, view_.playedSteps, shownPage_,
+                    playingPage == shownPage_ ? step % kStepsPerBar : -1);
 }
 
 void TrackPad::resized() {
@@ -298,7 +293,7 @@ void TrackPad::resized() {
     bottomArea_ = area.removeFromBottom(kStateHeight);
     layoutState();
     area.removeFromBottom(gap / 2);
-    bars_.setBounds(area.removeFromBottom(kBarHeight));
+    pages_.setBounds(area.removeFromBottom(kPagesHeight));
     area.removeFromBottom(gap / 2);
     steps_.setBounds(area.removeFromBottom(roomy ? juce::jmin(72, getHeight() / 6) : 28));
     area.removeFromBottom(gap);
