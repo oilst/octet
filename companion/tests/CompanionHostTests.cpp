@@ -135,6 +135,23 @@ TEST_CASE("If the server cannot start, the app shows the reason and can try agai
     CHECK(describe(check(host)).summary == "Ready");
 }
 
+TEST_CASE("While the standalone app has the server, the companion has no problem and can take over later") {
+    const Folder folder;
+    const std::string tool = folder.tool("echo 'pro-3 Pro 3'", "echo 1.0", "exit 1");
+    CompanionServer standalone(makeAntigravityTool(tool), folder / "s");
+    REQUIRE(standalone.start().empty());
+    CompanionHost host(folder / "s", tool);
+    CHECK(check(host).isServedElsewhere);
+    const CompanionText text = describe(host.state());
+    CHECK(text.summary == "The Octet app is open");
+    CHECK(text.tone == Tone::good);
+    CHECK(line(text, "Server").value == "Runs in the Octet app");
+
+    standalone.stop();
+    CHECK_FALSE(check(host).isServedElsewhere);
+    CHECK(describe(host.state()).summary == "Ready");
+}
+
 TEST_CASE("A stop cancels a request and a slow check at once") {
     const Folder folder;
     CompanionHost host(folder / "s", folder.tool("echo 'pro-3 Pro 3'", "echo 1.0", "sleep 60"));

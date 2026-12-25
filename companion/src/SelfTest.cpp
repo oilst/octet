@@ -36,7 +36,7 @@ int SelfTest::run(const std::string& socketPath) {
         state = host_.state();
     }
     if (!state.server.running)
-        return fail(state.problem);
+        return fail(state.isServedElsewhere ? CompanionServer::kServedElsewhere : state.problem);
     AgentProvider provider(socketPath);
     provider.refresh(stop_);
     state = host_.state();

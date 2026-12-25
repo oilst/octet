@@ -13,8 +13,11 @@ namespace {
 constexpr const char* kSettings =
     R"json({"permissions":{"deny":["read_file(*)","write_file(*)","read_url(*)","execute_url(*)",)json"
     R"json("download_url(*)","command(*)","mcp(*)"]}})json";
+/// With a schema, the tool gives the model a function for the final answer. A text that forbids all functions
+/// makes the model think about this contradiction for minutes.
 constexpr const char* kDirectAnswer =
-    "Answer directly with your final text. Do not use tools, files, commands or the network.";
+    "Give your final answer at once. If there is a function for the final answer, use only that function. Do "
+    "not use other tools, files, commands or the network. Do not ask questions.";
 
 /// Calls `use` for each line, without the line end.
 template <typename Function> void forEachLine(std::string_view text, const Function& use) {

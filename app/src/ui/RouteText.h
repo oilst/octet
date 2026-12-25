@@ -19,6 +19,9 @@ struct RouteText {
 extern const std::array<RouteText, 4> kRouteTexts;
 const RouteText& textOf(ModelConnection::Route);
 
+/// Instead of RouteText::details for the agent tool, if this program starts the tool itself.
+extern const char* const kOwnAgentDetails;
+
 /// For all routes (Q8).
 extern const char* const kPrivacyText;
 

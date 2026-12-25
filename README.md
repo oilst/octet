@@ -15,7 +15,7 @@ Octet asks for a provider when you open it the first time. Nothing goes to a pro
 |---|---|
 | Claude API (recommended) | A key from the [Claude Console](https://platform.claude.com) |
 | OpenRouter | A key from [OpenRouter](https://openrouter.ai) |
-| Antigravity (experimental) | The installed command line tool `agy`, and the app Octet Companion, which must be open |
+| Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the Octet app or the app Octet Companion must also be open |
 
 Octet sends your prompts, the code of the tracks and facts about the session to the provider. It never sends audio. The
 keys are in the keychain of macOS. Without a provider, you can play the example tracks, or paste a track as JSON.
@@ -54,7 +54,7 @@ The preset `dev` makes these two apps:
 | App | Path |
 |---|---|
 | Octet | `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app` |
-| Octet Companion, for an agent tool | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/Octet Companion.app` |
+| Octet Companion, for an agent tool in a DAW | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/Octet Companion.app` |
 
 The build does not install the plugins. To copy them to your user plug-in folders, configure with
 `-DOCTET_INSTALL_PLUGINS=ON`.

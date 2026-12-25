@@ -29,7 +29,7 @@ TEST_CASE("The other models come after the tested ones, sorted by name and not t
     REQUIRE(models.size() == 8);
     CHECK(models[0] == ModelChoice{kOpus, "Claude Opus 5.6", true});
     CHECK(models[3] == ModelChoice{kFable, "Claude Fable 5.2", true});
-    CHECK(models[4] == ModelChoice{"google/gemini-4-neon", "Google: Gemini 4 Neon", false});
+    CHECK(models[4] == ModelChoice{"google/gemini-4-neon", "Google: Gemini 4 Neon", false, true});
     CHECK(models[5] == ModelChoice{"inclusionai/ling-3.2-flash", "inclusionAI: Ling 3.2 Flash", false});
     CHECK(models[6] == ModelChoice{"openai/gpt-6-sol", "OpenAI: GPT-6 Sol", false});
     CHECK(models[7] == ModelChoice{"z-ai/glm-5.3:free", "Z.ai: GLM 5.3 (free)", false});
@@ -85,6 +85,24 @@ TEST_CASE("A model that cannot write a track is not in the list") {
     OpenRouterRig rig;
     CHECK(rig.refreshWithList({model, listedModel("a/other", "Other")}).state == ConnectionState::connected);
     CHECK(rig.otherModels().size() == (isInList ? 2 : 1));
+}
+
+TEST_CASE("Each Gemini model that can write a track is in the short list, but nobody tested it") {
+    Json latest = listedModel("~google/gemini-pro-latest", "Google: Gemini Pro Latest");
+    latest["architecture"]["tokenizer"] = "Router";
+    Json otherLatest = listedModel("~openai/gpt-latest", "OpenAI: GPT Latest");
+    otherLatest["architecture"]["tokenizer"] = "Router";
+    Json picture = listedModel("google/gemini-3-pro-image", "Google: Nano Banana Pro");
+    picture["architecture"]["output_modalities"] = {"image", "text"};
+    OpenRouterRig rig;
+    rig.refreshWithList({latest, otherLatest, picture,
+                         listedModel("google/gemini-4-carbon", "Google: Gemini 4 Carbon"),
+                         listedModel("google/gemini-4-carbon:batch", "Google: Gemini 4 Carbon (batch)"),
+                         listedModel("google/gemma-5", "Google: Gemma 5")});
+    CHECK(rig.otherModels() ==
+          std::vector<ModelChoice>{{"google/gemini-4-carbon", "Google: Gemini 4 Carbon", false, true},
+                                   {"~google/gemini-pro-latest", "Google: Gemini Pro Latest", false, true},
+                                   {"google/gemma-5", "Google: Gemma 5", false, false}});
 }
 
 TEST_CASE("A model without a name has its id as the name, and a long name is cut") {

@@ -1,4 +1,5 @@
-// The server in the companion app. The window of the app shows its snapshot.
+// The server that starts the agent tool for each request. It runs in the companion app or in the standalone
+// app. The window of the companion shows its snapshot.
 #pragma once
 #include "octet/agent/AgentTool.h"
 #include <chrono>
@@ -10,6 +11,10 @@ namespace octet {
 
 class CompanionServer {
 public:
+    /// The result of start() if a different program has the socket. Octet can use that server.
+    static constexpr const char* kServedElsewhere =
+        "The server for the agent tool already runs, in the Octet app or in Octet Companion.";
+
     struct Limits {
         /// The time for a client to send its complete request, and to take the answer.
         std::chrono::milliseconds transfer{10'000};
@@ -22,8 +27,8 @@ public:
     CompanionServer(std::shared_ptr<AgentTool>, std::string socketPath, Limits);
     ~CompanionServer(); // calls stop()
 
-    /// Returns an empty text, or the reason why the server cannot run. For example, a different companion
-    /// already uses the socket. A socket file that a crash left behind is not a problem. A server that runs
+    /// Returns an empty text, or the reason why the server cannot run. See also
+    /// kServedElsewhere. A socket file that a crash left behind is not a problem. A server that runs
     /// also looks for the tool.
     std::string start();
     /// Cancels all requests and waits for them. Removes the socket file.

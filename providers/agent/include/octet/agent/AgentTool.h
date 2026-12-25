@@ -1,4 +1,5 @@
-// Runs a command line agent of the user for one request. Only the companion app uses this code.
+// Runs a command line agent of the user for one request. Only the companion app and the
+// standalone app use this code, because a plugin must not start a process.
 #pragma once
 #include "octet/core/ModelProvider.h"
 #include <chrono>
@@ -27,7 +28,7 @@ public:
     virtual ModelAnswer run(const ModelRequest&, CancelToken&) = 0;
 };
 
-/// After this time, the companion stops the tool.
+/// After this time, the server stops the tool.
 struct AgentToolLimits {
     std::chrono::milliseconds run{165'000}; // the tool has its own, shorter limit
     std::chrono::milliseconds look{15'000};

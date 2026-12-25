@@ -8,7 +8,8 @@ using namespace octet::test;
 
 namespace {
 
-constexpr const char* kVersionMessage = "The companion app and Octet have different versions. Update both.";
+constexpr const char* kVersionMessage =
+    "The programs of Octet have different versions. Update Octet and Octet Companion.";
 
 /// A plugin, a companion and a fake tool that is a script.
 struct Rig {
@@ -108,7 +109,8 @@ TEST_CASE("The provider shows the problems of the tool") {
 TEST_CASE("Without a companion the provider gives a clear message") {
     const TestFolder folder;
     std::string path = folder / "companion.sock";
-    std::string message = "The Octet Companion app is not running. Open Octet Companion, then try again.";
+    std::string message =
+        "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
     SECTION("there is no file") {}
     SECTION("there is no folder") {
         path = folder / "none/companion.sock";
@@ -240,7 +242,7 @@ TEST_CASE("stop() during a run stops the tool and its child") {
     thread.join();
     CHECK(contains(answer.error, "closed the connection"));
     CHECK(rig.provider.status().state == ConnectionState::error);
-    CHECK(contains(rig.send("Again").error, "is not running"));
+    CHECK(contains(rig.send("Again").error, "No program starts the agent tool"));
 }
 
 TEST_CASE("Requests run at the same time") {
@@ -319,7 +321,7 @@ TEST_CASE("The companion answers bad requests with a reason") {
         client.write(bytes);
         return client.readJson().value("error", "none");
     };
-    const std::string unreadable = "The companion app received a request that it cannot read.";
+    const std::string unreadable = "The server for the agent tool received a request that it cannot read.";
     CHECK(errorFor("{\"protocol\":2,\"request\":\"run\"}\n") == kVersionMessage);
     CHECK(errorFor("{\"protocol\":0}\n") == kVersionMessage);
     CHECK(errorFor("\n") == unreadable);
@@ -330,7 +332,7 @@ TEST_CASE("The companion answers bad requests with a reason") {
     CHECK(errorFor("{\"protocol\":1,\"request\":\"run\",\"prompt\":5}\n") == unreadable);
     CHECK(errorFor(std::string("\xFF\0\x01\n", 4)) == unreadable);
     CHECK(errorFor(std::string(400'000, '[') + "\n") == unreadable);
-    CHECK(errorFor(std::string(600'000, 'x')) == "The request is too long for the companion app.");
+    CHECK(errorFor(std::string(600'000, 'x')) == "The request is too long for the agent tool.");
     CHECK(errorFor(kStatusLine) == "none");
 }
 
@@ -485,6 +487,82 @@ TEST_CASE("A refresh without a companion does not lose the check of the user") {
     provider.refresh(token);
     CHECK(rig.tool->looks() > looks);
     CHECK(rig.tool->checks == 1);
+}
+
+TEST_CASE("A provider that can start a server needs no other program") {
+    FakeRig rig;
+    int starts = 0;
+    AgentProvider provider(rig.path, [&]() -> AgentProvider::ServerStart {
+        ++starts;
+        const bool wasRunning = rig.server.snapshot().running;
+        std::string problem = rig.server.start();
+        return {!wasRunning && problem.empty(), problem};
+    });
+    CancelToken token;
+    SECTION("the first question is a look") {
+        provider.refresh(token);
+        CHECK(provider.status().state == ConnectionState::connected);
+        CHECK(rig.tool->looks() >= 1);
+    }
+    SECTION("the first question is a request") {
+        CHECK(provider.send(makeRequest("Hello"), token).text == "Hello");
+    }
+    CHECK(starts == 1);
+}
+
+TEST_CASE("A provider that takes over from a companion looks at the tool again") {
+    FakeRig rig;
+    auto other = std::make_unique<CompanionServer>(rig.tool, rig.path);
+    REQUIRE(other->start() == "");
+    AgentProvider provider(rig.path,
+                           [&]() -> AgentProvider::ServerStart { return {rig.server.start().empty(), {}}; });
+    CancelToken token;
+    provider.refresh(token);
+    CHECK(provider.status().state == ConnectionState::connected);
+    CHECK_FALSE(rig.server.snapshot().running);
+    other.reset();
+    const int looks = rig.tool->looks();
+    provider.refresh(token);
+    CHECK(rig.server.snapshot().running);
+    CHECK(provider.status().state == ConnectionState::connected);
+    CHECK(rig.tool->looks() > looks);
+}
+
+TEST_CASE("If a program cannot start its server, the user sees the reason") {
+    const TestFolder folder;
+    const bool isException = GENERATE(false, true);
+    AgentProvider provider(folder / "companion.sock", [&]() -> AgentProvider::ServerStart {
+        if (isException)
+            throw std::runtime_error("Some reason");
+        return {false, "Some reason."};
+    });
+    CancelToken token;
+    provider.refresh(token);
+    CHECK(provider.status().state == ConnectionState::error);
+    CHECK(contains(provider.status().message, "Some reason."));
+    CHECK(contains(provider.send(makeRequest("Hello"), token).error, "Some reason."));
+}
+
+TEST_CASE("The reason of a server that cannot start is also there if a different file has the name") {
+    const TestFolder folder;
+    const std::string path = folder / "companion.sock";
+    std::ofstream(path) << "a different file";
+    CompanionServer server(std::make_shared<FakeTool>(), path);
+    AgentProvider provider(path, [&]() -> AgentProvider::ServerStart { return {false, server.start()}; });
+    CancelToken token;
+    provider.refresh(token);
+    CHECK(contains(provider.status().message, "a different file has this name"));
+}
+
+TEST_CASE("The first look of a new server is good enough for the first question") {
+    FakeRig rig;
+    AgentProvider provider(rig.path, [&]() -> AgentProvider::ServerStart {
+        return {rig.server.start().empty() && rig.tool->looks() == 0, {}};
+    });
+    CancelToken token;
+    provider.refresh(token);
+    CHECK(provider.status().state == ConnectionState::connected);
+    CHECK(rig.tool->looks() <= 2); // 2 only if the first look ended before the question
 }
 
 TEST_CASE("The limit of the tool stays in the plugin until the user wants a check (M8)") {

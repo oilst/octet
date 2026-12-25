@@ -180,7 +180,7 @@ This test shows only that OpenRouter works. It is not a measurement, and it cann
 ## Test the agent tool
 
 Build the apps first, see [Build](../README.md#build), and open Octet Companion. Its window must show that you are signed
-in. The requests use the plan of your agent tool. Then run:
+in. The Octet app can replace it if Antigravity is selected there. The requests use the plan of your agent tool. Then run:
 
 ```bash
 build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv --limit 3 --output build/measure/agent-1

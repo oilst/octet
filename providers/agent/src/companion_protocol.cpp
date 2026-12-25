@@ -6,7 +6,8 @@ namespace octet::agent {
 namespace {
 
 constexpr int kMaxJsonDepth = 64;
-constexpr const char* kVersionMessage = "The companion app and Octet have different versions. Update both.";
+constexpr const char* kVersionMessage =
+    "The programs of Octet have different versions. Update Octet and Octet Companion.";
 
 // These names are part of the protocol, so they are separate from the names for the user.
 constexpr std::array<std::pair<const char*, ConnectionState>, 5> kStates{{
@@ -109,7 +110,8 @@ std::string writeRequest(const Request& request) {
 }
 
 std::string readRequest(std::string_view line, Request& request) {
-    constexpr const char* unreadable = "The companion app received a request that it cannot read.";
+    constexpr const char* unreadable =
+        "The server for the agent tool received a request that it cannot read.";
     Json message;
     if (std::string problem = readMessage(line, message, unreadable); !problem.empty())
         return problem;
@@ -142,7 +144,7 @@ std::string writeReply(const Reply& reply) {
 
 std::string readReply(std::string_view line, Reply& reply) {
     constexpr const char* unreadable =
-        "The companion app sent an answer that Octet cannot read. Update both.";
+        "Octet cannot read the answer of the server for the agent tool. Update Octet and Octet Companion.";
     Json message;
     if (std::string problem = readMessage(line, message, unreadable); !problem.empty())
         return problem;

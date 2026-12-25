@@ -42,7 +42,7 @@ constexpr const char* kHelp =
     costs 2 or 3 requests.
     --provider claude      the Claude API with the key that Octet saved in the keychain
     --provider openrouter  OpenRouter with the key that Octet saved in the keychain
-    --provider agent       the agent tool of the app Octet Companion, which must run
+    --provider agent       the agent tool. Octet Companion must run, or the Octet app with Antigravity
     --prompts FILE         the format of quality/prompts.tsv: number, group, tempo, root, mode, prompt. You
                            can give this option more than one time
     --output FOLDER        a new folder, or a folder without results
@@ -53,7 +53,7 @@ constexpr const char* kHelp =
                            the run is not complete and does not pass the gate
     --parallel N           prompts at the same time, 1 to 4 (default: 1). The times are then longer
     --key-from-stdin       claude, openrouter: reads the key from the standard input and not from the keychain
-    --socket PATH          agent: the socket of the companion app (default: the socket of the user)
+    --socket PATH          agent: the socket of the server (default: the socket of the user)
 There is no option for the key itself, because other users of the computer can see the arguments of a program.
 )";
 

@@ -156,7 +156,8 @@ bool isUsableRange(double min, double max) {
 Knob readKnob(const Json& value) {
     Knob knob;
     knob.label = readText(member(value, "label"), kMaxLabelLength);
-    knob.unit = readText(member(value, "unit"), kMaxUnitLength);
+    if (const Json& unit = member(value, "unit"); unit != kNoUnit)
+        knob.unit = readText(unit, kMaxUnitLength);
     knob.min = readNumber(member(value, "min"), 0.0);
     knob.max = readNumber(member(value, "max"), 1.0);
     if (!isUsableRange(knob.min, knob.max)) {

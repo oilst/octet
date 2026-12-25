@@ -32,6 +32,8 @@ struct ModelChoice {
     /// False: nobody measured the quality of its tracks. The interface shows such a model only if the user
     /// asks for all models.
     bool isTested = true;
+    /// The interface shows it also if the user does not ask for all models.
+    bool isInShortList = false;
     bool operator==(const ModelChoice&) const = default;
 };
 

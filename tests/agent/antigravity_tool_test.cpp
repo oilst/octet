@@ -100,7 +100,8 @@ TEST_CASE("The tool gets the arguments, and the prompt only through stdin") {
     CHECK(input["event"] == "user");
     const std::string content = input["message"]["content"];
     CHECK(content.starts_with("SYSTEM TEXT\n\n"));
-    CHECK(contains(content, "Do not use tools"));
+    CHECK(contains(content, "not use other tools"));
+    CHECK(contains(content, "function for the final answer")); // the tool needs it for a schema
     CHECK(content.ends_with(request.prompt));
 
     CHECK(folder.read("files") == ""); // an empty folder

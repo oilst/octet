@@ -1,5 +1,6 @@
-// The messages between the plugin and the companion app. Each connection has one request and one answer.
-// Each of them is one line of JSON. The client closes the connection to cancel its request.
+// The messages between the provider and the server in the companion app or in the standalone app. Each
+// connection has one request and one answer. Each of them is one line of JSON. The client closes the
+// connection to cancel its request.
 #pragma once
 #include "octet/core/ModelProvider.h"
 #include <cstddef>

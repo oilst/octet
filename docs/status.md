@@ -89,7 +89,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | M1 | Tested | Three providers use the same contract |
-| M2 | Partial | The companion app and its server are tested with a test tool. The real `agy` did not run |
+| M2 | Partial | The server in the standalone app and in the companion app is tested with a test tool. The real `agy` got requests, but no track came from it yet |
 | M3 | Partial | The Claude API and OpenRouter are tested with a test transport and a local server. No request went to the real services |
 | M4 | Tested | The first run recommends the Claude API, not the installed agent tool. This is a decision of the owner |
 | M5 | Built | The keychain code has no test, because a test would change the keychain of the user |
@@ -128,8 +128,8 @@ meanings:
   each time that the user selects it.
 - The overload protection measures time. The track that it stops can thus depend on the computer.
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
-- If Octet Companion stops without its normal quit, for example after Force Quit, a running agent tool continues until
-  its own end. This should take 150 seconds at most and uses the plan of the user.
+- If Octet Companion or the standalone app stops without its normal quit, for example after Force Quit, a running agent
+  tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
 - The title of a pasted track goes to the model with the summary of the other tracks. Octet does not look for names of
   artists in it (G2).
 - A recording has full bars, but it is not always a loop without a break: it has no tail after the last bar, and a

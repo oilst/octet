@@ -91,7 +91,7 @@ void RouteDetails::setView(Route route, const ModelConnection::View& view, int w
 void RouteDetails::showTexts() {
     const auto& text = textOf(route_);
     title_.setText({}, text.title);
-    text_.setText(text.details);
+    text_.setText(route_ == Route::agent && view_.startsAgentTool ? kOwnAgentDetails : text.details);
     const juce::String privacy(text.privacy);
     privacy_.setText(privacy, privacy.isEmpty() ? juce::String() : juce::String("Privacy. "));
     toolText_.setVisible(route_ == Route::agent);

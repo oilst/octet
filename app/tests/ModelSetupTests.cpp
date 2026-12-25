@@ -120,7 +120,7 @@ TEST_CASE("The first run recommends the Claude API, and only the main button mak
     click(setup, kNone);
     click(setup, kAgent);
     CHECK(shownText(setup).contains(isInstalled ? "found on this computer" : "Install Antigravity"));
-    CHECK(shownText(setup).contains("you must open it by hand"));
+    CHECK(shownText(setup).contains("the Octet Companion app by hand"));
     CHECK_FALSE(fake.connection->view().isSetUp);
     CHECK(shownText(setup).contains("State: not active"));
     click(setup, "Use Antigravity");
@@ -361,6 +361,32 @@ TEST_CASE("The list has the tested models first, and the others only if the user
     CHECK(namesOf("a/one", {true, "ALPHA"}) == juce::StringArray{"alpha"});
     CHECK(namesOf("a/one", {true, " y/ alp "}) == juce::StringArray{"alpha"}); // the words, also of the id
     CHECK(namesOf("a/one", {false, "alpha"}).isEmpty());
+}
+
+TEST_CASE("The text about the agent tool tells which program must be open") { // M2
+    FakeConnection fake;
+    const bool startsAgentTool = GENERATE(false, true);
+    fake.parts.startsAgentTool = startsAgentTool;
+    OpenEditor host(std::make_shared<ModelConnection>(fake.parts));
+    click(host.header(), "Model: connected");
+    CHECK(shownText(host.setup()).contains("Octet Companion") != startsAgentTool);
+    CHECK(shownText(host.setup()).contains("Octet in a DAW can also use the tool") == startsAgentTool);
+}
+
+TEST_CASE("The models of the short list need no Show all, and they come after the tested ones") { // M6
+    const std::vector<ModelChoice> models{{"x/alpha", "Alpha", false},
+                                          {"google/gemini-b", "Gemini B", false, true},
+                                          {"a/one", "One"},
+                                          {"google/gemini-a", "Gemini A", false, true}};
+    const auto namesOf = [&](const ModelFilter& filter) {
+        juce::StringArray names;
+        for (const auto& choice : filterModels(models, "a/one", filter))
+            names.add(choice.name);
+        return names;
+    };
+    CHECK(namesOf({}) == juce::StringArray{"One", "Gemini A", "Gemini B"});
+    CHECK(namesOf({false, "gemini"}) == juce::StringArray{"Gemini A", "Gemini B"});
+    CHECK(namesOf({true, ""}) == juce::StringArray{"One", "Gemini A", "Gemini B", "Alpha"});
 }
 
 TEST_CASE("The list of OpenRouter with 400 models has a filter and marks the models without a test") { // M6

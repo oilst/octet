@@ -25,6 +25,7 @@ namespace octet {
 namespace {
 
 constexpr int kUpdatesPerSecond = 4;
+constexpr int kUpdatesPerRetry = 3 * kUpdatesPerSecond;
 constexpr int kWrongUse = 2;
 
 enum Command : juce::CommandID { showWindow = 1, closeWindow, checkAgain };
@@ -293,6 +294,9 @@ private:
 
     void timerCallback() override {
         update();
+        // The user can quit the standalone app at any time. A plugin then needs the server of this app.
+        if (host_->state().isServedElsewhere && ++updatesElsewhere_ % kUpdatesPerRetry == 0)
+            host_->tryToTakeOver();
         // If the user opens the app again in the Finder, macOS only activates the one that runs.
         const bool isActive = juce::Process::isForegroundProcess();
         if (isActive && !wasActive_ && window_ != nullptr && !window_->isVisible())
@@ -320,6 +324,7 @@ private:
     std::unique_ptr<StopSignals> stopSignals_;
 #endif
     bool wasActive_ = false;
+    int updatesElsewhere_ = 0;
 };
 
 } // namespace octet

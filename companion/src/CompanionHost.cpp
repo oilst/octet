@@ -24,7 +24,22 @@ void CompanionHost::check() {
             server_.refreshTool();
             return;
         }
+    }
+    startOnThread(true);
+}
+
+void CompanionHost::tryToTakeOver() {
+    if (!server_.snapshot().running)
+        startOnThread(false);
+}
+
+void CompanionHost::startOnThread(bool isShown) {
+    {
+        const std::lock_guard lock(mutex_);
+        if (isStarting_)
+            return;
         isStarting_ = true;
+        isStartShown_ = isShown;
     }
     if (starter_.joinable())
         starter_.join(); // it has no more work
@@ -37,11 +52,11 @@ void CompanionHost::check() {
     }
 }
 
-/// The start can wait for a different companion, so it has its own thread.
+/// The start can wait for a different server, so it has its own thread.
 void CompanionHost::start() {
     std::string problem = server_.start();
     std::error_code error;
-    if (const auto folder = std::filesystem::temp_directory_path(error); !error)
+    if (const auto folder = std::filesystem::temp_directory_path(error); !error && problem.empty())
         agent::removeOldFolders(folder);
     const std::lock_guard lock(mutex_);
     isStarting_ = false;
@@ -62,9 +77,11 @@ CompanionState CompanionHost::state() const {
     const std::uint64_t finished = tool_->finishedLooks();
     state.wasToolExamined = finished > 0;
     const std::lock_guard lock(mutex_);
-    state.isStarting = isStarting_;
-    state.problem = problem_;
-    state.isChecking = isStarting_ || (problem_.empty() && finished < wantedLook_);
+    state.isStarting = isStarting_ && isStartShown_;
+    state.isServedElsewhere = problem_ == CompanionServer::kServedElsewhere;
+    if (!state.isServedElsewhere)
+        state.problem = problem_;
+    state.isChecking = state.isStarting || (problem_.empty() && finished < wantedLook_);
     return state;
 }
 

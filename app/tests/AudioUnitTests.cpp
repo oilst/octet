@@ -1,5 +1,6 @@
 // Loads the built Audio Unit without an installation, and uses it as a host does (requirement H1). This does
 // not replace Apple's auval, which needs an installed component.
+#include "PrivateHome.h"
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <algorithm>
@@ -9,6 +10,8 @@
 #include <vector>
 
 namespace {
+
+const octet::test::PrivateHome home(octet::test::kSettingsWithOneKey);
 
 constexpr UInt32 kFrames = 512;
 constexpr double kSampleRate = 48000.0;

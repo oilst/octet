@@ -190,7 +190,7 @@ const std::vector<juce::Point<int>> kHeaderSizes{kSmallest,   {878, 512},  {880,
                                                  {1420, 900}, {1539, 900}, {1540, 900}, kLargest};
 
 const std::string kLongError =
-    "The Octet Companion app is not running. Open Octet Companion, then try again.";
+    "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
 
 std::vector<Scene> makeScenes() {
     return {

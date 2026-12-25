@@ -55,6 +55,21 @@ target_link_libraries(Octet
 # Only the standalone target has files, sessions and an audio device. The plug-in formats do not contain this code.
 file(GLOB OCTET_STANDALONE_SOURCES CONFIGURE_DEPENDS src/standalone/*.cpp)
 target_sources(Octet_Standalone PRIVATE ${OCTET_STANDALONE_SOURCES})
+# The server for the agent tool uses a private header of the agent library, as the companion app does.
+target_include_directories(Octet_Standalone PRIVATE
+    ${PROJECT_SOURCE_DIR}/companion/src
+    ${PROJECT_SOURCE_DIR}/providers/agent/src)
+if(APPLE)
+    target_sources(Octet_Standalone PRIVATE ${PROJECT_SOURCE_DIR}/companion/src/StopSignals.cpp)
+endif()
+
+# Only the entry points of a plugin are visible. If not, macOS connects symbols of the plugin with those of a host or of
+# a different plugin that also uses JUCE. The two then share objects, and the host can stop.
+if(APPLE)
+    target_link_options(Octet_VST3 PRIVATE
+        "LINKER:-exported_symbol,_GetPluginFactory,-exported_symbol,_bundleEntry,-exported_symbol,_bundleExit")
+    target_link_options(Octet_AU PRIVATE "LINKER:-exported_symbol,_OctetAUFactory")
+endif()
 
 # JUCE signs only the VST3 bundle. The linker signs the binaries of the other two, but not their bundles.
 foreach(format AU Standalone)
@@ -82,6 +97,7 @@ endif()
 if(OCTET_BUILD_TESTS)
     # The code of the shell in one program, without a window, a host or an audio device.
     add_executable(octet_app_tests
+        tests/AgentServerTests.cpp
         tests/BarCaptureTests.cpp
         tests/EditorTests.cpp
         tests/FileCallGate.cpp
@@ -96,6 +112,7 @@ if(OCTET_BUILD_TESTS)
         tests/ProcessorTests.cpp
         tests/RecorderTests.cpp
         tests/SessionDocumentTests.cpp
+        src/standalone/AgentServer.cpp
         src/standalone/BarCapture.cpp
         src/standalone/Recorder.cpp
         src/standalone/RecordingWriter.cpp
@@ -104,6 +121,7 @@ if(OCTET_BUILD_TESTS)
     octet_link_shell(octet_app_tests)
     target_include_directories(octet_app_tests PRIVATE
         src
+        ${PROJECT_SOURCE_DIR}/providers/agent/src
         ${PROJECT_SOURCE_DIR}/tests/csound
         ${PROJECT_SOURCE_DIR}/tests/support)
     target_link_libraries(octet_app_tests PRIVATE Catch2::Catch2)
@@ -131,6 +149,7 @@ if(OCTET_BUILD_TESTS)
     add_executable(octet_au_tests tests/AudioUnitTests.cpp)
     add_dependencies(octet_au_tests Octet_AU)
     target_compile_definitions(octet_au_tests PRIVATE OCTET_AU_PATH="${OCTET_AU_BUNDLE}")
+    target_include_directories(octet_au_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     target_link_libraries(octet_au_tests PRIVATE octet::options Catch2::Catch2WithMain
         "-framework AudioToolbox" "-framework CoreFoundation")
     catch_discover_tests(octet_au_tests TEST_PREFIX "au: " DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)

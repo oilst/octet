@@ -752,7 +752,7 @@ TEST_CASE("Generate tells why it cannot start") {
 TEST_CASE("Problems of the provider arrive as a message (M7)") {
     Rig rig;
     SECTION("an error") {
-        rig.provider->answerError("The companion app is not running");
+        rig.provider->answerError("The provider has a problem");
     }
     SECTION("an exception") {
         rig.provider->throwNext();

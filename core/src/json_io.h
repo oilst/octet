@@ -14,6 +14,9 @@ using OrderedJson = nlohmann::ordered_json;
 
 namespace jsonio {
 
+/// The unit of a knob without a unit, in an answer of the model. A session has an empty text.
+inline constexpr const char* kNoUnit = "none";
+
 /// The member, or a null value if `object` is not an object or does not have it.
 const Json& member(const Json& object, const char* key);
 double readNumber(const Json& value, double fallback);

@@ -168,6 +168,11 @@ bool isBelow(const Json& limit, int minimum) {
     return limit.is_number() && limit < minimum;
 }
 
+/// The user wants all models of this family without "Show all", also the ids for "the latest version".
+bool isGemini(std::string_view id) {
+    return id.starts_with("google/gemini") || id.starts_with("~google/gemini");
+}
+
 /// True if the model can write a track with the body of makeBody().
 bool canDoTask(const Json& model) {
     const Json& architecture = member(model, "architecture");
@@ -175,9 +180,10 @@ bool canDoTask(const Json& model) {
     // Other models of the list also make pictures or audio.
     const bool writesOnlyText = member(architecture, "output_modalities") == Json::array({"text"});
     // A router selects a different model for each request. An id for "the latest version" is also one.
-    const bool isRouter = member(architecture, "tokenizer") == "Router";
+    const std::string id = readText(member(model, "id"));
+    const bool isRouter = member(architecture, "tokenizer") == "Router" && !isGemini(id);
     // The answer comes hours later.
-    const bool isBatch = readText(member(model, "id")).ends_with(":batch");
+    const bool isBatch = id.ends_with(":batch");
     // OpenRouter uses only companies that permit an answer of max_tokens and each parameter of the body.
     const bool isTooSmall =
         isBelow(member(member(model, "top_provider"), "max_completion_tokens"), kMaxTokens) ||
@@ -264,7 +270,7 @@ std::vector<OpenRouterProvider::OtherModel> OpenRouterProvider::loadModels(const
             if (id.empty() || isTested(id) || !canDoTask(item) || !ids.insert(id).second)
                 continue;
             const std::string name = cutText(readText(member(item, "name")), kMaxNameLength);
-            models.push_back({{id, name.empty() ? id : name, false}, hasMediumEffort(item)});
+            models.push_back({{id, name.empty() ? id : name, false, isGemini(id)}, hasMediumEffort(item)});
         }
         std::sort(models.begin(), models.end(),
                   [](const OtherModel& a, const OtherModel& b) { return isBefore(a.choice, b.choice); });

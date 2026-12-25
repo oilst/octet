@@ -18,8 +18,8 @@ const std::array<RouteText, 4> kRouteTexts{
       "Use OpenRouter"},
      {Route::agent, "Antigravity", "experimental",
       "Uses the agent tool on this computer with your account. You need no key.",
-      "Octet uses the installed agent tool with your account. You need no key. The Octet Companion app "
-      "starts the tool. Octet cannot open this app, so you must open it by hand and keep it open.",
+      "Octet uses the installed agent tool with your account. You need no key. A plugin cannot start the "
+      "tool. Open the Octet app or the Octet Companion app by hand, and keep it open.",
       "", "Use Antigravity"},
      {Route::none, "Work without a model", "", "The examples and saved sessions still play.",
       "The examples and saved sessions still play, and you can paste tracks. Octet sends nothing to a "
@@ -30,6 +30,10 @@ const RouteText& textOf(Route route) {
     return *std::find_if(kRouteTexts.begin(), kRouteTexts.end(),
                          [&](const RouteText& text) { return text.route == route; });
 }
+
+const char* const kOwnAgentDetails =
+    "Octet starts the installed agent tool with your account. You need no key. While this app is open, Octet "
+    "in a DAW can also use the tool.";
 
 const char* const kPrivacyText =
     "Octet sends your prompts, the code of the tracks and facts about the session (tempo, scale, other "

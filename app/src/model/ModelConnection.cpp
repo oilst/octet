@@ -56,11 +56,12 @@ ModelConnection::Api makeApi(const std::shared_ptr<HttpTransport>& transport, co
     return {std::make_shared<Provider>(transport, [keys] { return keys->read(); }), keys};
 }
 
-ModelConnection::Parts makeRealParts() {
+ModelConnection::Parts makeRealParts(AgentProvider::ServerStarter startServer) {
     using Route = ModelConnection::Route;
     const auto transport = std::make_shared<UrlSessionTransport>();
     ModelConnection::Parts parts;
-    const auto agent = std::make_shared<AgentProvider>(defaultCompanionSocket());
+    parts.startsAgentTool = startServer != nullptr;
+    const auto agent = std::make_shared<AgentProvider>(defaultCompanionSocket(), std::move(startServer));
     parts.agent = agent;
     parts.lookAgainAtAgent = [agent] { agent->lookAgain(); };
     parts.apis[Route::claudeApi] = makeApi<ClaudeProvider>(transport, "claude-api", "Octet: Claude API key");
@@ -95,13 +96,13 @@ ModelConnection::~ModelConnection() {
     thread_.join();
 }
 
-std::shared_ptr<ModelConnection> ModelConnection::shared() {
+std::shared_ptr<ModelConnection> ModelConnection::shared(AgentProvider::ServerStarter startServer) {
     static std::mutex mutex;
     static std::weak_ptr<ModelConnection> current;
     const std::lock_guard lock(mutex);
     auto connection = current.lock();
     if (connection == nullptr)
-        current = connection = std::make_shared<ModelConnection>(makeRealParts());
+        current = connection = std::make_shared<ModelConnection>(makeRealParts(std::move(startServer)));
     return connection;
 }
 
@@ -117,7 +118,7 @@ std::shared_ptr<ModelProvider> ModelConnection::chosenProvider() const {
 }
 
 /// The model that the user chose, or else the default of the provider. A model that is not in the list stays:
-/// the list of the agent tool is empty while the companion app is not running.
+/// the list of the agent tool is empty while no server for it runs.
 std::string ModelConnection::chosenModel() const {
     const auto provider = chosenProvider();
     if (provider == nullptr)
@@ -135,6 +136,7 @@ ModelConnection::View ModelConnection::view() const {
     view.isSetUp = choice_.isSetUp;
     view.route = choice_.route;
     view.isAgentInstalled = isAgentInstalled_;
+    view.startsAgentTool = parts_.startsAgentTool;
     view.keys = keys_;
     if (const auto provider = chosenProvider()) {
         view.status = provider->status();

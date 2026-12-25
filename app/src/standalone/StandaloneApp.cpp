@@ -1,12 +1,17 @@
 // The standalone app (requirements D3, A1 to A4). It replaces the standard JUCE app, because that app has no
 // session files and does not ask before changes are lost. The JUCE class StandalonePluginHolder still
 // connects the plugin to the audio device and supplies the audio settings dialog.
+#include "octet/agent/CompanionAddress.h"
 #include "plugin/PluginProcessor.h"
+#include "standalone/AgentServer.h"
 #include "standalone/Recorder.h"
 #include "standalone/SelfTest.h"
 #include "standalone/SessionDocument.h"
 #include "ui/Theme.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#if JUCE_MAC
+#include "StopSignals.h"
+#endif
 // This header needs the module headers above.
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
@@ -95,6 +100,9 @@ public:
     bool moreThanOneInstanceAllowed() override { return true; }
 
     void initialise(const juce::String& commandLine) override {
+        const bool isSelfTest = commandLine.contains(SelfTest::kOption);
+        if (!isSelfTest) // a self-test must not start the tool of the user
+            serveAgentTool();
         auto* settings = properties_.getUserSettings();
         holder_ = std::make_unique<juce::StandalonePluginHolder>(settings, false);
         processor_ = dynamic_cast<PluginProcessor*>(holder_->processor.get());
@@ -109,7 +117,6 @@ public:
         processor_->setShell(this);
         commands_.registerAllCommandsForTarget(this);
 
-        const bool isSelfTest = commandLine.contains(SelfTest::kOption);
         const auto argument = commandLine.replace(SelfTest::kOption, "").trim().unquoted();
         if (juce::File::isAbsolutePath(argument) && juce::File(argument).existsAsFile())
             document_->open(juce::File(argument));
@@ -147,6 +154,10 @@ public:
         processor_ = nullptr;
         holder_ = nullptr;
         properties_.saveIfNeeded();
+        connection_ = nullptr; // stops the agent tools
+#if JUCE_MAC
+        stopSignals_ = nullptr; // last, because a signal must not interrupt the end of the tools
+#endif
     }
 
     void systemRequestedQuit() override {
@@ -245,6 +256,16 @@ public:
     void menuItemSelected(int, int) override {} // each item has its own action
 
 private:
+    /// The processor uses the same connection, because it is the shared one. The server starts only when the
+    /// user selects the agent tool.
+    void serveAgentTool() {
+        const auto server = std::make_shared<AgentServer>(defaultCompanionSocket());
+        connection_ = ModelConnection::shared([server] { return server->ensure(); });
+#if JUCE_MAC
+        stopSignals_ = std::make_unique<StopSignals>([] { quit(); });
+#endif
+    }
+
     juce::PopupMenu createSessionMenu() override { return makeMenu(); }
     RecordingView recording() const override {
         return recorder_ != nullptr ? recorder_->view() : RecordingView();
@@ -311,6 +332,10 @@ private:
 
     juce::ApplicationProperties properties_;
     juce::ApplicationCommandManager commands_;
+    std::shared_ptr<ModelConnection> connection_; // with the server for the agent tool
+#if JUCE_MAC
+    std::unique_ptr<StopSignals> stopSignals_;
+#endif
     std::unique_ptr<juce::StandalonePluginHolder> holder_;
     PluginProcessor* processor_ = nullptr; // owned by holder_
     std::unique_ptr<Recorder> recorder_;

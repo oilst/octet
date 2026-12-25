@@ -7,9 +7,9 @@ backends/csound/    the Csound backend
 providers/http/     the common part of the providers with an API: the key, the status, the HTTPS contract (no JUCE)
 providers/claude/   the Claude API as a model provider (no JUCE)
 providers/openrouter/  OpenRouter as a model provider (no JUCE)
-providers/agent/    the connection to the companion app, its server, and the agent tools (no JUCE)
+providers/agent/    the connection to an agent tool, the server that starts it, and the tools (no JUCE)
 providers/macos/    the keychain and the network of macOS
-companion/          the app Octet Companion, which starts an agent tool for each request
+companion/          the app Octet Companion, which starts an agent tool for Octet in a DAW
 tools/              octet_render, an offline renderer, and octet_generate, which measures a model provider
 tests/              Catch2 tests for core, the backend, the providers and all together (integration)
 app/tests/          tests of the shell, without a window or an audio device: see "Tests of the shell"
@@ -114,7 +114,7 @@ JSON quotes, and the instructions tell the model to read them as data.
 ```
 SessionController ── ModelProvider ─┬─ ClaudeProvider ── HTTPS ── Claude API
                                     ├─ OpenRouterProvider ── HTTPS ── OpenRouter ── a company with the model
-                                    └─ AgentProvider ── socket ── Octet Companion ── agent tool
+                                    └─ AgentProvider ── socket ── CompanionServer ── agent tool
 ```
 
 `ModelConnection` in the app has the choice of the user, all providers and the thread that looks at their state. All
@@ -125,6 +125,11 @@ key, which changes when the user saves or removes the key. Each other program wi
 A look at the provider does not show each problem. For this reason, the provider keeps a rate limit and a payment problem
 that a request found, also if the next look is good. The problem ends after a fixed time or the time that the service
 gives, or earlier with the next request, a new key or "Check again".
+
+`CompanionServer` runs in the standalone app or in Octet Companion, never in a plugin. The first of the two programs has
+the server, and the other one uses it. In the standalone app, the provider asks for a server before each question. So the
+server starts only if the user selects the agent tool, and the app takes over if Octet Companion ends. Octet Companion
+tries again each three seconds while the standalone app has the server.
 
 The socket is `companion.sock` in the same folder. One connection has one request and one answer, each as one line of
 JSON. The client closes the connection to cancel. The server accepts only programs of the same user.

@@ -13,30 +13,39 @@ namespace {
 
 using namespace agent;
 
+constexpr const char* kServerStopped = "The server for the agent tool stopped. Try again.";
+
 std::string connectMessage(int error) {
     switch (error) {
     case ENOENT:
     case ECONNREFUSED:
-        return "The Octet Companion app is not running. Open Octet Companion, then try again.";
+        return "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
     case EPERM:
     case EACCES:
-        return "This host blocks the connection to the Octet Companion app. Enter an API key in the model "
+        return "This host blocks the connection to Octet Companion and to the Octet app. Enter an API key in "
+               "the model "
                "settings, or use a different host.";
     default:
-        return std::string("Octet cannot connect to the companion app: ") + std::strerror(error) + ".";
+        return std::string("Octet cannot connect to the server for the agent tool: ") + std::strerror(error) +
+               ".";
     }
 }
 
 std::string transferMessage(IoEnd end) {
     switch (end) {
     case IoEnd::closed:
-        return "The companion app closed the connection. Make sure that it still runs, then try again.";
+        return "The server for the agent tool closed the connection. Make sure that Octet Companion or the "
+               "Octet "
+               "app still runs, then try again.";
     case IoEnd::timedOut:
-        return "The companion app does not answer. Quit it, open it again, then try again.";
+        return "The server for the agent tool does not answer. Quit Octet Companion and the Octet app, open "
+               "one of "
+               "them again, then try again.";
     case IoEnd::tooLong:
-        return "The answer of the companion app is too long. Try again.";
+        return "The answer of the agent tool is too long. Try again.";
     default:
-        return std::string("The connection to the companion app failed: ") + std::strerror(errno) + ".";
+        return std::string("The connection to the server for the agent tool failed: ") +
+               std::strerror(errno) + ".";
     }
 }
 
@@ -46,6 +55,7 @@ struct Exchange {
     IoEnd end = IoEnd::failed;
     std::string problem;
     std::string answer;
+    bool isConnected = true;
 };
 
 Exchange exchangeLines(const std::string& path, std::string_view request, Deadline deadline, int wake) {
@@ -54,7 +64,7 @@ Exchange exchangeLines(const std::string& path, std::string_view request, Deadli
         return {IoEnd::failed, std::move(problem), {}};
     const Descriptor socket = makeSocket();
     if (const int error = connectTo(socket.get(), address, wake, deadline); error != 0)
-        return {error == ECANCELED ? IoEnd::cancelled : IoEnd::failed, connectMessage(error), {}};
+        return {error == ECANCELED ? IoEnd::cancelled : IoEnd::failed, connectMessage(error), {}, false};
 
     Exchange result;
     result.end = writeAll(socket.get(), request, wake, deadline);
@@ -71,22 +81,43 @@ Exchange exchangeLines(const std::string& path, std::string_view request, Deadli
 struct AgentProvider::Impl {
     std::string path;
     Limits limits;
+    ServerStarter startServer;
     /// Each look starts the tool, so only the first refresh() and lookAgain() ask for one.
     std::atomic<bool> needsLook{true};
     std::atomic<bool> isUserCheck{false};
     mutable std::mutex mutex;
     ToolReport tool{.name = kDefaultToolName, .isInstalled = false, .status = {}, .models = {}};
 
-    /// Updates the status. Returns an empty text, or the reason why there is no reply.
-    std::string request(const Request& request, std::chrono::milliseconds limit, CancelToken& token,
-                        Reply& reply) {
+    /// Returns why this program has no server, or an empty text.
+    std::string prepare() {
+        if (!startServer)
+            return {};
+        try {
+            ServerStart start = startServer();
+            if (start.isNew)
+                needsLook = true; // it knows nothing about the tool
+            return std::move(start.problem);
+        } catch (const std::exception& e) {
+            return std::string("Octet cannot start the server for the agent tool: ") + e.what() + ".";
+        }
+    }
+
+    /// Updates the status. Returns an empty text, or the reason why there is no reply. `startProblem` comes
+    /// from prepare(). It matters only if there is also no other program with a server.
+    std::string request(const Request& request, const std::string& startProblem,
+                        std::chrono::milliseconds limit, CancelToken& token, Reply& reply) {
         try {
             const std::string line = writeRequest(request);
             if (line.size() > kMaxRequestBytes)
-                return "The request is too long for the companion app."; // the connection has no problem
-            return finish(exchange(line, limit, token), reply);
+                return "The request is too long for the agent tool."; // the connection has no problem
+            Exchange result = exchange(line, limit, token);
+            if (!result.isConnected && !startProblem.empty())
+                result.problem = startProblem;
+            else if (startServer && (!result.isConnected || result.end == IoEnd::closed))
+                result.problem = kServerStopped; // this program starts a new one for the next question
+            return finish(std::move(result), reply);
         } catch (const std::exception& e) {
-            return fail(std::string("Octet cannot ask the companion app: ") + e.what() + ".");
+            return fail(std::string("Octet cannot ask the server for the agent tool: ") + e.what() + ".");
         }
     }
 
@@ -118,11 +149,14 @@ private:
     }
 };
 
-AgentProvider::AgentProvider(std::string socketPath) : AgentProvider(std::move(socketPath), Limits()) {}
+AgentProvider::AgentProvider(std::string socketPath, ServerStarter startServer)
+    : AgentProvider(std::move(socketPath), Limits(), std::move(startServer)) {}
 
-AgentProvider::AgentProvider(std::string socketPath, Limits limits) : impl_(std::make_unique<Impl>()) {
+AgentProvider::AgentProvider(std::string socketPath, Limits limits, ServerStarter startServer)
+    : impl_(std::make_unique<Impl>()) {
     impl_->path = std::move(socketPath);
     impl_->limits = limits;
+    impl_->startServer = std::move(startServer);
 }
 
 AgentProvider::~AgentProvider() = default;
@@ -149,25 +183,27 @@ void AgentProvider::lookAgain() {
 }
 
 void AgentProvider::refresh(CancelToken& token) {
+    const std::string startProblem = impl_->prepare();
     Request request;
     request.isUserCheck = impl_->isUserCheck.exchange(false);
     request.isNewLook = impl_->needsLook.exchange(false) || request.isUserCheck;
     Reply reply;
-    if (impl_->request(request, impl_->limits.status, token, reply).empty())
+    if (impl_->request(request, startProblem, impl_->limits.status, token, reply).empty())
         return;
-    // The companion can be a new one the next time, and it did not do the check of the user.
+    // The server can be a new one the next time, and it did not do the check of the user.
     impl_->needsLook = true;
     if (request.isUserCheck)
         impl_->isUserCheck = true;
 }
 
 ModelAnswer AgentProvider::send(const ModelRequest& model, CancelToken& token) {
+    const std::string startProblem = impl_->prepare();
     Reply reply;
-    std::string problem =
-        impl_->request({Request::Kind::run, false, false, model}, impl_->limits.run, token, reply);
+    std::string problem = impl_->request({Request::Kind::run, false, false, model}, startProblem,
+                                         impl_->limits.run, token, reply);
     ModelAnswer answer = std::move(reply.answer);
     if (problem.empty() && answer.text.empty() && answer.error.empty())
-        problem = "The companion app sent an empty answer. Try again.";
+        problem = "The agent tool gave an empty answer. Try again.";
     if (!problem.empty())
         answer = {{}, std::move(problem), {}};
     if (answer.model.empty())

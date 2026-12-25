@@ -3,6 +3,7 @@
 // All instances of the plugin in one program share one object. Slow work (the keychain, the network, the
 // companion app) runs on one thread of this object, or on the request threads of the controllers.
 #pragma once
+#include "octet/agent/AgentProvider.h"
 #include "octet/core/ModelProvider.h"
 #include "octet/http/ApiProvider.h"
 #include "octet/http/KeyStore.h"
@@ -27,7 +28,7 @@ class ModelConnection {
 public:
     enum class Route {
         none,      // the user works without a model (G12)
-        agent,     // M2: the companion app and an agent tool
+        agent,     // M2: an agent tool, which the companion app or the standalone app starts
         claudeApi, // M3: the Claude API with a key
         openRouter // M3: OpenRouter with a key
     };
@@ -48,14 +49,16 @@ public:
         /// The next refresh() of `agent` starts the tool for a new look and forgets a limit of the plan. So
         /// only the user asks for it. Returns at once.
         std::function<void()> lookAgainAtAgent;
+        bool startsAgentTool = false; // this program needs no other one for the agent tool
     };
     explicit ModelConnection(Parts);
     /// Waits for the thread. If the system asks the user for permission to use the keychain at this moment,
     /// it waits for the answer.
     ~ModelConnection();
 
-    /// The object with the real parts, for all instances in this program.
-    static std::shared_ptr<ModelConnection> shared();
+    /// The object with the real parts, for all instances in this program. The standalone app calls it first,
+    /// with the server for the agent tool. A plugin gives none.
+    static std::shared_ptr<ModelConnection> shared(AgentProvider::ServerStarter = {});
 
     /// What the interface shows about the key of one API route.
     struct KeyView {
@@ -76,6 +79,7 @@ public:
         std::string model;               // of the next generation; a ModelChoice::id
         bool isChecking = false;         // `status` can be out of date, and the new one comes soon
         bool isAgentInstalled = false;
+        bool startsAgentTool = false;  // see Parts
         std::map<Route, KeyView> keys; // one for each API route
         bool operator==(const View&) const = default;
     };

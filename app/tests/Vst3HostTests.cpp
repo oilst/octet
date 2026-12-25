@@ -1,5 +1,6 @@
 // Loads the built VST3 bundle in a JUCE host, as a DAW does (requirements H1 to H4, H6 to H8).
 #include "AllocationWatch.h"
+#include "PrivateHome.h"
 #include "octet/core/SessionController.h"
 #include "octet/csound/CsoundBackend.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -399,6 +400,7 @@ TEST_CASE("The plugin gives a state that is not an Octet session back to the hos
 }
 
 int main(int argc, char** argv) {
+    const octet::test::PrivateHome home(octet::test::kSettingsWithOneKey);
     const juce::ScopedJuceInitialiser_GUI juceIsRunning;
     return Catch::Session().run(argc, argv);
 }

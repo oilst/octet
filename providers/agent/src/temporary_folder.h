@@ -1,4 +1,4 @@
-// The folders in which the companion starts the tool.
+// The folders in which the server starts the tool.
 #pragma once
 #include <filesystem>
 #include <string>

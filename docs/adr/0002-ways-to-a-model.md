@@ -30,10 +30,11 @@ hosts run plugins in a sandbox.
 6. **A part with a silent knob plays at once.** The model repairs it at the same time (K7). The repaired part takes over
    at the start of the loop. It does not undo the work of the user: after a change of a knob, a step or the version, it
    goes only into the version list.
-7. **The companion app is a local server.** It listens on a Unix domain socket in the user folder, with permissions for
-   this user only. A TCP port would be open for each web page and each other user of the computer. The companion starts
-   the agent tool for each request, in an empty folder, with all tools of the agent off. The user opens the companion
-   app, not the plugin.
+7. **A local server starts the agent tool.** It listens on a Unix domain socket in the user folder, with permissions for
+   this user only. A TCP port would be open for each web page and each other user of the computer. The server starts
+   the agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this
+   server, so it needs no second app. A plugin must not start a process. In a DAW, the user opens the standalone app or
+   the small app Octet Companion by hand.
 8. **The keys are in the keychain of macOS.** The settings file has the choice of the provider and of the model, and a
    random text that tells other programs with Octet about a new key. It never has a key, and a session also never has one
    (M5).
@@ -44,7 +45,7 @@ hosts run plugins in a sandbox.
 
 ## Consequences
 
-- One more app, Octet Companion, belongs to the release.
+- One more app, Octet Companion, belongs to the release. Only a user of an agent tool in a DAW needs it.
 - macOS connects a keychain item with the program that wrote it. If a different host reads the key, macOS asks the user
   for permission.
 - In a host with a sandbox, the socket or the network can be blocked. The user gets a message. The settings and the
@@ -53,11 +54,12 @@ hosts run plugins in a sandbox.
   shows the model that answered.
 - Claude Opus 5.6 is not available for an organization with zero data retention, because Anthropic keeps the data of
   this model for 30 days.
-- Octet has tests only with some models. It marks all others as not tested.
+- Octet has tests only with some models. It marks all others as not tested. The list of OpenRouter shows the Gemini
+  models at once, because the owner wants to use them. The user must ask for the other models without a test.
 
 ## Known risk
 
 The [FAQ of Antigravity](https://antigravity.google/docs/faq) permits programs to call the unmodified command line tool
-in its headless mode. It forbids the use of the tool as a "raw model proxy" for an "inference backend". The companion
+in its headless mode. It forbids the use of the tool as a "raw model proxy" for an "inference backend". The server
 sends one prompt and takes one answer, without tools. This use is near the forbidden one, and Google can stop the
 account of the user. For this reason, the way is experimental and never the recommendation.

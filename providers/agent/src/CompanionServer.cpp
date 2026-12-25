@@ -29,7 +29,6 @@ using namespace agent;
 constexpr int kMaxActiveRequests = 16;
 constexpr std::size_t kMaxConnections = 64; // more than the requests, because a status is also a connection
 constexpr int kListenQueue = 128;
-constexpr const char* kSecondCompanion = "Octet Companion already runs. Use the one that is open.";
 
 struct Connection {
     std::atomic<bool> hasEnded{false};
@@ -49,21 +48,22 @@ std::string makeFolder(const std::string& socketPath) {
     std::filesystem::create_directories(folder.parent_path(), error);
     if (::mkdir(folder.c_str(), S_IRWXU) == 0)
         return {};
-    std::string problem = systemMessage("The companion app cannot make the folder " + folder.string());
+    std::string problem = systemMessage("Octet cannot make the folder " + folder.string());
     // A different companion can make it at the same time.
     return std::filesystem::is_directory(folder, error) ? std::string() : problem;
 }
 
-/// The lock prevents that two companions start at the same time, and that one removes the socket of the
+/// The lock prevents that two servers start at the same time, and that one removes the socket of the
 /// other one. The file stays, because a removed lock file could have a second owner.
 std::string lockSocket(const std::string& socketPath, Descriptor& lock) {
     const std::string path = socketPath + ".lock";
     lock = Descriptor(::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR));
     if (!lock.isOpen())
-        return systemMessage("The companion app cannot open " + path);
+        return systemMessage("Octet cannot open " + path);
     if (::flock(lock.get(), LOCK_EX | LOCK_NB) == 0)
         return {};
-    return errno == EWOULDBLOCK ? kSecondCompanion : systemMessage("The companion app cannot lock " + path);
+    return errno == EWOULDBLOCK ? CompanionServer::kServedElsewhere
+                                : systemMessage("Octet cannot lock " + path);
 }
 
 bool isSocketFile(const std::string& path) {
@@ -76,17 +76,17 @@ std::string removeOldSocket(const std::string& path, const sockaddr_un& address,
                             Deadline deadline) {
     struct stat info{};
     if (::lstat(path.c_str(), &info) != 0)
-        return errno == ENOENT ? std::string() : systemMessage("The companion app cannot use " + path);
+        return errno == ENOENT ? std::string() : systemMessage("Octet cannot use " + path);
     if (!S_ISSOCK(info.st_mode))
-        return "The companion app cannot use " + path + ", because a different file has this name.";
+        return "Octet cannot use " + path + ", because a different file has this name.";
     const Descriptor probe = makeSocket();
     errno = connectTo(probe.get(), address, wake, deadline);
     if (errno == 0)
-        return kSecondCompanion;
+        return CompanionServer::kServedElsewhere;
     if (errno != ECONNREFUSED)
-        return systemMessage("The companion app cannot use " + path);
+        return systemMessage("Octet cannot use " + path);
     if (::unlink(path.c_str()) != 0)
-        return systemMessage("The companion app cannot remove " + path);
+        return systemMessage("Octet cannot remove " + path);
     return {};
 }
 
@@ -94,9 +94,9 @@ std::string removeOldSocket(const std::string& path, const sockaddr_un& address,
 std::string listenAt(const std::string& path, const sockaddr_un& address, Descriptor& listener) {
     listener = makeSocket();
     if (::bind(listener.get(), reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0)
-        return systemMessage("The companion app cannot make the socket " + path);
+        return systemMessage("Octet cannot make the socket " + path);
     if (::chmod(path.c_str(), S_IRUSR | S_IWUSR) != 0 || ::listen(listener.get(), kListenQueue) != 0) {
-        std::string problem = systemMessage("The companion app cannot open the socket " + path);
+        std::string problem = systemMessage("Octet cannot open the socket " + path);
         ::unlink(path.c_str());
         return problem;
     }
@@ -177,7 +177,7 @@ std::string CompanionServer::Impl::start() {
             acceptThread = std::thread([this] { acceptClients(); });
         }
     } catch (const std::exception& e) {
-        problem = std::string("The companion app cannot start its server: ") + e.what() + ".";
+        problem = std::string("Octet cannot start its server: ") + e.what() + ".";
     }
     if (!problem.empty())
         close();
@@ -283,7 +283,8 @@ void CompanionServer::Impl::lookForTool() {
     }
 }
 
-/// Waits for a look that starts after this call, because an older one can miss a new sign-in.
+/// Waits for a look that starts after this call, because an older one can miss a new sign-in. Only the first
+/// look of a new server is good enough, because it just started.
 void CompanionServer::Impl::waitForLook(CancelToken& token) {
     bool isCancelled = false; // the token has its own mutex, so the wait below cannot ask it
     const CancelToken::Scope scope(token, [&] {
@@ -294,7 +295,7 @@ void CompanionServer::Impl::waitForLook(CancelToken& token) {
         changed.notify_all();
     });
     std::unique_lock stateLock(mutex);
-    const std::uint64_t look = ++wantedLooks;
+    const std::uint64_t look = finishedLooks == 0 ? wantedLooks : ++wantedLooks;
     changed.notify_all();
     changed.wait(stateLock, [&] { return isCancelled || finishedLooks >= look; });
 }
@@ -338,7 +339,7 @@ void CompanionServer::Impl::addConnection(Descriptor client) {
     try {
         if (connections.size() >= kMaxConnections) {
             Reply reply;
-            reply.error = "The companion app has too many connections. Try again later.";
+            reply.error = "The server for the agent tool has too many connections. Try again later.";
             const std::string line = writeReply(reply);
             writeAll(client.get(), line, stopSignal->descriptor(), after(std::chrono::milliseconds(0)));
             return;
@@ -369,7 +370,7 @@ void CompanionServer::Impl::serve(int client) {
         break;
     case IoEnd::tooLong: {
         Reply reply;
-        reply.error = "The request is too long for the companion app.";
+        reply.error = "The request is too long for the agent tool.";
         send(client, reply);
         break;
     }
@@ -406,7 +407,7 @@ ModelAnswer CompanionServer::Impl::runTool(const ModelRequest& request, CancelTo
         const std::lock_guard stateLock(mutex);
         if (activeRequests >= kMaxActiveRequests)
             return {{},
-                    "The companion app already works on " + std::to_string(kMaxActiveRequests) +
+                    "The agent tool already works on " + std::to_string(kMaxActiveRequests) +
                         " requests. Wait until one of them ends, then try again.",
                     request.model};
         ++activeRequests;

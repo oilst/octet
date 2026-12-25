@@ -111,7 +111,7 @@ ConnectionStatus CommandLineTool::notInstalled() const {
 }
 
 ConnectionStatus CommandLineTool::cannotStart(const std::string& reason) const {
-    return {ConnectionState::error, "The companion app cannot start " + name() + ": " + reason + "."};
+    return {ConnectionState::error, "Octet cannot start " + name() + ": " + reason + "."};
 }
 
 ConnectionStatus CommandLineTool::describeFailure(const ChildResult& result,

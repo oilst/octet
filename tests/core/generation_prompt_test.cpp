@@ -2,6 +2,7 @@
 #include "octet/core/GenerationPrompt.h"
 #include "octet/core/PartJson.h"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <nlohmann/json.hpp>
 
 using namespace octet;
@@ -144,6 +145,17 @@ TEST_CASE("A long text is cut at the start of a character") {
     CHECK(contains(nameRequest("bad \xFF byte"), "bad "));
 }
 
+TEST_CASE("The schema has no empty text in a list, because some models refuse it") {
+    CHECK_FALSE(contains(partSchema(), R"("")"));
+    CHECK(contains(partSchema(), R"("none")"));
+}
+
+TEST_CASE("The instructions for the names have no limit that a request can break") {
+    // A model thought for minutes about "without a change" and "400 characters at most" for a long request.
+    CHECK_FALSE(contains(nameInstructions(), "characters"));
+    CHECK(contains(nameInstructions(), "\"prompt\" is an empty text"));
+}
+
 TEST_CASE("The answer of the first step (G2)") {
     SECTION("with a replacement") {
         const auto answer =
@@ -153,7 +165,9 @@ TEST_CASE("The answer of the first step (G2)") {
         CHECK(answer.prompt == "soft French house bass");
     }
     SECTION("without a replacement, the text of the user stays exactly") {
-        const auto answer = parseNameAnswer(R"({"prompt":"Warm pad.","replaced":false})", "warm  pad");
+        const auto answer = parseNameAnswer(
+            GENERATE(R"({"prompt":"Warm pad.","replaced":false})", R"({"prompt":"","replaced":false})"),
+            "warm  pad");
         CHECK(answer.ok);
         CHECK_FALSE(answer.replaced);
         CHECK(answer.prompt == "warm  pad");

@@ -223,6 +223,7 @@ TEST_CASE("Texts are cut at their limits") {
     const Knob knob = parseKnob({{"label", "123456789012X"}, {"unit", "semi"}});
     CHECK(knob.label == "123456789012");
     CHECK(knob.unit == "sem");
+    CHECK(parseKnob({{"label", "A"}, {"unit", "none"}}).unit.empty());
 }
 
 TEST_CASE("Texts are cut between characters") {

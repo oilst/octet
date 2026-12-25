@@ -13,8 +13,8 @@ struct ModelFilter {
     bool withNotTested = false; // the button "Show all"
     juce::String text;          // each word must be in the name or in the id
 };
-/// The models for the list: the tested ones in the order of the provider, then the others by name. The
-/// selected model does not need "Show all", also if nobody tested it.
+/// The models for the list: the tested ones in the order of the provider, then the others of the short
+/// list by name, then the rest by name. Only the rest needs "Show all", but not the selected model.
 std::vector<ModelChoice> filterModels(const std::vector<ModelChoice>&, const std::string& selected,
                                       const ModelFilter&);
 

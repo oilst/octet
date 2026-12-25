@@ -20,6 +20,10 @@ bool hasWords(const ModelChoice& choice, const juce::StringArray& words) {
                        [&](const auto& word) { return text.containsIgnoreCase(word); });
 }
 
+bool isInShortList(const ModelChoice& choice) {
+    return choice.isTested || choice.isInShortList;
+}
+
 bool isEarlier(const ModelChoice& a, const ModelChoice& b) {
     return toText(a.name).compareNatural(toText(b.name)) < 0;
 }
@@ -32,11 +36,14 @@ std::vector<ModelChoice> filterModels(const std::vector<ModelChoice>& models, co
     words.removeEmptyStrings();
     std::vector<ModelChoice> found;
     for (const auto& choice : models)
-        if ((choice.isTested || filter.withNotTested || choice.id == selected) && hasWords(choice, words))
+        if ((isInShortList(choice) || filter.withNotTested || choice.id == selected) &&
+            hasWords(choice, words))
             found.push_back(choice);
     const auto others =
         std::stable_partition(found.begin(), found.end(), [](const auto& choice) { return choice.isTested; });
-    std::stable_sort(others, found.end(), isEarlier);
+    const auto rest = std::stable_partition(others, found.end(), isInShortList);
+    std::stable_sort(others, rest, isEarlier);
+    std::stable_sort(rest, found.end(), isEarlier);
     return found;
 }
 
@@ -121,7 +128,7 @@ void ModelPicker::choose(int row) {
 /// The models that only "Show all" adds.
 int ModelPicker::hiddenCount() const {
     return static_cast<int>(std::count_if(models_.begin(), models_.end(), [&](const auto& choice) {
-        return !choice.isTested && choice.id != selected_;
+        return !isInShortList(choice) && choice.id != selected_;
     }));
 }
 
@@ -146,10 +153,9 @@ void ModelPicker::showNote() {
     if (!shown_.empty())
         empty_.setText({});
     else
-        empty_.setText(
-            hidden > 0 && !showsAll
-                ? "No tested model has this text in its name. Click Show all to look at all models."
-                : "No model has this text in its name.");
+        empty_.setText(hidden > 0 && !showsAll ? "No model of the short list has this text in its name. "
+                                                 "Click Show all to look at all models."
+                                               : "No model has this text in its name.");
     const juce::String lead = juce::String(kNotTestedText) + ": ";
     if (hidden > 0 && !showsAll)
         note_.setText(juce::String(hidden) + (hidden == 1 ? " more model." : " more models.") +
