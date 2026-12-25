@@ -1,0 +1,140 @@
+#include "octet/core/Backend.h"
+#include "octet/core/Model.h"
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <limits>
+
+using namespace octet;
+using Catch::Approx;
+
+namespace {
+
+constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+
+Knob makeKnob(double min, double max, double value, std::string unit = {}) {
+    return {"Knob", min, max, value, value, std::move(unit), false};
+}
+
+class NamedBackend : public Backend {
+public:
+    explicit NamedBackend(std::string id) : id_(std::move(id)) {}
+    BackendInfo info() const override { return {id_, id_, "1", {}}; }
+    std::string unavailableReason() const override { return {}; }
+    std::string referenceText() const override { return {}; }
+    std::vector<TrackVersion> examples() const override { return {}; }
+    CheckResult check(const CheckRequest&) override { return {}; }
+    LoadResult load(const Part&, double, const PlaybackSettings&) override { return {}; }
+
+private:
+    std::string id_;
+};
+
+} // namespace
+
+TEST_CASE("Only wide Hz and s knobs above zero are logarithmic") {
+    CHECK(makeKnob(100, 800, 200, "Hz").isLogarithmic());
+    CHECK(makeKnob(0.05, 2.5, 1, "s").isLogarithmic());
+    CHECK_FALSE(makeKnob(100, 799, 200, "Hz").isLogarithmic());
+    CHECK_FALSE(makeKnob(0, 800, 200, "Hz").isLogarithmic());
+    CHECK_FALSE(makeKnob(0.1, 1, 0.5, "%").isLogarithmic());
+}
+
+TEST_CASE("Knob positions and values convert in both directions") {
+    for (const Knob& knob :
+         {makeKnob(150, 3000, 520, "Hz"), makeKnob(-12, 12, 0), makeKnob(0, 0.9, 0.45, "%")}) {
+        CHECK(knob.fromNormalised(0.0) == Approx(knob.min));
+        CHECK(knob.fromNormalised(1.0) == Approx(knob.max));
+        for (double x = 0.0; x <= 1.0; x += 0.05)
+            CHECK(knob.toNormalised(knob.fromNormalised(x)) == Approx(x).margin(1e-9));
+    }
+    CHECK(makeKnob(100, 10000, 100, "Hz").fromNormalised(0.5) == Approx(1000.0));
+}
+
+TEST_CASE("Knob conversion limits its input") {
+    const Knob knob = makeKnob(150, 3000, 520, "Hz");
+    CHECK(knob.fromNormalised(-1.0) == knob.min);
+    CHECK(knob.fromNormalised(2.0) == knob.max);
+    CHECK(knob.toNormalised(1.0) == 0.0);
+    CHECK(knob.toNormalised(1e9) == Approx(1.0));
+    CHECK(knob.fromNormalised(kNaN) == knob.min);
+    CHECK(knob.toNormalised(kNaN) == 0.0);
+    CHECK(makeKnob(1, 1, 1).toNormalised(1.0) == 0.0);
+}
+
+TEST_CASE("Knob values have readable text") {
+    CHECK(makeKnob(150, 3000, 520, "Hz").displayValue() == "520 Hz");
+    CHECK(makeKnob(150, 3000, 1200, "Hz").displayValue() == "1.2 kHz");
+    CHECK(makeKnob(0.1, 20, 4.5, "Hz").displayValue() == "4.5 Hz");
+    CHECK(makeKnob(0.05, 0.5, 0.16, "s").displayValue() == "160 ms");
+    CHECK(makeKnob(0.05, 2.5, 1.25, "s").displayValue() == "1.25 s");
+    CHECK(makeKnob(0, 1, 0.45, "%").displayValue() == "45 %");
+    CHECK(makeKnob(0, 100, 45, "%").displayValue() == "45 %");
+    CHECK(makeKnob(0.5, 2, 1, "x").displayValue() == "1.00 x");
+    CHECK(makeKnob(0, 6, 2.4).displayValue() == "2.4");
+}
+
+TEST_CASE("codeSection finds a section or gives an empty text") {
+    const TrackCode code{{"voice", "a"}, {"fx", "b"}};
+    CHECK(codeSection(code, "fx") == "b");
+    CHECK(codeSection(code, "other").empty());
+    CHECK(codeSection({}, "voice").empty());
+}
+
+TEST_CASE("The current version is null if the index is out of range") {
+    Track track;
+    CHECK(track.current() == nullptr);
+    track.versions.resize(2);
+    track.versions[1].number = 2;
+    track.currentVersion = 1;
+    REQUIRE(track.current() != nullptr);
+    CHECK(track.current()->number == 2);
+    track.currentVersion = 2;
+    CHECK(track.current() == nullptr);
+}
+
+TEST_CASE("A new session has one empty track (T1)") {
+    const Session session = makeNewSession("csound");
+    REQUIRE(session.tracks.size() == 1);
+    CHECK(session.backendId == "csound");
+    CHECK(session.tracks[0].current() == nullptr);
+    CHECK(session.tracks[0].id != 0);
+    CHECK(session.nextTrackId > session.tracks[0].id);
+    CHECK(session.find(session.tracks[0].id) == &session.tracks[0]);
+    CHECK(session.find(999) == nullptr);
+}
+
+TEST_CASE("freeSlot gives the lowest free slot") {
+    Session session;
+    CHECK(session.freeSlot() == 0);
+    for (int slot = 0; slot < kMaxTracks; ++slot) {
+        Track track;
+        track.slot = kMaxTracks - 1 - slot;
+        session.tracks.push_back(track);
+    }
+    CHECK(session.freeSlot() == -1);
+    session.tracks.erase(session.tracks.begin() + 3); // slot 12
+    session.tracks.erase(session.tracks.begin());     // slot 15
+    CHECK(session.freeSlot() == 12);
+}
+
+TEST_CASE("The registry finds backends by id and keeps their order (S5, S6)") {
+    BackendRegistry registry;
+    CHECK(registry.all().empty());
+    CHECK(registry.find("a") == nullptr);
+    registry.add(std::make_unique<NamedBackend>("b"));
+    registry.add(std::make_unique<NamedBackend>("a"));
+    REQUIRE(registry.all().size() == 2);
+    CHECK(registry.all()[0]->info().id == "b");
+    CHECK(registry.find("a") == registry.all()[1]);
+    CHECK(registry.find("missing") == nullptr);
+}
+
+TEST_CASE("The registry ignores a null backend and a second backend with the same id") {
+    BackendRegistry registry;
+    registry.add(std::make_unique<NamedBackend>("a"));
+    Backend* const first = registry.find("a");
+    registry.add(std::make_unique<NamedBackend>("a"));
+    registry.add(nullptr);
+    CHECK(registry.all().size() == 1);
+    CHECK(registry.find("a") == first);
+}

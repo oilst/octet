@@ -1,0 +1,12 @@
+# Compile options for Octet's own code. Third-party code does not use this target.
+add_library(octet_options INTERFACE)
+add_library(octet::options ALIAS octet_options)
+if(MSVC)
+    target_compile_options(octet_options INTERFACE /W4 /permissive-)
+else()
+    target_compile_options(octet_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor)
+endif()
+if(OCTET_SANITIZE)
+    target_compile_options(octet_options INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(octet_options INTERFACE -fsanitize=address,undefined)
+endif()

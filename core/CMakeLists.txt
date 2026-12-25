@@ -1,0 +1,5 @@
+file(GLOB OCTET_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+add_library(octet_core STATIC ${OCTET_CORE_SOURCES})
+add_library(octet::core ALIAS octet_core)
+target_include_directories(octet_core PUBLIC include PRIVATE src)
+target_link_libraries(octet_core PRIVATE octet::options nlohmann_json::nlohmann_json)

@@ -1,0 +1,59 @@
+// The window of Octet: header, pads and side panel (requirements U1 to U8).
+#pragma once
+#include "plugin/PluginProcessor.h"
+#include "ui/HeaderBar.h"
+#include "ui/OctetLookAndFeel.h"
+#include "ui/PadGrid.h"
+#include "ui/SidePanel.h"
+
+namespace octet {
+
+class PluginEditor final : public juce::AudioProcessorEditor,
+                           public juce::DragAndDropContainer,
+                           private juce::Timer {
+public:
+    explicit PluginEditor(PluginProcessor&);
+    ~PluginEditor() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    bool keyPressed(const juce::KeyPress&) override;
+
+private:
+    /// A message for the whole session, with a Close button.
+    class NoticeBar final : public juce::Component {
+    public:
+        NoticeBar();
+        void setText(const juce::String&);
+        void paint(juce::Graphics&) override;
+        void resized() override;
+        std::function<void()> onClose;
+
+    private:
+        juce::Label text_;
+        juce::TextButton close_{"Close"};
+    };
+
+    void timerCallback() override;
+    void refreshView();
+    void showNotice();
+
+    PluginProcessor& processor_;
+    OctetLookAndFeel lookAndFeel_; // before all components that use it
+    TrackActions actions_;
+    HeaderBar header_;
+    NoticeBar notice_;
+    PadGrid pads_;
+    SidePanel side_;
+    juce::TooltipWindow tooltips_{this};
+
+    std::uint64_t seenRevision_ = ~std::uint64_t{0};
+    bool seenBusy_ = false;
+    int loopBars_ = 4;
+    bool canUndoRemove_ = false;
+    bool selectionChanged_ = true;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginEditor)
+};
+
+} // namespace octet

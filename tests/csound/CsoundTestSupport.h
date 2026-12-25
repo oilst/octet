@@ -1,0 +1,179 @@
+// Helpers for the tests of the Csound backend. They use only the public headers.
+#pragma once
+#include "octet/csound/CsoundBackend.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace octet::test {
+
+inline Backend& backend() {
+    static const std::unique_ptr<Backend> instance = makeCsoundBackend();
+    return *instance;
+}
+
+inline Knob testKnob(double min, double max, double value) {
+    return {"Knob", min, max, value, value, ""};
+}
+
+inline Part makeTestPart(std::string voice, std::string fx = "") {
+    Part part;
+    part.title = "Test";
+    part.code = {{"voice", std::move(voice)}, {"fx", std::move(fx)}};
+    part.knobs = {testKnob(0, 1, 0.5), testKnob(0, 1, 0.5), testKnob(0, 1, 0.5), testKnob(0, 1, 0.5)};
+    part.notes = {{0.0, 0.5, 60, 0.8}, {1.0, 0.5, 67, 0.6}, {2.0, 0.5, 63, 1.0}, {4.0, 0.5, 58, 0.8}};
+    part.bars = 2;
+    return part;
+}
+
+/// All four knobs are clearly audible in this part.
+inline Part healthyPart() {
+    return makeTestPart("kenv linsegr 0, 0.01, 1, 0.1, 0\n"
+                        "asig vco2 0.3 * iVel * (0.2 + kK1), iFreq * (1 + kK2)\n"
+                        "asig butterlp asig, 200 + 6000 * kK3\n"
+                        "aL = asig * kenv\n"
+                        "aR = asig * kenv",
+                        "aL = aL * (0.1 + kK4)\n"
+                        "aR = aR * (0.1 + kK4)");
+}
+
+/// 32 long notes in the first two bars that need more processor time than the check permits.
+inline Part slowPart() {
+    std::string voice = "i1 ftgenonce 0, 0, 1024, 20, 2, 1\nasum = 0\n";
+    for (int i = 0; i < 40; ++i)
+        voice += "a1 grain3 iFreq, 0, 0, 0, 0.05, 400, 40, -1, i1, 0, 0\nasum += a1\n";
+    Part part = makeTestPart(voice + "aL = asum * 0.05\naR = aL",
+                             "kall = (0.5 + kK1) * (0.5 + kK2) * (0.5 + kK3) * (0.5 + kK4)\n"
+                             "aL = aL * kall\naR = aR * kall");
+    part.notes.clear();
+    for (int i = 0; i < 32; ++i)
+        part.notes.push_back({i * 0.25, 8.0 - i * 0.25, 40 + i, 0.8});
+    return part;
+}
+
+/// A low average load, but each voice does the work of half a second in four control periods.
+inline Part peakPart() {
+    std::string voice = "aL oscili 0.2 * (0.2 + kK1), iFreq\nkc init 0\nkc = kc + 1\nif kc % 750 < 4 then\n";
+    for (int i = 0; i < 250; ++i)
+        voice += "a1 tonex aL, 500, 32\n";
+    Part part =
+        makeTestPart(voice + "endif\naL = aL + a1 * 0.00001\naR = aL",
+                     "kall = (0.5 + kK2) * (0.5 + kK3) * (0.5 + kK4)\naL = aL * kall\naR = aR * kall");
+    part.notes.clear();
+    for (int i = 0; i < 8 * 24; ++i)
+        part.notes.push_back({static_cast<double>(i / 24), 1.0, 40 + i % 24, 0.8});
+    return part;
+}
+
+/// An error of an opcode during playback: too many grains overlap when knob 1 is high.
+inline const std::string kGrainError = "iw ftgenonce 0, 0, 1024, 20, 2, 1\n"
+                                       "is ftgenonce 0, 0, 1024, 10, 1\n"
+                                       "a1 grain3 440, 0, 0, 0, 0.05, 1000 + 1500 * kK1, 99, is, iw, 0, 0\n"
+                                       "aL = aL + a1 * 0.02\naR = aL";
+
+inline const Part& example(const std::string& title) {
+    static const std::vector<TrackVersion> examples = backend().examples();
+    const auto titleOf = [](const TrackVersion& version) { return version.part.title; };
+    return std::ranges::find(examples, title, titleOf)->part;
+}
+
+inline std::array<double, kKnobCount> startValues(const Part& part) {
+    std::array<double, kKnobCount> values{};
+    for (std::size_t i = 0; i < kKnobCount; ++i)
+        values[i] = part.knobs[i].value;
+    return values;
+}
+
+struct Stereo {
+    std::vector<float> left;
+    std::vector<float> right;
+    bool operator==(const Stereo&) const = default;
+};
+
+inline std::unique_ptr<Instrument> load(const Part& part, double sampleRate = 48000.0) {
+    return backend().load(part, 120.0, {.sampleRate = sampleRate, .maxBlockSize = 4096}).instrument;
+}
+
+/// Turns the notes of a part into events with sample positions.
+inline std::vector<NoteEvent> eventsOf(const Part& part, double tempo = 120.0, double sampleRate = 48000.0) {
+    std::vector<NoteEvent> events;
+    for (const Note& note : part.notes)
+        events.push_back({static_cast<int>(std::lround(note.start * 60.0 / tempo * sampleRate)), note.pitch,
+                          static_cast<float>(note.velocity), note.duration * 60.0 / tempo});
+    return events;
+}
+
+/// Renders events that have positions from the start of the audio. The block sizes repeat.
+inline Stereo render(Instrument& instrument, const std::vector<NoteEvent>& events, int numSamples,
+                     const std::vector<int>& blockSizes, const std::array<double, kKnobCount>& knobs) {
+    Stereo audio{std::vector<float>(static_cast<std::size_t>(numSamples), 9.0F),
+                 std::vector<float>(static_cast<std::size_t>(numSamples), 9.0F)};
+    std::size_t blockIndex = 0;
+    for (int position = 0; position < numSamples;) {
+        RenderBlock block;
+        block.numSamples = std::min(blockSizes[blockIndex++ % blockSizes.size()], numSamples - position);
+        std::vector<NoteEvent> notes;
+        for (NoteEvent event : events)
+            if (event.sampleOffset >= position && event.sampleOffset < position + block.numSamples) {
+                event.sampleOffset -= position;
+                notes.push_back(event);
+            }
+        block.notes = notes;
+        block.knobs = knobs;
+        block.left = audio.left.data() + position;
+        block.right = audio.right.data() + position;
+        instrument.render(block);
+        position += block.numSamples;
+    }
+    return audio;
+}
+
+inline int firstSound(const std::vector<float>& channel) {
+    const auto found = std::ranges::find_if(channel, [](float sample) { return sample != 0.0F; });
+    return found == channel.end() ? -1 : static_cast<int>(found - channel.begin());
+}
+
+inline int lastSound(const std::vector<float>& channel) {
+    for (std::size_t i = channel.size(); i > 0; --i)
+        if (channel[i - 1] != 0.0F)
+            return static_cast<int>(i) - 1;
+    return -1;
+}
+
+inline double rms(const std::vector<float>& channel, int start, int count) {
+    double sum = 0.0;
+    for (int i = start; i < start + count; ++i) {
+        const double sample = channel[static_cast<std::size_t>(i)];
+        sum += sample * sample;
+    }
+    return std::sqrt(sum / count);
+}
+
+/// Plays a part, resets the instrument, and plays the part again. True if the second pass is equal to the
+/// first pass of a new instrument. The position of the reset is usually not at the end of a Csound frame.
+inline bool resetEqualsLoad(const Part& part, int samplesBeforeReset) {
+    constexpr int kLength = 2 * 48000;
+    const std::vector<NoteEvent> events = eventsOf(part);
+    const auto knobs = startValues(part);
+    auto otherKnobs = knobs;
+    for (std::size_t i = 0; i < kKnobCount; ++i)
+        otherKnobs[i] = part.knobs[i].max;
+    const auto fresh = load(part);
+    const auto used = load(part);
+    if (fresh == nullptr || used == nullptr)
+        return false;
+    const Stereo reference = render(*fresh, events, kLength, {512}, knobs);
+    render(*used, events, samplesBeforeReset, {512}, otherKnobs);
+    used->reset();
+    if (firstSound(reference.left) < 0 || render(*used, events, kLength, {480}, knobs) != reference)
+        return false;
+    used->reset();
+    used->reset();
+    return render(*used, events, kLength, {33}, knobs) == reference;
+}
+
+} // namespace octet::test

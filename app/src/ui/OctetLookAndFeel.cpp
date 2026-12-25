@@ -1,0 +1,144 @@
+#include "ui/OctetLookAndFeel.h"
+#include "ui/Theme.h"
+
+namespace octet {
+namespace {
+
+juce::LookAndFeel_V4::ColourScheme makeScheme() {
+    return {theme::background, theme::field, theme::panel, theme::line, theme::text,
+            theme::line,       theme::text,  theme::line,  theme::text};
+}
+
+float buttonRadius(int height) {
+    return juce::jmin(theme::radiusM, static_cast<float>(height) * 0.33f);
+}
+
+constexpr int kArrowWidth = 18;
+
+void drawDropdown(juce::Graphics& g, const juce::Component& component, juce::Colour fill) {
+    const auto area = component.getLocalBounds().toFloat();
+    const float radius = buttonRadius(component.getHeight());
+    g.setColour(fill);
+    g.fillRoundedRectangle(area.reduced(0.5f), radius);
+    g.setColour(theme::line);
+    g.drawRoundedRectangle(area.reduced(0.5f), radius, 1.0f);
+
+    const juce::Point<float> centre(area.getRight() - 11.0f, area.getCentreY());
+    juce::Path arrow;
+    arrow.addTriangle(centre.translated(-4.0f, -2.0f), centre.translated(4.0f, -2.0f),
+                      centre.translated(0.0f, 3.0f));
+    g.setColour(theme::dim);
+    g.fillPath(arrow);
+    drawFocus(g, component, radius);
+}
+
+} // namespace
+
+void drawFocus(juce::Graphics& g, const juce::Component& component, float radius) {
+    if (!component.hasKeyboardFocus(false))
+        return;
+    g.setColour(theme::accent);
+    g.drawRoundedRectangle(component.getLocalBounds().toFloat().reduced(theme::strokeFocus * 0.5f), radius,
+                           theme::strokeFocus);
+}
+
+OctetLookAndFeel::OctetLookAndFeel() : LookAndFeel_V4(makeScheme()) {
+    setColour(juce::TextButton::buttonColourId, theme::button);
+    setColour(juce::TextButton::buttonOnColourId, theme::text);
+    setColour(juce::TextButton::textColourOffId, theme::text);
+    setColour(juce::TextButton::textColourOnId, theme::onLight);
+    setColour(juce::ComboBox::backgroundColourId, theme::field);
+    setColour(juce::ComboBox::outlineColourId, theme::line);
+    setColour(juce::ComboBox::arrowColourId, theme::dim);
+    setColour(juce::TextEditor::backgroundColourId, theme::field);
+    setColour(juce::TextEditor::outlineColourId, theme::line);
+    setColour(juce::TextEditor::focusedOutlineColourId, theme::accent);
+    setColour(juce::TextEditor::highlightColourId, theme::accent.withAlpha(0.35f));
+    setColour(juce::CaretComponent::caretColourId, theme::accent);
+    setColour(juce::Label::textColourId, theme::text);
+    setColour(juce::ScrollBar::thumbColourId, theme::dim.withAlpha(0.6f));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, theme::line);
+    setColour(juce::PopupMenu::headerTextColourId, theme::dim);
+    setColour(juce::TooltipWindow::backgroundColourId, theme::panel);
+    setColour(juce::TooltipWindow::outlineColourId, theme::line);
+    setColour(juce::TooltipWindow::textColourId, theme::text);
+}
+
+juce::Font OctetLookAndFeel::getTextButtonFont(juce::TextButton&, int height) {
+    return theme::font(height <= theme::smallControlHeight ? theme::typeSmall : theme::typeBody, true);
+}
+
+void OctetLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button,
+                                            const juce::Colour& colour, bool isOver, bool isDown) {
+    const auto area = button.getLocalBounds().toFloat().reduced(0.5f);
+    const float radius = buttonRadius(button.getHeight());
+    const bool enabled = button.isEnabled();
+    const auto fill = isDown ? colour.brighter(0.25f) : isOver ? colour.brighter(0.12f) : colour;
+    g.setColour(enabled ? fill : fill.withMultipliedAlpha(0.45f));
+    g.fillRoundedRectangle(area, radius);
+    g.setColour(theme::line.withMultipliedAlpha(enabled ? 1.0f : 0.6f));
+    g.drawRoundedRectangle(area, radius, 1.0f);
+    drawFocus(g, button, radius);
+}
+
+void OctetLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool) {
+    const auto id =
+        button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId;
+    g.setColour(button.findColour(id).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.6f));
+    g.setFont(getTextButtonFont(button, button.getHeight()));
+    const int margin = juce::jmin(theme::spaceM, button.getWidth() / 10);
+    g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(margin, 0),
+                     juce::Justification::centred, 1, 0.8f);
+}
+
+void OctetLookAndFeel::drawComboBox(juce::Graphics& g, int, int, bool, int, int, int, int,
+                                    juce::ComboBox& box) {
+    drawDropdown(g, box, box.findColour(juce::ComboBox::backgroundColourId));
+}
+
+void MenuButton::paintButton(juce::Graphics& g, bool isOver, bool isDown) {
+    drawDropdown(g, *this, isOver || isDown ? theme::field.brighter(0.12f) : theme::field);
+    g.setColour(theme::text);
+    g.setFont(theme::font(theme::typeBody));
+    g.drawText(getButtonText(), getLocalBounds().withTrimmedLeft(theme::spaceM).withTrimmedRight(kArrowWidth),
+               juce::Justification::centredLeft, true);
+}
+
+juce::Font OctetLookAndFeel::getComboBoxFont(juce::ComboBox&) {
+    return theme::font(theme::typeBody);
+}
+
+void OctetLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label) {
+    label.setBounds(1, 1, box.getWidth() - kArrowWidth, box.getHeight() - 2);
+    label.setFont(getComboBoxFont(box));
+}
+
+juce::Font OctetLookAndFeel::getPopupMenuFont() {
+    return theme::font(theme::typeBody);
+}
+
+void OctetLookAndFeel::fillTextEditorBackground(juce::Graphics& g, int width, int height,
+                                                juce::TextEditor& editor) {
+    g.setColour(editor.findColour(juce::TextEditor::backgroundColourId));
+    g.fillRoundedRectangle(juce::Rectangle<int>(width, height).toFloat(), theme::radiusM);
+}
+
+void OctetLookAndFeel::drawTextEditorOutline(juce::Graphics& g, int width, int height,
+                                             juce::TextEditor& editor) {
+    const bool focused = editor.hasKeyboardFocus(true);
+    g.setColour(editor.findColour(focused ? juce::TextEditor::focusedOutlineColourId
+                                          : juce::TextEditor::outlineColourId));
+    const float stroke = focused ? theme::strokeFocus : 1.0f;
+    g.drawRoundedRectangle(juce::Rectangle<int>(width, height).toFloat().reduced(stroke * 0.5f),
+                           theme::radiusM, stroke);
+}
+
+void OctetLookAndFeel::drawCornerResizer(juce::Graphics& g, int width, int height, bool isOver, bool) {
+    const auto corner =
+        juce::Rectangle<int>(width, height).toFloat().getBottomRight().translated(-2.0f, -2.0f);
+    g.setColour(isOver ? theme::text : theme::dim.withAlpha(0.6f));
+    for (const float length : {4.0f, 8.0f, 12.0f})
+        g.drawLine(corner.x - length, corner.y, corner.x, corner.y - length, 1.2f);
+}
+
+} // namespace octet

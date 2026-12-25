@@ -1,0 +1,274 @@
+// The standalone app (requirements D3, A1 to A3). It replaces the standard JUCE app, because that app has no
+// session files and does not ask before changes are lost. The JUCE class StandalonePluginHolder still
+// connects the plugin to the audio device and supplies the audio settings dialog.
+#include "plugin/PluginProcessor.h"
+#include "standalone/SelfTest.h"
+#include "standalone/SessionDocument.h"
+#include "ui/Theme.h"
+#include <juce_audio_utils/juce_audio_utils.h>
+// This header needs the module headers above.
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+
+namespace octet {
+namespace {
+
+enum Command : juce::CommandID {
+    newSession = 1,
+    openExample,
+    openSession,
+    saveSessionFile,
+    saveSessionAs,
+    audioSettings
+};
+
+constexpr int kRecentMenuBase = 100;
+constexpr int kTitleUpdatesPerSecond = 2;
+
+} // namespace
+
+/// The window with the editor of the plugin.
+class MainWindow final : public juce::DocumentWindow {
+public:
+    MainWindow(juce::AudioProcessor& processor, juce::PropertiesFile& settings)
+        : DocumentWindow("Octet", theme::background, allButtons), processor_(processor), settings_(settings) {
+        setUsingNativeTitleBar(true);
+        if (auto* editor = processor.createEditorAndMakeActive()) {
+            setResizable(editor->isResizable(), false);
+            setContentNonOwned(editor, true);
+            setConstrainer(nullptr);
+            editor_.reset(editor);
+        }
+        limitToEditorSizes();
+        centreWithSize(getWidth(), getHeight());
+        restoreWindowStateFromString(settings_.getValue(kWindowKey));
+        limitToEditorSizes();
+        setVisible(true);
+    }
+
+    ~MainWindow() override {
+        settings_.setValue(kWindowKey, getWindowStateAsString());
+        clearContentComponent();
+        if (editor_ != nullptr)
+            processor_.editorBeingDeleted(editor_.get());
+        editor_ = nullptr;
+    }
+
+    void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+private:
+    static constexpr const char* kWindowKey = "window";
+
+    void limitToEditorSizes() {
+        const auto border = getContentComponentBorder();
+        const int x = border.getLeftAndRight();
+        const int y = border.getTopAndBottom();
+        setResizeLimits(theme::minimumWidth + x, theme::minimumHeight + y, theme::maximumWidth + x,
+                        theme::maximumHeight + y);
+    }
+
+    juce::AudioProcessor& processor_;
+    juce::PropertiesFile& settings_;
+    std::unique_ptr<juce::AudioProcessorEditor> editor_;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainWindow)
+};
+
+class StandaloneApp final : public juce::JUCEApplication,
+                            public juce::MenuBarModel,
+                            private StandaloneShell,
+                            private juce::Timer {
+public:
+    StandaloneApp() {
+        juce::PropertiesFile::Options options;
+        options.applicationName = "Octet";
+        options.folderName = "Octet";
+        options.filenameSuffix = ".settings";
+        options.osxLibrarySubFolder = "Application Support";
+        properties_.setStorageParameters(options);
+    }
+
+    const juce::String getApplicationName() override { return "Octet"; }
+    const juce::String getApplicationVersion() override { return JucePlugin_VersionString; }
+    bool moreThanOneInstanceAllowed() override { return true; }
+
+    void initialise(const juce::String& commandLine) override {
+        auto* settings = properties_.getUserSettings();
+        holder_ = std::make_unique<juce::StandalonePluginHolder>(settings, false);
+        processor_ = dynamic_cast<PluginProcessor*>(holder_->processor.get());
+        if (processor_ == nullptr) {
+            quit();
+            return;
+        }
+        document_ = std::make_unique<SessionDocument>(*processor_, *settings);
+        processor_->setShell(this);
+        commands_.registerAllCommandsForTarget(this);
+
+        const bool isSelfTest = commandLine.contains(SelfTest::kOption);
+        const auto argument = commandLine.replace(SelfTest::kOption, "").trim().unquoted();
+        if (juce::File::isAbsolutePath(argument) && juce::File(argument).existsAsFile())
+            document_->open(juce::File(argument));
+        else
+            document_->restoreLastSession();
+
+        window_ = std::make_unique<MainWindow>(*processor_, *settings);
+        window_->addKeyListener(commands_.getKeyMappings());
+#if JUCE_MAC
+        setMacMainMenu(this);
+#endif
+        startTimerHz(kTitleUpdatesPerSecond);
+        updateTitle();
+        if (isSelfTest)
+            selfTest_ = std::make_unique<SelfTest>(*processor_, [this](int exitCode) {
+                setApplicationReturnValue(exitCode);
+                quit();
+            });
+    }
+
+    void shutdown() override {
+        stopTimer();
+        selfTest_ = nullptr;
+#if JUCE_MAC
+        setMacMainMenu(nullptr);
+#endif
+        window_ = nullptr;
+        document_ = nullptr;
+        if (processor_ != nullptr)
+            processor_->setShell(nullptr);
+        processor_ = nullptr;
+        holder_ = nullptr;
+        properties_.saveIfNeeded();
+    }
+
+    void systemRequestedQuit() override {
+        if (document_ == nullptr)
+            quit();
+        else
+            document_->askToSaveThen([] { quit(); });
+    }
+
+    // --- commands ---
+    void getAllCommands(juce::Array<juce::CommandID>& commands) override {
+        JUCEApplication::getAllCommands(commands);
+        commands.addArray(
+            {newSession, openExample, openSession, saveSessionFile, saveSessionAs, audioSettings});
+    }
+
+    void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override {
+        const auto describe = [&info](const char* name, const char* description, int key,
+                                      int extraModifiers = 0) {
+            info.setInfo(name, description, "Session", 0);
+            if (key != 0)
+                info.addDefaultKeypress(key, juce::ModifierKeys::commandModifier | extraModifiers);
+        };
+        switch (id) {
+        case newSession:
+            describe("New", "Starts a session with one empty track", 'N');
+            break;
+        case openExample:
+            describe("Open the example session", "Opens four example tracks", 0);
+            break;
+        case openSession:
+            describe("Open...", "Opens a session file", 'O');
+            break;
+        case saveSessionFile:
+            describe("Save", "Saves the session", 'S');
+            break;
+        case saveSessionAs:
+            describe("Save as...", "Saves the session in a new file", 'S', juce::ModifierKeys::shiftModifier);
+            break;
+        case audioSettings:
+            describe("Audio settings...", "Selects the audio device, sample rate and buffer size", ',');
+            break;
+        default:
+            JUCEApplication::getCommandInfo(id, info);
+            break;
+        }
+    }
+
+    bool perform(const InvocationInfo& info) override {
+        switch (info.commandID) {
+        case newSession:
+            document_->createNew();
+            break;
+        case openExample:
+            document_->openExample();
+            break;
+        case openSession:
+            document_->chooseAndOpen();
+            break;
+        case saveSessionFile:
+            document_->save();
+            break;
+        case saveSessionAs:
+            document_->saveAs();
+            break;
+        case audioSettings:
+            holder_->showAudioSettingsDialog();
+            break;
+        default:
+            return JUCEApplication::perform(info);
+        }
+        return true;
+    }
+
+    // --- menus ---
+    juce::StringArray getMenuBarNames() override { return {"File"}; }
+    juce::PopupMenu getMenuForIndex(int, const juce::String&) override { return makeMenu(); }
+    void menuItemSelected(int, int) override {} // each item has its own action
+
+private:
+    juce::PopupMenu createSessionMenu() override { return makeMenu(); }
+
+    juce::PopupMenu makeMenu() {
+        juce::PopupMenu menu;
+        menu.addCommandItem(&commands_, newSession);
+        menu.addCommandItem(&commands_, openExample);
+        menu.addCommandItem(&commands_, openSession);
+        menu.addSubMenu("Open a recent session", makeRecentMenu());
+        menu.addSeparator();
+        menu.addCommandItem(&commands_, saveSessionFile);
+        menu.addCommandItem(&commands_, saveSessionAs);
+        menu.addSeparator();
+        menu.addCommandItem(&commands_, audioSettings);
+        return menu;
+    }
+
+    juce::PopupMenu makeRecentMenu() {
+        juce::PopupMenu menu;
+        const auto& recent = document_->recentFiles();
+        for (int i = 0; i < recent.getNumFiles(); ++i) {
+            const auto file = recent.getFile(i);
+            juce::PopupMenu::Item item(file.getFileNameWithoutExtension());
+            item.setID(kRecentMenuBase + i);
+            item.setAction([this, file] {
+                if (document_ != nullptr)
+                    document_->open(file);
+            });
+            menu.addItem(std::move(item));
+        }
+        if (recent.getNumFiles() == 0)
+            menu.addItem("No recent sessions", false, false, nullptr);
+        return menu;
+    }
+
+    void timerCallback() override { updateTitle(); }
+
+    void updateTitle() {
+        if (window_ == nullptr)
+            return;
+        window_->setName("Octet - " + document_->name() +
+                         (document_->hasUnsavedChanges() ? " (not saved)" : ""));
+    }
+
+    juce::ApplicationProperties properties_;
+    juce::ApplicationCommandManager commands_;
+    std::unique_ptr<juce::StandalonePluginHolder> holder_;
+    PluginProcessor* processor_ = nullptr; // owned by holder_
+    std::unique_ptr<SessionDocument> document_;
+    std::unique_ptr<MainWindow> window_;
+    std::unique_ptr<SelfTest> selfTest_;
+};
+
+} // namespace octet
+
+JUCE_CREATE_APPLICATION_DEFINE(octet::StandaloneApp)

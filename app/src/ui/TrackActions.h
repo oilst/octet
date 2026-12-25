@@ -1,0 +1,66 @@
+// What the user can do with a track. The pads and the side panel use the same actions.
+#pragma once
+#include "plugin/PluginProcessor.h"
+#include "ui/TrackView.h"
+#include "ui/ValueControl.h"
+#include <functional>
+
+namespace octet {
+
+class TrackActions {
+public:
+    using Param = SessionController::Param;
+
+    TrackActions(PluginProcessor&, juce::Component& owner);
+
+    std::uint64_t selected() const noexcept { return selected_; }
+    void select(std::uint64_t id);
+    /// Called after the selected track changed.
+    std::function<void()> onSelectionChanged;
+    /// Selects a track that exists, if the selected track is gone.
+    void keepSelectionValid(const Session&);
+
+    void addTrack();
+    void duplicate(std::uint64_t id);
+    void remove(std::uint64_t id);
+    void undoRemove();
+    void moveTo(std::uint64_t id, int index);
+    void moveBy(std::uint64_t id, int places);
+
+    void toggleStep(const TrackView&, int loopStep);
+    void setPrompt(std::uint64_t id, const juce::String&);
+    void cancel(std::uint64_t id);
+    void selectVersion(std::uint64_t id, int index);
+    void copyToClipboard(std::uint64_t id);
+    void pasteFromClipboard(std::uint64_t id);
+    void loadExample(std::uint64_t id, int index);
+
+    // Host parameters.
+    /// Tells the host when the user holds the control (K5). `track` is the view that the control shows. It
+    /// must live longer than the control.
+    void connectGesture(ValueControl&, const TrackView& track, Param kind);
+    void setVolume(std::uint64_t id, double value);
+    void setPan(std::uint64_t id, double value);
+    void toggleMute(const TrackView&);
+    void toggleSolo(const TrackView&);
+    void setKnob(std::uint64_t id, int knob, double position); // locks the knob (K4)
+    void resetKnob(std::uint64_t id, int knob);
+    void setKnobLocked(std::uint64_t id, int knob, bool locked);
+
+    void showTrackMenu(std::uint64_t id, juce::Component& target);
+    void showExampleMenu(std::uint64_t id, juce::Component& target);
+
+    static Param knobParam(int knob);
+
+private:
+    juce::PopupMenu makeExampleMenu(std::uint64_t id);
+    template <typename Action> void edit(Action&&);
+    template <typename Action> void editParameter(Action&&);
+    template <typename Action> void editInGesture(const TrackView&, Param kind, Action&&);
+
+    PluginProcessor& processor_;
+    juce::Component& owner_;
+    std::uint64_t selected_ = 0;
+};
+
+} // namespace octet

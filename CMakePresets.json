@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    { "name": "base", "hidden": true, "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0" } },
+    { "name": "dev", "inherits": "base", "displayName": "Development: native architecture, all targets",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+    { "name": "core", "inherits": "base", "displayName": "Core, Csound backend, tools and tests, without JUCE",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "OCTET_BUILD_APP": "OFF" } },
+    { "name": "sanitize", "inherits": "core", "displayName": "Core and tests with sanitizers",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "OCTET_SANITIZE": "ON" } },
+    { "name": "release", "inherits": "base", "displayName": "Release: universal macOS binary",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64" } }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev", "jobs": 10 },
+    { "name": "core", "configurePreset": "core", "jobs": 10 },
+    { "name": "sanitize", "configurePreset": "sanitize", "jobs": 10 },
+    { "name": "release", "configurePreset": "release", "jobs": 10 }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "core", "configurePreset": "core", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "sanitize", "configurePreset": "sanitize", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } }
+  ]
+}

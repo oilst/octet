@@ -1,0 +1,241 @@
+// Proves that playback does not use the system allocator and does not lock (H7).
+#include "AllocationWatch.h"
+#include "CsoundTestSupport.h"
+#include "LockWatch.h"
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdlib>
+#include <span>
+
+using namespace octet;
+using namespace octet::test;
+
+namespace {
+
+struct Player {
+    explicit Player(Instrument& target) : instrument(target) {}
+
+    void play(std::span<const NoteEvent> notes) {
+        block.notes = notes;
+        block.left = left.data();
+        block.right = right.data();
+        block.numSamples = static_cast<int>(left.size());
+        const AllocationWatch watch;
+        instrument.render(block);
+    }
+
+    Instrument& instrument;
+    RenderBlock block{};
+    std::array<float, 256> left{};
+    std::array<float, 256> right{};
+};
+
+/// Plays 20 bars: 5 bars of normal playback, then with knob moves, tempo changes and more and more notes.
+void requireNoAllocation(const Part& part) {
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    Player player(*instrument);
+    player.block.knobs = startValues(part);
+
+    constexpr int kBeats = 20 * 4;
+    std::vector<NoteEvent> notes;
+    notes.reserve(256);
+    double beat = 0.0;
+    std::size_t next = 0;
+    int calls = 0;
+    for (int i = 0; beat < kBeats; ++i) {
+        const double phase = beat / kBeats;
+        // The first quarter is normal playback. Then the knobs, the tempo and the notes change.
+        player.block.tempo = phase < 0.25 ? 120.0 : 60.0 + 180.0 * std::abs(std::sin(phase * 30.0));
+        if (phase >= 0.25)
+            for (std::size_t knob = 0; knob < kKnobCount; ++knob)
+                player.block.knobs[knob] =
+                    part.knobs[knob].fromNormalised(0.5 + 0.5 * std::sin(i * 0.05 * (knob + 1.0)));
+        const double samplesPerBeat = 60.0 / player.block.tempo * 48000.0;
+        const double endBeat = beat + 256.0 / samplesPerBeat;
+        notes.clear();
+        const auto startOf = [&](std::size_t index) {
+            const std::size_t count = part.notes.size();
+            const auto repeats = static_cast<double>(index / count);
+            return part.notes[index % count].start + repeats * part.lengthInBeats();
+        };
+        for (; startOf(next) < endBeat; ++next) {
+            const Note& note = part.notes[next % part.notes.size()];
+            const auto sample = static_cast<int>((startOf(next) - beat) * samplesPerBeat);
+            const int offset = std::clamp(sample, 0, 255);
+            notes.push_back({offset, note.pitch, static_cast<float>(note.velocity),
+                             note.duration * 60.0 / player.block.tempo});
+        }
+        if (phase >= 0.5) // each block has more notes at pitches that the part does not contain
+            for (int extra = 0; extra < (phase >= 0.75 ? 24 : 2); ++extra)
+                notes.push_back({255, 24 + (i * 7 + extra * 5) % 80, 0.7F, 0.05 + extra * 0.2});
+        player.play(notes);
+        calls += AllocationWatch::calls();
+        if (i % 200 == 199) {
+            AllocationWatch watch;
+            instrument->releaseNotes();
+            watch.stop();
+            calls += AllocationWatch::calls();
+        }
+        beat = endBeat;
+    }
+    CHECK(calls == 0);
+    CHECK_FALSE(instrument->failed());
+}
+
+} // namespace
+
+TEST_CASE("The allocation watch sees malloc and free", "[csound][realtime]") {
+    if (!AllocationWatch::kWorks)
+        SKIP("This build has no hook in the system allocator.");
+    AllocationWatch watch;
+    void* volatile memory = std::malloc(100);
+    std::free(memory);
+    watch.stop();
+    CHECK(AllocationWatch::calls() == 2);
+}
+
+TEST_CASE("Playback of House kit does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("House kit"));
+}
+TEST_CASE("Playback of Disco bass does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("Disco bass"));
+}
+TEST_CASE("Playback of Dub chords does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("Dub chords"));
+}
+TEST_CASE("Playback of Glass bells does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("Glass bells"));
+}
+TEST_CASE("Playback of Grain cloud does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("Grain cloud"));
+}
+TEST_CASE("Playback of Wood harp does not allocate", "[csound][realtime]") {
+    requireNoAllocation(example("Wood harp"));
+}
+
+TEST_CASE("Playback does not allocate for code that takes new memory in each note", "[csound][realtime]") {
+    // The size of the delay line depends on the pitch. The branches use opcodes that the first notes do
+    // not use.
+    const Part part = makeTestPart("aL = 0\n"
+                                   "if iNote > 64 then\n"
+                                   "a1 vco2 0.1, iFreq\n"
+                                   "aL delay a1, 1 / iFreq\n"
+                                   "elseif iNote > 50 then\n"
+                                   "a1 wgbow 0.1, iFreq, 3, 0.127, 5, 0.01\n"
+                                   "aL comb a1, 1, 2 / iFreq\n"
+                                   "else\n"
+                                   "i1 ftgenonce 0, 0, 1024, 20, 2, 1\n"
+                                   "aL grain 0.1, iFreq, 40, 0, 0, 0.05, -1, i1, 0.1\n"
+                                   "endif\n"
+                                   "aR = aL");
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    Player player(*instrument);
+    int calls = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const NoteEvent note{i % 256, 24 + (i * 7) % 90, 0.7F, 0.02 + (i % 13) * 0.05};
+        player.play({&note, i % 3 == 0 ? 1U : 0U});
+        calls += AllocationWatch::calls();
+    }
+    CHECK(calls == 0);
+    CHECK_FALSE(instrument->failed());
+}
+
+TEST_CASE("An error during playback does not allocate and does not lock a mutex", "[csound][realtime]") {
+    const auto part =
+        GENERATE(makeTestPart("i1 ftgenonce 0, 0, 1024, 10, 1\n" // an error at the start of a note
+                              "aL table a(0.5), (iK1 > 0.9 ? 9999 : i1), 1\n"
+                              "aR = aL"),
+                 makeTestPart("aL = 0\naR = 0", kGrainError)); // an error in a frame
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    Player player(*instrument);
+    player.block.knobs = {1.0, 0.0, 0.0, 0.0};
+    const NoteEvent note{0, 60, 0.7F, 0.5};
+    int calls = 0;
+    const LockWatch watch;
+    for (int i = 0; i < 100 && !instrument->failed(); ++i) {
+        player.play({&note, 1});
+        calls += AllocationWatch::calls();
+    }
+    CHECK(LockWatch::locks() == 0); // always 0 in a build without the hook
+    CHECK(instrument->failed());
+    CHECK(calls == 0);
+}
+
+TEST_CASE("Playback, release and reset do not lock a mutex", "[csound][realtime]") {
+    // This test needs a Csound library with cmake/PatchCsound.cmake.
+    if (!LockWatch::works())
+        SKIP("This build has no hook in the mutex functions.");
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        const auto instrument = load(version.part);
+        REQUIRE(instrument);
+        const std::vector<NoteEvent> events = eventsOf(version.part);
+        std::array<float, 256> left{};
+        std::array<float, 256> right{};
+        RenderBlock block;
+        block.knobs = startValues(version.part);
+        block.left = left.data();
+        block.right = right.data();
+        block.numSamples = 256;
+        const LockWatch watch;
+        for (std::size_t i = 0; i < 500; ++i) {
+            block.notes = {&events[i % events.size()], 1};
+            instrument->render(block);
+            if (i % 100 == 50)
+                instrument->releaseNotes();
+            if (i % 200 == 150)
+                instrument->reset();
+        }
+        CHECK(LockWatch::locks() == 0);
+    }
+}
+
+TEST_CASE("A reset does not allocate", "[csound][realtime]") {
+    for (const TrackVersion& version : backend().examples()) {
+        INFO(version.part.title);
+        const auto instrument = load(version.part);
+        REQUIRE(instrument);
+        Player player(*instrument);
+        player.block.knobs = startValues(version.part);
+        const std::vector<NoteEvent> chord(20, NoteEvent{0, 60, 0.7F, 10.0});
+        int calls = 0;
+        for (int i = 0; i < 20; ++i) {
+            player.play(chord);
+            calls += AllocationWatch::calls();
+            AllocationWatch watch;
+            instrument->reset();
+            watch.stop();
+            calls += AllocationWatch::calls();
+        }
+        CHECK(calls == 0);
+        CHECK_FALSE(instrument->failed());
+    }
+}
+
+TEST_CASE("Too much memory during playback stops the instrument without the system allocator",
+          "[csound][realtime]") {
+    std::string voice = "aL = 0.1\naR = 0.1\n";
+    for (int i = 0; i < 4; ++i)
+        voice += "a1 delay aL, 1.9 + iVel * 0.1\n"; // the guard does not know the length
+    const auto instrument = load(makeTestPart(voice));
+    REQUIRE(instrument);
+    Player player(*instrument);
+    const std::vector<NoteEvent> chord(8, NoteEvent{0, 60, 0.7F, 10.0});
+    int calls = 0;
+    for (int i = 0; i < 10; ++i) {
+        player.play(chord);
+        calls += AllocationWatch::calls();
+    }
+    CHECK(instrument->failed());
+    CHECK(calls == 0);
+    CHECK(std::ranges::all_of(player.left, [](float sample) { return sample == 0.0F; }));
+    // The instance is damaged after this error, so a reset does not start it again.
+    instrument->reset();
+    player.play(chord);
+    CHECK(instrument->failed());
+    CHECK(std::ranges::all_of(player.left, [](float sample) { return sample == 0.0F; }));
+    CHECK(load(example("House kit")) != nullptr);
+}

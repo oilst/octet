@@ -1,0 +1,124 @@
+# Status of the requirements
+
+This page shows the state of each requirement at the end of phase 1. The words in the column "State" have these
+meanings:
+
+| State | Meaning |
+|---|---|
+| Tested | An automatic test covers the behaviour. The note names a part that no test covers |
+| Built | The code exists, but no automatic test covers it |
+| Partial | A part of the requirement is missing. The note tells which part |
+| Open | There is no code yet |
+
+## Scope
+
+| ID | State | Note |
+|---|---|---|
+| D1 | Partial | A test host loads the VST3. No test in a DAW, and no test on an Intel Mac |
+| D2 | Partial | A test loads the Audio Unit. Validation with `auval` and a test in Logic Pro are open |
+| D3 | Built | `--self-test` starts the app and plays the session |
+| D4 | Tested | The tests give the state of the standalone processor to the plugin processor and back |
+| D5, D6 | Open | Windows; signed and notarized releases with an installer. Builds have an ad-hoc signature |
+| D7 | Partial | The licence file is in the repository. The source is not published |
+
+## Session and tracks
+
+| ID | State | Note |
+|---|---|---|
+| T1, T2 | Tested | |
+| T3 | Tested | The tempo control of the standalone app is tested only below the interface |
+| T4 to T8 | Tested | |
+| T9 | Tested | Also for a slot that gets a new track |
+| T10 | Partial | The meter shows the peak, and the engine tests cover its value. It was not compared with the meter of a host |
+
+## Generation
+
+| ID | State | Note |
+|---|---|---|
+| G1 | Partial | Prompt and pickers exist. The Generate button is off, because there is no model connection |
+| G2, G3 | Open | |
+| G4 | Tested | A text without the pitched flag or without four complete knobs is refused. Parts come from the clipboard, not from a model |
+| G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
+| G6 | Open | |
+| G7, G8, G9 | Tested | The interface has no A and B switch. The user selects a version in the list |
+| G10 | Partial | Cancel is tested. The time limit of 150 seconds needs a model connection |
+| G11 | Partial | The phases of the check exist. The phases of the model are open |
+| G12 | Tested | |
+
+## Sound knobs
+
+| ID | State | Note |
+|---|---|---|
+| K1 | Partial | Example and pasted parts have four knobs. No model writes them yet |
+| K2, K3, K6 | Tested | |
+| K4 | Tested | Also for a knob that the user touches while a new part is in its check |
+| K5 | Partial | The parameters have fixed identities. Recorded automation was not tested in a host |
+| K7 | Tested | The report to the model is open |
+
+## Backends
+
+| ID | State | Note |
+|---|---|---|
+| B1 to B10 | Tested | |
+| S1 | Built | |
+| S2, S5 | Tested | |
+| S3 | Tested | Each backend has its own limit of 10 versions. The confirmation dialog has no test |
+| S4 | Tested | Also after a save and a load. All tests use test backends, because Csound is the only real one |
+| S6, S7 | Built | |
+| C1 | Tested | Each track version has its own Csound instance. See [ADR 0001](adr/0001-one-csound-instance-per-version.md) |
+| C2, C3, C5, C6, C8, C9 | Tested | |
+| C4 | Tested | With one instance for each version, as in ADR 0001 |
+| C7 | Built | Samples are off. The code guard refuses file access |
+
+## Host integration and standalone app
+
+| ID | State | Note |
+|---|---|---|
+| H1, H2 | Tested | The built VST3 in a test host gives the same samples as the engine, with a loop, a jump, a tempo change, a stop and a start at bar 3. No test in a DAW |
+| H3 | Tested | Two passes with a reset between them are identical, in the VST3, the Audio Unit and the processor. No test in a DAW |
+| H4, H5 | Tested | With test hosts for the VST3 and the Audio Unit |
+| H6 | Tested | With a VST3 test host. The plugin gives a state that it cannot read back to the host |
+| H7 | Partial | A test plays 10 minutes of audio, with changes by the user, and finds no memory allocation and no mutex lock. It does not see other system calls, and it runs faster than real time |
+| H8 | Tested | Two instances of the VST3 play different sessions in the test host |
+| A1 | Tested | |
+| A2 | Built | |
+| A3 | Tested | Without the file dialogs |
+| A4 | Open | `octet_render` writes audio files from the command line. The app has no export, and there is no MIDI export |
+| A5 | Open | |
+
+## Model access
+
+M1 to M8 are open. They belong to a later phase.
+
+## Interface
+
+| ID | State | Note |
+|---|---|---|
+| U1, U3 to U5, U8 | Built | Checked with pictures of the interface. Generate is off |
+| U2 | Partial | The pad has no regenerate button, because there is no model connection |
+| U6 | Partial | Tests cover the keys of the pads, the knobs and the transport. It was not tested with a screen reader |
+| U7 | Tested | |
+| U9 | Partial | The view for a missing backend and the standalone transport exist. The other screens are open |
+
+## Quality
+
+| ID | State | Note |
+|---|---|---|
+| Q1 | Partial | Eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. Not measured on an M1 |
+| Q2 | Partial | The checks of four examples took 0.04 to 0.18 seconds on an Apple M5 Max. Dropouts were not measured with a device |
+| Q3, Q4, Q8 | Open | These need a model connection |
+| Q5 | Built | Checks run on a worker thread |
+| Q6, Q7 | Tested | |
+| Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
+
+## Known limits
+
+- The example part "Grain cloud" and the instrument "Grain pad" of the reference text need more than 25 percent of one
+  core at 176.4 kHz and above, so they do not pass the check there. The user can load "Grain cloud" as an example,
+  because examples do not go through the check.
+- At 88.2 and 96 kHz, "Grain cloud" can also fail the check if other programs use much memory at the same time.
+- A part that does not load because it needs too much memory keeps some memory until the host closes. This occurs again
+  each time that the user selects it.
+- The overload protection measures time. The track that it stops can thus depend on the computer.
+- Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
+- The plugin code runs only on an Apple silicon Mac in the tests. The universal build was not tested on an Intel Mac.

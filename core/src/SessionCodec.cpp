@@ -1,0 +1,226 @@
+#include "octet/core/SessionCodec.h"
+#include "json_io.h"
+#include <algorithm>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace octet {
+namespace {
+
+using namespace jsonio;
+
+constexpr const char* kFormatName = "octet-session";
+constexpr std::size_t kMaxSessionTextBytes = 64'000'000;
+constexpr std::size_t kMaxNameLength = 200;
+constexpr int kMaxVersionNumber = 1'000'000'000;
+// Leaves room to count up. Other JSON tools also keep these numbers exact.
+constexpr std::uint64_t kMaxTrackId = 1ull << 53;
+
+OrderedJson writeVersion(const TrackVersion& version) {
+    return {{"number", version.number},
+            {"prompt", version.prompt},
+            {"backend", version.backendId},
+            {"provider", version.provider},
+            {"model", version.model},
+            {"origin", name(version.origin)},
+            {"part", writeSessionPart(version.part)}};
+}
+
+OrderedJson writeTrack(const Track& track) {
+    OrderedJson object{{"id", track.id},         {"slot", track.slot},
+                       {"prompt", track.prompt}, {"volume", track.volume},
+                       {"pan", track.pan},       {"mute", track.mute},
+                       {"solo", track.solo},     {"currentVersion", track.currentVersion}};
+    auto versions = OrderedJson::array();
+    for (const TrackVersion& version : track.versions)
+        versions.push_back(writeVersion(version));
+    object["versions"] = std::move(versions);
+    if (!track.shownVersions.empty()) // optional: a session with one backend does not have it
+        object["shown"] = track.shownVersions;
+    return object;
+}
+
+VersionOrigin readOrigin(const Json& value) {
+    const std::string text = readText(value, kMaxNameLength);
+    for (const auto origin : {VersionOrigin::example, VersionOrigin::generated, VersionOrigin::repaired})
+        if (text == name(origin))
+            return origin;
+    return VersionOrigin::imported;
+}
+
+std::string readBackendId(const Json& version, const Session& session) {
+    std::string id = readText(member(version, "backend"), kMaxNameLength);
+    return id.empty() ? session.backendId : id;
+}
+
+TrackVersion readVersion(const Json& object, const Session& session, int previousNumber) {
+    TrackVersion version;
+    const int lowest = previousNumber + 1; // numbers are ascending and unique
+    version.number = readInteger(member(object, "number"), lowest, kMaxVersionNumber).value_or(lowest);
+    version.prompt = readPrompt(member(object, "prompt"));
+    version.backendId = readBackendId(object, session);
+    version.provider = readText(member(object, "provider"), kMaxNameLength);
+    version.model = readText(member(object, "model"), kMaxNameLength);
+    version.origin = readOrigin(member(object, "origin"));
+    version.part = readSessionPart(member(object, "part"), session.bars, session.scale);
+    return version;
+}
+
+/// Keeps the newest versions of each backend (G9, S3). The current version stays also if it is older, because
+/// it is what plays: then the oldest of the others goes. A currentVersion that is out of range becomes the
+/// newest version. -1 is a correct value.
+void readVersions(Track& track, const Json& object, const Session& session) {
+    const Json& list = member(object, "versions");
+    if (!list.is_array())
+        return;
+    const auto saved = readInteger(member(object, "currentVersion"), -1, static_cast<int>(list.size()) - 1);
+
+    std::vector<const Json*> usable;
+    int current = -1;
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (!member(list[i], "part").is_object())
+            continue;
+        if (saved && *saved == static_cast<int>(i))
+            current = static_cast<int>(usable.size());
+        usable.push_back(&list[i]);
+    }
+    const int count = static_cast<int>(usable.size());
+    if (current < 0 && saved != -1)
+        current = count - 1;
+
+    std::vector<bool> keeps(usable.size());
+    std::map<std::string, int> kept;
+    const auto keep = [&](int index) {
+        const auto place = static_cast<std::size_t>(index);
+        keeps[place] = keeps[place] || kept[readBackendId(*usable[place], session)]++ < kMaxVersions;
+    };
+    if (current >= 0)
+        keep(current);
+    for (int i = count - 1; i >= 0; --i)
+        keep(i);
+
+    for (int i = 0; i < count; ++i) {
+        if (!keeps[static_cast<std::size_t>(i)])
+            continue;
+        if (i == current)
+            track.currentVersion = static_cast<int>(track.versions.size());
+        const int previousNumber = track.versions.empty() ? 0 : track.versions.back().number;
+        track.versions.push_back(readVersion(*usable[static_cast<std::size_t>(i)], session, previousNumber));
+    }
+}
+
+/// Ignores each entry that does not fit the versions (S4). -1 is correct if the backend has a version.
+void readShownVersions(Track& track, const Json& object) {
+    for (const TrackVersion& version : track.versions) {
+        const Json& shown = member(object, version.backendId.c_str());
+        if (const auto number = readInteger(shown, -1, kMaxVersionNumber);
+            number && (*number == -1 || *number == version.number))
+            track.shownVersions[version.backendId] = *number;
+    }
+}
+
+std::uint64_t readId(const Json& value) {
+    const auto id = value.is_number_unsigned() ? value.get<std::uint64_t>() : 0;
+    return id <= kMaxTrackId ? id : 0;
+}
+
+/// Sets id 0 or slot -1 if the value is bad or an earlier track has it. assignMissing() repairs them.
+Track readTrack(const Json& object, const Session& session) {
+    Track track;
+    const auto slotIsUsed = [&](int slot) {
+        return std::any_of(session.tracks.begin(), session.tracks.end(),
+                           [&](const Track& t) { return t.slot == slot; });
+    };
+    track.id = readId(member(object, "id"));
+    if (session.find(track.id) != nullptr)
+        track.id = 0;
+    track.slot = readInteger(member(object, "slot"), 0, kMaxTracks - 1).value_or(-1);
+    if (slotIsUsed(track.slot))
+        track.slot = -1;
+    track.prompt = readPrompt(member(object, "prompt"));
+    track.volume = readNumber(member(object, "volume"), 0.8, 0.0, 1.0);
+    track.pan = readNumber(member(object, "pan"), 0.0, -1.0, 1.0);
+    track.mute = member(object, "mute") == true;
+    track.solo = member(object, "solo") == true;
+    readVersions(track, object, session);
+    readShownVersions(track, member(object, "shown"));
+    return track;
+}
+
+/// Runs after all tracks are read, so that a repaired track never takes the id or slot of a correct one.
+void assignMissing(Session& session, std::uint64_t savedNextId) {
+    session.nextTrackId = std::max<std::uint64_t>(savedNextId, 1);
+    for (const Track& track : session.tracks)
+        session.nextTrackId = std::max(session.nextTrackId, track.id + 1);
+    for (Track& track : session.tracks) {
+        if (track.id == 0)
+            track.id = session.nextTrackId++;
+        if (track.slot < 0)
+            track.slot = session.freeSlot();
+    }
+}
+
+Session readSession(const Json& object) {
+    Session session;
+    session.tempo = readNumber(member(object, "tempo"), 120.0, kMinTempo, kMaxTempo);
+    session.scale = readScale(member(object, "key"), {});
+    session.bars = readBars(member(object, "bars"), 4);
+    if (auto backend = readText(member(object, "backend"), kMaxNameLength); !backend.empty())
+        session.backendId = std::move(backend);
+
+    if (const Json& tracks = member(object, "tracks"); tracks.is_array())
+        for (const Json& track : tracks)
+            if (track.is_object() && session.tracks.size() < static_cast<std::size_t>(kMaxTracks))
+                session.tracks.push_back(readTrack(track, session));
+    assignMissing(session, readId(member(object, "nextTrackId")));
+    return session;
+}
+
+SessionLoadResult failure(std::string message) {
+    return {std::nullopt, std::move(message)};
+}
+
+SessionLoadResult loadSessionText(std::string_view text) {
+    if (text.size() > kMaxSessionTextBytes)
+        return failure("The session is too large.");
+    std::string error;
+    const auto object = parseJson(text, error);
+    if (!object)
+        return failure(error);
+    const Json& version = member(*object, "version");
+    if (member(*object, "format") != kFormatName || !version.is_number())
+        return failure("This is not an Octet session.");
+    if (version.get<double>() > kSessionFormatVersion)
+        return failure("A newer version of Octet made this session. Update Octet to open it.");
+    if (!readInteger(version, 1, kSessionFormatVersion))
+        return failure("This session has an unknown format version.");
+    return {readSession(*object), {}};
+}
+
+} // namespace
+
+std::string saveSession(const Session& session) {
+    OrderedJson object{{"format", kFormatName},
+                       {"version", kSessionFormatVersion},
+                       {"tempo", session.tempo},
+                       {"key", writeScale(session.scale)},
+                       {"bars", session.bars},
+                       {"backend", session.backendId},
+                       {"nextTrackId", session.nextTrackId}};
+    auto tracks = OrderedJson::array();
+    for (const Track& track : session.tracks)
+        tracks.push_back(writeTrack(track));
+    object["tracks"] = std::move(tracks);
+    return toText(object);
+}
+
+SessionLoadResult loadSession(std::string_view text) {
+    try {
+        return loadSessionText(text);
+    } catch (const std::exception&) { // for example, no memory
+        return failure("The session could not be read.");
+    }
+}
+
+} // namespace octet

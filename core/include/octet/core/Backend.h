@@ -1,0 +1,137 @@
+// The backend contract (requirements B1 to B10): describe, check, load, play, unload.
+//
+// A backend turns generated code plus note events into audio for one track. The core owns the sequencer, the
+// knob values, the mix and the session. The core never assumes that tracks share an engine instance (S7).
+#pragma once
+#include "octet/core/Model.h"
+#include <array>
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace octet {
+
+struct BackendCapabilities {
+    bool pitched = false;
+    bool drums = false;
+    bool samples = false;
+    bool granular = false;
+    bool effectTails = false;
+};
+
+struct BackendInfo {  // B1
+    std::string id;   // stable, saved in sessions
+    std::string name; // shown in the dropdown
+    std::string version;
+    BackendCapabilities capabilities;
+};
+
+/// A note for the audio thread. The length is in seconds at the tempo of the block that starts the note.
+struct NoteEvent {
+    int sampleOffset = 0; // from the start of the block
+    int pitch = 60;
+    float velocity = 0.8f;
+    double durationSeconds = 0.1;
+};
+
+struct RenderBlock {
+    std::span<const NoteEvent> notes;       // ascending by sampleOffset
+    std::array<double, kKnobCount> knobs{}; // native units, not smoothed
+    double tempo = 120.0;
+    float* left = nullptr; // the instrument overwrites both buffers
+    float* right = nullptr;
+    int numSamples = 0;
+};
+
+/// One loaded version of one track (B5, B6, B8). The destructor unloads it and never runs on the audio
+/// thread.
+class Instrument {
+public:
+    virtual ~Instrument() = default;
+
+    // Audio thread only. Real-time safe: no allocation, lock, file, or system call.
+    /// Writes numSamples frames. The output must not depend on how the host divides time into blocks.
+    virtual void render(const RenderBlock&) noexcept = 0;
+    /// Moves all sounding notes to their release. Effects continue.
+    virtual void releaseNotes() noexcept = 0;
+    /// Stops all sound and goes back to the state directly after load(). After it, the output is equal to the
+    /// output of a new instrument for the same events (H3). It can come between any two render() calls.
+    virtual void reset() noexcept = 0;
+
+    // Any thread, constant.
+    /// Constant delay in samples between a note event and its first output sample.
+    virtual int latencySamples() const noexcept = 0;
+    /// True after a runtime error. The instrument then gives silence.
+    virtual bool failed() const noexcept = 0;
+};
+
+struct PlaybackSettings {
+    double sampleRate = 48000.0;
+    int maxBlockSize = 512;
+    /// load() then also measures the processor load on its worker thread and writes LoadResult::cpuLoad and
+    /// LoadResult::peakLoad. Use it for parts that did not pass check() on this computer in this session, for
+    /// example from a file.
+    bool measureLoad = false;
+};
+
+struct CheckRequest {
+    const Part& part;
+    double tempo = 120.0;
+    double sampleRate = 48000.0;
+    const std::atomic<bool>* cancelled = nullptr; // optional
+};
+
+struct CheckResult { // B4
+    bool ok = false;
+    std::string error; // for the user and for the repair round
+    double rms = 0.0;  // of the raw output, before gain
+    double peak = 0.0;
+    double gain = 1.0;                          // proposed Part::gain (G8)
+    double cpuLoad = 0.0;                       // render time divided by audio time
+    std::array<bool, kKnobCount> knobAudible{}; // K7
+};
+
+struct LoadResult {
+    std::unique_ptr<Instrument> instrument;
+    std::string error; // set if instrument is null
+    /// Processor time divided by audio time; 0 if it was not measured. load() does not reject a slow part,
+    /// the controller decides.
+    double cpuLoad = 0.0;
+    /// The same for the short moments with the most work: several blocks of 512 samples need this load or
+    /// more. A value above 1 means that the audio has a break again and again. 0 if it was not measured.
+    double peakLoad = 0.0;
+};
+
+class Backend {
+public:
+    virtual ~Backend() = default;
+    virtual BackendInfo info() const = 0;
+    /// Empty if the backend can run. If not, the reason (B10).
+    virtual std::string unavailableReason() const = 0;
+    /// Text that teaches the model the language of this backend (B2).
+    virtual std::string referenceText() const = 0;
+    /// At least four parts with their prompts (B3).
+    virtual std::vector<TrackVersion> examples() const = 0;
+
+    // Worker threads only. Both functions can run at the same time as each other and as playback.
+    virtual CheckResult check(const CheckRequest&) = 0;
+    /// Prepares a part for playback, including all allocation that playback needs.
+    /// The same part and settings always give the same audio (B7, H3).
+    virtual LoadResult load(const Part&, double tempo, const PlaybackSettings&) = 0;
+};
+
+/// The installed backends. To add a backend, add one module and one add() call (S6).
+class BackendRegistry {
+public:
+    void add(std::unique_ptr<Backend>);
+    Backend* find(std::string_view id) const; // null if it is not installed (S5)
+    std::vector<Backend*> all() const;
+
+private:
+    std::vector<std::unique_ptr<Backend>> backends_;
+};
+
+} // namespace octet
