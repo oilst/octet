@@ -233,7 +233,7 @@ root. Two features need the chord:
 | 96 FM patches from DX7 files | 32 own patches in [SixFmPatches.cpp](../../backends/csound/src/SixFmPatches.cpp). A model wrote them as numbers, and measurements examined their pitch and decay. The owner has not selected them by ear |
 | Spoken words from "various TI ROMs" | Nothing. `syn_vowel` has the vowels and the consonants, which the code calculates from small tables |
 | Table with LPC sounds, whose origin the source does not tell | Nothing. The build script sets this table to zero, and `syn_vowel` uses only the two other speech models |
-| Banks of `syn_wave` with waves of other instruments | `kbank` moves only between the banks that the author calculated. **Not complete:** `syn_chord` with `kwave` above 0.53 and `syn_terrain` with `kterrain` 7 still use some waves of the third bank. The source names these waves after other synthesizers. The owner must decide if they stay |
+| Banks of `syn_wave` with waves of other instruments | `kbank` moves only between the banks that the author calculated. Exception: `syn_chord` with `kwave` above 0.53 and `syn_terrain` with `kterrain` 7 still use some waves of the third bank. The source names these waves after other synthesizers. The owner decided that they stay |
 
 This is a careful choice and not a legal opinion. If the owner wants to use the original data, somebody must examine the
 rights first.

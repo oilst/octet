@@ -151,7 +151,7 @@ meanings:
 | A space in the name of a preset does not start the transport of a DAW | Open | A test covers the transport of the standalone app |
 | The test pattern sounds good with slow patches | Open | Nobody listened to it |
 | "Show presets in Finder" opens the folder | Open | The tests do not open the Finder |
-| The factory library has good sounds | Partial | The owner gave each of the 18 tracks 4 or 5 points. The corrections of F8 then changed the sound of six of them |
+| The factory library has good sounds | Tested | The owner gave each of the 18 tracks 4 or 5 points. The corrections of F8 then changed the sound of six of them, and the owner accepted these |
 | The menu on the screen | Open | The tests examine its items without a window of the system |
 | A screen reader reads the window for the name | Open | |
 
@@ -198,7 +198,7 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 | The tracks sound good | Partial | The owner gave 3.3 of 5 points on average. All 18 tracks with 4 or 5 points use a module. The tracks have older versions of some modules |
 | The modules are better than the text without them | Open | The comparison A and B of F9. The owner starts it |
 | The 32 FM patches sound good | Open | The owner did not listen to them one by one |
-| The rights of the waves in the third wave bank | Open | See [F8](specs/F8-sound-modules.md#data-that-octet-does-not-use) |
+| The rights of the waves in the third wave bank | Open | The owner decided that the waves stay. Nobody examined the rights. See [F8](specs/F8-sound-modules.md#data-that-octet-does-not-use) |
 | The modules run on an Intel Mac | Open | The originals compile. No test ran there |
 
 ## Known limits
