@@ -14,6 +14,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [x] **F4** [Adapt the current sound](#f4-adapt-the-current-sound)
 - [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
 - [x] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
+- [ ] **F7** [Four pages of sound knobs](#f7-four-pages-of-sound-knobs)
 
 ## F1: Record to a WAV file
 
@@ -133,3 +134,25 @@ Spec: [F6](specs/F6-sequencer.md)
 
 In the interface, the trig page has the name "Step". The tests in a DAW and with a screen reader are still open. See
 [Status](status.md#step-sequencer-f6).
+
+## F7: Four pages of sound knobs
+
+Spec: [F7](specs/F7-knob-pages.md)
+
+- Each new sound has 16 knobs on four knob pages, in place of four knobs. Each knob page has four knobs.
+- The knob pages are:
+  - **Texture:** the color and the structure of the sound
+  - **Shape:** the envelopes
+  - **Effects:** the effects
+  - **Filter:** the filter
+- Every new sound has all four knob pages. The four knobs of each knob page are useful for this sound.
+- The model selects the knobs of a knob page freely, in a usual order. For example, Filter starts with Cutoff and
+  Resonance, and Shape starts with Attack. A drum kit can have Kick decay and Snare decay.
+- Each track has its own selected knob page.
+- Sounds that exist already keep their four knobs on one page and sound the same. This applies to saved sessions, pasted
+  tracks and presets. If the user generates or adapts such a sound, the new version has the four knob pages. There is no
+  button that converts a sound.
+- The built-in examples get 16 knobs. They are rewritten by hand.
+- This feature comes at the end, after F5.
+
+Today, each sound has four knobs, and the model selects them freely.

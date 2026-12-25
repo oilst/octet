@@ -11,6 +11,7 @@ the list and the state.
 | F4 | [Adapt the current sound](F4-adapt.md) |
 | F5 | [Use an audio file in the prompt](F5-audio-prompt.md) |
 | F6 | [Step sequencer for the active track](F6-sequencer.md) |
+| F7 | [Four knob pages for each sound](F7-knob-pages.md) |
 | F8 | [Sound modules as opcodes](F8-sound-modules.md) |
 | F9 | [Teach the model to use the sound modules](F9-module-instructions.md) |
 
@@ -24,6 +25,7 @@ This page has the rules that more than one feature uses. If a spec and this page
 4. F3.
 5. F6, the interface.
 6. F5. It has the largest unknown parts, so its tests with real models come first.
+7. F7. It changes the number of knobs in all parts of Octet, so it comes after the features that use four knobs.
 
 F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.
 
@@ -33,11 +35,12 @@ Before step 3, draw one layout for all features at 800 x 512, 1180 x 756 and 160
 
 | Word | Meaning |
 |---|---|
-| Patch | The sound of a part: the code, the backend and the four knobs |
+| Patch | The sound of a part: the code, the backend and the knobs. With F7, a new patch has 16 knobs. A patch from before F7 has 4 |
 | Composition | The notes of a part with their scale, the pitched flag, the length, the muted steps, the retrigs, the conditions and the shifts. Step values are not in it |
 | Global length | The length in the header: `Session::bars`. It is the maximum for each track |
 | Track length | The number of steps that a track plays before it repeats |
 | Page | 16 steps of a track |
+| Knob page | Four of the 16 knobs of a sound: Texture, Shape, Effects or Filter (F7). Always write both words, because "page" alone means 16 steps |
 | Step value | The value of a knob on one step. Elektron says "parameter lock". Octet does not, because a locked knob already has a different meaning (K4) |
 | Step settings | The shift, the retrig, the condition and the step values of one step |
 | Active step | A step that is not muted, whose condition is true in this cycle, and that has a note or a step value |
@@ -63,7 +66,7 @@ One entry of `stepSettings` has these members:
 | `shift` | -0.5 to 0.5 steps. It moves all notes, the retrig and the step values of the step. The notes keep their `start` |
 | `retrig` | Optional: the rate, the length in steps and the velocity fade |
 | `condition` | Optional: the kind, its numbers and the inverted flag |
-| `values` | For each of the four knobs an optional value in the unit of the knob |
+| `values` | For each knob of the part (4, or 16 with F7) an optional value in the unit of the knob |
 
 Rules:
 
@@ -99,7 +102,7 @@ This rule applies to F3, F4 and each generation:
 1. If the notes stay the same, the mutes, the shifts, the retrigs and the conditions stay.
 2. If the notes are new, they come with their own mutes, shifts, retrigs and conditions, or with none.
 3. A knob keeps the step values that the track had only if the notes stay, and if the label, the unit and the range of
-   the knob stay the same.
+   the knob stay the same. With F7, both sounds must also have the same number of knobs.
 4. A preset with a patch and a composition, and a pasted part, bring their own step values together with their knobs. If
    a locked knob replaces one of these knobs, rule 3 applies to this knob.
 5. The version before does not change.
@@ -111,12 +114,13 @@ This rule applies to F3, F4 and each generation:
 - For version 1, `steps` is the smaller value of `Part::bars` and `Session::bars`, multiplied by 16. An old session
   sounds the same.
 - F2, F3 and F4 add only optional members. They do not need a new version.
+- The session format gets the version 3 with F7. Octet then reads the versions 1 to 3, and writes the version 3.
 - A preset has its own format name and its own version (F3).
 
 ## Side panel
 
 The side panel has two pages: "Track" and "Step". The page "Step" shows only while a step is selected (F6). The four
-large knobs are at the same place on both pages.
+large knobs are at the same place on both pages. With F7, the row of the knob pages is above them on both pages.
 
 The page "Track" has these rows between the prompt field and Generate:
 
