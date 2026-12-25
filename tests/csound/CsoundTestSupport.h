@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -146,6 +147,61 @@ inline Stereo render(Instrument& instrument, const std::vector<NoteEvent>& event
         position += block.numSamples;
     }
     return audio;
+}
+
+/// The largest jump between two samples, and the largest sample.
+struct Extremes {
+    double jump = 0.0;
+    double peak = 0.0;
+};
+
+inline Extremes extremesOf(const Stereo& audio) {
+    Extremes result;
+    for (const std::vector<float>* channel : {&audio.left, &audio.right}) {
+        double last = 0.0;
+        for (const double sample : *channel) {
+            result.jump = std::max(result.jump, std::abs(sample - last));
+            result.peak = std::max(result.peak, std::abs(sample));
+            last = sample;
+        }
+    }
+    return result;
+}
+
+/// How loud the click of a fast knob is (F6). Step values move the knob between its minimum and its maximum
+/// at each sixteenth for two seconds. The result compares the largest jump and the peak with the renders in
+/// which the knob stays at one end, and gives the larger factor. A number near 1 means that there is no
+/// click. The result is infinite if the part does not load.
+inline double clickFactor(const Part& part, std::size_t knob) {
+    constexpr int kLength = 2 * 48000;
+    constexpr int kSixteenth = 6000;
+    const std::vector<NoteEvent> events = eventsOf(part);
+    const std::array ends = {part.knobs[knob].min, part.knobs[knob].max};
+    if (load(part) == nullptr)
+        return INFINITY;
+    const auto play = [&](double value, const std::vector<StepValueEvent>& stepValues) {
+        auto knobs = startValues(part);
+        knobs[knob] = value;
+        return extremesOf(render(*load(part), events, kLength, {512}, knobs, stepValues));
+    };
+    Extremes fixed;
+    for (const double end : ends) {
+        const Extremes extremes = play(end, {});
+        fixed = {std::max(fixed.jump, extremes.jump), std::max(fixed.peak, extremes.peak)};
+    }
+    double factor = 0.0;
+    for (const std::size_t first : {0U, 1U}) {
+        std::vector<StepValueEvent> changes;
+        for (int step = 0; step * kSixteenth < kLength; ++step) {
+            StepValueEvent change{step * kSixteenth, {}};
+            change.values.value[knob] = ends[(first + static_cast<std::size_t>(step)) % 2];
+            change.values.mask = static_cast<std::uint8_t>(1U << knob);
+            changes.push_back(change);
+        }
+        const Extremes moved = play(ends[first], changes);
+        factor = std::max({factor, moved.jump / fixed.jump, moved.peak / fixed.peak});
+    }
+    return factor;
 }
 
 inline int firstSound(const std::vector<float>& channel) {

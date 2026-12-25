@@ -610,7 +610,7 @@ Part 2: interface. It starts after F2, F3 and F4.
 
 | Fact that is not verified | How to examine it |
 |---|---|
-| The half time of 2 ms for a step value gives no click and is fast enough | Measured, see [The half time of a step value](#the-half-time-of-a-step-value): 2 ms is good, except for `butterlp` with a fast cutoff. Open: the owner listens to all examples with alternating minimum and maximum values, with 1, 2, 5 and 20 ms, and decides |
+| The half time of 2 ms for a step value gives no click and is fast enough | Measured and decided, see [The half time of a step value](#the-half-time-of-a-step-value): the half time stays 2 ms, and the filter `zdf_2pole` replaces the `butter` filters where the cutoff moves. Open: the owner listens to all examples with alternating minimum and maximum values. The points under "What stays" in that section are the most important |
 | New notes after a load without notes, and dense retrigs, stay in the arena of 64 MB | Verified. "Grain cloud" used 10.7 MB after the load without notes, and 42.0 MB after 64 voices and 2048 notes at retrig speed. All other examples used 10.3 MB at most. `realtime_test.cpp` plays 64 voices in each example without a call of the system allocator |
 | 4096 events do not make an edit slow | Verified on an Apple M5 Max. An edit without step values took 0.1 ms on average, and 0.8 ms at most. `buildPattern` and `setProgram` with 4096 events, 64 conditions and 64 changes took 0.05 ms on average, and 0.09 ms at most in 2000 calls. The limit is 5 ms |
 | The search through 8 track lengths is short on the audio thread | Verified on an Apple M5 Max. With 64 steps that all have a false condition, one call took 0.6 microseconds on average, and 6.4 at most in 20000 calls. The limit is 1 percent of a block of 64 samples, which is 13.3 microseconds at 48 kHz |
@@ -629,21 +629,98 @@ fixed minimum or maximum. A number near 1 means that the changes add no click.
 
 | Knob | 1 ms | 2 ms | 5 ms | 20 ms |
 |---|---|---|---|---|
-| "Grain cloud", Tone | 167 | 67 | 17 | 2.2 |
+| "Grain cloud", Tone, with `butterlp` | 167 | 67 | 17 | 2.2 |
+| "Grain cloud", Tone, now | 1.0 | 1.0 | 1.0 | 1.0 |
 | "Grain cloud", Grain size | 3.0 | 2.0 | 1.8 | 2.2 |
-| "Wood harp", Bright | 4.8 | 2.0 | 0.6 | 0.7 |
+| "Wood harp", Bright, with `butterlp` | 4.8 | 2.0 | 0.6 | 0.7 |
+| "Wood harp", Bright, now | 0.3 | 0.5 | 0.6 | 0.7 |
 | "House kit", Drive | 1.1 | 1.1 | 1.0 | 1.0 |
 | The 20 other knobs of the examples | 1.0 at most | 1.0 at most | 1.0 at most | 1.0 at most |
 | Test part: level of a sine of 100 Hz | 4.4 | 4.0 | 2.6 | 1.0 |
 
-The Tone of "Grain cloud" gives a loud click, not only a fast change: with 2 ms, the peak is 2.49 in place of 0.33. The
-limiter of the track limits its level, but the click stays. The cause is the filter `butterlp aL, kK4`. Its memory has
-large values at a low cutoff, and a fast increase of the cutoff multiplies them. With `butterlp aL, a(kK4)`, and also
-with `tone`, `tonex`, `moogladder`, `zdf_2pole`, `K35_lpf`, `lowpass2`, `rezzy` and `bqrez`, the jump is 1.0 at 2 ms.
-Some instruments of the reference text for the model also use `butterlp` with a knob, so a generated part can have the
-same click.
+**The cause.** With `butterlp aL, kK4`, the Tone of "Grain cloud" gave a loud click: at 2 ms, the peak was 3.6 in place
+of 0.41. The memory of this filter has large values at a low cutoff, and a fast increase of the cutoff multiplies them.
+`butterhp`, `butterbp`, `butterbr` and `skf` have the same fault.
 
-The half time stays 2 ms until the owner decides. The decision has these options:
+**The decision of the owner.** The half time stays 2 ms, and the engine does not change. Where a knob or another moving
+value sets the cutoff, the examples and the recipes use `zdf_2pole` with a `k` value and the q 0.7071. The `butter`
+filters stay where the cutoff is fixed. The list of opcodes gives the same rule to the model.
 
-- Keep 2 ms and write `a(kK4)` in the example and in the reference text. Parts that exist already keep the click.
-- Use a longer half time. With 10 ms, the factor of the Tone is still 5.8, and the values follow the steps slowly.
+A cutoff at the audio rate, `butterlp aL, a(kK4)`, is not sufficient. It leaves a loud pulse for low notes, because the
+memory of the filter still needs time to follow.
+
+This table has the largest factors at 2 ms, with the own notes and with long notes from MIDI 36 to 84, and with changes
+at each sixteenth and each eighth. The peak is also a factor: the largest sample, divided by the largest sample with a
+fixed knob.
+
+| Part and knob | Jump with `butter` | Jump now | Peak with `butter` | Peak now |
+|---|---|---|---|---|
+| "Grain cloud", Tone | 1113 | 5.0 | 23 | 1.0 |
+| "Grain pad", Tone | 1133 | 3.0 | 23 | 1.0 |
+| "Flute", Tone | 98 | 1.0 | 10 | 1.0 |
+| "Bowed string", Tone | 34 | 1.1 | 4.9 | 1.1 |
+| "Wood harp", Bright | 4.3 | 1.0 | 4.6 | 1.0 |
+| "Plucked string", Bright | 5.6 | 1.0 | 5.7 | 1.0 |
+| "Steam", Tone (noise hides the jump) | 1.0 | 1.0 | 2.2 | 1.0 |
+| "Kit", Hats (noise hides the jump) | 0.9 | 0.9 | 1.0 | 1.0 |
+
+The loud click is gone: the peak stays the same. The factor of 5 at MIDI 36 is a quiet tick, see "What stays".
+
+**The same sound.** With a fixed knob, the difference to the `butter` filter is 101 dB or more below the sound at 44.1,
+48 and 96 kHz, with each knob at both ends. The load is almost the same: at 48 kHz, each part needs at most 0.03 percent
+of one core more.
+
+"Steam" is a band-pass, and there the two filters are not fully equal at a high cutoff. At the starting value, each
+third octave differs by 0.14 dB at most. With the Tone at its maximum, the sound is 1.2 dB quieter at 16 kHz.
+`butterbp` with `a()` gives the exact sound, but then a model can copy the bad form.
+
+**The other filters.** This table has a triangle at MIDI 33 through one filter in the voice, with a knob from 80 to
+2500 Hz (from 200 Hz for `tbvcf`).
+
+| Filter | Jump | Peak |
+|---|---|---|
+| `butterlp` with `k` | 5300 | 31 |
+| `butterlp` with `a()` | 160 | 21 |
+| `zdf_2pole` with `k`, q 0.7071 | 4.3 | 0.9 |
+| `zdf_2pole` with `k`, high-pass, q 0.7071 | 2.6 | 1.0 |
+| `zdf_2pole` with `k`, band-pass, q 5 | 5.6 | 1.0 |
+| `skf` with `a()`, resonance 1.2 | 120 | 18 |
+| `eqfil` with `k`, bandwidth 300 Hz, gain 3 | 50 | 2.6 |
+| `pareq` with `k`, gain 3, q 1 | 1.8 | 1.0 |
+| `tbvcf` with `k` | 52 | 0.9 |
+| `tbvcf` with `a()` | 1.9 | 0.9 |
+| `streson` with `k`, feedback 0.9 | 140 | 1.2 |
+
+- The list of opcodes permits `skf` and `eqfil` only for a fixed frequency, and tells the model to write `a(kcut)` for
+  `tbvcf`. It has no warning for `streson`.
+- `tone`, `moogladder`, `lpf18`, `K35_lpf`, `diode_ladder`, `bqrez`, `rezzy`, `lowpass2` and `rbjeq` give no loud click
+  with a `k` value in this range. A larger range gives larger jumps with all filters: with a knob from 80 to 10000 Hz,
+  `zdf_2pole` gives 22 and `moogladder` with the resonance 0.95 gives 27. The peak stays the same.
+- `moogvcf` is as good only up to the resonance 0.8. With 0.9, it starts to whistle at a cutoff of some kHz, also if
+  the cutoff is fixed. With a knob from 80 to 10000 Hz, the jump is 65 and the peak 1.9. So the list of opcodes permits
+  0.8 at most.
+- The band-pass and the notch of `zdf_2pole` need a fixed q. A knob that changes the q from 0.5 to 20 gave a jump of 16
+  to 18 with a bass. For this reason, the list of opcodes asks for a plain number.
+
+**What stays.**
+
+- Parts that exist already, or parts that a model writes against the rule, can click.
+- The Tone of "Grain cloud" and "Grain pad" gives a short, quiet tick with low notes. A `k` value changes the cutoff
+  only once in 32 samples, so a fast change has few steps. This table has the level above 3 kHz in 5 ms, relative to
+  the peak, at 48 kHz:
+
+  | Part and note | Fixed knob, maximum | Fast steps | Fast steps with `a(kK4)` in `zdf_2pole` |
+  |---|---|---|---|
+  | "Grain cloud", MIDI 33 | -81 dB | -45 dB | -63 dB |
+  | "Grain cloud", MIDI 48 | -72 dB | -41 dB | -56 dB |
+  | "Grain cloud", MIDI 60 | -51 dB | -46 dB | -51 dB |
+  | "Grain pad", MIDI 33 | -77 dB | -46 dB | -65 dB |
+  | "Grain pad", MIDI 48 | -78 dB | -48 dB | -63 dB |
+  | "Grain pad", MIDI 60 | -54 dB | -44 dB | -54 dB |
+
+  With `butterlp`, "Grain cloud" gave -5 to -1 dB. If the owner hears the tick, `a(kK4)` in `zdf_2pole` is an option
+  for these two parts.
+- If a step sets a dark value and starts a note, the attack still has some of the bright sound of the step before it,
+  because the knob needs some milliseconds. With Bright from its maximum to its minimum, the first 50 ms of the note
+  have a larger peak than the same note with a fixed dark knob. At 48 kHz, the factor is 4 to 12 for "Plucked string",
+  and 2 to 6 for "Wood harp". The filter is not the cause: `butterlp` gave almost the same values.

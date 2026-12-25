@@ -183,8 +183,11 @@ them. **The interface of the sequencer comes later**, so the user cannot use it 
 
 ## Known limits
 
-- A step value changes a knob in some milliseconds. With the filter `butterlp`, a fast step from a low to a high cutoff
-  gives a loud click. The knob "Tone" of the example "Grain cloud" has this fault. See the measurement in
+- A step value changes a knob in some milliseconds. If the knob sets the cutoff or the bandwidth of a `butter` filter,
+  a fast step gives a loud click. The examples and the instruments of the reference text use `zdf_2pole` there, and the
+  reference text gives this rule to the model. Parts that exist already, or parts that a model writes against the rule,
+  can click. A fast step of the Tone of "Grain cloud" and "Grain pad" still gives a quiet tick with low notes, about
+  40 to 55 dB below the peak. Nobody listened to the examples with fast steps yet. See the measurement in
   [F6](specs/F6-sequencer.md#the-half-time-of-a-step-value).
 - A host loop that does not have full cycles of a track stops the note that a negative shift moved before the first step
   of the loop. Such a note is then very short.

@@ -193,8 +193,8 @@ a1 grain 0.1 * iVel, iFreq, kK2, 0.06 * iVel, kscatter, kK1, itone, iwindow, 0.4
 a2 grain 0.1 * iVel, iFreq * 1.003, kK2 * 1.1, 0.06 * iVel, kscatter, kK1, itone, iwindow, 0.4
 aL = (a1 + a2 * 0.4) * kenv
 aR = (a2 + a1 * 0.4) * kenv)";
-    const std::string fx = R"(aL butterlp aL, kK4
-aR butterlp aR, kK4
+    const std::string fx = R"(aL zdf_2pole aL, kK4, 0.7071
+aR zdf_2pole aR, kK4, 0.7071
 aWL, aWR reverbsc aL, aR, 0.85, 7000
 aL = aL * 0.8 + aWL * 0.4
 aR = aR * 0.8 + aWR * 0.4)";
@@ -218,7 +218,7 @@ kenv expseg 1, iK2, 0.01, 0.1, 0.001
 astring pluck 1.2 * iVel, iFreq, iFreq, 0, 1
 itop = (sr < 36000 ? sr * 0.45 : 16000)
 kbright limit kK1 * (0.4 + iVel), 60, itop
-astring butterlp astring, kbright
+astring zdf_2pole astring, kbright, 0.7071
 abody1 butterbp astring, 220, 60
 abody2 butterbp astring, 510, 110
 asig = (astring + (abody1 + abody2) * kK3) * kenv

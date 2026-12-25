@@ -4,6 +4,9 @@
 namespace octet::csound {
 namespace {
 
+// A model copies the recipes. So a cutoff that moves uses zdf_2pole: with a butter filter, a fast knob clicks
+// (F6).
+
 Knob knob(std::string label, double min, double max, double value, std::string unit) {
     return {std::move(label), min, max, value, value, std::move(unit)};
 }
@@ -85,8 +88,8 @@ a1 grain 0.1 * iVel, iFreq - kscatter * 0.5, kK2, 0.05 * iVel, kscatter, kK1, iw
 a2 grain 0.1 * iVel, iFreq * 1.003 - kscatter * 0.5, kK2, 0.05 * iVel, kscatter, kK1, iwave, iwindow, 0.4
 aL = (a1 + a2 * 0.4) * kenv * 2
 aR = (a2 + a1 * 0.4) * kenv * 2)",
-                     R"(aL butterlp aL, kK4
-aR butterlp aR, kK4
+                     R"(aL zdf_2pole aL, kK4, 0.7071
+aR zdf_2pole aR, kK4, 0.7071
 aWL, aWR reverbsc aL, aR, 0.85, 7000
 aL = aL * 0.8 + aWL * 0.4
 aR = aR * 0.8 + aWR * 0.4)",
@@ -124,7 +127,7 @@ aenv linseg 0, 0.03, 1, 0.1, 0.4, p3, 0.4
 aend linseg 1, p3 - 0.05, 1, 0.05, 0
 anz noise iVel, 0
 anz butterbp anz, iFreq * 2, iFreq * 2
-asig butterlp asig + anz * aenv * aend * kK1, kK3
+asig zdf_2pole asig + anz * aenv * aend * kK1, kK3, 0.7071
 aL = asig
 aR = asig)",
                      R"(aWL, aWR reverbsc aL, aR, 0.8, 7000
@@ -144,7 +147,7 @@ asig wgbow 0.5, iF, kK1, 0.127, 5, 0.008 * kvib
 asig dcblock asig
 abody1 butterbp asig, 290, 80
 abody2 butterbp asig, 580, 140
-asig butterlp asig + (abody1 + abody2) * kK2, kK3
+asig zdf_2pole asig + (abody1 + abody2) * kK2, kK3, 0.7071
 aend linseg 1, p3 - 0.05, 1, 0.05, 0
 aL = asig * aenv * aend * iVel
 aR = aL)",
@@ -177,12 +180,12 @@ elseif iNote == 38 then
 elseif iNote == 46 then
   aenv linsegr 1, 0.35, 0.05, 0.01, 0
   anz noise 0.4, 0
-  asig butterhp anz * aenv, khat
+  asig zdf_2pole anz * aenv, khat, 0.7071, 1
 else
   p3 = 0.06
   aenv expseg 1, p3, 0.001
   anz noise 0.4, 0
-  asig butterhp anz * aenv, khat
+  asig zdf_2pole anz * aenv, khat, 0.7071, 1
 endif
 aL = asig * iVel
 aR = aL)",
@@ -239,8 +242,8 @@ kmove limit 0.6 + 0.4 * kmove, 0.1, 1
 kcut = kK1 * (0.5 + kmove)
 a1 noise 1, 0
 a2 noise 1, 0
-a1 butterbp a1, kcut, kcut * 0.6
-a2 butterbp a2, kcut * 1.1, kcut * 0.6
+a1 zdf_2pole a1, kcut, 1.67, 3
+a2 zdf_2pole a2, kcut * 1.1, 1.83, 3
 adrop dust2 1.5 * kK2, kK3
 aring mode adrop, 1800, 12
 aL = (a1 * kmove + aring) * aenv * iVel
@@ -262,7 +265,7 @@ asig pluck 0.7 * iVel, iFreq, iFreq, 0, 1
 asig dcblock asig
 itop = (sr < 36000 ? sr * 0.45 : 16000)
 kbright limit kK1 * (0.4 + iVel), 60, itop
-asig butterlp asig, kbright
+asig zdf_2pole asig, kbright, 0.7071
 aL = asig * kenv
 aR = asig * kenv)",
                      R"(ktime portk kBeat * 0.75, 0.05, 0.4

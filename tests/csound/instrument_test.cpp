@@ -663,6 +663,49 @@ TEST_CASE("The normal speed applies again after the change of a step value", "[c
     CHECK(afterReset.left == afterReset.right);
 }
 
+TEST_CASE("The filters that the reference text recommends for a moving cutoff give no loud click",
+          "[csound][instrument][reference]") { // F6
+    const auto factorOf = [](const std::string& filter, int pitch, double lowest, double highest) {
+        Part part = makeTestPart("aenv linsegr 0, 0.012, 1, 0.25, 0.72, 0.09, 0\nasig vco2 0.3, iFreq, 12\n"
+                                 "kcut = kK1\nasig " +
+                                 filter + "\naL = asig * aenv\naR = aL");
+        part.knobs[0] = testKnob(lowest, highest, 1000);
+        part.notes.clear();
+        for (int i = 0; i < 4; ++i)
+            part.notes.push_back({static_cast<double>(i), 1.0, pitch, 0.9});
+        return clickFactor(part, 0);
+    };
+    const std::string text = backend().referenceText();
+    const auto entryHas = [&text](const std::string& opcode, const std::string& rule) {
+        const std::size_t start = text.find("\n- " + opcode + " (");
+        REQUIRE(start != std::string::npos);
+        return text.substr(start, text.find('\n', start + 1) - start).find(rule) != std::string::npos;
+    };
+    CHECK(factorOf("butterlp asig, kcut", 33, 80, 2500) > 1000.0); // so this test can see a click
+    for (const auto& [opcode, filter] : {std::pair{"butterlp", "zdf_2pole asig, kcut, 0.7071"},
+                                         {"butterhp", "zdf_2pole asig, kcut, 0.7071, 1"},
+                                         {"butterbp", "zdf_2pole asig, kcut, 5, 3"},
+                                         {"butterbr", "zdf_2pole asig, kcut, 5, 4"}}) {
+        INFO(opcode << ": " << filter);
+        CHECK(entryHas(opcode, "write " + std::string(filter)));
+        // A dark or a narrow sound has very small jumps, and a brighter sound has larger ones. So the factor
+        // is not 1 here.
+        CHECK(factorOf(filter, 33, 80, 2500) < 7.0);
+        CHECK(factorOf(filter, 60, 300, 9000) < 7.0);
+    }
+    CHECK(entryHas("tbvcf", "If xcf moves, write a(kcut)"));
+    CHECK(factorOf("tbvcf asig, a(kcut), 0.3, 0.3, 0.3", 33, 200, 2500) < 7.0);
+    CHECK(entryHas("eqfil", "if it moves, use pareq"));
+    CHECK(factorOf("pareq asig, kcut, 3, 1", 33, 80, 2500) < 7.0);
+    CHECK(entryHas("skf", "Only for a fixed xcf"));
+    // moogvcf starts to oscillate with a high resonance. A larger range of the knob gives larger jumps.
+    CHECK(entryHas("moogvcf", "xres only 0 to 0.8: with more, it can whistle"));
+    const double wide = factorOf("zdf_2pole asig, kcut, 0.7071", 33, 80, 10000);
+    CHECK(factorOf("moogvcf asig, kcut, 0.8", 33, 80, 10000) < 1.5 * wide);
+    CHECK(factorOf("moogladder asig, kcut, 0.95", 33, 80, 10000) < 1.5 * wide);
+    CHECK(factorOf("moogvcf asig, kcut, 0.9", 33, 80, 10000) > 2.0 * wide);
+}
+
 TEST_CASE("Step values stay in the range of their knob", "[csound][instrument]") {
     const auto instrument = load(makeTestPart("aL = iK1\naR = iK2"));
     REQUIRE(instrument);

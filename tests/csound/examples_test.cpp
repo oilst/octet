@@ -42,6 +42,22 @@ std::vector<TextExample> examplesIn(const std::string& text) {
     return found;
 }
 
+std::vector<Part> examplesAndRecipes() {
+    std::vector<Part> parts;
+    for (const TrackVersion& version : backend().examples())
+        parts.push_back(version.part);
+    for (const csound::Recipe& recipe : csound::referenceRecipes())
+        parts.push_back(recipe.part);
+    return parts;
+}
+
+/// The butter filters whose cutoff or bandwidth is not fixed. They click when it changes fast (F6).
+int movingFilters(const std::string& code) {
+    static const std::regex filter(R"(\bbutter(?:lp|hp|bp|br)(?::a)?[ (][^,\n]*,[^\n]*\b[ak][\w(])");
+    return static_cast<int>(
+        std::distance(std::sregex_iterator(code.begin(), code.end(), filter), std::sregex_iterator()));
+}
+
 } // namespace
 
 TEST_CASE("The examples are complete", "[csound][examples]") {
@@ -161,6 +177,77 @@ TEST_CASE("Each example instrument in the reference text passes the check", "[cs
         CHECK(result.ok);
         CHECK(result.gain < 4.0);
     }
+}
+
+TEST_CASE("A fast change of a knob gives no click in the examples and the recipes",
+          "[csound][examples][reference]") { // F6
+    // A larger grain size starts more grains, so the sound itself jumps. "Room" of the hand drum changes the
+    // level of a quiet tail: the factor is 2.6.
+    for (Part part : examplesAndRecipes())
+        for (const int pitch : {36, 60}) { // a filter clicks most with a low note
+            if (part.pitched) // the same sustained tone for all, because a strong attack would hide a click
+                part.notes = {{0.0, 1.0, pitch, 0.9},
+                              {1.0, 1.0, pitch, 0.9},
+                              {2.0, 1.0, pitch, 0.9},
+                              {3.0, 1.0, pitch, 0.9}};
+            else if (pitch != 36)
+                continue;
+            for (std::size_t knob = 0; knob < kKnobCount; ++knob) {
+                INFO(part.title << ", " << part.knobs[knob].label << ", MIDI " << pitch);
+                CHECK(clickFactor(part, knob) < (part.knobs[knob].label == "Grain size" ? 6.0 : 3.5));
+            }
+        }
+}
+
+TEST_CASE("No butter filter of the examples and the recipes has a cutoff or a bandwidth that moves",
+          "[csound][examples][reference]") { // F6
+    // The noise of a hat or of steam hides a click from the measurement above, but a model copies the code.
+    for (const char* code : {"asig butterhp anz * aenv, kK3", "asig = butterhp(anz * aenv, kK3)",
+                             "asig = butterhp:a(anz * aenv, a(kK3))", "asig butterlp asig, acut",
+                             "asig butterbp asig, 500, kK3 * 0.6"})
+        CHECK(movingFilters(code) == 1); // so this test can see each form
+    CHECK(movingFilters("asig butterbp asig * kenv, iFreq * 2, iK3") == 0);
+    for (const Part& part : examplesAndRecipes())
+        for (const CodeSection& section : part.code) {
+            INFO(part.title << ": " << section.text);
+            CHECK(movingFilters(section.text) == 0);
+        }
+}
+
+TEST_CASE("The filters for a moving cutoff keep the sound of the butter filters",
+          "[csound][examples][reference]") { // F6
+    static const std::regex highPass(R"(zdf_2pole ([^\n]*), 0\.7071, 1\b)");
+    static const std::regex lowPass(R"(zdf_2pole ([^\n]*), 0\.7071\b)");
+    const auto play = [](const Part& part, std::size_t knob, double value) {
+        const auto instrument = load(part);
+        REQUIRE(instrument);
+        auto knobs = startValues(part);
+        knobs[knob] = value;
+        return render(*instrument, eventsOf(part), 2 * 48000, {512}, knobs);
+    };
+    int found = 0;
+    for (const Part& part : examplesAndRecipes()) {
+        Part butter = part;
+        for (CodeSection& section : butter.code)
+            section.text = std::regex_replace(std::regex_replace(section.text, highPass, "butterhp $1"),
+                                              lowPass, "butterlp $1");
+        if (butter == part)
+            continue;
+        ++found;
+        for (std::size_t knob = 0; knob < kKnobCount; ++knob)
+            for (const double value : {part.knobs[knob].min, part.knobs[knob].max}) {
+                INFO(part.title << ", " << part.knobs[knob].label << " " << value);
+                const Stereo expected = play(butter, knob, value);
+                const Stereo audio = play(part, knob, value);
+                Stereo difference = audio;
+                for (std::size_t i = 0; i < audio.left.size(); ++i) {
+                    difference.left[i] -= expected.left[i];
+                    difference.right[i] -= expected.right[i];
+                }
+                CHECK(extremesOf(difference).peak < 0.0001 * extremesOf(expected).peak);
+            }
+    }
+    CHECK(found == 7); // two examples and five recipes
 }
 
 TEST_CASE("A reset is equal to a new load for the instruments in the reference text", "[csound][reference]") {
