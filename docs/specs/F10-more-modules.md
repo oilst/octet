@@ -17,6 +17,7 @@ original: `quality/results/dsp-candidates/test-program/main.cpp`.
 | Decision | Source |
 |---|---|
 | Add the sounds of the test | owner |
+| `fx_plate` uses the preset "Dark Plate" without a change. In the listening test, it got 4 of 5 points, and a longer setting without the low cut got 2 | owner |
 | One opcode for each musical task, with seconds and Hz. The numbers of the originals stay inside | spec |
 | No opcode for Dubly3. `ToTape8` contains the same stage. `fx_tape` with `kwobble` 0 replaces it | spec |
 | All present opcodes stay. Old sounds need them | spec |
@@ -52,7 +53,7 @@ the setting that the owner heard.
 | `fx_drive aL, aR, kdrive` | `Mackity`: A = 0.1 + 0.4 `kdrive`, B 1 | 0.25 |
 | `fx_drift aL, aR, ktime, ktone, kdetune` | `Galactic`: A = min(1, 3.9 / `ktime`), B = 0.15 + 0.85 `ktone` (at B 0 it is silent), C = `kdetune`, D 1, E 1 | 11, 0.35, 0.4 |
 | `fx_hall aL, aR, ktime, ktone` | `Verbity2`: A 0.6, B from `ktime`, C = 1 - `ktone`, D 1. Interpolate B in this table of measured seconds: 0 is 0.3, 0.1 is 0.6, 0.2 is 1, 0.3 is 1.7, 0.4 is 2.8, 0.5 is 4.9, 0.6 is 9.2, 0.7 is 20 | 13, 0.55 |
-| `fx_plate aL, aR, ktime, ktone` | CloudSeed, preset "Dark Plate" with *LowCutEnabled* 0, *DryOut* 0, *LateOut* 0.8 and *LateLineSize* 0.75. `ktime` = *LateLineDecay* in seconds x 1.2. *EqCutoff* = 0.25 + 0.75 `ktone`, with *EqLowpassEnabled* 1 | 18, 1 |
+| `fx_plate aL, aR, ktime, ktone` | CloudSeed, preset "Dark Plate" without a change, only with *DryOut* 0. So *LowCutEnabled* is 1, *LateOut* 0.6614 and *LateLineSize* 0.4694. Interpolate *LateLineDecay* in the table below. *EqCutoff* = 0.25 + 0.75 `ktone`, with *EqLowpassEnabled* 1 | 10, 1 |
 
 Formulas for the first three opcodes (measured, correct to 8 ms and to 10 percent for a regular rate):
 
@@ -61,6 +62,12 @@ Formulas for the first three opcodes (measured, correct to 8 ms and to 10 percen
   0.98, or the module changes to the delay mode.
 - Echo without a clock: *density* = 0.5 - log2(maximum / seconds) / 18. The maximum is 15.52 s for medium 0 and 3.876 s
   for medium 3. Permit 0.02 to 3.8 s.
+
+Decay of `fx_plate`, measured with these settings. Interpolate between the values:
+
+| *LateLineDecay* in seconds | 0.3 | 0.6 | 1 | 2 | 3 | 4.8 | 8 | 12 | 20 |
+|---|---|---|---|---|---|---|---|---|---|
+| `ktime` in seconds | 1.0 | 1.6 | 2.6 | 4.8 | 6.8 | 10.1 | 15.5 | 22 | 34.6 |
 
 Frequency shift: with x = 2 |pot - 0.5|, the shift is 62.5 x³ Hz up to x = 0.4, and then 4 · 2^(15 (x - 0.4)) Hz.
 

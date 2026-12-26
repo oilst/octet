@@ -123,6 +123,8 @@ aL, aR fx_vocoder amod, amod, aL, aR, 0.5, 0.3, 0.8
 The numbers for the times, the pitch, the frequency shift and the direction of `ktone` are measured. These parts are not
 measured or not heard, so confirm them with `octet_modules_map` and with a render:
 
+- the entry of `fx_plate`: "clear and wide" and all its numbers. They describe a longer setting that F10 does not use. The
+  preset "Dark Plate" cuts the lows, so it sounds thinner.
 - the words about the banks of `syn_grains`. They come from the formulas of the waves.
 - the words about the drive and the wobble, and the mix values, because they depend on the final level of each opcode
 - the three examples. They must pass the check of the examples in `examples_test.cpp`.
