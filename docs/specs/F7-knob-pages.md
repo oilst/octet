@@ -600,22 +600,25 @@ A saved session has its own copy of an example, so an old session keeps the exam
 ### The size of a request
 
 These sizes are measured with the code of Octet and the rules of
-[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 39,023 bytes, before F7
-32,269: 8,601 for the five recipes, 2,669 for the six examples of a technique, and 3,486 for KNOBS and STARTING VALUES
-(before F7 823).
+[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 55,974 bytes with
+the sound modules of F9, and 39,023 bytes without them. Before F7 and F9 it had 32,269. KNOBS and STARTING VALUES need
+3,486 of them, before F7 823.
 
-| Request | Bytes before F7 | Bytes with F7 | Tokens with F7, usual estimate | High estimate |
-|---|---|---|---|---|
-| First request | 54,700 | 61,600 | 20,500 | 28,400 |
-| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 27,000 | 38,700 |
-| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 34,400 | 53,900 |
-| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 34,300 | 55,600 |
-| Repair of this adaptation | not calculated | 142,800 | 47,600 | 80,200 |
+The bytes with F7 are measured. The columns with F9 are calculated: the reference text adds 16,951 bytes, and the high
+estimate uses the same rate for this text as F2.
 
-A context of 64,000 tokens has space for 32,000. The three last requests do not fit, and the adaptation did not fit
-before F7 either. They are rare, so Octet does not cut them. The first request also fits with the high estimate. The
-repairs of long answers do not fit with it, as before. The lines of 16 locked knobs need 1,705 bytes at most, before F7
-368 for 4. The values of an audio file (F5) are not in this table.
+| Request | Bytes before F7 | Bytes with F7 | Bytes with F7 and F9 | Tokens, usual estimate | High estimate |
+|---|---|---|---|---|---|
+| First request | 54,700 | 61,600 | 78,600 | 26,200 | 35,300 |
+| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 98,100 | 32,700 | 45,600 |
+| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 120,200 | 40,100 | 60,800 |
+| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 119,900 | 40,000 | 62,500 |
+| Repair of this adaptation | not calculated | 142,800 | 159,800 | 53,300 | 87,100 |
+
+A model in the list of OpenRouter has a context of at least 80,000 tokens. This has space for 48,000 tokens. With the
+usual estimate, only the last request does not fit. With the high estimate, the first two fit. The other requests are
+rare, so Octet does not cut them. The lines of 16 locked knobs need 1,705 bytes at most, before F7 368 for 4. The values
+of an audio file (F5) are not in this table.
 
 No limit of Octet is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
 OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair can have
@@ -777,20 +780,29 @@ more. It takes its height from the prompt. The knobs, the steps and the fader ke
 
 ### Together with F8 and F9
 
-The modules of F8 need no change. [F9](F9-module-instructions.md) has a limit of 48,000 bytes for the reference text and
-plans 16,000 bytes for its own text, 7,000 of them for 11 recipes. With F7, the sum is 55,000 bytes. F9 comes second, so
-it uses this rule. The spec of F9 still has its old text with 11 recipes and 16 knobs for each. Until somebody changes
-it, this section is correct for that point.
+F8 and F9 were built at the same time as F7, with 4 knobs. The modules of F8 need no change. The 18 presets of the
+factory library keep their 4 knobs, as each old sound.
 
-| Part of the reference text | Bytes |
+[F9](F9-module-instructions.md) had 11 complete recipes with 4 knobs. An answer now needs 16, so these recipes would
+teach a wrong form. They are now short examples of a technique: the same code, with plain numbers in the place of the
+knobs. Some of them have an effect.
+
+The limit of F9 for the reference text is 56,000 bytes. Two rules keep the text below it:
+
+- The text with the modules does not have the examples that a module replaces: "Granular pad", "Granular sparks",
+  "Blown", "Bowed" and "Noise texture". The text without the modules has them.
+- The recipes "FM pluck" and "Smear" are gone, because no track of the first test of F9 used `syn_fm`, `lpgate` or
+  `syn_wave`.
+
+| Part of the reference text (measured) | Bytes |
 |---|---|
-| F7 without its six examples of a technique (measured) | 36,400 |
-| F9: the choice and the entries (calculated) | 9,000 |
-| Five examples of a technique for both: the hand drum of F7 and the best four of the 11 of F9, with plain numbers (calculated) | 2,300 |
-| Sum | 47,700 |
+| The introduction, the choice of a module, the opcodes and all rules | 42,355 |
+| Five complete recipes with 16 knobs | 8,601 |
+| Ten examples of a technique: the hand drum and nine with modules | 5,018 |
+| Sum | 55,974 |
 
-If the measured sum is above the limit, remove one more example. The repair of the longest stored answer then has about
-90,000 bytes, thus 30,000 tokens with the usual estimate, and fits.
+If the text gets above the limit, remove one more example. Nobody examined if a model uses the modules as well with the
+short examples as with the complete recipes.
 
 ## Limits and errors
 
@@ -820,7 +832,7 @@ If the measured sum is above the limit, remove one more example. The repair of t
 | U2, U4, U6 | The knob pages on the pad and in the side panel, their keys and their names |
 | [status.md](../status.md), "Known limits" | Automation of an old sound moves different knobs of a new sound. The index of "Bypass" changes in the VST3 |
 | [architecture.md](../architecture.md) | "Time" (step values for each knob), "Generation", "Checks before a part plays", "Session state" (version 3), "Presets", and the host parameters |
-| Other specs | F3: the number of knobs, the version 2, "(4 knobs)". F4: "four complete knobs", the place of a knob, the locks. F6: the mask, the 128 parameters, `iK1` to `iK4`, the row above the knobs, the names for the screen reader. F9 does not have its change yet: five short examples in place of 11 recipes, and no recipe with 16 knobs |
+| Other specs | F3: the number of knobs, the version 2, "(4 knobs)". F4: "four complete knobs", the place of a knob, the locks. F6: the mask, the 128 parameters, `iK1` to `iK4`, the row above the knobs, the names for the screen reader. F9: short examples in place of the complete recipes, see [Together with F8 and F9](#together-with-f8-and-f9) |
 
 ## Tests
 

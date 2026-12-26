@@ -49,9 +49,12 @@ Two rules come before the entries:
 
 ### 3. Tested examples
 
-Eleven recipes in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show the modules in complete tracks:
+Nine short examples in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show the modules. Before
+[F7](F7-knob-pages.md#together-with-f8-and-f9), there were 11, and each one was a complete recipe with 4 knobs. The first
+test of the owner used the text with these 11 recipes.
 
-| Recipe | Modules | Shows |
+
+| Example | Modules | Shows |
 |---|---|---|
 | Dub chord | `syn_chord`, `fx_space` | Filter envelope, slow sweep, echo with a filter in its loop |
 | Marimba | `syn_struck` | `p3` as the ring time |
@@ -59,15 +62,12 @@ Eleven recipes in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show the 
 | Breath pipe | `syn_blown` | Level of breath and tone |
 | Cloud pad | `syn_strings`, `fx_grains` | Dry and wet, a slow movement |
 | Machine | `syn_kick`, `syn_snare`, `syn_hat` | A choice from `iNote` |
-| FM pluck | `syn_fm`, `lpgate` | Velocity changes the index |
 | String halo | `syn_pluck`, `res_strings` | A resonator in "fx" |
-| Talking bass | `syn_vowel` | A knob that moves a vowel |
+| Talking bass | `syn_vowel` | A vowel that moves in each note |
 | Rain | `syn_dust`, `syn_noise` | A texture without a pitch |
-| Smear | `syn_wave`, `fx_spectral` | A knob for the blur |
 
-Each recipe passes the present tests: four audible knobs, no click after a fast knob change, and a reset that is equal to
-a new load. Its four knobs use the pages of [F7](../features.md#f7-four-pages-of-sound-knobs): one for texture, one for
-shape, one for the filter and one for the effect. If F7 exists first, each recipe gets 16 knobs.
+Each example has plain numbers and no knob, so that it cannot contradict the 16 knobs of F7. It passes the check, and a
+reset is equal to a new load. The five complete recipes of F7 show the knobs. They use no module.
 
 ### The size of the text
 
@@ -76,8 +76,8 @@ near the limit of a context of 64,000 tokens. For this reason:
 
 - The new text has about 20,000 bytes: 5,000 for the choice and its rules, 8,500 for the entries, and the rest for the
   recipes. The recipes must be short.
-- After the comparison, remove the present recipes "Granular pad" and "Bowed" if the tracks with modules are better. This
-  gives about 2,000 bytes back.
+- The text with the modules does not have the five examples that a module replaces, for example "Granular pad" and
+  "Bowed". The text without the modules has them.
 - A test fails if the reference text has more than 56,000 bytes.
 - If the largest request does not fit, lower `kMaxHarmonyBytes` first. Do not cut the recipes first.
 
@@ -170,7 +170,7 @@ the text in the wrong direction.
 
 | File | Tests |
 |---|---|
-| `tests/csound/examples_test.cpp` | The present tests of the recipes also cover the 11 new recipes |
+| `tests/csound/examples_test.cpp` | The tests of the short examples also cover the nine examples with a module |
 | `tests/csound/opcode_guide_test.cpp` | Each module has an entry of 500 bytes at most, and `syn_sixfm` of 750. The entry names each argument. Each module of the section "SOUND SOURCE" exists |
 | | With the option `modules` off, the text has no name with `syn_`, `res_` or `fx_`, and it is the same text as before F9 |
 | | The reference text has 56,000 bytes at most |
@@ -202,6 +202,6 @@ the text in the wrong direction.
 | Fact | How to examine it |
 |---|---|
 | The model selects a module because it fits, and not because the text is long | The group "plain" |
-| 11 recipes do not make all tracks sound equal | In session 2, note pairs that sound like a recipe. If there are more than 5, change the recipes |
+| The examples do not make all tracks sound equal | In session 2, note pairs that sound like a recipe. If there are more than 5, change the recipes |
 | A small model, for example Claude Haiku, also uses the modules correctly | A third run with 40 prompts. In the earlier [quality test](../../quality/README.md), it had more silent knobs than the large models |
 | "Adapt current sound" keeps a module | 5 tracks with the prompt "darker". The new code must use the same source |
