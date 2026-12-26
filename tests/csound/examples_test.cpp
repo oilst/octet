@@ -370,7 +370,7 @@ TEST_CASE("The examples of a technique play and have no knob (F7)", "[csound][re
     REQUIRE_THAT(text, ContainsSubstring(kTechniqueText));
     const std::vector<Part> examples = techniquesIn(text, modules);
     const std::vector<csound::Recipe> recipes = techniquesOf(modules);
-    REQUIRE(recipes.size() == (modules ? 10 : 6));
+    REQUIRE(recipes.size() == (modules ? 12 : 6));
     REQUIRE(examples.size() == recipes.size());
     static const std::regex knobVariable("\\b[ik]K\\d+\\b");
     for (std::size_t i = 0; i < examples.size(); ++i) {

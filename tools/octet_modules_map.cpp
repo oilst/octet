@@ -3,6 +3,7 @@
 #include "ModuleLevels.h"
 #include "Modules.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <complex>
@@ -189,17 +190,28 @@ Facts factsOf(std::string_view name, const std::vector<double>& arguments) {
     return facts;
 }
 
+/// kfreq, krate, ksize, kwave, kspread, ibank. This source has no level map, because its level is constant.
+constexpr std::array kGrainAxes = {LevelAxis{24, 96, 4, true}, LevelAxis{1, 40}, LevelAxis{0.05, 1.5},
+                                   LevelAxis{0, 1},            LevelAxis{0, 1},  LevelAxis{0, 9}};
+
+std::vector<LevelMap> mapsForFacts() {
+    std::vector<LevelMap> maps(levelMaps().begin(), levelMaps().end());
+    maps.push_back({"syn_grains", kGrainAxes, {}, 1.0});
+    return maps;
+}
+
 void writeFacts() {
     constexpr int kValues = 9;
-    for (const LevelMap& map : levelMaps()) {
+    for (const LevelMap& map : mapsForFacts()) {
         std::printf("\n## %s\n", std::string(map.name).c_str());
         for (std::size_t a = 0; a < map.axes.size(); ++a) {
             const LevelAxis& axis = map.axes[a];
             const bool isModel = axis.points == 2 && axis.high == 1.0 && a + 1 == map.axes.size();
-            const int values = map.name == "syn_sixfm" && a == 1 ? 32
-                               : isModel                         ? 2
-                               : axis.isPitch                    ? 5
-                                                                 : kValues;
+            const int values = map.name == "syn_sixfm" && a == 1    ? 32
+                               : map.name == "syn_grains" && a == 5 ? 10
+                               : isModel                            ? 2
+                               : axis.isPitch                       ? 5
+                                                                    : kValues;
             std::vector<Facts> facts(static_cast<std::size_t>(values));
             std::vector<double> settings(facts.size());
             inParallel(facts.size(), [&](std::size_t i) {

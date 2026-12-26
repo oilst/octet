@@ -214,7 +214,10 @@ Spec: [F10](specs/F10-more-modules.md), with [the text for the model](specs/F10-
   frequency shifter, tape, mixer drive and three long reverbs.
 - The model gets instructions for them, as for the modules of F8.
 
-Nothing is built yet.
+All parts are built, and automatic tests cover them. The checkbox has no tick, because the owner must first compare the
+renders of the modules with the sounds of the listening test.
+
+[Status](status.md#more-sound-modules-f10) has all open facts.
 
 ## F11: Remove the companion app
 

@@ -52,9 +52,9 @@ Two rules come before the entries:
 
 ### 3. Tested examples
 
-Nine short examples in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show the modules. Before
-[F7](F7-knob-pages.md#together-with-f8-and-f9), there were 11, and each one was a complete recipe with 4 knobs. The first
-test of the owner used the text with these 11 recipes.
+Eleven short examples in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show the modules. Before
+[F7](F7-knob-pages.md#together-with-f8-and-f9), there were 11, and each one was a complete recipe with 4 knobs. The
+first test of the owner used the text with these 11 recipes.
 
 | Example | Modules | Shows |
 |---|---|---|
@@ -62,7 +62,9 @@ test of the owner used the text with these 11 recipes.
 | Marimba | `syn_struck` | `p3` as the ring time |
 | Bowed glass | `syn_bowed`, `fx_space` | A long note with a release |
 | Breath pipe | `syn_blown` | Level of breath and tone |
-| Cloud pad | `syn_strings`, `fx_grains` | Dry and wet, a slow movement |
+| Grain pad | `syn_grains`, `fx_texture`, `fx_plate` | Dry and wet, a slow movement |
+| Dusty stab | `syn_chord`, `fx_echo`, `fx_hall`, `fx_tape` | The order of the effects |
+| Pulsing chord | `syn_strings`, `fx_vocoder` | An effect with two inputs |
 | Machine | `syn_kick`, `syn_snare`, `syn_hat` | A choice from `iNote` |
 | String halo | `syn_pluck`, `res_strings` | A resonator in "fx" |
 | Talking bass | `syn_vowel` | A vowel that moves in each note |
@@ -77,10 +79,11 @@ Before F7 and F9, the reference text had 32,269 bytes. A model in the list of Op
 tokens, so a request can have 48,000. The largest requests are near this limit, see
 [F7](F7-knob-pages.md#the-size-of-a-request). For this reason:
 
-- The text with the modules is about 16,600 bytes longer than the text without them. The examples must be short.
+- The text with the modules is about 22,200 bytes longer than the text without them. The examples must be short.
 - The text with the modules does not have the five examples that a module replaces, for example "Granular pad" and
   "Bowed". The text without the modules has them.
-- A test fails if the reference text has more than 56,000 bytes.
+- A test fails if the reference text has more than 62,500 bytes. Before [F10](F10-more-modules.md), the limit was
+  56,000.
 - If the largest request does not fit, lower `kMaxHarmonyBytes` first. Do not cut the recipes first.
 
 ## Facts before words
@@ -141,7 +144,7 @@ The owner listens at three points. The times are estimates from the number of fi
 
 | Session | When | Task | Time |
 |---|---|---|---|
-| 1. Recipes | After F8 step 6 | For each of the nine examples with a module, select the best of three variations, or refuse all three | 30 minutes |
+| 1. Recipes | After F8 step 6 | For each of the eleven examples with a module, select the best of three variations, or refuse all three | 30 minutes |
 | 2. Blind comparison | After the two runs | Hear 30 pairs, A and B in a random order without names. Select the better track, or "equal" | 45 minutes |
 | 3. FM patches | F8 step 8 | Select 32 of about 60 patches | 30 minutes |
 
@@ -172,10 +175,10 @@ the text in the wrong direction.
 
 | File | Tests |
 |---|---|
-| `tests/csound/examples_test.cpp` | The tests of the short examples also cover the nine examples with a module |
+| `tests/csound/examples_test.cpp` | The tests of the short examples also cover the eleven examples with a module |
 | `tests/csound/opcode_guide_test.cpp` | Each module has an entry of 500 bytes at most, and `syn_sixfm` of 750. The entry names each argument. Each module of the section "SOUND SOURCE" exists |
 | | With the option `modules` off, the text has no name with `syn_`, `res_` or `fx_`. It is not the same text as before F9: it has the general corrections of F9 for two bands, for `mpulse` in hand drums and for a loud reverb, and the knobs of F7 |
-| | The reference text has 56,000 bytes at most |
+| | The reference text has 62,500 bytes at most |
 | | No text for the model has the name of an original or of its author |
 | `tests/integration` | Not built yet: the report counts the modules in a part, by family and by section |
 

@@ -600,27 +600,27 @@ A saved session has its own copy of an example, so an old session keeps the exam
 
 ### The size of a request
 
-These sizes are measured with the code of GrooveLM and the rules of
-[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 55,971 bytes with
-the sound modules of F9, and 39,410 bytes without them. Before F7 and F9 it had 32,269. KNOBS and STARTING VALUES need
-3,486 of them, before F7 823.
+These sizes are measured with the code of GrooveLM and the rules of [F2](F2-match-harmony.md#the-size-of-a-request), and
+not with a provider. The reference text has 61,588 bytes with the sound modules of F9 and F10, and 39,410 bytes without
+them. Before F10 it had 55,971, and before F7 and F9 32,269. KNOBS and STARTING VALUES need 3,486 of them, before F7
+823.
 
 The bytes with F7 are measured, before the merge with F9. At that time, the reference text had 39,023 bytes. The columns
-with F9 are calculated: the reference text adds the difference of 16,948 bytes, and the high estimate uses the same rate
-for this text as F2.
+after them are calculated: the reference text adds 16,948 bytes with F9, and 5,617 more with F10. The high estimate uses
+the same rule for this text as F2, so F10 adds 2,200 tokens. The tokens are for the requests with F10.
 
-| Request | Bytes before F7 | Bytes with F7 | Bytes with F7 and F9 | Tokens, usual estimate | High estimate |
-|---|---|---|---|---|---|
-| First request | 54,700 | 61,600 | 78,600 | 26,200 | 35,300 |
-| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 98,100 | 32,700 | 45,600 |
-| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 120,200 | 40,100 | 60,800 |
-| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 119,900 | 40,000 | 62,500 |
-| Repair of this adaptation | not calculated | 142,800 | 159,800 | 53,300 | 87,100 |
+| Request | Bytes before F7 | Bytes with F7 | Bytes with F7 and F9 | Bytes with F10 | Tokens, usual estimate | High estimate |
+|---|---|---|---|---|---|---|
+| First request | 54,700 | 61,600 | 78,600 | 84,200 | 28,100 | 37,500 |
+| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 98,100 | 103,700 | 34,600 | 47,800 |
+| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 120,200 | 125,800 | 41,900 | 63,000 |
+| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 119,900 | 125,500 | 41,800 | 64,700 |
+| Repair of this adaptation | not calculated | 142,800 | 159,800 | 165,400 | 55,100 | 89,300 |
 
 A model in the list of OpenRouter has a context of at least 80,000 tokens. This has space for 48,000 tokens. With the
-usual estimate, only the last request does not fit. With the high estimate, the first two fit. The other requests are
-rare, so GrooveLM does not cut them. The lines of 16 locked knobs need 1,705 bytes at most, before F7 368 for 4. The
-values of an audio file (F5) are not in this table.
+usual estimate, only the last request does not fit. With the high estimate, the first two fit, the second one with only
+200 tokens left. The other requests are rare, so GrooveLM does not cut them. The lines of 16 locked knobs need 1,705
+bytes at most, before F7 368 for 4. The values of an audio file (F5) are not in this table.
 
 No limit of GrooveLM is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
 OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair can have
@@ -789,7 +789,8 @@ factory library keep their 4 knobs, as each old sound.
 teach a wrong form. They are now short examples of a technique: the same code, with plain numbers in the place of the
 knobs. Some of them have an effect.
 
-The limit of F9 for the reference text is 56,000 bytes. Two rules keep the text below it:
+The limit of F9 for the reference text is 62,500 bytes, and before [F10](F10-more-modules.md) it was 56,000. Two rules
+keep the text below it:
 
 - The text with the modules does not have the examples that a module replaces: "Granular pad", "Granular sparks",
   "Blown", "Bowed" and "Noise texture". The text without the modules has them.
@@ -798,10 +799,10 @@ The limit of F9 for the reference text is 56,000 bytes. Two rules keep the text 
 
 | Part of the reference text (measured) | Bytes |
 |---|---|
-| The introduction, the choice of a module, the opcodes and all rules | 42,389 |
+| The introduction, the choice of a module, the opcodes and all rules | 46,934 |
 | Five complete recipes with 16 knobs | 8,601 |
-| Ten examples of a technique: the hand drum and nine with modules | 4,981 |
-| Sum | 55,971 |
+| Twelve examples of a technique: the hand drum and eleven with modules | 6,053 |
+| Sum | 61,588 |
 
 If the text gets above the limit, remove one more example. Nobody examined if a model uses the modules as well with the
 short examples as with the complete recipes.

@@ -46,10 +46,13 @@ Principle 4 is not complete. Today, you can read the code of a sound, but the mo
 
 - **Elektron:** the sequencer and the modulation follow the ideas of the Elektron machines: steps, conditions,
   retrigs, a different length for each track, and knob values for one step.
-- **Mutable Instruments:** the sound modules use the open source code of Plaits, Elements, Rings and Clouds.
+- **Mutable Instruments:** the sound modules use the open source code of Plaits, Elements, Rings, Clouds, Beads and
+  Warps.
+- **Airwindows and Ghost Note Audio:** the tape, the mixer drive and three long reverbs use their open source code.
 - **Csound:** the first sound engine. It can build almost each type of synthesis from text, so a model can write for it.
 
-GrooveLM is an independent project. It has no connection with Elektron or Mutable Instruments.
+GrooveLM is an independent project. It has no connection with Elektron, Mutable Instruments, Airwindows or
+Ghost Note Audio.
 
 ## The name
 
