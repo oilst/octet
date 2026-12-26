@@ -1,4 +1,4 @@
-// Octet Companion (requirement M2): runs the agent tool of the user for the plugin, because a plugin must
+// GrooveLM Companion (requirement M2): runs the agent tool of the user for the plugin, because a plugin must
 // not start a process. It has a small window and an icon in the menu bar.
 //
 // Options for developers and tests:
@@ -78,9 +78,9 @@ public:
     explicit MenuBarIcon(std::function<juce::PopupMenu()> makeMenu) : makeMenu_(std::move(makeMenu)) {
         const auto image = makeMenuBarImage();
         setIconImage(image, image);
-        setIconTooltip("Octet Companion");
+        setIconTooltip("GrooveLM Companion");
 #if JUCE_MAC
-        nameMenuBarItem(getNativeHandle(), "Octet Companion");
+        nameMenuBarItem(getNativeHandle(), "GrooveLM Companion");
 #endif
     }
     void mouseDown(const juce::MouseEvent&) override {
@@ -98,7 +98,7 @@ private:
 class CompanionWindow final : public juce::DocumentWindow {
 public:
     CompanionWindow(CompanionView& view, std::function<void()> onClose)
-        : DocumentWindow("Octet Companion", theme::background, minimiseButton | closeButton),
+        : DocumentWindow("GrooveLM Companion", theme::background, minimiseButton | closeButton),
           onClose_(std::move(onClose)) {
         setUsingNativeTitleBar(true);
         setContentNonOwned(&view, true); // the window follows the size of the view
@@ -189,10 +189,10 @@ public:
         };
         switch (id) {
         case showWindow:
-            describeCommand("Show window", "Shows the state of Octet Companion", 0);
+            describeCommand("Show window", "Shows the state of GrooveLM Companion", 0);
             break;
         case closeWindow:
-            describeCommand("Close window", "Octet Companion continues in the menu bar", 'W');
+            describeCommand("Close window", "GrooveLM Companion continues in the menu bar", 'W');
             break;
         case checkAgain:
             describeCommand("Check again", "Looks for the tool and its sign-in", 'R');
@@ -236,7 +236,7 @@ private:
 
     juce::PopupMenu makeIconMenu() {
         juce::PopupMenu menu;
-        menu.addItem("Octet Companion: " + describe(host_->state()).summary, false, false, nullptr);
+        menu.addItem("GrooveLM Companion: " + describe(host_->state()).summary, false, false, nullptr);
         menu.addSeparator();
         menu.addItem("Show window", [this] { openWindow(); });
         menu.addItem("Check again", [this] { check(); });

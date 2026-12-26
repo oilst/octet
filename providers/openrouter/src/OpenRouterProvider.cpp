@@ -171,7 +171,8 @@ std::optional<RequestFailure> findFailure(const HttpReply& reply, const AnswerSt
 /// What the data of a correct key tells about the next request.
 ConnectionStatus readKeyData(const Json& data) {
     if (!data.is_object())
-        return {ConnectionState::error, "OpenRouter gave an answer that Octet cannot read. Try again later."};
+        return {ConnectionState::error,
+                "OpenRouter gave an answer that GrooveLM cannot read. Try again later."};
     if (member(data, "is_management_key") == true)
         return {ConnectionState::notSignedIn,
                 "This key is a management key of OpenRouter. It cannot send requests to a model. Create a "
@@ -336,7 +337,7 @@ ApiProvider::Result OpenRouterProvider::ask(const ModelRequest& request, const s
     const Sent sent{model, request.clip != nullptr && canHear(model)};
     http.body = makeBody(request, model, canSendEffort(model), sent.hasClip ? request.clip.get() : nullptr);
     if (http.body.empty())
-        return {{{}, "Octet cannot send the request, because its schema is not correct.", model},
+        return {{{}, "GrooveLM cannot send the request, because its schema is not correct.", model},
                 std::nullopt,
                 {}};
 

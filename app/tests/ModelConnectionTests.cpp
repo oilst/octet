@@ -175,7 +175,7 @@ TEST_CASE("Only the value true in the settings file is a permission to send audi
         fake.parts.settingsFile.replaceWithText(text);
         return ModelConnection(fake.parts).mayUploadAudio();
     };
-    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"provider":"claude-api","models":{}})")); // an older Octet
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"provider":"claude-api","models":{}})")); // an older GrooveLM
     CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":false})"));
     CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":"yes"})"));
     CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":1})"));
@@ -183,7 +183,7 @@ TEST_CASE("Only the value true in the settings file is a permission to send audi
     CHECK(isPermittedBy(R"({"setUp":true,"isAudioPermitted":true})"));
 }
 
-TEST_CASE("After an older Octet writes the settings, Octet asks again before it sends audio (F5)") {
+TEST_CASE("After an older GrooveLM writes the settings, GrooveLM asks again before it sends audio (F5)") {
     FakeConnection fake;
     CHECK(fake.connection->permitAudio(isAnyView));
     fake.parts.settingsFile.replaceWithText(R"({"setUp":true,"provider":"openrouter","models":{}})");
@@ -446,7 +446,7 @@ TEST_CASE("A choice changes only its own part of the settings file") { // M6
     fake.router->holdLooks(false);
 }
 
-TEST_CASE("Only the user makes Octet forget a limit of the agent tool (M8)") {
+TEST_CASE("Only the user makes GrooveLM forget a limit of the agent tool (M8)") {
     FakeConnection fake(false);
     auto& connection = *fake.connection;
     const auto looksAfter = [&](const auto& action) {

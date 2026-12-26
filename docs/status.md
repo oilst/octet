@@ -125,7 +125,7 @@ meanings:
 | Q1 | Partial | Before F7, eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. With 16 knobs, one example track needs 0.2 to 1.8 percent. Not measured on an M1 |
 | Q2 | Partial | The checks of the six examples took 0.14 to 1.1 seconds on an Apple M5 Max. Dropouts were not measured with a device |
 | Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
-| Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). The text of Octet Companion has no test |
+| Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). The text of GrooveLM Companion has no test |
 | Q5 | Built | Checks run on a worker thread |
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
@@ -147,7 +147,7 @@ meanings:
 
 | Fact | State | Note |
 |---|---|---|
-| Which hosts run Octet in a sandbox, and thus have their own folder of presets | Open | Save a preset in Logic Pro, GarageBand and one VST3 host, and use "Show presets in Finder" |
+| Which hosts run GrooveLM in a sandbox, and thus have their own folder of presets | Open | Save a preset in Logic Pro, GarageBand and one VST3 host, and use "Show presets in Finder" |
 | A space in the name of a preset does not start the transport of a DAW | Open | A test covers the transport of the standalone app |
 | The test pattern sounds good with slow patches | Open | Nobody listened to it |
 | "Show presets in Finder" opens the folder | Open | The tests do not open the Finder |
@@ -178,16 +178,16 @@ starts them. [Test a request with audio](../quality/test-audio.md) has the comma
 
 | Part | State | Note |
 |---|---|---|
-| Read the file and measure the clip | Tested | With signals from code and with clips that Octet rendered |
+| Read the file and measure the clip | Tested | With signals from code and with clips that GrooveLM rendered |
 | Audio rows, destination line and the question before the first upload | Tested | Without a window. The pictures show the three sizes. The dialog for the file is a window of the system and has no test |
 | Requests with a clip | Tested | With test providers and a script in the place of `agy` |
 | All tools of `agy acp` stay off | Open | If a tool runs, Antigravity must get only the measured values |
-| Octet can delete the conversation of `agy` together with the audio | Open | The texts tell the user that a copy can stay on the computer |
+| GrooveLM can delete the conversation of `agy` together with the audio | Open | The texts tell the user that a copy can stay on the computer |
 | Gemini hears the clip and gives a usable part, through Antigravity and on OpenRouter | Open | |
 | "Match" fits with the file, and "Imitate" comes near to it | Open | Nobody listened to a result |
 | A slow upload does not reach a time limit | Open | |
 | The measured values are good for recorded music, for example a mix with a voice | Open | |
-| A host with a sandbox can open the file again after a change of the start | Open | If not, the user reads "Octet cannot open the file. Load it again." |
+| A host with a sandbox can open the file again after a change of the start | Open | If not, the user reads "GrooveLM cannot open the file. Load it again." |
 | A screen reader reads the strip, the mode and the question | Open | Test with VoiceOver |
 | The notice about the rights in the question is sufficient | Open | It is not legal advice. The owner decides before a release |
 
@@ -204,7 +204,7 @@ person, or have a limit:
 | Sequencer below the pads: pages, Follow, click, keys, drag, length, Hide | Tested | Without a window. The pictures show the three sizes. Not tested with a screen reader |
 | Page "Step" of the side panel: keyboard, drum list, list of notes, step values, shift, retrig, condition | Tested | Without a window. The pictures show the three sizes |
 | Copy and paste of a step with Command+C and Command+V | Tested | Without a window. Not tested in a host, which can keep the keys for itself |
-| Command+Z, Shift+Command+Z, Command+C and Command+V in Logic Pro and in a VST3 host | Open | If a host keeps the keys for undo, Octet needs two buttons |
+| Command+Z, Shift+Command+Z, Command+C and Command+V in Logic Pro and in a VST3 host | Open | If a host keeps the keys for undo, GrooveLM needs two buttons |
 | Drags, menus and value fields in a real window with a mouse | Open | The tests send the events directly to the components |
 | A screen reader reads the steps, the keyboard and the drum list | Open | Test with VoiceOver |
 | The state "Engine: working" during the measurement after an edit does not disturb | Open | Look at it with "Grain cloud" |
@@ -242,11 +242,11 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 | The modules are in tune, have the correct level, and a reset gives the same samples | Tested | Only `syn_chord` and `fx_space` have a comparison with the samples of the original |
 | Playback does not allocate and does not lock | Tested | |
 | "Match harmony" tells the chord to other tracks | Tested | Only the text. No request went to a real model |
-| A model uses the modules correctly | Partial | 50 of 50 tracks passed the check, and 45 use a module. These tracks have 4 knobs. No model used the modules in a track with 16 knobs yet, and no request went through Octet to a provider |
+| A model uses the modules correctly | Partial | 50 of 50 tracks passed the check, and 45 use a module. These tracks have 4 knobs. No model used the modules in a track with 16 knobs yet, and no request went through GrooveLM to a provider |
 | The tracks sound good | Partial | The owner gave 3.3 of 5 points on average. All 18 tracks with 4 or 5 points use a module. The tracks have older versions of some modules |
 | The modules are better than the text without them | Open | The comparison A and B of F9. The owner starts it |
 | The 32 FM patches sound good | Open | The owner did not listen to them one by one |
-| The rights of the waves in the third wave bank | Open | The owner decided that the waves stay. Nobody examined the rights. See [F8](specs/F8-sound-modules.md#data-that-octet-does-not-use) |
+| The rights of the waves in the third wave bank | Open | The owner decided that the waves stay. Nobody examined the rights. See [F8](specs/F8-sound-modules.md#data-that-groovelm-does-not-use) |
 | The modules run on an Intel Mac | Open | The originals compile. No test ran there |
 
 ## Known limits
@@ -273,16 +273,16 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
   each time that the user selects it.
 - The overload protection measures time. The track that it stops can thus depend on the computer.
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
-- If Octet Companion or the standalone app stops without its normal quit, for example after Force Quit, a running agent
-  tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
+- If GrooveLM Companion or the standalone app stops without its normal quit, for example after Force Quit, a running
+  agent tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
 - If the user locks a knob of a pasted track or of a preset and generates this track again, the label of the knob goes
-  to the model. Octet does not look for names of artists in it (G2).
+  to the model. GrooveLM does not look for names of artists in it (G2).
 - If the user adapts a pasted track or a preset, the labels of its knobs and the names of the variables in its code go
-  to the model. Octet does not look for names of artists in them (G2, F4).
+  to the model. GrooveLM does not look for names of artists in them (G2, F4).
 - Nobody examines the speech in an audio clip for names. A name in the speech can thus go to the model (G2, F5).
 - The measured values of an audio clip can be wrong, for example the key and the tempo of a mix of many instruments. The
   request gives them to the model together with their confidence (F5).
-- Octet measures only bars of four beats. The tempo of a clip with three beats in a bar can be 2/3 or the half of the
+- GrooveLM measures only bars of four beats. The tempo of a clip with three beats in a bar can be 2/3 or the half of the
   true one, and its accents are wrong (F5).
 - The interface cannot take the permission for the upload back. For one track, remove its file (F5).
 - If the notes of the other tracks need more than 12,000 bytes, the notes of some tracks do not go to the model. The new

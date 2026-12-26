@@ -816,7 +816,7 @@ std::string clipProblem(const std::string& content) {
 
 } // namespace
 
-TEST_CASE("The clip of a measurement can have each format of Octet (F5)") {
+TEST_CASE("The clip of a measurement can have each format of GrooveLM (F5)") {
     const WavFormat format = GENERATE(WavFormat{1, 1}, WavFormat{1, 2}, WavFormat{1, 2, 44100, 24},
                                       WavFormat{3, 1, 44100, 32}, WavFormat{3, 2, 44100, 32});
     CAPTURE(format.code, format.channels, format.bits);

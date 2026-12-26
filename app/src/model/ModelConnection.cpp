@@ -15,8 +15,8 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr auto kLookInterval = std::chrono::milliseconds(1000); // M8: the state is less than 2 s old
-/// An API is on the internet, and each generation also updates the state. So Octet asks it only while there
-/// is a problem, to find the end of the problem.
+/// An API is on the internet, and each generation also updates the state. So GrooveLM asks it only while
+/// there is a problem, to find the end of the problem.
 constexpr auto kApiRetryInterval = std::chrono::seconds(15);
 
 juce::String toText(const std::string& text) {
@@ -36,7 +36,7 @@ const char* routeName(ModelConnection::Route route) {
         ->second;
 }
 
-/// A name that is not known, for example from a later version of Octet, means no provider.
+/// A name that is not known, for example from a later version of GrooveLM, means no provider.
 ModelConnection::Route routeFromName(const juce::String& name) {
     const auto* found = std::find_if(std::begin(kRouteNames), std::end(kRouteNames),
                                      [&](const auto& entry) { return name == entry.second; });
@@ -65,11 +65,12 @@ ModelConnection::Parts makeRealParts(AgentProvider::ServerStarter startServer) {
     const auto agent = std::make_shared<AgentProvider>(defaultCompanionSocket(), std::move(startServer));
     parts.agent = agent;
     parts.lookAgainAtAgent = [agent] { agent->lookAgain(); };
-    parts.apis[Route::claudeApi] = makeApi<ClaudeProvider>(transport, "claude-api", "Octet: Claude API key");
+    parts.apis[Route::claudeApi] =
+        makeApi<ClaudeProvider>(transport, "claude-api", "GrooveLM: Claude API key");
     parts.apis[Route::openRouter] =
-        makeApi<OpenRouterProvider>(transport, "openrouter", "Octet: OpenRouter key");
+        makeApi<OpenRouterProvider>(transport, "openrouter", "GrooveLM: OpenRouter key");
     parts.settingsFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                             .getChildFile("Application Support/Octet/model.json");
+                             .getChildFile("Application Support/GrooveLM/model.json");
     parts.isAgentInstalled = [] { return !findInstalledAgentTool().empty(); };
     return parts;
 }
@@ -228,7 +229,7 @@ bool ModelConnection::permitAudio(const std::function<bool(const View&)>& isAske
     return true;
 }
 
-/// Other programs with Octet change the file also. A file with an error counts as no file.
+/// Other programs with GrooveLM change the file also. A file with an error counts as no file.
 void ModelConnection::readSettings() {
     const auto text = parts_.settingsFile.loadFileAsString();
     if (text == settingsText_)
@@ -365,8 +366,8 @@ bool ModelConnection::isRefreshDue(const ModelProvider& provider) const {
     return hasProblem && (!lastRefresh_ || Clock::now() - *lastRefresh_ >= kApiRetryInterval);
 }
 
-/// The interface can thus tell if there is a key, and Octet does not have to ask the keychain only for this:
-/// macOS could show a question to the user.
+/// The interface can thus tell if there is a key, and GrooveLM does not have to ask the keychain only for
+/// this: macOS could show a question to the user.
 void ModelConnection::learnFromStatus(const ModelProvider& provider) {
     const auto state = provider.status().state;
     if (state == ConnectionState::error) // for example no network, or no access to the keychain

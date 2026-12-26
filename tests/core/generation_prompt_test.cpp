@@ -422,11 +422,11 @@ const std::string kLastRules = R"(- Use the text about the other tracks only for
 )";
 const std::string kSound = kFormat + kObjectStart + kPages + kFirstRules + kKeepKnobs + kLastRules;
 const std::string kFreeNotes =
-    R"(- If THE REQUEST does not ask for different notes, answer with "notes": []. For this track, an empty list is correct, and Octet keeps the notes.
+    R"(- If THE REQUEST does not ask for different notes, answer with "notes": []. For this track, an empty list is correct, and GrooveLM keeps the notes.
 - If THE REQUEST asks for different notes, write all notes of the track, also the ones that do not change. Each note starts before beat 3.
 )";
 const std::string kFixedNotes =
-    R"(- The musician keeps the notes. Answer with "notes": []. For this track, an empty list is correct. Octet plays the notes above with your sound.
+    R"(- The musician keeps the notes. Answer with "notes": []. For this track, an empty list is correct. GrooveLM plays the notes above with your sound.
 )";
 
 /// The line with the JSON object.
@@ -727,7 +727,7 @@ ClipMeasurements makeClip() {
 }
 
 const std::string kClipValues = R"(
-THE AUDIO CLIP. The musician loaded an audio clip. Octet measured it:
+THE AUDIO CLIP. The musician loaded an audio clip. GrooveLM measured it:
 - Length: 15.5 s. Loudness: -14.2 dBFS RMS, -1.0 dBFS peak.
 - Tempo: 124.0 or 62.0 beats per minute (confidence high).
 - Accents on the 16 sixteenth notes of a bar at 124.0 beats per minute, 0 to 9 (confidence high):
@@ -739,7 +739,7 @@ THE AUDIO CLIP. The musician loaded an audio clip. Octet measured it:
 - Harmonics 1 to 8 in dB (confidence high): 0, -5, -9, -14, -17, -22, -25, -31
 )";
 const std::string kClipNotes =
-    R"(- Notes of the clip (confidence high). Octet already moved them to the scale of the session. t and dur are beats:
+    R"(- Notes of the clip (confidence high). GrooveLM already moved them to the scale of the session. t and dur are beats:
   [{"t":0,"dur":0.45,"note":36,"vel":0.9},{"t":0.75,"dur":0.2,"note":39,"vel":0.6}]
 )";
 const std::string kKeyText =
@@ -888,7 +888,7 @@ TEST_CASE("The notes of the clip are in beats of the tempo near the session temp
     session.tempo = 90.0;
     CHECK(clipNotesOf(clip, session, 16.0) ==
           nlohmann::json::parse(R"([{"t":1,"dur":0.5,"note":36,"vel":1}])"));
-    // Without a tempo that Octet can trust, the session tempo counts.
+    // Without a tempo that GrooveLM can trust, the session tempo counts.
     clip.tempoConfidence = GENERATE(Confidence::none, Confidence::low);
     session.tempo = 60.0;
     CHECK(clipNotesOf(clip, session, 16.0) ==

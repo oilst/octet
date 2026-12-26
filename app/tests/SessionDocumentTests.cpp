@@ -53,7 +53,7 @@ struct App : TemporaryFolder, Host {
 
 TEST_CASE("A session goes to a file and comes back") {
     App app;
-    const auto file = app.folder.getChildFile("One.octet");
+    const auto file = app.folder.getChildFile("One.groovelm");
     REQUIRE(file.replaceWithText(app.processor->saveSessionText()));
     CHECK(app.document.name() == "Untitled");
     app.document.open(file);
@@ -79,9 +79,24 @@ TEST_CASE("A session goes to a file and comes back") {
     CHECK(app.session().tracks[0].prompt == "new text");
 }
 
+TEST_CASE("A session with the earlier file ending opens, and Save keeps its file") {
+    App app;
+    app.button = App::discard;
+    app.changePrompt("old text");
+    const auto file = app.folder.getChildFile("Old.octet");
+    REQUIRE(file.replaceWithText(app.processor->saveSessionText()));
+    app.document.createNew();
+    app.document.open(file);
+    CHECK(app.document.name() == "Old");
+    CHECK(app.session().tracks[0].prompt == "old text");
+    app.changePrompt("new text");
+    app.document.save();
+    CHECK(file.loadFileAsString().contains("new text"));
+}
+
 TEST_CASE("After a save that fails, the old session file and the changes are still there") { // A3
     App app;
-    const auto file = app.folder.getChildFile("One.octet");
+    const auto file = app.folder.getChildFile("One.groovelm");
     const auto old = app.processor->saveSessionText();
     REQUIRE(file.replaceWithData(old.data(), old.size()));
     app.document.open(file);
@@ -91,7 +106,7 @@ TEST_CASE("After a save that fails, the old session file and the changes are sti
         REQUIRE(old.size() > 1000);
         app.document.save();
     }
-    SECTION("the session is larger than a file that Octet can open") {
+    SECTION("the session is larger than a file that GrooveLM can open") {
         app.changePrompt(std::string(kMaxSessionTextBytes, 'x'));
         app.document.save();
         app.changePrompt("new text");
@@ -154,7 +169,7 @@ TEST_CASE("The app asks before changes get lost") {
     app.button = App::discard;
     CHECK(app.askToSave());
 
-    const auto file = app.folder.getChildFile("Two.octet");
+    const auto file = app.folder.getChildFile("Two.groovelm");
     REQUIRE(file.replaceWithText("{}"));
     app.document.open(file); // not a session: a message, and the session stays
     CHECK(app.session().tracks[0].prompt == "new text");
@@ -190,7 +205,7 @@ TEST_CASE("The load of an opened session is not a change") {
 
 TEST_CASE("The document tells the app before a different session replaces the current one") { // A4
     App app;
-    const auto file = app.folder.getChildFile("One.octet");
+    const auto file = app.folder.getChildFile("One.groovelm");
     REQUIRE(file.replaceWithText(app.processor->saveSessionText()));
     app.changePrompt("new text");
     app.processor->transport().play();
@@ -230,7 +245,7 @@ TEST_CASE("A recording ends with its full bars when a different session opens") 
     REQUIRE(runUntil([&] { return app.processor->transport().isPlaying(); }));
     app.play(100000); // one bar has 96000 samples
     const bool isSession = GENERATE(true, false);
-    const auto file = app.folder.getChildFile("One.octet");
+    const auto file = app.folder.getChildFile("One.groovelm");
     REQUIRE(file.replaceWithText(isSession ? app.processor->saveSessionText() : "{}"));
     app.document.open(file);
     REQUIRE(runUntil([&] { return recorder.view().state == RecordingView::State::ready; }));

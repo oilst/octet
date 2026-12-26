@@ -14,7 +14,7 @@ struct RecordingView {
         saving     // the writer completes the file
     };
     State state = State::ready;
-    int bar = 1; // that Octet records now. Only for `recording`
+    int bar = 1; // that GrooveLM records now. Only for `recording`
     bool operator==(const RecordingView&) const = default;
 };
 

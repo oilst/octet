@@ -207,8 +207,8 @@ TEST_CASE("An offline render keeps a track that is slower than real time") { // 
     CHECK(lastLevel > 0.1f);
 }
 
-TEST_CASE("The file examples/default.octet is the example session") {
-    const std::string text = readFile("examples/default.octet");
+TEST_CASE("The file examples/default.groovelm is the example session") {
+    const std::string text = readFile("examples/default.groovelm");
     const auto loaded = loadSession(text);
     REQUIRE(loaded.session);
     // If one of these checks fails, run octet_render --write-example again.

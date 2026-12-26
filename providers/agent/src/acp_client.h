@@ -33,13 +33,13 @@ struct AcpResult {
     bool usedAudio = false; // the model that gave the answer hears audio
     /// What the program reported, or empty. It never has the clip.
     std::string error;
-    /// The end of the program, for a failure. It is `exited` if Octet ended it.
+    /// The end of the program, for a failure. It is `exited` if GrooveLM ended it.
     ChildResult child;
 
-    // The failures that Octet knows. Then `error` is not important.
+    // The failures that GrooveLM knows. Then `error` is not important.
     bool needsSignIn = false;
     bool isClipRefused = false;
-    bool hasUsedTool = false; // Octet stopped the run
+    bool hasUsedTool = false; // GrooveLM stopped the run
 };
 
 /// Returns when the program and all its child processes ended. The model must have no tools: a permission is

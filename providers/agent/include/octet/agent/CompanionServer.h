@@ -11,9 +11,9 @@ namespace octet {
 
 class CompanionServer {
 public:
-    /// The result of start() if a different program has the socket. Octet can use that server.
+    /// The result of start() if a different program has the socket. GrooveLM can use that server.
     static constexpr const char* kServedElsewhere =
-        "The server for the agent tool already runs, in the Octet app or in Octet Companion.";
+        "The server for the agent tool already runs, in the GrooveLM app or in GrooveLM Companion.";
 
     struct Limits {
         /// The time for a client to send its complete request, and to take the answer.

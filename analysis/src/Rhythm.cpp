@@ -99,7 +99,8 @@ double strengthOf(const Autocorrelation& correlation, double step, std::span<con
     return sum / weights;
 }
 
-/// Octet looks only for bars with four beats. In a waltz, it can find a beat that has 3/2 of the true length.
+/// GrooveLM looks only for bars with four beats. In a waltz, it can find a beat that has 3/2 of the true
+/// length.
 bool canBeThreeFour(const Autocorrelation& correlation, double step) {
     return std::max(strengthOf(correlation, step * 2.0 / 3.0, kThreeFour),
                     strengthOf(correlation, step * 3.0 / 2.0, kThreeFour)) >=

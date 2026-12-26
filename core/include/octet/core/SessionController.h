@@ -177,7 +177,7 @@ public:
     ///
     /// If the track has an audio clip (F5), the request of step 2 has its measured values, and the prompt
     /// can be blank. The new version then has an empty prompt. With `sendsAudio`, the first request of step
-    /// 2 also has the audio. A change of the clip does not change a generation that runs. While Octet
+    /// 2 also has the audio. A change of the clip does not change a generation that runs. While GrooveLM
     /// measures the clip, and if the file gave no clip, there is no request, and status() has the reason.
     void generate(std::uint64_t id, bool sendsAudio = false);
     /// The number of tracks that wait for an answer of a model (M8: "working").

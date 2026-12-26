@@ -163,6 +163,6 @@ TEST_CASE("No server gives a message (M7)") {
     CancelToken token;
     const auto response = UrlSessionTransport().send({"GET", url, {}, {}}, [](auto) {}, token);
     CHECK(response.status == 0);
-    CHECK(response.error == "Octet cannot connect to the server.");
+    CHECK(response.error == "GrooveLM cannot connect to the server.");
     CHECK(UrlSessionTransport().send({"GET", "", {}, {}}, [](auto) {}, token).status == 0);
 }

@@ -1,4 +1,4 @@
-// The texts that Octet sends to a model, and the schemas of the answers (requirements G2, G3, G4, G6, K4).
+// The texts that GrooveLM sends to a model, and the schemas of the answers (requirements G2, G3, G4, G6, K4).
 // Pure functions: the same input always gives the same text.
 #pragma once
 #include "octet/core/AudioReference.h"

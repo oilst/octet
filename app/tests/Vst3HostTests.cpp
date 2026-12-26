@@ -49,7 +49,7 @@ std::unique_ptr<juce::AudioPluginInstance> loadPlugin() {
     juce::OwnedArray<juce::PluginDescription> types;
     format.findAllTypesForFile(types, OCTET_VST3_PATH);
     REQUIRE(types.size() == 1);
-    CHECK(types[0]->name == "Octet");
+    CHECK(types[0]->name == "GrooveLM");
     CHECK(types[0]->isInstrument);
     juce::String error;
     auto plugin = format.createInstanceFromDescription(*types[0], kSampleRate, kMaxBlockSize, error);
@@ -391,7 +391,7 @@ TEST_CASE("The complete plugin does not allocate while it plays") { // H7, with 
     CHECK(AllocationWatch::frees() == 0);
 }
 
-TEST_CASE("The plugin gives a state that is not an Octet session back to the host") { // H6
+TEST_CASE("The plugin gives a state that is not a GrooveLM session back to the host") { // H6
     LoadedPlugin plugin;
     // The host class of JUCE puts the state of the plugin into an XML element.
     const auto original = plugin.state();

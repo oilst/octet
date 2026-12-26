@@ -50,10 +50,10 @@ std::string describe(NSError* error) {
         return "The server did not answer in time.";
     case NSURLErrorCannotFindHost:
     case NSURLErrorDNSLookupFailed:
-        return "Octet cannot find the server. The computer can have no connection to the internet, or the host "
+        return "GrooveLM cannot find the server. The computer can have no connection to the internet, or the host "
                "can block the access to the network.";
     case NSURLErrorCannotConnectToHost:
-        return "Octet cannot connect to the server.";
+        return "GrooveLM cannot connect to the server.";
     case NSURLErrorNetworkConnectionLost:
         return "The connection stopped before the answer was complete.";
     default:

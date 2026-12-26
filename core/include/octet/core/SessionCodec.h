@@ -20,8 +20,8 @@ struct SessionLoadResult {
 
 std::string saveSession(const Session&);
 /// Never throws. Limits all values to their ranges and repairs duplicate slots and ids. Fails if the text is
-/// not JSON, is not an Octet session, or has a format version that is newer than kSessionFormatVersion. A
-/// session of version 1 or 2 sounds the same as in the Octet that wrote it.
+/// not JSON, is not a GrooveLM session, or has a format version that is newer than kSessionFormatVersion. A
+/// session of version 1 or 2 sounds the same as in the GrooveLM that wrote it.
 /// An unknown backendId is not an error (S5).
 SessionLoadResult loadSession(std::string_view text);
 

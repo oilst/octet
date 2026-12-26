@@ -163,7 +163,7 @@ correct, and a new proof with new prompts follows. The modules stay off in the r
 
 ### Can a model listen in place of the owner?
 
-Not at first. After F5, Octet can send audio to a model. Give this model the 30 pairs of session 2 after the owner. If it
+Not at first. After F5, GrooveLM can send audio to a model. Give this model the 30 pairs of session 2 after the owner. If it
 agrees with the owner in at least 80 % of the pairs that are not "equal", use it for later corrections. The owner then
 listens only before a release. If it agrees less, do not use it: a score that does not agree with the owner would move
 the text in the wrong direction.
@@ -195,7 +195,7 @@ the text in the wrong direction.
 
 - Two different texts for small and for large models.
 - An automatic search for the best text.
-- A library of finished sounds from which Octet selects one for the prompt. One study found that such a search had a
+- A library of finished sounds from which GrooveLM selects one for the prompt. One study found that such a search had a
   higher score than direct generation, but the score came from a model that also made the library
   ([Gupta, 2026](https://arxiv.org/html/2607.00309v1)). The recipes are a small step in this direction.
 

@@ -8,7 +8,7 @@ namespace octet {
 namespace {
 
 constexpr int kOneRowWidth = 1520;
-constexpr int kNarrowWidth = 860; // below it, the record button and the tempo are smaller
+constexpr int kNarrowWidth = 860; // below it, the name, the record button and the tempo are smaller
 constexpr int kUpdatesUntilNoAudio = 15;
 constexpr double kTempoRange = kMaxTempo - kMinTempo;
 
@@ -51,8 +51,7 @@ void setUpLabel(juce::Label& label, const juce::String& text) {
 
 HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
     setTitle("Session");
-    brand_.setText("octet", juce::dontSendNotification);
-    brand_.setFont(theme::font(theme::typeBrand, true));
+    brand_.setText("GrooveLM", juce::dontSendNotification);
     brand_.setBorderSize({});
     setUpLabel(scaleLabel_, "Scale");
     setUpLabel(barsLabel_, "Bars");
@@ -352,7 +351,8 @@ int HeaderBar::heightFor(int width) {
 
 void HeaderBar::layoutTransport(juce::Rectangle<int>& row) {
     const bool isNarrow = getWidth() < kNarrowWidth;
-    brand_.setBounds(row.removeFromLeft(66));
+    brand_.setFont(theme::font(isNarrow ? theme::typeTitle : theme::typeBrand, true));
+    brand_.setBounds(row.removeFromLeft(isNarrow ? 80 : 116));
     if (session_.isVisible()) {
         session_.setBounds(row.removeFromLeft(84));
         row.removeFromLeft(theme::spaceM);
@@ -365,7 +365,7 @@ void HeaderBar::layoutTransport(juce::Rectangle<int>& row) {
                 row.removeFromLeft(isNarrow ? RecordButton::kNarrowWidth : RecordButton::kWidth));
             row.removeFromLeft(theme::spaceM);
         }
-        tempo_.setBounds(row.removeFromLeft(isNarrow ? 168 : 202));
+        tempo_.setBounds(row.removeFromLeft(isNarrow ? 154 : 202));
     } else {
         hostTempo_.setBounds(row.removeFromLeft(130));
     }

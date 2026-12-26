@@ -12,7 +12,7 @@ using namespace jsonio;
 
 constexpr const char* kFormatName = "octet-preset";
 // Independent of the version of the session. A patch with 16 knobs needs version 2 (F7). All other presets
-// have version 1, so an older Octet can load them.
+// have version 1, so an older GrooveLM can load them.
 constexpr int kFormatVersion = 1;
 constexpr int kVersionWithPages = 2;
 constexpr double kMaxStoredBeats = static_cast<double>(kMaxStoredSteps) * kBeatsPerBar / kStepsPerBar;
@@ -151,9 +151,9 @@ PresetLoadResult parsePresetText(std::string_view text) {
         return failure(error);
     const Json& version = member(*object, "version");
     if (member(*object, "format") != kFormatName || !version.is_number())
-        return failure("This is not an Octet preset.");
+        return failure("This is not a GrooveLM preset.");
     if (version.get<double>() > kVersionWithPages)
-        return failure("A newer version of Octet made this preset. Update Octet to load it.");
+        return failure("A newer version of GrooveLM made this preset. Update GrooveLM to load it.");
     const auto formatVersion = readInteger(version, kFormatVersion, kVersionWithPages);
     if (!formatVersion)
         return failure("This preset has an unknown format version.");
@@ -230,7 +230,7 @@ JoinResult joinPreset(const Preset& preset, const TrackVersion* source, const Sc
         copyComposition(version, *source);
     } else {
         setPattern(version, makeTestPattern(isPitchedPatch, sessionScale));
-        result.note = "The track had no notes, so Octet added a test pattern.";
+        result.note = "The track had no notes, so GrooveLM added a test pattern.";
         return result;
     }
     version.part.mixed = isPitchedPatch != version.part.pitched; // for the next preset

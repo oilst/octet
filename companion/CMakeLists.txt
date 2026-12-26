@@ -1,9 +1,9 @@
 # The companion app (M2). It starts the agent tool of the user, because a plugin must not start a process.
 juce_add_gui_app(OctetCompanion
-    PRODUCT_NAME "Octet Companion"
-    DESCRIPTION "Connects Octet to the AI tool on this computer"
+    PRODUCT_NAME "GrooveLM Companion"
+    DESCRIPTION "Connects GrooveLM to the AI tool on this computer"
     COMPANY_NAME "Comerge"
-    BUNDLE_ID ch.octet.companion
+    BUNDLE_ID ch.groovelm.companion
     ICON_BIG "${PROJECT_SOURCE_DIR}/app/assets/icon.png"
     ICON_SMALL "${PROJECT_SOURCE_DIR}/app/assets/icon-small.png"
     NEEDS_CURL FALSE

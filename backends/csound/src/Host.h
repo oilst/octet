@@ -1,4 +1,4 @@
-// The connection between one Csound instance and Octet: memory, jumps, and the opcodes that pass audio and
+// The connection between one Csound instance and GrooveLM: memory, jumps, and the opcodes that pass audio and
 // knobs.
 //
 // This file does not include Csound headers: csound.h and csdl.h cannot be used in the same source file.

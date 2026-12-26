@@ -29,7 +29,7 @@ constexpr std::size_t kColumns = 6;
 // The words that the core puts around the problem in a repair request, and in the message about a knob that
 // does nothing. The controller does not report a first failure, so this is the only source. A test compares
 // them with the real texts.
-constexpr std::string_view kProblemStart = "Octet reported this problem:\n";
+constexpr std::string_view kProblemStart = "GrooveLM reported this problem:\n";
 constexpr std::string_view kProblemEnd = "\n\nYour previous answer was:\n";
 constexpr std::string_view kSilentKnob = "does not change the sound";
 constexpr std::string_view kSilentKnobs = "These knobs do not change the sound: "; // F7

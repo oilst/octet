@@ -12,7 +12,9 @@ namespace octet {
 
 class PresetStore {
 public:
-    static constexpr const char* kExtension = ".octetpreset";
+    static constexpr const char* kExtension = ".groovelmpreset";
+    /// From the earlier name of the app. The list also shows these files, but save() does not write them.
+    static constexpr const char* kOldExtension = ".octetpreset";
     static constexpr std::size_t kMaxFiles = 500;
 
     explicit PresetStore(juce::File folder);
@@ -21,7 +23,7 @@ public:
 
     struct Entry {
         juce::String name;                    // of the file, without the extension
-        std::shared_ptr<const Preset> preset; // null if Octet cannot use the file
+        std::shared_ptr<const Preset> preset; // null if GrooveLM cannot use the file
         juce::String problem;                 // for the user, set if preset is null
     };
     struct Listing {

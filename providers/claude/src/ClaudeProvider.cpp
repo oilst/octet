@@ -138,7 +138,7 @@ ApiProvider::Result ClaudeProvider::ask(const ModelRequest& request, const std::
         http.headers.emplace_back("anthropic-beta", kFallbackBeta);
     http.body = makeBody(request, model, hasFallback);
     if (http.body.empty())
-        return {{{}, "Octet cannot send the request, because its schema is not correct.", model},
+        return {{{}, "GrooveLM cannot send the request, because its schema is not correct.", model},
                 std::nullopt,
                 {}};
 

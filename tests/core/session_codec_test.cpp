@@ -30,7 +30,7 @@ std::vector<StepSettings> makeStepSettings() {
     return {first, second, third};
 }
 
-/// The session as Octet wrote it before each track had its own length.
+/// The session as GrooveLM wrote it before each track had its own length.
 Json toVersion1(Json json) {
     json["version"] = 1;
     for (Json& track : json["tracks"])
@@ -42,7 +42,7 @@ Json toVersion1(Json json) {
     return json;
 }
 
-/// The session as Octet wrote it before F7. All parts must have 4 knobs.
+/// The session as GrooveLM wrote it before F7. All parts must have 4 knobs.
 Json toVersion2(Json json) {
     json["version"] = 2;
     return json;
@@ -365,7 +365,7 @@ TEST_CASE("A track with versions but no current version stays so (S3)") {
     CHECK(loadSession(saveSession(session)).session == session);
 }
 
-TEST_CASE("Text that is not an Octet session fails with a message") {
+TEST_CASE("Text that is not a GrooveLM session fails with a message") {
     for (const char* text :
          {"", "text", "{", "[]", "null", "{}", "{\"format\":\"other\",\"version\":1}",
           "{\"format\":\"octet-session\"}", "{\"format\":\"octet-session\",\"version\":\"1\"}",
@@ -374,7 +374,7 @@ TEST_CASE("Text that is not an Octet session fails with a message") {
         requireFailure(text);
     requireFailure(std::string(500'000, '['));
     const auto newer = loadSession("{\"format\":\"octet-session\",\"version\":4}");
-    CHECK(newer.error == "A newer version of Octet made this session. Update Octet to open it.");
+    CHECK(newer.error == "A newer version of GrooveLM made this session. Update GrooveLM to open it.");
 }
 
 TEST_CASE("Members that are missing get defaults") {

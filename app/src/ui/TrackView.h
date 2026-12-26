@@ -45,7 +45,7 @@ int firstKnobOf(const KnobList&, KnobPage);
 struct AudioView {
     juce::String name;
     AudioMode mode = AudioMode::match;
-    double duration = 0.0; // seconds, of the file. 0: not known yet, or Octet cannot read the file
+    double duration = 0.0; // seconds, of the file. 0: not known yet, or GrooveLM cannot read the file
     double start = 0.0;    // seconds, of the clip in the file
     std::vector<float> overview; // the peaks of the file, 0..1
     bool isMeasuring = false;

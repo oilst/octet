@@ -22,7 +22,7 @@ juce::String routeName(Route route) {
     return "a provider";
 }
 
-/// The name of the selected model. Without a server for the agent tool, Octet does not know a name.
+/// The name of the selected model. Without a server for the agent tool, GrooveLM does not know a name.
 juce::String knownName(const ModelConnection::View& view) {
     const auto name = modelName(view);
     return name.isEmpty() ? juce::String("the selected model") : name;
@@ -45,7 +45,7 @@ juce::String audioDestination(const ModelConnection::View& view, bool isUploadRe
         return onlyValues + "You selected this for this file.";
     const auto input = view.audioInput();
     if (!input)
-        return onlyValues + "Octet does not know if " + knownName(view) + " accepts audio.";
+        return onlyValues + "GrooveLM does not know if " + knownName(view) + " accepts audio.";
     if (view.route == Route::claudeApi)
         return onlyValues + "Its models accept no audio.";
     switch (*input) {
@@ -67,10 +67,12 @@ juce::String uploadQuestionText(const ModelConnection::View& view) {
     const auto destination = view.route == Route::openRouter
                                  ? "OpenRouter and a company that offers " + knownName(view)
                                  : juce::String("Google through Antigravity");
-    return "Octet can send the selected part of the file (30 seconds at most) to " + destination +
-           ". The model can then hear it. Octet does not send the name of the file. Use only audio that you "
+    return "GrooveLM can send the selected part of the file (30 seconds at most) to " + destination +
+           ". The model can then hear it. GrooveLM does not send the name of the file. Use only audio that "
+           "you "
            "made or that you have the right to use. The terms and the costs of the provider apply. If you "
-           "select 'Send audio', Octet does not ask again. A line at the file always shows where the audio "
+           "select 'Send audio', GrooveLM does not ask again. A line at the file always shows where the "
+           "audio "
            "goes.";
 }
 

@@ -24,11 +24,12 @@ Look lookOf(const RecordingView& view) {
     case State::waiting:
         return {false, false, "Waits", "The recording starts at the next bar. Press to cancel."};
     case State::recording:
-        return {true, true, "Bar " + juce::String(view.bar), "Octet records. Press to end at the next bar."};
+        return {true, true, "Bar " + juce::String(view.bar),
+                "GrooveLM records. Press to end at the next bar."};
     case State::ending:
         return {true, false, "Ends", "The recording ends at the next bar."};
     case State::saving:
-        return {true, false, "Saves", "Octet completes the file."};
+        return {true, false, "Saves", "GrooveLM completes the file."};
     }
     return {false, true, "Record", "Record full bars to a WAV file"};
 }

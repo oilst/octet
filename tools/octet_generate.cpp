@@ -42,9 +42,9 @@ constexpr const char* kHelp =
     Generates one track for each prompt with a real model, in the same way as the app. Prints the pass rates,
     the gate and the times, and writes the tracks, results.tsv and report.txt into the folder. Each prompt
     costs 2 or 3 requests.
-    --provider claude      the Claude API with the key that Octet saved in the keychain
-    --provider openrouter  OpenRouter with the key that Octet saved in the keychain
-    --provider agent       the agent tool. Octet Companion must run, or the Octet app with Antigravity
+    --provider claude      the Claude API with the key that GrooveLM saved in the keychain
+    --provider openrouter  OpenRouter with the key that GrooveLM saved in the keychain
+    --provider agent       the agent tool. GrooveLM Companion must run, or the GrooveLM app with Antigravity
     --prompts FILE         the format of quality/prompts.tsv: number, group, tempo, root, mode, prompt. You
                            can give this option more than one time
     --output FOLDER        a new folder, or a folder without results
@@ -219,8 +219,8 @@ std::shared_ptr<ModelProvider> makeProvider(const Arguments& arguments, std::sha
                              std::move(meter));
     const bool isClaude = arguments.provider == "claude";
     std::function<ApiKey()> readKey = [isClaude] {
-        return isClaude ? Keychain("claude-api", "Octet: Claude API key").read()
-                        : Keychain("openrouter", "Octet: OpenRouter key").read();
+        return isClaude ? Keychain("claude-api", "GrooveLM: Claude API key").read()
+                        : Keychain("openrouter", "GrooveLM: OpenRouter key").read();
     };
     if (arguments.isKeyFromStdin)
         readKey = [key = readKeyFromStdin()] { return ApiKey{key, {}}; };
@@ -279,7 +279,7 @@ std::string selectModel(const ModelProvider& provider, const std::string& wanted
             list += "\n    " + model.id + "  (" + model.name + ")";
     }
     if (others > 0)
-        list += "\n    and " + std::to_string(others) + " models that nobody tested with Octet";
+        list += "\n    and " + std::to_string(others) + " models that nobody tested with GrooveLM";
     throw std::runtime_error("The provider does not have this model. Its models are:" + list);
 }
 

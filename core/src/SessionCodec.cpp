@@ -231,9 +231,9 @@ SessionLoadResult loadSessionText(std::string_view text) {
         return failure(error);
     const Json& version = member(*object, "version");
     if (member(*object, "format") != kFormatName || !version.is_number())
-        return failure("This is not an Octet session.");
+        return failure("This is not a GrooveLM session.");
     if (version.get<double>() > kSessionFormatVersion)
-        return failure("A newer version of Octet made this session. Update Octet to open it.");
+        return failure("A newer version of GrooveLM made this session. Update GrooveLM to open it.");
     const auto formatVersion = readInteger(version, 1, kSessionFormatVersion);
     if (!formatVersion)
         return failure("This session has an unknown format version.");

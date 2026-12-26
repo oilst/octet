@@ -112,7 +112,7 @@ void PresetNameWindow::save() {
     if (store_.save(newName, writePreset(preset_)))
         close();
     else
-        showMessage("Octet could not write the preset. Examine the free space and the permissions of the "
+        showMessage("GrooveLM could not write the preset. Examine the free space and the permissions of the "
                     "folder.",
                     theme::bad);
 }

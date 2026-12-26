@@ -17,8 +17,8 @@ std::string trim(const std::string& text) {
 ApiProvider::ApiProvider(std::shared_ptr<HttpTransport> transport, std::function<ApiKey()> readKey,
                          std::string service, std::function<Clock::time_point()> now)
     : transport_(std::move(transport)), readKey_(std::move(readKey)), service_(std::move(service)),
-      now_(std::move(now)),
-      status_{ConnectionState::notConnected, "Octet did not check the connection to " + service_ + " yet."} {}
+      now_(std::move(now)), status_{ConnectionState::notConnected,
+                                    "GrooveLM did not check the connection to " + service_ + " yet."} {}
 
 ConnectionStatus ApiProvider::status() const {
     const std::lock_guard lock(mutex_);
@@ -74,7 +74,7 @@ ApiKey ApiProvider::readKeySafely() const {
         key.problem = withoutKey(std::move(key.problem), key.text);
         return key;
     } catch (...) { // the text of the exception can contain the key
-        return {{}, "Octet cannot read the key for " + service_ + "."};
+        return {{}, "GrooveLM cannot read the key for " + service_ + "."};
     }
 }
 

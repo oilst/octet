@@ -1,5 +1,5 @@
 // The texts about the audio file in the prompt of a track (F5): where it goes, and which part of it
-// Octet uses.
+// GrooveLM uses.
 #pragma once
 #include "model/ModelConnection.h"
 

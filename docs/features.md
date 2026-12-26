@@ -1,7 +1,7 @@
 # Planned features
 
-This page lists the features that Octet should get. Each feature has a fixed number. A new feature gets the next number.
-Do not use a number again.
+This page lists the features that GrooveLM should get. Each feature has a fixed number. A new feature gets the next
+number. Do not use a number again.
 
 Tick the checkbox when the feature is built and an automatic test covers it. This is the state "Tested" in
 [Status of the requirements](status.md).
@@ -29,11 +29,11 @@ Spec: [F1](specs/F1-record.md)
 - A second press stops the recording at the end of the current bar. The file ends exactly at the bar line, without the
   tail of the effects.
 - If the user presses Stop in the middle of a bar, the sound stops at once, and the file ends at the last full bar. If
-  there is no full bar, Octet keeps no file and tells the user.
+  there is no full bar, GrooveLM keeps no file and tells the user.
 - The user cannot change the tempo during a recording.
-- Octet stores the recording as a WAV file with 24 bits. The default folder is the Downloads folder.
+- GrooveLM stores the recording as a WAV file with 24 bits. The default folder is the Downloads folder.
   The user can change the folder in the settings.
-- Octet makes the file name from the session, the tempo in BPM, the date and the time. For example:
+- GrooveLM makes the file name from the session, the tempo in BPM, the date and the time. For example:
   `My session 120bpm 2026-12-25 14.30.05.wav`.
 
 Related: requirement A4 (export) is still open for an offline export and for MIDI. A separate file for each track is not
@@ -45,8 +45,8 @@ Spec: [F2](specs/F2-match-harmony.md)
 
 - The prompt section has the checkbox "Match harmony to existing tracks".
 - The checkbox is on by default.
-- If it is on, Octet adds the exact notes of the other harmonic tracks to the prompt.
-- Octet does not add drum tracks. It does not add tracks that the user cannot hear because of mute or solo.
+- If it is on, GrooveLM adds the exact notes of the other harmonic tracks to the prompt.
+- GrooveLM does not add drum tracks. It does not add tracks that the user cannot hear because of mute or solo.
 
 Each other track also has a summary in the request: the title, the prompt, the number of notes, the lowest note and the
 highest note. The field `pitched` of a part separates harmonic tracks from drums and sounds without a pitch. A test with
@@ -62,8 +62,8 @@ Spec: [F3](specs/F3-presets.md)
 - A patch keeps the notes of the track. A composition keeps the sound of the track.
 - Each load makes a new version of the track.
 - When the user saves a preset, a small window shows the title of the track as a proposal for the name.
-- If the user loads only a patch into an empty track, Octet adds a short test pattern. Octet refuses to load only a
-  composition into an empty track.
+- If the user loads only a patch into an empty track, GrooveLM adds a short test pattern. GrooveLM refuses to load only
+  a composition into an empty track.
 - Each preset is one file. The standalone app and the plugins use the same folder.
 - The menu also has a factory library with 18 presets. They have 4 knobs.
 
@@ -87,16 +87,16 @@ The request must then contain the code, the notes and the knobs of the current v
 Spec: [F5](specs/F5-audio-prompt.md)
 
 - The prompt section has a button that loads an audio file.
-- Octet sends the audio file to the model together with the prompt. The model analyses the file.
+- GrooveLM sends the audio file to the model together with the prompt. The model analyses the file.
 - The user selects one of two modes:
   - **Match:** the model writes a new part that fits with the audio file in key, rhythm and character. This is the
     default.
   - **Imitate:** the model copies the sound and the notes of the audio file as closely as it can.
 
-- Octet measures the file on the computer (for example key, tempo, rhythm and spectrum) and sends the values as text to
-  each model. A model that accepts audio also gets the audio, also through Antigravity.
-- Octet uses 30 seconds of the file at most. The user selects the start.
-- Before the first upload, Octet asks the user one time. After that, a line at the file always shows where the audio
+- GrooveLM measures the file on the computer (for example key, tempo, rhythm and spectrum) and sends the values as text
+  to each model. A model that accepts audio also gets the audio, also through Antigravity.
+- GrooveLM uses 30 seconds of the file at most. The user selects the start.
+- Before the first upload, GrooveLM asks the user one time. After that, a line at the file always shows where the audio
   goes.
 - The file stays with the track until the user removes it or closes the session. The saved session does not contain it.
 
@@ -104,7 +104,7 @@ All parts are built, and automatic tests cover them. The checkbox has no tick, b
 still open: no clip went to a real model yet. Only the owner can start them, with
 [Test a request with audio](../quality/test-audio.md). They must show that:
 
-- all tools of Antigravity stay off, and Octet can delete its copy of the audio
+- all tools of Antigravity stay off, and GrooveLM can delete its copy of the audio
 - the Gemini models hear the clip, through Antigravity and on OpenRouter
 - the answers are usable tracks
 - a slow upload does not reach a time limit.
@@ -136,7 +136,7 @@ Spec: [F6](specs/F6-sequencer.md)
 - Each track repeats its own length freely. The tracks do not start again together at the end of the global length.
 - An old session with 8 bars opens and plays all 8 bars. If the user changes the length, the choice is 1 to 4 bars.
 - Command+C copies a step, and Command+V pastes it on a different step.
-- An edit changes the current version. Octet keeps the notes of the model, and "Reset notes" brings them back.
+- An edit changes the current version. GrooveLM keeps the notes of the model, and "Reset notes" brings them back.
 
 In the interface, the trig page has the name "Step". The tests in a DAW and with a screen reader are still open. See
 [Status](status.md#step-sequencer-f6).

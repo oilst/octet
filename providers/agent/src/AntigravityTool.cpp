@@ -40,7 +40,7 @@ constexpr const char* kHooksFile = R"json({"octet-no-tools": {"PreToolUse": [{"m
 constexpr const char* kSchemaRequest =
     "Answer with one JSON object that agrees with this JSON schema. Write nothing else:\n";
 
-/// Only the Gemini models hear audio. An orchestrator selects other models, and Octet cannot see which one
+/// Only the Gemini models hear audio. An orchestrator selects other models, and GrooveLM cannot see which one
 /// gets the clip.
 bool acceptsAudio(std::string_view model) {
     return model.starts_with("gemini-") && model.find("orchestrator") == std::string_view::npos;

@@ -26,7 +26,7 @@ One menu has all commands. It opens from three places:
 | Patches | The same | The same |
 | Compositions | The same. Without a sound on the track, the first line is "Load a patch first" and all items are disabled | The same |
 | Examples | The examples of the backend, as today | Never |
-| Not usable (2) | One disabled item for each file that Octet cannot read, with the reason. It shows only if there is such a file | Never |
+| Not usable (2) | One disabled item for each file that GrooveLM cannot read, with the reason. It shows only if there is such a file | Never |
 | Show presets in Finder | Opens the folder, and makes it first if it does not exist | Never |
 
 - An item shows the file name without the extension. The order is alphabetical, with "Bass 2" before "Bass 10".
@@ -34,13 +34,14 @@ One menu has all commands. It opens from three places:
   sound also shows "(4 knobs)" or "(drums, 4 knobs)".
 - A patch of a different backend is disabled: `Fat bass (needs the backend "other")`.
 - An empty submenu has the disabled item "No presets".
-- Octet reads the folder each time the menu opens, so the presets of a different program with Octet are also there.
+- GrooveLM reads the folder each time the menu opens, so the presets of a different program with GrooveLM are also
+  there.
 
 ### Save
 
-1. The user selects a save item. Octet copies the version that plays at this moment.
+1. The user selects a save item. GrooveLM copies the version that plays at this moment.
 2. A small window opens in the middle of the editor. The rest of the editor is darker and not active.
-3. The user presses Return or "Save". Octet writes the file, and the window closes. The session does not change.
+3. The user presses Return or "Save". GrooveLM writes the file, and the window closes. The session does not change.
 
 | Part of the window | Text |
 |---|---|
@@ -59,8 +60,8 @@ One menu has all commands. It opens from three places:
 - If a folder has the name of the file, "Save" writes nothing. The message is `A folder has the name "Fat bass". Type a
   different name.`, and there is no "Replace".
 - If no usable character is in the name, "Save" is disabled and the message is "Type a name."
-- If the write fails, the window stays open with the message "Octet could not write the preset. Examine the free space
-  and the permissions of the folder."
+- If the write fails, the window stays open with the message "GrooveLM could not write the preset. Examine the free
+  space and the permissions of the folder."
 - Escape, "Cancel" and a click outside close the window. The focus goes back to the control that had it.
 
 ### Load
@@ -71,7 +72,7 @@ plays until the new one is ready, and Cancel stops the load. After it, the state
 | Preset | Track with a version | Empty track |
 |---|---|---|
 | Patch and composition | The sound, the notes and the step values are the ones of the preset | The same |
-| Only a patch | The sound changes, the notes stay | Octet adds a test pattern |
+| Only a patch | The sound changes, the notes stay | GrooveLM adds a test pattern |
 | Only a composition | The notes change. The sound stays, with its knobs and locks | Refused |
 
 - The prompt follows the patch: a preset with a patch puts its prompt in the prompt field. If its prompt is empty, the
@@ -83,13 +84,13 @@ plays until the new one is ready, and Cancel stops the load. After it, the state
 
 | Case | Message on the track |
 |---|---|
-| Test pattern | "The track had no notes, so Octet added a test pattern." |
+| Test pattern | "The track had no notes, so GrooveLM added a test pattern." |
 | Drum patch with pitched notes | "The patch is for drums, but the notes are pitched." |
 | Pitched patch with drum notes | "The patch is for pitched notes, but the notes are drums." |
 | A knob does nothing (K7) | As today: "Knob 2 (Open hat) does not change the sound." The part plays, without a repair |
 | The check fails (G7) | As today: "The new part did not pass the check. Reason: ... Version 3 continues." |
-| Only a composition, no sound | "Octet cannot load the preset. Reason: The track has no sound. Load a patch first. The track stays empty." |
-| Different backend | `Octet cannot load the preset. Reason: The patch needs the backend "other". Version 3 continues.` |
+| Only a composition, no sound | "GrooveLM cannot load the preset. Reason: The track has no sound. Load a patch first. The track stays empty." |
+| Different backend | `GrooveLM cannot load the preset. Reason: The patch needs the backend "other". Version 3 continues.` |
 
 The menu prevents the last two cases. The controller also refuses them, because the session can change while the menu is
 open.
@@ -120,13 +121,13 @@ open.
 
 ### The file
 
-- Folder: `~/Library/Application Support/Octet/Presets`, next to `model.json`. Subfolders and hidden files do not count.
-  The temporary files of a save are hidden and have the same extension.
-- Name: `<name>.octetpreset`. Content: one JSON object in UTF-8, 2,000,000 bytes at most.
+- Folder: `~/Library/Application Support/GrooveLM/Presets`, next to `model.json`. Subfolders and hidden files do not
+  count. The temporary files of a save are hidden and have the same extension.
+- Name: `<name>.groovelmpreset`. Content: one JSON object in UTF-8, 2,000,000 bytes at most.
 - `format` is `"octet-preset"`, and `version` is 1. It is independent of the version of the session. With F7, a preset
   with 16 knobs has the version 2, and all others keep the version 1. See [F7](F7-knob-pages.md#file-formats).
 - The members `patch` and `composition` give the kind. One of them must exist. Unknown members are ignored. A change
-  that an older Octet would read incorrectly needs a new version.
+  that an older GrooveLM would read incorrectly needs a new version.
 
 Only a patch:
 
@@ -229,7 +230,7 @@ would stop the message thread for minutes.
 `Part::pitched` is the kind of the notes, because it decides if they follow the scale (T5). The sound can be for the
 other kind. `Part::mixed` is then true, so the next preset gives the correct message, and a save has the correct kind of
 the patch. `mixed` is an optional member of a part in the session file and in the text of "Copy track". A model does not
-get it. An adapted sound (F4) keeps it if the notes stay. An Octet without F3 ignores it.
+get it. An adapted sound (F4) keeps it if the notes stay. A GrooveLM without F3 ignores it.
 
 If there is no source, or if its part has no note before its end (`countNotes` is 0), a patch gets the test pattern of
 `makeTestPattern`: 1 bar, 16 steps, the scale of the session, no mutes, no step settings and no `modelNotes`, also if
@@ -258,8 +259,8 @@ preset has only one half and there is a source, `copyEdits` thus calls `joinPres
 (`joinAgain`). It keeps the measured gain and uses the new note for the user. F4 uses the same places for its copy:
 `finishCheck` after a check that passed, `switchVersion` directly before the version plays, and `finishChange` if the
 version did not load. The new notes play with the loaded instrument. A new load and a new check are not necessary,
-because an edit has none either (F6). If the composition changed, the known load gets the mark "old", so Octet measures
-the load again, as in F4. A knob or a lock does not need this.
+because an edit has none either (F6). If the composition changed, the known load gets the mark "old", so GrooveLM
+measures the load again, as in F4. A knob or a lock does not need this.
 
 If the new version does not load, it stays in the list, as today (G7). It has the last changes of the user.
 
@@ -275,7 +276,7 @@ If the new version does not load, it stays in the list, as today (G7). It has th
 | `switchVersion` (F4) | The origin is not `example`, so a preset counts as first sound without a change |
 | Comment of `TrackVersion::provider` in `Model.h` | A preset can have a provider |
 
-An Octet without F3 reads the origin as `imported`. This is safe (G2), so the version of the session format stays.
+A GrooveLM without F3 reads the origin as `imported`. This is safe (G2), so the version of the session format stays.
 
 ### The app
 
@@ -299,15 +300,15 @@ void showInFinder() const;
 - `legalName` uses `File::createLegalFileName`, and removes spaces, "." and "~" at the start and spaces at the end. A
   control character becomes a space. `getChildFile` reads a name with "~" at the start as an absolute path. `freeName`
   gives "Track" if nothing is left.
-- The file is `getChildFile(name + ".octetpreset")`. `withFileExtension` would cut a name such as "Bass 2.0".
+- The file is `getChildFile(name + ".groovelmpreset")`. `withFileExtension` would cut a name such as "Bass 2.0".
 - `save` writes a hidden temporary file, compares its size with the text, and then moves it to the name of the preset.
   No program thus sees half a file, and the old file stays if the disk is full. `File::replaceWithData` is not good
-  enough: it does not report a short write, and it replaces the old file before Octet can compare the size.
+  enough: it does not report a short write, and it replaces the old file before GrooveLM can compare the size.
 - If the preset is a symbolic link, `save` writes the file at the end of the link, and the link stays.
 - `list` looks at the size before it reads a file, and it never reads more than the limit. It reads only regular files:
   a pipe or a device could stop the message thread. It ignores each name with "." at the start, because JUCE does not
   find that a temporary file is hidden if a different program removes it at the same moment. It uses the first 500 files. If there are more, the menu has the
-  disabled item "Octet shows only the first 500 presets."
+  disabled item "GrooveLM shows only the first 500 presets."
 - The store keeps each parsed file with its date and size, and reads a file again only after a change of them. A menu
   thus shares the presets with the store. The store does not keep a file that it could not open, because a change of the
   permissions does not change the date.
@@ -338,8 +339,8 @@ The program contains presets that each user can load. The menu "Presets" has the
 one more submenu for each group: Bass, Chords, Drums, Melody, Percussion and Texture.
 
 - The files are in [app/factory](../../app/factory). They use the format of this spec and have both halves. The name of a
-  file is `<group> - <title>.octetpreset`.
-- The build puts all files into the program, so the user cannot change or lose them. Octet writes nothing into the folder
+  file is `<group> - <title>.groovelmpreset`.
+- The build puts all files into the program, so the user cannot change or lose them. GrooveLM writes nothing into the folder
   of the user. A user who wants to change a factory preset loads it, changes the track and saves a preset.
 - [FactoryPresets.h](../../app/src/plugin/FactoryPresets.h) reads the files at the first menu and keeps them. A load is the
   same as for a preset of the user, with the check.
@@ -351,7 +352,7 @@ To add a preset, put a file into `app/factory`. A user makes the file with "Save
 part in the JSON answer format:
 
 ```bash
-build/core/tools/octet_render --make-preset part.json -o "app/factory/Bass - Name.octetpreset" --prompt "a warm bass" --tempo 90
+build/core/tools/octet_render --make-preset part.json -o "app/factory/Bass - Name.groovelmpreset" --prompt "a warm bass" --tempo 90
 ```
 
 Tests: `app/tests/FactoryPresetTests.cpp` examines the names and the groups, `app/tests/PresetViewTests.cpp` loads a preset
@@ -360,27 +361,27 @@ of presets in the tests after each new preset.
 
 ## Limits and errors
 
-The menu shows these texts after the file name, for example "Fat bass: This is not an Octet preset."
+The menu shows these texts after the file name, for example "Fat bass: This is not a GrooveLM preset."
 
 | Case | Result |
 |---|---|
-| Octet cannot read the file, or it is a pipe, a device or a link without a file; the file has more than 2,000,000 bytes | "Octet could not read the file."; "The preset is too large." |
+| GrooveLM cannot read the file, or it is a pipe, a device or a link without a file; the file has more than 2,000,000 bytes | "GrooveLM could not read the file."; "The preset is too large." |
 | A fault during the read, for example no memory | "The preset could not be read." |
 | No JSON | The text of `parseJson`: "The JSON text has an error near line 3." |
-| `format` is different, or `version` is not a number | "This is not an Octet preset." |
-| `version` is higher than 1 (2 with F7) | "A newer version of Octet made this preset. Update Octet to load it." |
+| `format` is different, or `version` is not a number | "This is not a GrooveLM preset." |
+| `version` is higher than 1 (2 with F7) | "A newer version of GrooveLM made this preset. Update GrooveLM to load it." |
 | `version` is lower than 1 or not a whole number | "This preset has an unknown format version." |
 | No half | "The preset has no patch and no composition." |
 | Bad patch | "The patch has no code.", "The patch has no backend.", or the texts of the pasted part for `pitched` and the knobs |
 | Bad composition | The text of the pasted part for `pitched`, `The member "key" is not a scale.`, "The composition has no usable length.", "The composition has no usable notes.", "The composition has more than 400 notes." |
-| The folder does not exist, or Octet cannot read it | The same as an empty folder |
+| The folder does not exist, or GrooveLM cannot read it | The same as an empty folder |
 | Two programs save the same new name at the same moment | The last file stays. This is a known limit |
 | "fat bass" and "Fat bass" | The file system decides. On a usual Mac disk, this is the same name |
 | The user stores a drum patch that plays pitched notes | The patch has `pitched` false, and the composition has `pitched` true. A load shows the message about the mix again |
 | The user removes the track or opens a session during the load | The load stops, as for a pasted part |
 | A generation runs on the track | It continues, and its result comes later, as today (G9) |
-| The editor closes while the name window is open | Octet saves nothing |
-| The host has a sandbox | The folder is in the container of this host, as `model.json`. Octet does not see the other presets there. "Show presets in Finder" shows the folder of this host |
+| The editor closes while the name window is open | GrooveLM saves nothing |
+| The host has a sandbox | The folder is in the container of this host, as `model.json`. GrooveLM does not see the other presets there. "Show presets in Finder" shows the folder of this host |
 
 ## Changes of requirements
 
@@ -438,7 +439,7 @@ The facts without a result are open. They need a DAW or a person who listens. Se
 
 | Fact | How to examine it |
 |---|---|
-| Which hosts run Octet in a sandbox | Save a preset in Logic Pro, GarageBand and one VST3 host. Look at the folder with "Show presets in Finder". If a main host has its own folder, tell the owner, because "one folder" is then not true there |
+| Which hosts run GrooveLM in a sandbox | Save a preset in Logic Pro, GarageBand and one VST3 host. Look at the folder with "Show presets in Finder". If a main host has its own folder, tell the owner, because "one folder" is then not true there |
 | The time of `list` on the message thread | Measured: 90 ms for 500 files of 20 KB, so the store keeps the parsed files. See [The app](#the-app) |
 | The keyboard in the name window in a DAW | Type a name with a space. The transport of the host must not start |
 | The test pattern with slow patches | 79 stored parts of two models and 4 examples passed the check at 120 BPM, 9 of them with a silent knob. Nobody listened to them. Listen to some pads with a long attack |

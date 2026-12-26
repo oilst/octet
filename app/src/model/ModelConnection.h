@@ -64,7 +64,7 @@ public:
     struct KeyView {
         bool isBusy = false;          // the key is on its way to or from the keychain
         juce::String problem;         // of the last saveKey() or removeKey()
-        std::optional<bool> isStored; // empty: not known, because Octet did not use this key yet
+        std::optional<bool> isStored; // empty: not known, because GrooveLM did not use this key yet
         int finishedTasks = 0;        // increases also if the result is the same as before
         bool operator==(const KeyView&) const = default;
     };
@@ -98,10 +98,10 @@ public:
     void chooseRoute(Route);
     void chooseModel(const std::string& id); // of the current route
     /// The user permits that the audio of a prompt goes to a provider (F5). This is for all routes and all
-    /// programs with Octet, and it stays for the next start.
+    /// programs with GrooveLM, and it stays for the next start.
     bool mayUploadAudio() const;
     /// `isAsked` tells if the question of the user was about this view. If not, for example because a
-    /// different program changed the route, Octet stores no permission and returns false.
+    /// different program changed the route, GrooveLM stores no permission and returns false.
     bool permitAudio(const std::function<bool(const View&)>& isAsked);
     // For an API route, which does not have to be the current one. The text goes to the keychain only (M5).
     void saveKey(Route, std::string key);
@@ -130,7 +130,7 @@ private:
         bool operator==(const Choice&) const = default;
     };
     /// A new random text for each new or removed key. It is in the settings file, so that the other programs
-    /// with Octet read the keychain again. It tells nothing about the key (M5).
+    /// with GrooveLM read the keychain again. It tells nothing about the key (M5).
     using KeyRevisions = std::map<Route, juce::String>;
 
     enum class KeyAction { save, remove };

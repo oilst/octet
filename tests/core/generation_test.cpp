@@ -147,7 +147,7 @@ TEST_CASE("Names are replaced before the track is written (G2)") {
     rig.controller->generate(rig.id());
     REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::writing; }));
     CHECK(rig.track().prompt == "round funk bass");
-    CHECK(contains(rig.status().message, "Octet replaced the names"));
+    CHECK(contains(rig.status().message, "GrooveLM replaced the names"));
     CHECK_FALSE(rig.status().failed);
     REQUIRE(rig.provider->waitForRequests(2));
     CHECK(contains(rig.provider->lastRequest().prompt, "round funk bass"));
@@ -155,7 +155,7 @@ TEST_CASE("Names are replaced before the track is written (G2)") {
     rig.provider->answer(Rig::json("Bass"));
     REQUIRE(rig.finish());
     CHECK(rig.track().current()->prompt == "round funk bass");
-    CHECK(contains(rig.status().message, "Octet replaced the names"));
+    CHECK(contains(rig.status().message, "GrooveLM replaced the names"));
 }
 
 TEST_CASE("Text that the user typed during the first step stays in the prompt field") {
@@ -299,7 +299,8 @@ struct RepairRig : Rig {
 constexpr const char* kSilentKnob = "Texture 2 (Knob B) does not change the sound.";
 /// The text for the model.
 constexpr const char* kSilentKnobProblem =
-    "Texture 2 (kK2, \"Knob B\") does not change the sound. Octet compared the sound at the minimum and at "
+    "Texture 2 (kK2, \"Knob B\") does not change the sound. GrooveLM compared the sound at the minimum and "
+    "at "
     "the maximum of each knob, also with the other knobs in the middle of their ranges. The usual reasons "
     "are: no code uses the knob, its layer is too quiet, or no note of the first two bars uses it. Correct "
     "the code so that each knob clearly changes the sound.\n";
@@ -313,7 +314,7 @@ TEST_CASE("A part with a knob that does nothing plays while the model repairs it
     CHECK(rig.controller->waitingForModel() == 1);
     CHECK_FALSE(rig.status().failed);
     CHECK(rig.status().message ==
-          std::string(kSilentKnob) + " Octet repairs the part while version 1 plays.");
+          std::string(kSilentKnob) + " GrooveLM repairs the part while version 1 plays.");
     CHECK(contains(rig.provider->lastRequest().prompt, kSilentKnobProblem));
 
     SECTION("the repair is better") {
@@ -337,7 +338,7 @@ TEST_CASE("A part with a knob that does nothing plays while the model repairs it
     }
     SECTION("the repair has no structure") {
         rig.provider->answer("nothing");
-        result += "did not work. Octet cannot use the answer of the model.";
+        result += "did not work. GrooveLM cannot use the answer of the model.";
     }
     SECTION("the provider fails") {
         rig.provider->answerError("No network.");
@@ -470,7 +471,7 @@ TEST_CASE("A repaired part does not undo the work of the user (K7)") {
     SECTION("a different version") {
         rig.controller->loadExample(rig.id(), 0);
         REQUIRE(rig.runUntil([&] { return rig.title() != "First"; }));
-        CHECK(rig.status().message == "Octet repairs version 1.");
+        CHECK(rig.status().message == "GrooveLM repairs version 1.");
         playing = rig.title();
     }
     rig.answerRepair();
@@ -584,7 +585,7 @@ TEST_CASE("A track that comes back does not tell of work that stopped") {
         rig.backend->setSilentKnobs({2});
         rig.playVersionNow("Pasted");
         message = "Texture 3 (Knob C) does not change the sound.";
-        REQUIRE(rig.status().message == message + " Octet repairs version 1.");
+        REQUIRE(rig.status().message == message + " GrooveLM repairs version 1.");
     }
     const auto id = rig.id();
     rig.controller->removeTrack(id);
@@ -627,7 +628,7 @@ TEST_CASE("The user can listen to other versions during a generation (G9)") {
     rig.controller->waitUntilIdle();
     CHECK(rig.title() == "Newer");
     CHECK(rig.phase() == TrackPhase::writing);
-    CHECK(contains(rig.status().message, "Octet replaced the names"));
+    CHECK(contains(rig.status().message, "GrooveLM replaced the names"));
     rig.controller->selectVersion(rig.id(), 1); // the current one
     CHECK(rig.phase() == TrackPhase::writing);
     rig.controller->setKnobPosition(rig.id(), 1, 0.2, true); // not for the new part
@@ -1946,7 +1947,7 @@ TEST_CASE("The version of an adapted sound that did not load has the last edits 
 namespace {
 
 constexpr const char* kClipText = "THE AUDIO CLIP. ";
-constexpr const char* kStillMeasures = "Octet still measures the audio file. Try again in a moment.";
+constexpr const char* kStillMeasures = "GrooveLM still measures the audio file. Try again in a moment.";
 constexpr const char* kNoAudioNote =
     "The model got only the measured values of the audio file. It did not get the audio.";
 constexpr const char* kSilentFile = "This part of the file is silent. Select a different start.";
@@ -2102,7 +2103,7 @@ TEST_CASE("The user knows if the model did not get the audio (F5)") {
     rig.controller->generate(rig.id(), sendsAudio);
     rig.answerNames("warm pad", true);
     std::string expected =
-        "Octet replaced the names of artists or songs in the prompt with a description of their sound.";
+        "GrooveLM replaced the names of artists or songs in the prompt with a description of their sound.";
     SECTION("the first answer is good") {}
     SECTION("after a repair") {
         rig.provider->answer("nothing");
@@ -2248,13 +2249,13 @@ TEST_CASE("A file without a clip gives its problem and no request (F5)") {
         CHECK_FALSE(rig.audio().isUploadRefused); // that was for the file from before
     }
     SECTION("the first file of the track is damaged") {
-        error = "Octet cannot open the file. Load it again.";
+        error = "GrooveLM cannot open the file. Load it again.";
         const auto job = rig.controller->startAudio(rig.id(), makeFile("damaged.wav"), true);
         rig.controller->finishAudio(rig.id(), job, makeFailure(error));
         CHECK(rig.audio().source.name == "damaged.wav"); // the interface shows the name
     }
     SECTION("the job gave no reason") {
-        error = "Octet cannot read this file.";
+        error = "GrooveLM cannot read this file.";
         const auto job = rig.controller->startAudio(rig.id(), makeFile("damaged.wav"), true);
         rig.controller->finishAudio(rig.id(), job, makeFailure(""));
     }
@@ -2700,11 +2701,11 @@ TEST_CASE("Only the silent knobs go to the model and count for the repair (K7, F
     REQUIRE(rig.provider->waitForRequests(3));
     CHECK(rig.status().message ==
           "These knobs do not change the sound: Texture 2 (Knob B), Texture 3 (Knob C). "
-          "Texture 4 (Knob D) has no effect now, because of a locked knob. Octet repairs the part while "
+          "Texture 4 (Knob D) has no effect now, because of a locked knob. GrooveLM repairs the part while "
           "version 1 plays.");
     const std::string prompt = rig.provider->lastRequest().prompt;
     CHECK(contains(prompt, "Texture 2 (kK2, \"Knob B\") does not change the sound. Texture 3 "
-                           "(kK3, \"Knob C\") does not change the sound. Octet compared"));
+                           "(kK3, \"Knob C\") does not change the sound. GrooveLM compared"));
     CHECK_FALSE(contains(prompt, "locked knob."));
     const bool isBetter = GENERATE(true, false);
     rig.backend->setSilentKnobs(isBetter ? std::vector<std::size_t>{2} : std::vector<std::size_t>{0, 2});

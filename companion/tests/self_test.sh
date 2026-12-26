@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the companion app with a fake tool and a socket in a new folder. It opens no window.
 #
-#     companion/tests/self_test.sh "<path>/Octet Companion.app/Contents/MacOS/Octet Companion"
+#     companion/tests/self_test.sh "<path>/GrooveLM Companion.app/Contents/MacOS/GrooveLM Companion"
 set -u
 app=$1
 folder=$(mktemp -d /tmp/octet-XXXXXX) || exit 1 # short, because the path of a socket has 103 characters at most

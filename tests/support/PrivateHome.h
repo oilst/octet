@@ -21,7 +21,7 @@ public:
         if (::mkdtemp(name.data()) == nullptr)
             throw std::runtime_error("mkdtemp failed");
         path_ = name.data();
-        const auto folder = path_ / "Library/Application Support/Octet";
+        const auto folder = path_ / "Library/Application Support/GrooveLM";
         std::filesystem::create_directories(folder);
         std::ofstream(folder / "model.json") << settings;
         ::setenv("HOME", path_.c_str(), 1);

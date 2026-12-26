@@ -20,7 +20,7 @@ struct PartImportOptions {
     /// Knobs of the current version. Each locked knob replaces the knob of the new part at that position
     /// (K4), but only if both have the same number of knobs (F7).
     std::optional<KnobList> currentKnobs;
-    /// False for an answer of a model: the length and the step settings belong to the user. Octet then
+    /// False for an answer of a model: the length and the step settings belong to the user. GrooveLM then
     /// ignores "steps" and "stepSettings", and the part has 4 bars at most. The answer also must have 16
     /// knobs (F7).
     bool acceptsSteps = true;

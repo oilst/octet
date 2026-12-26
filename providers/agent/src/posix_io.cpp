@@ -110,7 +110,7 @@ std::string makeAddress(const std::string& path, sockaddr_un& address) {
     address = {};
     address.sun_family = AF_UNIX;
     if (path.empty())
-        return "Octet does not know the path of the companion socket.";
+        return "GrooveLM does not know the path of the companion socket.";
     if (path.size() >= sizeof address.sun_path)
         return "The path of the companion socket is too long: " + path;
     std::memcpy(address.sun_path, path.data(), path.size());

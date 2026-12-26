@@ -9,9 +9,9 @@ std::string count(int number, const char* one, const char* many) {
 
 StatusLine describeServer(const CompanionState& state) {
     if (state.server.running)
-        return {"Server", "Runs. Octet can connect", Tone::good};
+        return {"Server", "Runs. GrooveLM can connect", Tone::good};
     if (state.isServedElsewhere)
-        return {"Server", "Runs in the Octet app", Tone::good};
+        return {"Server", "Runs in the GrooveLM app", Tone::good};
     if (state.problem.empty())
         return {"Server", "Starts", Tone::busy};
     return {"Server", "Does not run", Tone::bad};
@@ -61,8 +61,8 @@ void addNotice(CompanionText& text, const CompanionState& state) {
         text.notice = notice;
     };
     if (state.isServedElsewhere && !state.server.running)
-        say("The Octet app is open", Tone::good,
-            "The Octet app starts the agent tool itself. When you quit it, Octet Companion continues.");
+        say("The GrooveLM app is open", Tone::good,
+            "The GrooveLM app starts the agent tool itself. When you quit it, GrooveLM Companion continues.");
     else if (!state.problem.empty() && !state.server.running)
         say("The server does not run", Tone::bad, state.problem + " To try again, click Check again.");
     else if (!state.wasToolExamined)

@@ -80,7 +80,7 @@ TEST_CASE("The connection at the moment of Generate decides about the audio (F5)
     host.setModel(AudioInput::none); // without a message to the processor
     CHECK(host.generate().clip == nullptr);
     host.setModel(AudioInput::supported);
-    host.connection->chooseModel("a model that is not in the list"); // Octet does not know its ability
+    host.connection->chooseModel("a model that is not in the list"); // GrooveLM does not know its ability
     const auto request = host.generate();
     CHECK(request.model == "a model that is not in the list");
     CHECK(request.clip == nullptr);

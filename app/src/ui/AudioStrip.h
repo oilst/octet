@@ -47,7 +47,7 @@ private:
     float peakOf(int column, int numColumns) const;
 
     juce::String name_;
-    double duration_ = 0.0; // of the file. 0: not known yet, or Octet cannot read the file
+    double duration_ = 0.0; // of the file. 0: not known yet, or GrooveLM cannot read the file
     std::vector<float> overview_;
     float loudest_ = 1.0f;
     double start_ = 0.0;

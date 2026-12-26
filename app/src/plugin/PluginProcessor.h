@@ -27,7 +27,7 @@ public:
     ~PluginProcessor() override;
 
     // --- juce::AudioProcessor ---
-    const juce::String getName() const override { return "Octet"; }
+    const juce::String getName() const override { return "GrooveLM"; }
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override { interruptTap(); }
     /// Hosts call it between two passes, also on the audio thread. The next block starts from silence (H3).
@@ -44,7 +44,7 @@ public:
     void setCurrentProgram(int) override {}
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
-    /// After a state that Octet could not read, this gives the same bytes back until the user changes the
+    /// After a state that GrooveLM could not read, this gives the same bytes back until the user changes the
     /// session. The next save of the project thus does not destroy the data. An action that does not change
     /// the session, for example a paste that fails, keeps the bytes.
     void getStateInformation(juce::MemoryBlock&) override;

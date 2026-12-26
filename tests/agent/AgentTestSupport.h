@@ -159,7 +159,7 @@ inline sockaddr_un socketAddress(const std::string& path) {
     return address;
 }
 
-/// A connection without the code of Octet, so that a test can send any bytes.
+/// A connection without the code of GrooveLM, so that a test can send any bytes.
 class RawConnection {
 public:
     explicit RawConnection(int socket) : socket_(socket) {

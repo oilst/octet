@@ -112,7 +112,7 @@ std::string textOf(ErrorKind kind, const HttpResponse& response, const ApiError&
         if (model.empty())
             break;
         return "No company offers the model " + model +
-               " with the data rule of Octet. The rule is that the company does not collect your data. "
+               " with the data rule of GrooveLM. The rule is that the company does not collect your data. "
                "Select a different model in the model settings.";
     case ErrorKind::timeout:
         return "The model used too much time for the answer. Try again.";
@@ -129,7 +129,7 @@ std::string textOf(ErrorKind kind, const HttpResponse& response, const ApiError&
                "later, "
                "or select a different model in the model settings.";
     case ErrorKind::unavailable:
-        return "At this time, no company can run the model with the data rule of Octet." +
+        return "At this time, no company can run the model with the data rule of GrooveLM." +
                retryAdvice(response) + " You can also select a different model in the model settings.";
     case ErrorKind::unknown:
         break;

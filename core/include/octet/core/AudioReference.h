@@ -36,7 +36,7 @@ struct ClipNote {
     bool operator==(const ClipNote&) const = default;
 };
 
-/// What Octet measured in the clip. All numbers are finite for each clip. The members without a confidence
+/// What GrooveLM measured in the clip. All numbers are finite for each clip. The members without a confidence
 /// are always reliable.
 struct ClipMeasurements {
     double length = 0.0;               // seconds

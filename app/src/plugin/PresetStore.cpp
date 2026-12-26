@@ -6,7 +6,7 @@
 namespace octet {
 namespace {
 
-constexpr const char* kNotReadable = "Octet could not read the file.";
+constexpr const char* kNotReadable = "GrooveLM could not read the file.";
 
 std::filesystem::path pathOf(const juce::File& file) {
     return file.getFullPathName().toStdString();
@@ -18,7 +18,7 @@ PresetStore::PresetStore(juce::File folder) : folder_(std::move(folder)) {}
 
 juce::File PresetStore::defaultFolder() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Application Support/Octet/Presets");
+        .getChildFile("Application Support/GrooveLM/Presets");
 }
 
 PresetStore::Stamp PresetStore::stampOf(const juce::File& file) {
@@ -48,7 +48,7 @@ PresetStore::Entry PresetStore::read(const juce::File& file, const Stamp& stamp)
 
 PresetStore::Listing PresetStore::list() const {
     auto files = folder_.findChildFiles(juce::File::findFiles | juce::File::ignoreHiddenFiles, false,
-                                        juce::String("*") + kExtension);
+                                        juce::String("*") + kExtension + ";*" + kOldExtension);
     // JUCE does not find that a temporary file is hidden if a different program removes it at this moment.
     files.removeIf([](const juce::File& file) { return file.getFileName().startsWithChar('.'); });
     // The names come from the disk. A stable sort is safe if compareNatural() does not agree with itself.

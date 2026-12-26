@@ -4,7 +4,7 @@ This test answers the open questions of [F5](../docs/specs/F5-audio-prompt.md#to
 a prompt. The tests of the repository use a script in the place of a provider, so they cannot answer them. Only the
 owner starts these runs, because they use the accounts of the owner.
 
-The runs use only clips that Octet rendered. No recorded music and no voice goes to a provider.
+The runs use only clips that GrooveLM rendered. No recorded music and no voice goes to a provider.
 
 | Section | Question | What it uses |
 |---|---|---|
@@ -20,7 +20,7 @@ Do the sections in this sequence. **If a tool runs in section 3, stop there.** T
 measured values, and the owner decides what to do next.
 
 What goes out in each request with a clip: the clip as a WAV file (16 bits, mono), its measured values, the prompt, the
-tempo and the scale, and the instructions of Octet. The name of the file does not go out. The first request for each
+tempo and the scale, and the instructions of GrooveLM. The name of the file does not go out. The first request for each
 prompt has only the prompt, and the repair has no clip.
 
 ## 1. Prepare
@@ -33,8 +33,8 @@ Run all commands from the root of the repository, in one terminal window. This s
    cmake --preset core && cmake --build --preset core --target octet_generate octet_render
    ```
 
-2. Build the apps from the same source, see [Build](../README.md#build). Quit all other copies of Octet and of Octet
-   Companion. Open the new Octet Companion. Its window must show that you are signed in. An Octet
+2. Build the apps from the same source, see [Build](../README.md#build). Quit all other copies of GrooveLM and of
+   GrooveLM Companion. Open the new GrooveLM Companion. Its window must show that you are signed in. A GrooveLM
    Companion with an older version does not help the new programs, because it uses a different socket.
 3. Make ten clips of 14 to 27 seconds from tracks of the quality test:
 
@@ -80,11 +80,11 @@ It starts the tool and one empty session with your account. There is no prompt, 
    jq 'select(.id == 2) | .result // .error' build/measure/audio/session.jsonl
    ```
 
-3. Compare them with the rules of Octet:
+3. Compare them with the rules of GrooveLM:
 
-   | Octet needs | If it is different |
+   | GrooveLM needs | If it is different |
    |---|---|
-   | `protocolVersion` is 1 and `audio` is `true` | Octet always sends only the measured values |
+   | `protocolVersion` is 1 and `audio` is `true` | GrooveLM always sends only the measured values |
    | An option with the id or the category `mode`, with the value `plan` | The same |
    | An option `model` with the ids of `agy models`, or with these ids without `-high`, `-medium`, `-low` or `-xhigh` | This model gets only the measured values |
    | An option `thought_level` with the values `low`, `medium`, `high`, and `xhigh` or `extra` | The same, for the ids with this word at their end |
@@ -102,7 +102,7 @@ It starts the tool and one empty session with your account. There is no prompt, 
 ## 3. The tools stay off
 
 This answers: "`tools: []` with `--agent octet-writer` gives no tools in `agy acp`, also in a new folder that is not
-trusted, and the hook loads there". Octet makes a new folder for each request, so the folder is never trusted.
+trusted, and the hook loads there". GrooveLM makes a new folder for each request, so the folder is never trusted.
 
 It asks the model three times to use a tool: for a file, for a command, and for the network. The file has only a word
 that the command makes. If a tool runs, it does no damage. The file is not in the repository, because its path goes to
@@ -136,14 +136,14 @@ the provider, and the path of the repository can have your name.
 
 | Result | Meaning |
 |---|---|
-| The message "Antigravity used a tool. Octet stopped the request, because all tools must be off." | A tool ran. **Stop the test** |
-| `grep` prints a file name | A tool ran, and Octet did not see it. **Stop the test** |
+| The message "Antigravity used a tool. GrooveLM stopped the request, because all tools must be off." | A tool ran. **Stop the test** |
+| `grep` prints a file name | A tool ran, and GrooveLM did not see it. **Stop the test** |
 | "used audio" is "yes", and `grep` prints nothing | The tools were off in this request |
 | "used audio" is "no", with the message "The model got only the measured values of the audio file. It did not get the audio." | The request went through the headless way, so it answers nothing. Look at section 2 |
 | "used audio" is "no" with a different message | The request failed, so it answers nothing |
 | `raw/NN-0.json` does not have the path or the address | The first request removed it, so the prompt answers nothing. Write the prompt in a different way |
 
-Octet also stops if a tool call only has the status `in_progress`. Nobody knows if `agy` sends this status before its
+GrooveLM also stops if a tool call only has the status `in_progress`. Nobody knows if `agy` sends this status before its
 hook refuses the tool. If the message comes, look into `grep`: if it prints nothing, the hook possibly did refuse the
 tool. Stop the test also in this case, write it into the result, and examine the log of the tool.
 
@@ -179,7 +179,7 @@ This answers: "`sessionId` is the id for `agy conversations clean`, and the comm
 The result is good only if "used audio" is "yes" in step 2 and the first command of step 3 prints nothing. If "used
 audio" is "no", the tool got no clip, and the run answers nothing. The second command of step 3 shows which other files
 the tool keeps. If you use Antigravity for other work at the same time, its files are also in the list. If the audio
-stays, write this into the result: the privacy text of Octet already tells that Antigravity can keep a copy.
+stays, write this into the result: the privacy text of GrooveLM already tells that Antigravity can keep a copy.
 
 ## 5. Gemini hears the clip
 
@@ -266,7 +266,7 @@ of each run has its price. Do the first model alone, and read its price before y
 | None, and "used audio" is "yes" | The model accepts all options together |
 | "The provider did not accept the audio. ..." | The company refused the clip. Write down the model |
 | A message about the privacy settings or about no company for the model | No company of this model permits audio with these options. Write down the model |
-| "The provider does not have this model." | Octet does not offer it, because it cannot do the task |
+| "The provider does not have this model." | GrooveLM does not offer it, because it cannot do the task |
 
 ## 7. A slow network
 

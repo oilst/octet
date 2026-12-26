@@ -253,7 +253,7 @@ TEST_CASE("Only a patch with 16 knobs needs version 2 of the format (F3, F7)") {
     };
     CHECK(versionOf(jsonOf(makeStored(), patch)) == 1);
     CHECK(versionOf(jsonOf(makeStored(), patchAndComposition)) == 1);
-    CHECK(versionOf(jsonOf(makeStored16(), composition)) == 1); // an older Octet can load it
+    CHECK(versionOf(jsonOf(makeStored16(), composition)) == 1); // an older GrooveLM can load it
     CHECK(versionOf(jsonOf(makeStored16(), patch)) == 2);
     const Json both = jsonOf(makeStored16(), patchAndComposition);
     CHECK(versionOf(both) == 2);
@@ -312,12 +312,12 @@ TEST_CASE("Each preset that cannot be read has a reason (F3)") {
         json[member] = value;
         return errorOf(json);
     };
-    CHECK(errorOf(Json::array()) == "This is not an Octet preset.");
-    CHECK(errorOf(1) == "This is not an Octet preset.");
-    CHECK(with("format", "octet-session") == "This is not an Octet preset.");
-    CHECK(with("version", "1") == "This is not an Octet preset.");
-    CHECK(with("version", nullptr) == "This is not an Octet preset.");
-    CHECK(with("version", 3) == "A newer version of Octet made this preset. Update Octet to load it.");
+    CHECK(errorOf(Json::array()) == "This is not a GrooveLM preset.");
+    CHECK(errorOf(1) == "This is not a GrooveLM preset.");
+    CHECK(with("format", "octet-session") == "This is not a GrooveLM preset.");
+    CHECK(with("version", "1") == "This is not a GrooveLM preset.");
+    CHECK(with("version", nullptr) == "This is not a GrooveLM preset.");
+    CHECK(with("version", 3) == "A newer version of GrooveLM made this preset. Update GrooveLM to load it.");
     CHECK(with("version", 1.5) == "This preset has an unknown format version.");
     CHECK(with("version", 0) == "This preset has an unknown format version.");
     CHECK(with("version", 0.5) == "This preset has an unknown format version.");
@@ -581,7 +581,7 @@ TEST_CASE("A patch without notes on the track gets the test pattern (F3)") {
                           {3.0, 0.25, 39, 0.8}, {3.0, 0.25, 42, 0.5}, {3.5, 0.25, 46, 0.6}};
     CHECK(patternOf(joined.version) == expected); // no mutes, no settings and no saved notes
     CHECK(joined.version.part.title == "Stored");
-    CHECK(joined.note == "The track had no notes, so Octet added a test pattern.");
+    CHECK(joined.note == "The track had no notes, so GrooveLM added a test pattern.");
 }
 
 TEST_CASE("The user sees a mix of drums and pitched notes (F3)") {

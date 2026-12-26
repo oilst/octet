@@ -143,7 +143,7 @@ TEST_CASE("The destination line tells which data goes to whom (F5)") {
     CHECK(text(Route::agent, AudioInput::none) ==
           "Only measured values go to Antigravity. Model One accepts no audio.");
     CHECK(text(Route::openRouter, {})
-              .startsWith("Only measured values go to OpenRouter. Octet does not know if "));
+              .startsWith("Only measured values go to OpenRouter. GrooveLM does not know if "));
     CHECK(text(Route::openRouter, {}).endsWith(" accepts audio."));
     for (const auto input : {AudioInput::none, AudioInput::unknown, AudioInput::supported})
         CHECK(text(Route::agent, input, true) ==
@@ -207,12 +207,12 @@ TEST_CASE("The host hears nothing from the audio file (F5, H6)") {
     CHECK(rig.state() == before);
 }
 
-TEST_CASE("A file that Octet cannot read shows the error, and the user can remove it (F5)") {
+TEST_CASE("A file that GrooveLM cannot read shows the error, and the user can remove it (F5)") {
     Rig rig;
     click(rig.sidePanel(), "Add audio");
     rig.choose(rig.presetFolder.getFullPathName().toStdString()); // it does not exist
     rig.waitForClip();
-    CHECK(rig.sectionShows("Octet cannot open the file. Load it again."));
+    CHECK(rig.sectionShows("GrooveLM cannot open the file. Load it again."));
     CHECK_FALSE(rig.strip().isEnabled());
     CHECK_FALSE(rig.sectionShows("Antigravity")); // no clip can go out
     click(rig.sidePanel(), "Remove");
@@ -344,7 +344,7 @@ TEST_CASE("A screen reader tells the destination of each new file, but not again
     CHECK(rig.announced.size() == 2);
     rig.actions().generate(rig.trackId());
     CHECK(rig.announced.size() == 3);
-    CHECK(rig.announced[2].startsWith("Octet can send the selected part of the file"));
+    CHECK(rig.announced[2].startsWith("GrooveLM can send the selected part of the file"));
 }
 
 TEST_CASE("A screen reader also tells a removed file that comes back very fast (F5, U6)") {
@@ -366,7 +366,7 @@ TEST_CASE("A screen reader also tells a removed file that comes back very fast (
 
 // --- the movement of the start ---
 
-TEST_CASE("Octet measures the clip only after the last movement of the start (F5)") {
+TEST_CASE("GrooveLM measures the clip only after the last movement of the start (F5)") {
     Rig rig;
     rig.load();
     int calls = 0;
@@ -465,7 +465,7 @@ TEST_CASE("The controls do not move during a measurement (F5)") {
         c.startAudio(rig.trackId(), std::move(source), false);
     });
     rig.update();
-    CHECK(rig.sectionShows("Octet measures the file..."));
+    CHECK(rig.sectionShows("GrooveLM measures the file..."));
     CHECK(rig.generateTop() == top);
     if (isLongText)
         return;
@@ -475,7 +475,7 @@ TEST_CASE("The controls do not move during a measurement (F5)") {
     REQUIRE(rig.file("text.wav").replaceWithText("This is not a sound."));
     rig.choose(rig.path("text.wav"));
     rig.waitForClip();
-    CHECK(rig.sectionShows("Octet cannot read this file."));
+    CHECK(rig.sectionShows("GrooveLM cannot read this file."));
     CHECK(rig.generateTop() == top);
 }
 
@@ -490,7 +490,7 @@ TEST_CASE("The controls also do not move if a measurement starts after an error 
     REQUIRE(rig.file("text.wav").replaceWithText("This is not a sound."));
     rig.choose(rig.path("text.wav"));
     rig.waitForClip();
-    REQUIRE(rig.sectionShows("Octet cannot read this file."));
+    REQUIRE(rig.sectionShows("GrooveLM cannot read this file."));
     REQUIRE(rig.sectionShows("go to Google through Antigravity"));
     const int top = rig.generateTop();
     std::uint64_t job = 0;
@@ -503,12 +503,13 @@ TEST_CASE("The controls also do not move if a measurement starts after an error 
         rig.update();
     };
     measure(0);
-    CHECK(rig.sectionShows("Octet measures the file..."));
+    CHECK(rig.sectionShows("GrooveLM measures the file..."));
     CHECK(rig.generateTop() == top);
     // The place is only for this track.
     rig.processor->gate().edit([&](SessionController& c) {
         AudioResult result;
-        result.error = "Octet cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file.";
+        result.error = "GrooveLM cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without "
+                       "copy protection.";
         c.finishAudio(rig.trackId(), job, std::move(result));
     });
     rig.update();
@@ -586,7 +587,7 @@ TEST_CASE("The rows of the audio file have space at each window size (F5, U8)") 
 
 // --- the question before the first upload ---
 
-TEST_CASE("Send audio stores the permission, and Octet asks only one time (F5)") {
+TEST_CASE("Send audio stores the permission, and GrooveLM asks only one time (F5)") {
     Rig rig;
     rig.load();
     const auto id = rig.trackId();
@@ -630,7 +631,7 @@ TEST_CASE("Send audio is only an answer about the provider in the question (F5)"
     };
     CHECK(asksAbout("Google through Antigravity"));
     rig.waitForEarlyPress();
-    // A different instance of Octet changes the provider while the question is open.
+    // A different instance of GrooveLM changes the provider while the question is open.
     const auto input = GENERATE(AudioInput::supported, AudioInput::none);
     router.setModels({{"router-model", "Router Model", true, false, input}});
     ModelConnection(rig.fake.partsOfOtherProgram()).chooseRoute(Route::openRouter);
@@ -691,11 +692,11 @@ TEST_CASE("Cancel of the question changes nothing (F5)") {
     CHECK(rig.model.requests().empty());
     CHECK_FALSE(rig.fake.connection->mayUploadAudio());
     CHECK_FALSE(rig.audio()->isUploadRefused);
-    window.press(Key::returnKey); // Octet asks again
+    window.press(Key::returnKey); // GrooveLM asks again
     CHECK(rig.question().isVisible());
 }
 
-TEST_CASE("Octet asks only if the next request can have audio (F5)") {
+TEST_CASE("GrooveLM asks only if the next request can have audio (F5)") {
     Rig rig;
     SECTION("no file") {
         click(rig.sidePanel(), "Generate again");
@@ -710,7 +711,7 @@ TEST_CASE("Octet asks only if the next request can have audio (F5)") {
     CHECK(rig.model.lastRequest().clip == nullptr);
 }
 
-TEST_CASE("Octet also asks if it does not know the default model (F5)") {
+TEST_CASE("GrooveLM also asks if it does not know the default model (F5)") {
     Rig rig;
     rig.setModel(AudioInput::unknown);
     rig.load();

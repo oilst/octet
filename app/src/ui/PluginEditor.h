@@ -1,4 +1,4 @@
-// The window of Octet: header, pads, step sequencer and side panel (requirements U1 to U8, F6).
+// The window of GrooveLM: header, pads, step sequencer and side panel (requirements U1 to U8, F6).
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/HeaderBar.h"

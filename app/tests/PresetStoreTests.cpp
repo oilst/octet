@@ -1,4 +1,4 @@
-// The files of the presets (F3): the names, the order, and files that Octet cannot use.
+// The files of the presets (F3): the names, the order, and files that GrooveLM cannot use.
 #include "FileSizeLimit.h"
 #include "TemporaryFolder.h"
 #include "plugin/PresetStore.h"
@@ -25,7 +25,7 @@ std::string presetText(const std::string& title = "A title", int numNotes = 1) {
 }
 
 struct Rig {
-    juce::File file(const juce::String& name) const { return folder.getChildFile(name + ".octetpreset"); }
+    juce::File file(const juce::String& name) const { return folder.getChildFile(name + ".groovelmpreset"); }
     /// Not with the store, as a different program or the Finder does it.
     void write(const juce::String& name, const std::string& text) const {
         REQUIRE(folder.createDirectory());
@@ -41,7 +41,7 @@ struct Rig {
     int numFiles() const { return folder.getNumberOfChildFiles(juce::File::findFiles); }
 
     TemporaryFolder parent;
-    juce::File folder = parent.folder.getChildFile("Octet/Presets"); // it does not exist
+    juce::File folder = parent.folder.getChildFile("GrooveLM/Presets"); // it does not exist
     PresetStore store{folder};
 };
 
@@ -74,6 +74,19 @@ TEST_CASE("A saved preset comes back, also in a second program") { // F3, P1, P3
 
     REQUIRE(rig.file("My bass").deleteFile());
     CHECK(other.list().entries.empty());
+}
+
+TEST_CASE("The list also has the presets with the earlier file ending") {
+    Rig rig;
+    REQUIRE(rig.store.save("New", presetText("bbb")));
+    REQUIRE(rig.folder.getChildFile(juce::String("Old") + PresetStore::kOldExtension)
+                .replaceWithText(juce::String(presetText("aaa"))));
+    const auto listing = rig.store.list();
+    REQUIRE(listing.entries.size() == 2);
+    CHECK(listing.entries[0].name == "New");
+    CHECK(listing.entries[1].name == "Old");
+    REQUIRE(listing.entries[1].preset != nullptr);
+    CHECK(listing.entries[1].preset->patch->title == "aaa");
 }
 
 TEST_CASE("The list always has the present content of a file") { // F3, P3
@@ -132,8 +145,8 @@ TEST_CASE("A name that a file cannot have loses its bad characters") { // F3
 
 TEST_CASE("Each name gives a file directly in the folder") { // F3
     Rig rig;
-    const juce::String name =
-        juce::String::fromUTF8(GENERATE("../x", "~x", ".x", "/x", "Bass 2.0", "Bässe 🎹", "x.octetpreset"));
+    const juce::String name = juce::String::fromUTF8(
+        GENERATE("../x", "~x", ".x", "/x", "Bass 2.0", "Bässe 🎹", "x.groovelmpreset"));
     CAPTURE(name);
     REQUIRE(rig.store.save(name, presetText()));
     CHECK(rig.store.exists(name));
@@ -178,14 +191,12 @@ TEST_CASE("Bad files do not stop the use of the others, and each one has a reaso
         CHECK((entry.preset != nullptr) == entry.problem.isEmpty());
         lines.add(entry.name + ": " + entry.problem);
     }
-    CHECK(lines ==
-          juce::StringArray{"Bad: The JSON text has an error near line 1.",
-                            "Empty: The JSON text has an error near line 1.",
-                            "Good: ",
-                            "Locked: Octet could not read the file.",
-                            "Newer: A newer version of Octet made this preset. Update Octet to load it.",
-                            "Session: This is not an Octet preset.",
-                            "Too large: The preset is too large."});
+    CHECK(lines == juce::StringArray{
+                       "Bad: The JSON text has an error near line 1.",
+                       "Empty: The JSON text has an error near line 1.",
+                       "Good: ", "Locked: GrooveLM could not read the file.",
+                       "Newer: A newer version of GrooveLM made this preset. Update GrooveLM to load it.",
+                       "Session: This is not a GrooveLM preset.", "Too large: The preset is too large."});
 }
 
 TEST_CASE("A pipe, a device or a bad link in the folder does not stop the list") { // F3, P3
@@ -198,7 +209,7 @@ TEST_CASE("A pipe, a device or a bad link in the folder does not stop the list")
         CHECK(listing.entries[0].name == name);
         CHECK(listing.entries[1].preset != nullptr);
         // If the store reads one of these files, the test must stop here: a pipe never ends.
-        REQUIRE(listing.entries[0].problem == "Octet could not read the file.");
+        REQUIRE(listing.entries[0].problem == "GrooveLM could not read the file.");
         REQUIRE(rig.file(name).deleteFile());
     };
     REQUIRE(::symlink("/dev/null", path("Device").toRawUTF8()) == 0);
@@ -213,14 +224,14 @@ TEST_CASE("A pipe, a device or a bad link in the folder does not stop the list")
 
 TEST_CASE("A preset can be a link to a file in a different folder") { // F3
     Rig rig;
-    const auto real = rig.parent.folder.getChildFile("Shared/Real.octetpreset");
+    const auto real = rig.parent.folder.getChildFile("Shared/Real.groovelmpreset");
     REQUIRE(real.create().wasOk());
     REQUIRE(rig.folder.createDirectory());
     const auto link = [&](const juce::String& target, const char* name) {
         REQUIRE(::symlink(target.toRawUTF8(), rig.file(name).getFullPathName().toRawUTF8()) == 0);
     };
-    link("../../Shared/Real.octetpreset", "First"); // relative to the folder of the link
-    link("First.octetpreset", "Second");
+    link("../../Shared/Real.groovelmpreset", "First"); // relative to the folder of the link
+    link("First.groovelmpreset", "Second");
     REQUIRE(rig.store.save("Second", presetText("New")));
     CHECK(rig.file("First").isSymbolicLink());
     CHECK(rig.file("Second").isSymbolicLink());
@@ -235,9 +246,9 @@ TEST_CASE("A preset can be a link to a file in a different folder") { // F3
     CHECK_FALSE(rig.store.save("First", presetText()));
     CHECK(rig.file("First").isSymbolicLink());
 
-    link("Circle.octetpreset", "Circle"); // the link has no end
+    link("Circle.groovelmpreset", "Circle"); // the link has no end
     CHECK(rig.store.exists("Circle"));
-    CHECK(rig.store.list().entries.at(0).problem == "Octet could not read the file.");
+    CHECK(rig.store.list().entries.at(0).problem == "GrooveLM could not read the file.");
 }
 
 TEST_CASE("A folder with the name of a preset is not a preset, and stops the save at once") { // F3
@@ -310,7 +321,7 @@ TEST_CASE("Hidden files, folders and other files are not presets") { // F3
     REQUIRE(rig.store.save("Good", presetText()));
     rig.write(".Good_temp12ab", presetText()); // a different program writes it at this moment
     REQUIRE(rig.file("A folder").createDirectory());
-    REQUIRE(rig.folder.getChildFile("Sub/Deep.octetpreset").create().wasOk());
+    REQUIRE(rig.folder.getChildFile("Sub/Deep.groovelmpreset").create().wasOk());
     REQUIRE(rig.folder.getChildFile("Notes.txt").create().wasOk());
     CHECK(rig.names() == juce::StringArray{"Good"});
     CHECK(rig.store.freeName("A folder") == "A folder 2");

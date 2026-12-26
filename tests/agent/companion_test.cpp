@@ -11,7 +11,7 @@ using namespace octet::test;
 namespace {
 
 constexpr const char* kVersionMessage =
-    "The programs of Octet have different versions. Update Octet and Octet Companion.";
+    "The programs of GrooveLM have different versions. Update GrooveLM and GrooveLM Companion.";
 
 /// A plugin, a companion and a fake tool that is a script.
 struct Rig {
@@ -117,8 +117,8 @@ TEST_CASE("Without a companion the provider gives a clear message") {
     const TestFolder folder;
     std::string path = folder / "companion.sock";
     std::string message =
-        "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
-        "Octet app, then try again.";
+        "No program starts the agent tool now. Open the newest version of GrooveLM Companion or of the "
+        "GrooveLM app, then try again.";
     SECTION("there is no file") {}
     SECTION("there is no folder") {
         path = folder / "none/companion.sock";
@@ -133,7 +133,7 @@ TEST_CASE("Without a companion the provider gives a clear message") {
     }
     SECTION("there is no path") {
         path = "";
-        message = "Octet does not know the path of the companion socket.";
+        message = "GrooveLM does not know the path of the companion socket.";
     }
     AgentProvider provider(path);
     CancelToken token;

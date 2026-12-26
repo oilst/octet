@@ -10,9 +10,9 @@ it has each change that the user makes while the tracks play. The plugins do not
 ## Behaviour
 
 1. The user presses the record button in the header, or selects "Record" in the Session menu (Command+R).
-2. If the transport is stopped, Octet starts playback, and the recording starts at bar 1. If the transport plays, the
+2. If the transport is stopped, GrooveLM starts playback, and the recording starts at bar 1. If the transport plays, the
    recording starts at the next bar line.
-3. The button shows the number of the bar that Octet records now. The user can change everything except the tempo.
+3. The button shows the number of the bar that GrooveLM records now. The user can change everything except the tempo.
 4. The user presses the button again. The recording ends at the end of the current bar. Playback continues.
 5. A message shows the name and the folder of the file.
 
@@ -27,12 +27,12 @@ for a screen reader and also the tooltip.
 |---|---|---|---|---|
 | Ready | Filled circle | `Record` | "Record full bars to a WAV file" | Starts |
 | Waiting | Circle without fill | `Waits` | "The recording starts at the next bar. Press to cancel." | Cancels: no file, no message |
-| Recording | Filled square | `Bar 4` | "Octet records. Press to end at the next bar." | Ends at the next bar line |
+| Recording | Filled square | `Bar 4` | "GrooveLM records. Press to end at the next bar." | Ends at the next bar line |
 | Ending | Square without fill | `Ends` | "The recording ends at the next bar." | Does nothing |
-| Saving | Square without fill | `Saves` | "Octet completes the file." | Does nothing |
+| Saving | Square without fill | `Saves` | "GrooveLM completes the file." | Does nothing |
 
 "Saving" also covers one more case. If the user cancels before the file exists, for example while macOS asks for the
-access to the folder, the state is "Saving" until the system returns from the file call. Octet then keeps no file and
+access to the folder, the state is "Saving" until the system returns from the file call. GrooveLM then keeps no file and
 shows no message.
 
 In a narrow header, the button shows only the shape, and in the state "Recording" also the number, for example `4`. In
@@ -55,10 +55,10 @@ so a narrow window does not cut a message. A new recording removes the last mess
 | Case | Text |
 |---|---|
 | File complete | `Recorded 8 bars: "My session 120bpm 2026-12-25 14.30.05.wav". Folder: /Users/me/Downloads` (or `Recorded 1 bar`) |
-| No full bar | `The recording has no full bar, so Octet kept no file.` |
-| No access | `Octet cannot write in the folder <folder>. Allow it in System Settings, Privacy & Security, Files and Folders, or select a different folder in the Session menu.` |
+| No full bar | `The recording has no full bar, so GrooveLM kept no file.` |
+| No access | `GrooveLM cannot write in the folder <folder>. Allow it in System Settings, Privacy & Security, Files and Folders, or select a different folder in the Session menu.` |
 | Folder missing | `The folder for recordings does not exist: <folder>. Select a different folder in the Session menu.` |
-| Other error at the start | `Octet could not make the file for the recording. Reason: <text of the system>.` |
+| Other error at the start | `GrooveLM could not make the file for the recording. Reason: <text of the system>.` |
 | No audio at the start | `No audio device runs, so there is no recording. Open Session, then Audio settings.` |
 
 If the user did not end the recording, one of these sentences comes before "File complete" or "No full bar":
@@ -70,7 +70,7 @@ If the user did not end the recording, one of these sentences comes before "File
 | `sessionChanged`: a different session opens | `The session changed, so the recording ended.` |
 | `jumped`: the position or the tempo jumps | `The position or the tempo changed, so the recording ended.` |
 | `tooSlow`: the ring buffer is full | `The disk was too slow, so the recording ended.` |
-| `writeFailed` | `Octet could not write to the disk, so the recording ended. Look at the free space.` |
+| `writeFailed` | `GrooveLM could not write to the disk, so the recording ended. Look at the free space.` |
 | `tooLong` | `A WAV file cannot have more than 4 GB, so the recording ended.` |
 
 ### What a bar is
@@ -82,7 +82,7 @@ and the global length do not change this. A recording is thus not always a loop 
   probability can make the period longer.
 - A recording that starts at bar 1 from a stop does not have the tail of a bar before it.
 
-Octet does not show a warning for this.
+GrooveLM does not show a warning for this.
 
 ## Decisions
 
@@ -98,13 +98,13 @@ Octet does not show a warning for this.
 | A press exactly on a bar line ends there. A later press records one more bar | spec: one rule without a tolerance |
 | The tempo in the name has one decimal, only if it is not whole (`97.3bpm`) | spec: the header shows the same number |
 | The name has the local time of the first press | spec: the name must exist before the file |
-| Equal name: ` (2)`, ` (3)` and so on. Octet never overwrites a file | spec: two copies of the app can run |
+| Equal name: ` (2)`, ` (3)` and so on. GrooveLM never overwrites a file | spec: two copies of the app can run |
 | The file has its final name from the start and always contains only full bars | spec: the file is usable after a crash |
 | The file is open before playback starts | spec: a question of macOS must not remove the first bars |
 | Our own WAV writer in `core`, not the writer of JUCE | spec: see "The WAV writer" |
 | Round to the nearest 24-bit value, without dither | spec: the error is below -138 dB, and a test can compare each sample |
 | 4 GB at most, no RF64 | spec: this is 4.1 hours at 48 kHz, and not all programs read RF64 |
-| A quit does not ask because of a recording | spec: Octet keeps the full bars, and a stop signal cannot ask |
+| A quit does not ask because of a recording | spec: GrooveLM keeps the full bars, and a stop signal cannot ask |
 
 ## Design
 
@@ -266,22 +266,23 @@ static std::int64_t maxFrames(SampleFormat);
 
 - The name is `<session> <tempo>bpm <YYYY-MM-DD> <HH.MM.SS>`. The session is `SessionDocument::name()`, thus "Untitled"
   before the first save.
-- Octet uses `juce::File::createLegalFileName` for the session name, removes spaces and points at its two ends, and cuts
-  it to 180 bytes at the border of a character. If nothing is left, it uses "Untitled".
+- GrooveLM uses `juce::File::createLegalFileName` for the session name, removes spaces and points at its two ends, and
+  cuts it to 180 bytes at the border of a character. If nothing is left, it uses "Untitled".
 - The writer thread makes the file with `std::fopen(path, "wbx")`, closes it, and opens it with `WavFile`. `EEXIST`
   gives the next number. `EACCES` and `EPERM` give "No access", and `ENOENT` gives "Folder missing".
-- The folder is the key `recordingsFolder` in the settings file of the standalone app (`Octet.settings`), as an absolute
-  path. Without the key, it is `Downloads` in the home folder. Octet never makes or replaces a missing folder.
+- The folder is the key `recordingsFolder` in the settings file of the standalone app (`GrooveLM.settings`), as an
+  absolute path. Without the key, it is `Downloads` in the home folder. GrooveLM never makes or replaces a missing
+  folder.
 
 ### Permission of macOS
 
 Apple says that an app can use a new file that it made in Downloads [without a
 question](https://developer.apple.com/documentation/bundleresources/information-property-list/nsdownloadsfolderusagedescription).
-Octet thus makes only new files and never lists the folder. A question can still appear, for example for a different
+GrooveLM thus makes only new files and never lists the folder. A question can still appear, for example for a different
 folder. It then appears at the first press, before playback starts, and the state is "Waiting" until the answer. After a
 press in this time, it is "Saving".
 
-`juce_add_plugin` gets `PLIST_TO_MERGE` with the text "Octet stores your recordings and opens your sessions and audio
+`juce_add_plugin` gets `PLIST_TO_MERGE` with the text "GrooveLM stores your recordings and opens your sessions and audio
 files in this folder." for the keys `NSDownloadsFolderUsageDescription`, `NSDocumentsFolderUsageDescription`,
 `NSDesktopFolderUsageDescription`, `NSRemovableVolumesUsageDescription` and `NSNetworkVolumesUsageDescription`. The
 audio files come from F5.
@@ -317,7 +318,7 @@ audio files come from F5.
 | Save as during a recording | The recording continues. The name stays as it was at the first press |
 | Disk is full, or the disk goes away | The file keeps the bars until the last good `saveHeader`, if the disk still exists |
 | Quit, `SIGTERM` or Control-C | The file ends at the last full bar. There is no message |
-| Crash or Force Quit | The file stays with all bars until the last `saveHeader`, possibly with 0 bars. Octet does not delete it |
+| Crash or Force Quit | The file stays with all bars until the last `saveHeader`, possibly with 0 bars. GrooveLM does not delete it |
 | Overload protection stops a track | The recording continues without the track, as the user hears it. The pad shows the state |
 | The device misses a block | No gap in the file, because the capture counts samples and not time |
 | Record shortly after Stop | Bar 1 contains the tail that the user still hears |

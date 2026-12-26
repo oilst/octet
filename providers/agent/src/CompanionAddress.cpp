@@ -11,7 +11,7 @@ std::string defaultCompanionSocket() {
         const std::string home = agent::homeFolder();
         if (home.empty())
             return home;
-        return home + "/Library/Application Support/Octet/companion-" +
+        return home + "/Library/Application Support/GrooveLM/companion-" +
                std::to_string(agent::kProtocolVersion) + ".sock";
     } catch (...) {
         return {};

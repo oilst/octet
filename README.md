@@ -1,72 +1,71 @@
-<p align="center"><img src="docs/images/splash.png" width="600" alt="GrooveLM. The model starts. You take over."></p>
-
 # GrooveLM
 
-**GrooveLM is a groovebox with a language model as your studio partner. The model starts a sound. You shape it with your
-hands, and you learn how it works.**
+GrooveLM gives musicians a language model that works like a studio partner. It starts a sound, you shape it with your
+hands, and you learn how it works.
 
-It is a standalone app, a VST3 plugin and an Audio Unit plugin for macOS.
+[Read the mission](docs/mission.md)
 
-## Mission
+<p align="center"><img src="docs/images/splash.png" width="600" alt="GrooveLM. The model starts. You take over."></p>
 
-AI can write a full song from one sentence. But you cannot turn a knob on it, and you do not learn anything from it.
-Language is a good way to ask for an idea. It is a bad way to shape a sound.
+## What GrooveLM is not
 
-GrooveLM uses the model in a different way: as the partner that you know from programming or research. You ask for one
-element, such as a bass line. The model writes the notes, the sound and the knobs. Then you take over.
-
-- **Words start a sound. Hands shape it.** Each sound has knobs that fit it.
-- **Elements, not songs.** The model writes one track at a time. You make the music.
-- **Nothing is hidden.** A track is code and notes, not a finished audio file. A synthesis engine plays it live.
-- **You learn from each sound.** You can read how it is made.
-
-I am a programmer and an AI researcher, and I have played modular synthesizers and drum machines for more than 20 years.
-I build the studio partner that I want for my own music. [Read the full mission](docs/mission.md).
+- It is not a generator for finished songs.
+- It does not make audio with a neural network. A synthesis engine plays each note live.
+- It does not replace the musician.
 
 ## State of the project
 
-There is no release yet. GrooveLM is the new name of the project "Octet". The app, the files and the code still use the
-earlier name.
+GrooveLM is a standalone app, a VST3 plugin and an Audio Unit plugin for macOS. There is no release yet. The earlier
+name of the project was "octet", and the code still uses it for internal names.
 
-| You can do this today | This comes next |
-|---|---|
-| Generate a track from a prompt, with the notes, the sound and four knobs | A step sequencer in the style of the Elektron machines |
-| Change the current sound with a prompt, for example "darker" | 16 knobs for each sound, on four pages |
-| Match the harmony of the other tracks | Sound modules from the open source code of Mutable Instruments |
-| Go back to an earlier version, and lock a knob | An audio file as a part of the prompt |
-| Save presets, and record full bars to a WAV file | Explanations of the sound and the harmony from the model |
+You can do this today:
 
-[Planned features](docs/features.md) has the details, except for the explanations, which have no spec yet. [Status of the
-requirements](docs/status.md) shows what is tested.
+- Generate a track from a prompt, with the notes, the sound and 16 knobs on four pages.
+- Change the current sound with a prompt, for example "darker".
+- Change each step in a step sequencer in the style of the Elektron machines.
+- Use sounds that contain modules from the open source code of Mutable Instruments.
+- Add an audio file to the prompt.
+- Match the harmony of the other tracks.
+- Go back to an earlier version, and lock a knob.
+- Load a factory preset, save your own presets, and record full bars to a WAV file.
+
+This comes next:
+
+- Tests of the 16 knobs, the sound modules and the audio files with real models. Automatic tests cover these features,
+  but no request with them went from GrooveLM to a real model yet.
+- Explanations of the sound and the harmony from the model. This feature has no spec yet.
+- A signed release with an installer.
+
+[Planned features](docs/features.md) has the details. [Status of the requirements](docs/status.md) shows what is tested.
 
 ## Models
 
-Octet asks for a provider when you open it the first time. Nothing goes to a provider before you select one.
+GrooveLM asks for a provider when you open it the first time. Nothing goes to a provider before you select one.
 
 | Provider | What you need |
 |---|---|
 | Claude API (recommended) | A key from the [Claude Console](https://platform.claude.com) |
 | OpenRouter | A key from [OpenRouter](https://openrouter.ai) |
-| Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the Octet app or the app Octet Companion must also be open |
+| Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the GrooveLM app or the app GrooveLM Companion must also be open |
 
-Octet sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session to the provider.
-If you add an audio file, it sends measured values of it. It sends the audio only after you permit it, and only to a
-model that accepts audio. The keys are in the keychain of macOS. Without a provider, you can play the example tracks,
-load a preset, or paste a track as JSON.
+GrooveLM sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session to the
+provider. If you add an audio file, it sends measured values of it. It sends the audio only after you permit it, and
+only to a model that accepts audio. The keys are in the keychain of macOS. Without a provider, you can play the example
+tracks, load a preset, or paste a track as JSON.
 
 With "Adapt current sound", the model changes the sound that plays now, for example with the prompt "darker". With "Keep
 composition", the notes stay the same.
 
 With "Add audio", you load an audio file for the prompt of a track. "Match" writes a part that fits with the file.
-"Imitate" comes as near to the file as the model can. Octet uses 30 seconds of the file at most. Drag on the waveform to
-select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
+"Imitate" comes as near to the file as the model can. GrooveLM uses 30 seconds of the file at most. Drag on the waveform
+to select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
 the right to use.
 
 ## Knob pages
 
 Each new sound has 16 knobs on four pages: Texture, Shape, Effects and Filter. Select a page on the pad or in the side
-panel, or press the keys 1 to 4. Sounds from an older version of Octet keep their four knobs and sound the same. If you
-generate or adapt such a sound, the new version has the four pages.
+panel, or press the keys 1 to 4. Sounds from an older version of GrooveLM keep their four knobs and sound the same. If
+you generate or adapt such a sound, the new version has the four pages.
 
 ## Step sequencer
 
@@ -84,8 +83,11 @@ brings back the notes from the time before your first change.
 ## Presets
 
 The button "Presets" of a track saves the sound, the notes, or both in a file. It also loads such a file into a track of
-any session. The standalone app and the plugins use the same folder: `~/Library/Application Support/Octet/Presets`.
+any session. The standalone app and the plugins use the same folder: `~/Library/Application Support/GrooveLM/Presets`.
 The same menu has the factory library, with 18 presets that are part of the program.
+
+Sessions are files with the ending `.groovelm`, and presets have the ending `.groovelmpreset`. GrooveLM also opens files
+with the earlier endings `.octet` and `.octetpreset`.
 
 ## Record
 
@@ -120,8 +122,8 @@ The preset `dev` makes these two apps:
 
 | App | Path |
 |---|---|
-| Octet | `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app` |
-| Octet Companion, for an agent tool in a DAW | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/Octet Companion.app` |
+| GrooveLM | `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app` |
+| GrooveLM Companion, for an agent tool in a DAW | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/GrooveLM Companion.app` |
 
 The build does not install the plugins. To copy them to your user plug-in folders, configure with
 `-DOCTET_INSTALL_PLUGINS=ON`.
@@ -129,7 +131,7 @@ The build does not install the plugins. To copy them to your user plug-in folder
 ## Render without the app
 
 ```bash
-build/dev/tools/octet_render examples/default.octet -o loop.wav --stems
+build/dev/tools/octet_render examples/default.groovelm -o loop.wav --stems
 ```
 
 `octet_render --check part.json` checks one track in the JSON format and prints the result. With `--knobs 16`, it refuses
@@ -148,7 +150,7 @@ build/dev/app/octet_ui_snapshot pictures
 This command starts the standalone app, plays for some seconds, prints a result and quits:
 
 ```bash
-build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS/Octet --self-test
+build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app/Contents/MacOS/GrooveLM --self-test
 ```
 
 ## Documents

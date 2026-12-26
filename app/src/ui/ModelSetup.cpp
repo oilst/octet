@@ -143,8 +143,9 @@ ModelSetup::ModelSetup(ModelConnection& connection) : connection_(connection), d
     detailView_.setScrollBarThickness(theme::scrollBarWidth);
     detailView_.setWantsKeyboardFocus(false);
 
-    intro_.setText("Describe a sound and what it plays, and Octet asks an AI model to write the instrument "
-                   "and its notes.");
+    intro_.setText(
+        "Describe a sound and what it plays, and GrooveLM asks an AI model to write the instrument "
+        "and its notes.");
     privacy_.setText(kPrivacyText, "Privacy. ");
     connectControls();
     setFocusOrder();
@@ -269,7 +270,7 @@ void ModelSetup::setView(const ModelConnection::View& view, int waiting) {
     const bool isChecking = view.isChecking || checkStart_;
     if (view == view_ && waiting == waiting_ && isChecking == isChecking_)
         return;
-    // The route can change in a different window of Octet also.
+    // The route can change in a different window of GrooveLM also.
     const bool isNewRoute = view.isSetUp && (!view_.isSetUp || view.route != view_.route);
     view_ = view;
     waiting_ = waiting;
@@ -281,7 +282,8 @@ void ModelSetup::setView(const ModelConnection::View& view, int waiting) {
 }
 
 void ModelSetup::showView() {
-    title_.setText({}, view_.isSetUp ? "Model settings" : "Welcome to Octet. Select how you want to work.");
+    title_.setText({},
+                   view_.isSetUp ? "Model settings" : "Welcome to GrooveLM. Select how you want to work.");
     intro_.setVisible(!view_.isSetUp);
     for (auto& card : cards_) {
         card->setToggleState(card->route == selected_, juce::dontSendNotification);

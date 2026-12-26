@@ -9,7 +9,7 @@
 
 For each prompt, the program starts a new session with one empty track and generates the track. The session has the tempo
 and the scale of the prompt. The steps are the steps of the app: a model reads the prompt and replaces the names of
-artists and songs, the model writes the part, and Octet checks it. If the check fails, the model repairs the part one
+artists and songs, the model writes the part, and GrooveLM checks it. If the check fails, the model repairs the part one
 time.
 
 The test in [README.md](README.md) is different. There, an agent writes all tracks in one run. That test does not show the
@@ -33,8 +33,8 @@ These rules apply:
 - A knob that does not change the sound is a failure of the first try, also if the other 15 knobs are good. In the app,
   this part plays at once, and the model repairs it in the background.
 - The part that counts "after one repair" is the repaired part, or the first part if the first try was good.
-- If an answer of the model has a wrong format or is empty, the provider of Octet can ask the model one more time. The
-  app does not show this. The track then fails the first try, and the second answer is its one repair.
+- If an answer of the model has a wrong format or is empty, the provider of GrooveLM can ask the model one more time.
+  The app does not show this. The track then fails the first try, and the second answer is its one repair.
 - A prompt without an answer is a failure.
 - A track from a different model is a failure for the gate, also if it is good. The rates in the report do not change.
 - A run that is not complete never passes.
@@ -50,8 +50,8 @@ The run sends real requests and costs money. It needs macOS and a key for the Cl
    20 dollars. If your account pays with credits, buy only the credits that you want to use, and turn off the automatic
    reload. The limit of the provider is the only safe limit for the money. `octet_generate` limits the number of requests,
    but it does not know the price.
-2. **Store the key in Octet.** Open Octet and click the state of the model in the header. Select "Claude API", paste the
-   key and click "Save key". The key goes into the keychain of macOS. Build the apps first, see
+2. **Store the key in GrooveLM.** Open GrooveLM and click the state of the model in the header. Select "Claude API",
+   paste the key and click "Save key". The key goes into the keychain of macOS. Build the apps first, see
    [Build](../README.md#build). You do not need this step if you use `--key-from-stdin` in the steps 4 and 6.
 3. **Build the program.** Run this from the root of the repository:
 
@@ -95,7 +95,7 @@ there is no report then.
 | 0 or 1 | The repair |
 
 The 60 prompts thus need 120 to 180 requests. If the service has a problem or if an answer has no usable format, the
-provider of Octet can send a request again. These requests count also.
+provider of GrooveLM can send a request again. These requests count also.
 
 The program never sends more requests than `--max-requests`. The default is 250. It starts a prompt only if three requests
 are left. If it stops for this reason, the report says "THE RUN IS NOT COMPLETE".
@@ -171,8 +171,8 @@ The check does not measure how good a track sounds. Only listening shows this.
 This test shows only that OpenRouter works. It is not a measurement, and it cannot pass the gate.
 
 1. Make a key at [OpenRouter](https://openrouter.ai). Give the key a small credit limit.
-2. Open Octet and click the state of the model in the header. Select "OpenRouter", paste the key and click "Save key".
-   As for the gate, `--key-from-stdin` is the way without the app.
+2. Open GrooveLM and click the state of the model in the header. Select "OpenRouter", paste the key and click "Save
+   key". As for the gate, `--key-from-stdin` is the way without the app.
 3. Generate two tracks:
 
    ```bash
@@ -185,8 +185,8 @@ This test shows only that OpenRouter works. It is not a measurement, and it cann
 
 ## Test the agent tool
 
-Build the apps first, see [Build](../README.md#build), and open Octet Companion. Its window must show that you are signed
-in. The Octet app can replace it if Antigravity is selected there. The requests use the plan of your agent tool. Then run:
+Build the apps first, see [Build](../README.md#build), and open GrooveLM Companion. Its window must show that you are signed
+in. The GrooveLM app can replace it if Antigravity is selected there. The requests use the plan of your agent tool. Then run:
 
 ```bash
 build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv --limit 3 --output build/measure/agent-1

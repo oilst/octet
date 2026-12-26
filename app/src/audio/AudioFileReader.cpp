@@ -7,13 +7,13 @@
 namespace octet {
 namespace {
 
-constexpr const char* kCannotOpen = "Octet cannot open the file. Load it again.";
+constexpr const char* kCannotOpen = "GrooveLM cannot open the file. Load it again.";
 constexpr const char* kCannotRead =
-    "Octet cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without copy protection.";
+    "GrooveLM cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without copy protection.";
 constexpr const char* kTooLong = "The file is longer than 20 minutes. Use a shorter file.";
 constexpr const char* kTooShort = "The file is too short. Use at least 0.2 seconds.";
 
-constexpr int kBlockFrames = 4096; // Octet can stop after each block
+constexpr int kBlockFrames = 4096; // GrooveLM can stop after each block
 /// A damaged header can have any number, and the resampler and the decoders get memory for it. With the
 /// lowest rate, the shortest file still has one frame for each peak of the overview.
 constexpr double kLowestSampleRate = 2000.0;
@@ -162,8 +162,8 @@ double AudioFileReader::duration() const noexcept {
 /// False if there is no more audio, because of a problem or a cancel. After the end of the file, the frames
 /// are silent.
 ///
-/// The decoder gets a place for each channel, also for those that Octet does not use. The one for M4A files
-/// writes the channels in a different sequence, and does not look at the number of places.
+/// The decoder gets a place for each channel, also for those that GrooveLM does not use. The one for M4A
+/// files writes the channels in a different sequence, and does not look at the number of places.
 bool AudioFileReader::readFrames(std::int64_t start, float* left, float* right, int numFrames) {
     std::fill_n(left, numFrames, 0.0f); // a decoder does not always fill the end
     std::fill_n(right, numFrames, 0.0f);

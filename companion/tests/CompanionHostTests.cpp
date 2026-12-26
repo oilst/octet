@@ -143,9 +143,9 @@ TEST_CASE("While the standalone app has the server, the companion has no problem
     CompanionHost host(folder / "s", tool);
     CHECK(check(host).isServedElsewhere);
     const CompanionText text = describe(host.state());
-    CHECK(text.summary == "The Octet app is open");
+    CHECK(text.summary == "The GrooveLM app is open");
     CHECK(text.tone == Tone::good);
-    CHECK(line(text, "Server").value == "Runs in the Octet app");
+    CHECK(line(text, "Server").value == "Runs in the GrooveLM app");
 
     standalone.stop();
     CHECK_FALSE(check(host).isServedElsewhere);

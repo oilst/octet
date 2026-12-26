@@ -25,7 +25,7 @@ namespace {
 constexpr int kFailure = 1;
 constexpr int kWrongUse = 2;
 
-constexpr const char* kHelp = R"(octet_render [session.octet] -o out.wav [options]
+constexpr const char* kHelp = R"(octet_render [session.groovelm] -o out.wav [options]
     Renders a session to a 32-bit float WAV file. Without a session file, it renders the example session.
     --bars N      number of bars (default: the global length of the session)
     --rate N      sample rate (default: 48000)
@@ -39,9 +39,9 @@ octet_render --check part.json [--tempo N] [--knobs 16]
     --knobs 16    refuses a part with 4 knobs, as the app does for the answer of a model
 octet_render --reference
     Prints the text that teaches a model to write a part for the sound engine.
-octet_render --make-preset part.json -o name.octetpreset [--prompt TEXT] [--tempo N]
+octet_render --make-preset part.json -o name.groovelmpreset [--prompt TEXT] [--tempo N]
     Checks a part in the JSON answer format and writes it as a preset with the sound and the notes.
-octet_render --write-example file.octet
+octet_render --write-example file.groovelm
     Writes the example session.
 )";
 

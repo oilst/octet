@@ -121,11 +121,11 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 ### Undo, Reset notes and messages
 
 - Command+Z takes back the last change of a note, a mute, a step setting, a length or the global length, or the removal
-  of a track. Shift+Command+Z does it again. Octet selects the track that changed. While a text field has the focus,
+  of a track. Shift+Command+Z does it again. GrooveLM selects the track that changed. While a text field has the focus,
   both keys act only on its text.
 - The history has 100 changes for the session. It is not in the file. New, Open and a state from the host clear it.
 - **Reset notes** brings back the notes that the version had before the first change of a note, with their scale and the
-  length of that time. The mutes and the step settings stay. Octet disables the button if nobody changed a note.
+  length of that time. The mutes and the step settings stay. GrooveLM disables the button if nobody changed a note.
 
 | Case | Text in the notice bar, or place |
 |---|---|
@@ -152,7 +152,7 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 | Command+C and Command+V copy and paste a step | owner |
 | One step for each copy, also to a different track. Step values only for equal knobs. An own copy, not the clipboard of the computer. Reason: "Paste track" uses that clipboard for text | spec |
 | A second click on a selected step that became empty adds a note. Reason: a mute of nothing has no effect | spec |
-| Octet looks back through 8 track lengths at most to find the last active step. Reason: a jump must give the same state as continuous playback, without the full history. A:B has 8 cycles at most, so it follows the rule of the owner exactly. A value ends earlier only if a probability or `1ST` gives no active step for 8 cycles | spec |
+| GrooveLM looks back through 8 track lengths at most to find the last active step. Reason: a jump must give the same state as continuous playback, without the full history. A:B has 8 cycles at most, so it follows the rule of the owner exactly. A value ends earlier only if a probability or `1ST` gives no active step for 8 cycles | spec |
 | The button "Follow" shows the page that plays. Reason: a track has up to 4 pages, and the sequencer shows only one | spec |
 | The repeats of a retrig stop at the end of the track. The first hit always sounds. A hit lasts one interval at most. Reason: no pile of long notes | spec |
 | Two active steps at the same position: the later step wins. Reason: a fixed rule is necessary | spec |
@@ -237,7 +237,7 @@ The note at 3.5 is after the end and stays. A version with changed notes also ha
 - `writePart` and `parsePart` (clipboard) use the same members, without `modelNotes`. With `steps` in the text, the
   reader uses the rules of version 2. Without a note before the end of the track, it refuses the text, for example with
   `The track has no usable notes in its 12 steps.` A text without `steps` can have `stepSettings`.
-- `PartImportOptions::acceptsSteps` is false for an answer of a model: Octet then ignores `steps` and `stepSettings`.
+- `PartImportOptions::acceptsSteps` is false for an answer of a model: GrooveLM then ignores `steps` and `stepSettings`.
   The answer schema does not change. Without `bars`, `barsForNotes` gives 1 to 4 bars. An answer with `"bars": 8` counts
   as an answer without `bars`. `defaultBars` is `min(Session::bars, 4)`. A pasted text with `"bars": 8` stays complete.
 - The message after the paste tells how many notes are missing and the last bar with notes. This is bar 8 for a text
@@ -585,7 +585,7 @@ sequencer.
 |---|---|
 | 400 notes, also with hidden notes | `addNote` refuses with the message. Copied pages that do not fit stay empty |
 | More than 4096 events | `setRetrig` and `addNote` refuse with the message about the retrig. Copied pages that do not fit stay empty. `buildPattern` stops at the limit for a part from a file |
-| All notes of a part are gone | The track is silent and keeps its sound. The session opens again. "Copy track" gives a text that Octet refuses to paste, as today |
+| All notes of a part are gone | The track is silent and keeps its sound. The session opens again. "Copy track" gives a text that GrooveLM refuses to paste, as today |
 | Step 0 with a negative shift and `1ST` | Without a retrig it never sounds, because no cycle is before cycle 0 |
 | The host starts or jumps to the middle of the song | Same notes, conditions and step values as in continuous playback. Notes that started before the jump do not sound, as today |
 | A host loop that is shorter than the common cycle of the tracks | Each repeat of the host loop is the same. Not all combinations of the tracks occur |
@@ -595,7 +595,7 @@ sequencer.
 | A different session opens while the user drags or types | The drag and the value field end, also if the track and the version have the same numbers. This applies to the sequencer, both pages of the side panel, the pads and the tempo in the header. A prompt that the old session did not get yet goes away |
 | The user takes back a change during a drag | The step keeps the old value. If the drag continues, this is a new change. After the drag, the control shows the value of the step |
 | More than 64 voices, or 128 events in one frame | Csound stops the oldest voices or drops events, as today |
-| An older Octet opens a new file | The message of [SessionCodec.cpp](../../core/src/SessionCodec.cpp): "A newer version of Octet made this session. Update Octet to open it." |
+| An older GrooveLM opens a new file | The message of [SessionCodec.cpp](../../core/src/SessionCodec.cpp): "A newer version of GrooveLM made this session. Update GrooveLM to open it." |
 | The edited part needs more than 100 percent when the session opens | It does not play, with the message of today (Q9) |
 | The current version belongs to a different backend | Edits work and stay silent |
 
@@ -636,7 +636,7 @@ sequencer.
 | `tests/csound/instrument_test.cpp` | A note at sample 17 of a frame reads the exact step value in `iK1` and in `kK1`. In a note that sounds, `kK1` has more than 99 percent of the change after 20 ms. The output does not depend on the block size. A reset gives the same samples |
 | `tests/csound/check_test.cpp`, `realtime_test.cpp` | A part of 12 steps repeats in the check. A retrig increases the load. Notes after the end do not count. A knob with step values on all steps is still audible for K7. A part without notes plays new notes without a call of the system allocator |
 | `tests/csound/internals_test.cpp` | The load makes 16 voices for a part without notes, and enough voices for the repeats of a short track and for muted steps. A part whose estimated voices are larger than the arena loads |
-| `tests/integration/render_test.cpp` | `session-v1.octet` (new, in the same folder, a copy of the present `default.octet`) gives the same samples as the new `default.octet`. Two renders with probabilities are equal |
+| `tests/integration/render_test.cpp` | `session-v1.octet` (new, in the same folder, a copy of the present `default.groovelm`) gives the same samples as the new `default.groovelm`. Two renders with probabilities are equal |
 | `app/tests/SequencerTests.cpp` (new, add it to `app/CMakeLists.txt`) | Click on an empty step, on a selected step and on a step after the end. Delete, Return, arrows, Escape. A drag onto a step with content. A large knob in step mode sends no gesture, does not lock and does not move the parameter. The playhead of tracks with 12 and 16 steps. The keyboard, the drum list, the length, Follow and Hide. The knobs have the same bounds on both pages. A press while the page or the length changes, or while a key changes the step. A different session. No overlap at the three sizes. The three texts for the screen reader |
 | `app/tests/StepPageTests.cpp` (new) | The page "Step": all its controls, the limits, one undo for one drag and for one movement of the wheel, an undo during a drag, an update before the choice in a list, the marks of the keyboard, the refused retrig, the focus, the Tab key, and the bounds at the three sizes |
 | `app/tests/StepCopyTests.cpp` (new) | Command+C and Command+V with the focus in the steps, on the page "Step", on a pad and in a text field, with a hidden sequencer, without a step and without a copy. A step after the end, a different page, track, version and session, equal and different knobs, pitches and drums, undo, a new scale after the copy, a paste while the user holds the mouse button, and the texts for the screen reader |
@@ -655,7 +655,8 @@ All steps are ready.
 Part 1: data and engine. After these steps, the interface looks as before, except for the length of a pad.
 
 1. Add the types, the limits and the format version 2 with all its members. Read the version 1. Write
-   `examples/default.octet` again and add `session-v1.octet`. The list "Bars" gets 3 and shows 8 only for old sessions.
+   `examples/default.groovelm` again and add `session-v1.octet`. The list "Bars" gets 3 and shows 8 only for old
+   sessions.
 2. Add `playedSteps`, `stepOf` and `makeNoteCycle`. Let `buildPattern` use the played length. Give the beat to the pads.
    Use the length of the track in `isLoopStartNear`. Let `partSession` of `octet_render` make its session with
    `replaceSession`, because `setBars` refuses 8.
@@ -696,7 +697,7 @@ Part 2: interface. It starts after F2, F3 and F4.
 | New notes after a load without notes, and dense retrigs, stay in the arena of 64 MB | Verified. "Grain cloud" used 10.7 MB after the load without notes, and 42.0 MB after 64 voices and 2048 notes at retrig speed. All other examples used 10.3 MB at most. `realtime_test.cpp` plays 64 voices in each example without a call of the system allocator |
 | 4096 events do not make an edit slow | Verified on an Apple M5 Max. An edit without step values took 0.1 ms on average, and 0.8 ms at most. `buildPattern` and `setProgram` with 4096 events, 64 conditions and 64 changes took 0.05 ms on average, and 0.09 ms at most in 2000 calls. The limit is 5 ms |
 | The search through 8 track lengths is short on the audio thread | Verified on an Apple M5 Max. With 64 steps that all have a false condition, one call took 0.6 microseconds on average, and 6.4 at most in 20000 calls. The limit is 1 percent of a block of 64 samples, which is 13.3 microseconds at 48 kHz |
-| Hosts give Command+Z, Shift+Command+Z, Command+C and Command+V to the editor | Test in Logic Pro and in one VST3 host. If a host keeps the keys for undo, only its own undo works there, and Octet needs two buttons |
+| Hosts give Command+Z, Shift+Command+Z, Command+C and Command+V to the editor | Test in Logic Pro and in one VST3 host. If a host keeps the keys for undo, only its own undo works there, and GrooveLM needs two buttons |
 | The measurement after an edit does not disturb: the header shows "Engine: working" for its time | Look at the header while you edit "Grain cloud" |
 | The Tab key goes from the pads to the sequencer and then to the side panel | Verified by a test. `PluginEditor` sets explicit orders, because without them the side panel comes before the sequencer |
 | The calculated sizes fit the texts at 800 x 512 | Verified with the pictures of the sequencer and of the page "Step". A test finds no overlap at the three sizes, also with the rows of F4 and with a message |

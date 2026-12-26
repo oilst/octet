@@ -40,7 +40,7 @@ std::string withTempo(const Host& host, double tempo) {
     return saveSession(session);
 }
 
-/// A state from a later version of Octet.
+/// A state from a later version of GrooveLM.
 std::string newerState(const Host& host) {
     const std::string text = host.processor->saveSessionText();
     const auto key = text.find("\"version\"");
@@ -200,7 +200,7 @@ TEST_CASE("The plugin gives a state that it cannot read back to the host") { // 
     Host host;
     host.prepare();
     std::string state = newerState(host);
-    SECTION("from a later version of Octet") {}
+    SECTION("from a later version of GrooveLM") {}
     SECTION("that is damaged") {
         state.resize(state.size() / 2);
     }

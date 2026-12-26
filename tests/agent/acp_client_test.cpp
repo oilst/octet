@@ -15,7 +15,7 @@ using End = agent::ChildResult::End;
 
 namespace {
 
-const std::string kPlan = "mode=plan"; // Octet sets it two times
+const std::string kPlan = "mode=plan"; // GrooveLM sets it two times
 
 constexpr std::chrono::milliseconds kLongTime{kPatience};
 
@@ -201,7 +201,7 @@ TEST_CASE("If the program changes an option by itself before the prompt, there i
     CHECK_FALSE(rig.hasPrompt());
 }
 
-TEST_CASE("If the program leaves the mode without tools, Octet sets it again (F5)") {
+TEST_CASE("If the program leaves the mode without tools, GrooveLM sets it again (F5)") {
     AcpRig rig("my $old = $on{'session/set_config_option'};\n"
                "$on{'session/set_config_option'} = sub { $old->($_[0]);\n"
                "change('mode', 'default') if $plans == 1; };\n"
@@ -437,12 +437,12 @@ TEST_CASE("A program without an answer, or that reads nothing, ends at the time 
 }
 
 TEST_CASE("A program that writes without an end is stopped (F5)") {
-    const std::string changes = GENERATE(
-        "print STDOUT 'x' x 10000 while (1);", "print STDOUT 'x' x 10000, \"\\n\" while (1);",
-        "print STDOUT \"\\n\" x 10000 while (1);",
-        "$on{'session/prompt'} = sub { text('more and more') while (1); };",
-        // It never reads the answers of Octet.
-        "$on{'session/prompt'} = sub { request(1, 'session/request_permission') while (1); };");
+    const std::string changes =
+        GENERATE("print STDOUT 'x' x 10000 while (1);", "print STDOUT 'x' x 10000, \"\\n\" while (1);",
+                 "print STDOUT \"\\n\" x 10000 while (1);",
+                 "$on{'session/prompt'} = sub { text('more and more') while (1); };",
+                 // It never reads the answers of GrooveLM.
+                 "$on{'session/prompt'} = sub { request(1, 'session/request_permission') while (1); };");
     CAPTURE(changes);
     AcpRig rig("open(my $alive, '>', \"$T/alive\");\n" + changes);
     Fifo alive(rig.folder, "alive");

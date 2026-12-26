@@ -222,7 +222,7 @@ std::string describeRemovedNotes(const PartImportResult& parsed, int bars) {
         return {};
     return std::to_string(parsed.removedNotes) + " of the notes start after bar " +
            std::to_string(parsed.lastBar) +
-           (parsed.lastBar > bars ? ". Octet cannot store later notes."
+           (parsed.lastBar > bars ? ". GrooveLM cannot store later notes."
                                   : ", which is the last bar of the part.") +
            " The part does not have these notes.";
 }
@@ -1557,8 +1557,8 @@ void SessionController::Impl::finishReading(Track& track, Change change, const M
     generation.prompt = std::move(names.prompt);
     states[track.id].cleanPrompt = generation.prompt;
     if (names.replaced) {
-        generation.promptNote =
-            "Octet replaced the names of artists or songs in the prompt with a description of their sound.";
+        generation.promptNote = "GrooveLM replaced the names of artists or songs in the prompt with a "
+                                "description of their sound.";
         if (track.prompt == generation.userPrompt) { // if not, the user already types a new text
             track.prompt = generation.prompt;
             ++versionChanges;
@@ -1582,7 +1582,7 @@ void SessionController::Impl::finishWriting(const Track& track, Change change, M
     std::string error;
     if (!readPart(track, change, generation.answer, answerFormat(generation), error)) {
         repairOrFail(track, std::move(change), error,
-                     "Octet cannot use the answer of the model. Reason: " + error);
+                     "GrooveLM cannot use the answer of the model. Reason: " + error);
         return;
     }
     change.stage = Change::Stage::check;
@@ -1627,7 +1627,7 @@ bool SessionController::Impl::readPart(const Track& track, Change& change, const
     }
     append(change.importNote, describeRemovedNotes(parsed, change.version.part.bars));
     if (parsed.hasTooManyNotes)
-        append(change.importNote, "The text has more than 400 notes. Octet uses only the first 400.");
+        append(change.importNote, "The text has more than 400 notes. GrooveLM uses only the first 400.");
     return true;
 }
 
@@ -1683,7 +1683,8 @@ void SessionController::Impl::startKnobRepair(const Track& track, Generation gen
     generation.isRepair = true;
     generation.repairReason =
         generation.knobProblem +
-        " Octet compared the sound at the minimum and at the maximum of each knob, also with the other knobs "
+        " GrooveLM compared the sound at the minimum and at the maximum of each knob, also with the other "
+        "knobs "
         "in the middle of their ranges. The usual reasons are: no code uses the knob, its layer is too "
         "quiet, or no note of the first two bars uses it. Correct the code so that each knob clearly changes "
         "the sound.";
@@ -1796,8 +1797,8 @@ std::string SessionController::Impl::repairNote(const Track& track) const {
     const int first = state.modelChange->model->first->number;
     const std::string number = std::to_string(first);
     if (track.current() == nullptr || track.current()->number != first)
-        return "Octet repairs version " + number + ".";
-    return "Octet repairs the part while version " + number + " plays.";
+        return "GrooveLM repairs version " + number + ".";
+    return "GrooveLM repairs the part while version " + number + " plays.";
 }
 
 /// The other sentences of the message are about the version, so they stay correct after the end of the
@@ -2219,10 +2220,10 @@ void SessionController::setProvider(std::shared_ptr<ModelProvider> provider, std
 /// The text for the user, or an empty text.
 std::string SessionController::Impl::reasonNotToGenerate(const Track& track) const {
     if (provider == nullptr)
-        return "Octet is not connected to a model. Open the model settings.";
+        return "GrooveLM is not connected to a model. Open the model settings.";
     const auto& audio = states.at(track.id).audio;
     if (audio && audio->needsMeasure)
-        return "Octet still measures the audio file. Try again in a moment.";
+        return "GrooveLM still measures the audio file. Try again in a moment.";
     if (audio && !audio->clip)
         return audio->problem;
     if (audio || !isBlank(track.prompt))
@@ -2307,7 +2308,7 @@ void SessionController::finishAudio(std::uint64_t id, std::uint64_t job, AudioRe
     audio->needsMeasure = false;
     audio->problem = std::move(result.error);
     if (result.clip == nullptr && audio->problem.empty())
-        audio->problem = "Octet cannot read this file.";
+        audio->problem = "GrooveLM cannot read this file.";
     const bool isGood = audio->problem.empty();
     // Without a clip from before, there is nothing to keep, and the interface needs the name of the file.
     if (isGood || audio->clip == nullptr || (result.isSilent && pending.isNewFile)) {
@@ -2352,7 +2353,7 @@ void SessionController::importPart(std::uint64_t id, std::string json, VersionOr
     std::string error;
     const PartImportOptions format{newPartBars(impl_->session), impl_->session.scale, std::nullopt};
     if (!impl_->readPart(*track, change, json, format, error)) {
-        impl_->fail(*track, change, "Octet cannot use the new part. Reason: " + error);
+        impl_->fail(*track, change, "GrooveLM cannot use the new part. Reason: " + error);
         return;
     }
     change.stage = Change::Stage::check;
@@ -2387,7 +2388,7 @@ void SessionController::loadPreset(std::uint64_t id, Preset preset) {
         problem = "The track has no sound. Load a patch first.";
     Change change;
     if (!problem.empty()) {
-        impl_->fail(*track, change, "Octet cannot load the preset. Reason: " + problem);
+        impl_->fail(*track, change, "GrooveLM cannot load the preset. Reason: " + problem);
         return;
     }
     const TrackVersion* source = track->current();

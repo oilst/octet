@@ -27,7 +27,7 @@ In this spec, "module" is one of the new opcodes, and "original" is the source c
 | Own names with the prefixes `syn_`, `res_` and `fx_`. Reason: the author asks that nobody uses "Mutable Instruments" for other products, and does not recommend the names of the modules. The names of the originals are only in the README, in the licence texts and in these specs | spec |
 | The originals run at their own sample rate, and the opcode converts it. Reason: filters, envelopes and tables are made for this rate. Other rates change the sound | spec |
 | The state of the random numbers belongs to each opcode, not to the program (H3) | spec |
-| The FM patches and the spoken words of the originals are not in Octet. Reason: the source says that they come from DX7 files and from "various TI ROMs". The engines stay. See [Data that Octet does not use](#data-that-octet-does-not-use) | spec |
+| The FM patches and the spoken words of the originals are not in GrooveLM. Reason: the source says that they come from DX7 files and from "various TI ROMs". The engines stay. See [Data that GrooveLM does not use](#data-that-groovelm-does-not-use) | spec |
 | The effect modules are only in "fx", and the resonators are in both sections | spec |
 
 ## The modules
@@ -146,7 +146,7 @@ commit below.
 - `cmake/Modules.cmake` gets the originals with `FetchContent`, as [Dependencies.cmake](../../cmake/Dependencies.cmake).
   The pins are `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86` and `pichenettes/stmlib` at
   `d18def816c51d1da0c108236928b2bbd25c17481`. The measurements used these two versions. The submodule pin of `eurorack`
-  names a different version of `stmlib`, so get `stmlib` separately. Octet does not need the other submodules.
+  names a different version of `stmlib`, so get `stmlib` separately. GrooveLM does not need the other submodules.
 - The library `octet_modules` has only the necessary files: the `dsp` folders of the four modules, their
   `resources.cc`, and `stmlib`. It has the definition `TEST`, which selects the C++ code in place of the code for the
   processor of the hardware. Its warnings are off.
@@ -157,7 +157,7 @@ commit below.
      was silent.
   4. `Interpolate` of `stmlib` does not read the value after the end of a table. The address sanitizer found this read
      at the peak of a grain. The result is the same, because the original multiplied the value by zero.
-  5. The table with LPC sounds is zero. See [Data that Octet does not use](#data-that-octet-does-not-use).
+  5. The table with LPC sounds is zero. See [Data that GrooveLM does not use](#data-that-groovelm-does-not-use).
   6. The path of `syn_terrain` cannot go outside its tables, also after a jump of the pitch.
   7. The echo of `fx_looper` has its correct time from the first note. The original moves slowly to this time.
 - The code is under the MIT licence. The licence text and the copyright lines go into `docs/licenses/`, and the README
@@ -230,7 +230,7 @@ root. Two features need the chord:
 - **T5:** a change of the scale moves the root, but not the type of the chord. This is a known limit. The instructions
   tell the model to select chords that have only notes of the scale, or to write the notes one by one.
 
-### Data that Octet does not use
+### Data that GrooveLM does not use
 
 | Data | In place of it |
 |---|---|
@@ -251,7 +251,7 @@ rights first.
 | 64 notes at the same time | At most 64 x 110 KB for Elements, which fits in the 64 MB of an instance |
 | The instance has no memory | The present way: the instrument stops and shows the reason (Q9) |
 | `kfreeze` is on before there was a sound | The effect first records about one second of sound. Then it holds this sound |
-| An older Octet opens a session with a module | The track does not load. The message names the opcode. The other tracks play |
+| An older GrooveLM opens a session with a module | The track does not load. The message names the opcode. The other tracks play |
 | Intel Mac | The code must compile and pass the tests. Samples can differ from the samples of an Apple silicon Mac in the last bits |
 
 ## Tests

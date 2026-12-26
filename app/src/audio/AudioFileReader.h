@@ -18,8 +18,8 @@ public:
     /// Opens the file and looks for its format. After a cancel, no result has a use.
     AudioFileReader(const std::string& path, const std::atomic<bool>& isCancelled);
 
-    /// Why Octet cannot use the file, for the user. Empty if no function found a problem until now. After a
-    /// problem, the other functions have no use.
+    /// Why GrooveLM cannot use the file, for the user. Empty if no function found a problem until now. After
+    /// a problem, the other functions have no use.
     std::string problem() const;
     double duration() const noexcept; // seconds, of the file
     std::int64_t size() const noexcept { return file_.size(); }
@@ -44,10 +44,10 @@ private:
 
     AudioFile file_; // before reader_, which uses it
     bool isEmpty_ = false; // the format is good, but there is no space for audio in the file
-    std::unique_ptr<juce::AudioFormatReader> reader_; // null if Octet does not know the format
+    std::unique_ptr<juce::AudioFormatReader> reader_; // null if GrooveLM does not know the format
     std::string formatProblem_;
     bool hasDecoderFailed_ = false;
-    std::vector<float*> channels_; // of the file. Null for each channel that Octet does not use
+    std::vector<float*> channels_; // of the file. Null for each channel that GrooveLM does not use
 };
 
 } // namespace octet

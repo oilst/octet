@@ -66,7 +66,7 @@ struct Rig : OpenEditor {
         return names;
     }
 
-    /// Writes a preset of a version, as a different program with Octet does.
+    /// Writes a preset of a version, as a different program with GrooveLM does.
     void store(const juce::String& name, const TrackVersion& version, PresetContent content) const {
         REQUIRE(PresetStore(presetFolder).save(name, writePreset(makePreset(version, content))));
     }
@@ -236,7 +236,7 @@ TEST_CASE("The menu shows each preset in its submenu, and tells what does not fi
           juce::StringArray{"Beat (drums)", "Line", "Notes only", "Old line"});
     CHECK(linesOf(rig.subMenu("Not usable (2)")) ==
           juce::StringArray{"[Bad: The JSON text has an error near line 1.]",
-                            "[Session: This is not an Octet preset.]"});
+                            "[Session: This is not a GrooveLM preset.]"});
 
     rig.makeEmptySession();
     CHECK(linesOf(rig.openMenu())[0] == "[Save as preset]");
@@ -252,7 +252,7 @@ TEST_CASE("The menu tells if the folder has more presets than it can show") { //
     for (std::size_t i = 0; i <= PresetStore::kMaxFiles; ++i)
         REQUIRE(rig.file(juce::String(static_cast<int>(i))).replaceWithText("{}"));
     const auto lines = linesOf(rig.openMenu());
-    CHECK(lines.contains("[Octet shows only the first 500 presets.]"));
+    CHECK(lines.contains("[GrooveLM shows only the first 500 presets.]"));
     CHECK(lines.contains("Not usable (500)"));
 }
 
@@ -354,7 +354,7 @@ TEST_CASE("A patch in an empty track plays a test pattern") { // F3, P2
     rig.pick("Patches", "Pluck");
     REQUIRE(rig.waitForVersion(1));
     rig.update();
-    CHECK(rig.panelShows("The track had no notes, so Octet added a test pattern."));
+    CHECK(rig.panelShows("The track had no notes, so GrooveLM added a test pattern."));
 }
 
 TEST_CASE("A preset that does not fit any more when the user selects it gives the reason") { // F3
@@ -366,7 +366,7 @@ TEST_CASE("A preset that does not fit any more when the user selects it gives th
     session.tracks[0].currentVersion = -1;
     REQUIRE(rig.processor->loadSessionText(saveSession(session)));
     rig.pick("Compositions", "Line");
-    CHECK(rig.panelShows("Octet cannot load the preset. Reason: The track has no sound. "
+    CHECK(rig.panelShows("GrooveLM cannot load the preset. Reason: The track has no sound. "
                          "Load a patch first."));
     CHECK(rig.track().versions.empty());
 }
@@ -605,7 +605,7 @@ TEST_CASE("If the write fails, the window stays open, and the user can try again
     REQUIRE(::chmod(path.toRawUTF8(), 0700) == 0);
     CHECK(rig.nameWindow().isVisible());
     CHECK(rig.message() ==
-          "Octet could not write the preset. Examine the free space and the permissions of the folder.");
+          "GrooveLM could not write the preset. Examine the free space and the permissions of the folder.");
     CHECK(rig.fileNames().isEmpty());
     click(rig.nameWindow(), "Save");
     CHECK_FALSE(rig.nameWindow().isVisible());
@@ -687,7 +687,7 @@ TEST_CASE("The keyboard stays in the window for the name") { // F3, U6, A1
         CHECK(field.getText() == "a b");
         CHECK_FALSE(host.processor->transport().isPlaying());
     }
-    host.closeEditor(); // the name window is open: Octet saves nothing
+    host.closeEditor(); // the name window is open: GrooveLM saves nothing
     CHECK_FALSE(host.presetFolder.exists());
 }
 
@@ -720,7 +720,7 @@ TEST_CASE("The window for the name shows all texts in each window size") { // F3
     REQUIRE(::chmod(rig.presetFolder.getFullPathName().toRawUTF8(), 0500) == 0);
     click(rig.nameWindow(), "Replace");
     REQUIRE(::chmod(rig.presetFolder.getFullPathName().toRawUTF8(), 0700) == 0);
-    REQUIRE(rig.message().startsWith("Octet could not write"));
+    REQUIRE(rig.message().startsWith("GrooveLM could not write"));
     checkLayout();
     REQUIRE(rig.file(longName).deleteFile());
     REQUIRE(rig.file(longName).createDirectory());

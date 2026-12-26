@@ -5,7 +5,7 @@ Date: 25 December 2026
 
 ## Context
 
-Octet needs a model that writes the tracks. The requirements ask for two kinds of connection:
+GrooveLM needs a model that writes the tracks. The requirements ask for two kinds of connection:
 
 - A model API with a key of the user (M3).
 - An agent tool that the user already has, for example Antigravity, without a key (M2).
@@ -31,14 +31,14 @@ hosts run plugins in a sandbox.
    at the start of the loop. It does not undo the work of the user: after a change of a knob, a step or the version, it
    goes only into the version list.
 7. **A local server starts the agent tool.** It listens on a Unix domain socket in the user folder, with permissions for
-   this user only. A TCP port would be open for each web page and each other user of the computer. The server starts
-   the agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this
-   server, so it needs no second app. A plugin must not start a process. In a DAW, the user opens the standalone app or
-   the small app Octet Companion by hand. A request with audio uses the Agent Client Protocol of the same tool, because
+   this user only. A TCP port would be open for each web page and each other user of the computer. The server starts the
+   agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this server,
+   so it needs no second app. A plugin must not start a process. In a DAW, the user opens the standalone app or the
+   small app GrooveLM Companion by hand. A request with audio uses the Agent Client Protocol of the same tool, because
    the headless mode accepts only text. A custom agent without tools and a hook that denies each tool keep the tools
    off. If a tool runs, the server stops the request.
 8. **The keys are in the keychain of macOS.** The settings file has the choice of the provider and of the model, and a
-   random text that tells other programs with Octet about a new key. It never has a key, and a session also never has one
+   random text that tells other programs with GrooveLM about a new key. It never has a key, and a session also never has one
    (M5).
 9. **Nothing goes to a provider before the user selects one.** The first-run screen tells which data goes to the
    provider (Q8). If the user goes back to "Work without a model", all generations stop.
@@ -49,7 +49,7 @@ hosts run plugins in a sandbox.
 
 ## Consequences
 
-- One more app, Octet Companion, belongs to the release. Only a user of an agent tool in a DAW needs it.
+- One more app, GrooveLM Companion, belongs to the release. Only a user of an agent tool in a DAW needs it.
 - macOS connects a keychain item with the program that wrote it. If a different host reads the key, macOS asks the user
   for permission.
 - In a host with a sandbox, the socket or the network can be blocked. The user gets a message. The settings and the
@@ -58,7 +58,7 @@ hosts run plugins in a sandbox.
   shows the model that answered.
 - Claude Opus 5.6 is not available for an organization with zero data retention, because Anthropic keeps the data of
   this model for 30 days.
-- Octet has tests only with some models. It marks all others as not tested. The list of OpenRouter shows the Gemini
+- GrooveLM has tests only with some models. It marks all others as not tested. The list of OpenRouter shows the Gemini
   models at once, because the owner wants to use them. The user must ask for the other models without a test.
 
 ## Known risk

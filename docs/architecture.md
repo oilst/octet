@@ -1,4 +1,4 @@
-# Octet architecture
+# GrooveLM architecture
 
 ```
 app/                JUCE shell: VST3, Audio Unit, standalone; interface
@@ -10,7 +10,7 @@ providers/claude/   the Claude API as a model provider (no JUCE)
 providers/openrouter/  OpenRouter as a model provider (no JUCE)
 providers/agent/    the connection to an agent tool, the server that starts it, and the tools (no JUCE)
 providers/macos/    the keychain and the network of macOS
-companion/          the app Octet Companion, which starts an agent tool for Octet in a DAW
+companion/          the app GrooveLM Companion, which starts an agent tool for GrooveLM in a DAW
 tools/              octet_render, an offline renderer, octet_generate, which measures a model provider,
                     octet_modules_map, which measures the sound modules, and listening_page.py, which makes a page
                     to hear and rate tracks
@@ -208,7 +208,7 @@ If a knob of the first part does nothing, the part plays, and the model repairs 
 has no effect only because of a locked knob starts no repair. The repaired part must have fewer silent knobs. The state
 of the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the track starts
 again, so its first note is complete. If the user changed a knob, a note or a step in the meantime, or selected a
-different version, the repaired part goes only into the version list. If it is not better, Octet drops it.
+different version, the repaired part goes only into the version list. If it is not better, GrooveLM drops it.
 
 A track has two places for changes: one for the generation, and one for the changes of the user (a version from the
 list, an example, a pasted part, a preset). They do not stop each other. The locked knobs come from the version that was
@@ -241,7 +241,7 @@ and the interface uses the same function. The two checkboxes belong to the track
 `switchVersion` sets `adapt` one time, when the first sound of the track plays that is not an example.
 
 - An empty list of notes in the answer keeps the notes. A list that repeats the sent notes has the same meaning. With
-  "Keep composition", Octet ignores the list of the answer (`NotesRule`).
+  "Keep composition", GrooveLM ignores the list of the answer (`NotesRule`).
 - If the notes stay, `copyComposition` in [composition.h](../core/src/composition.h) copies the notes, the scale, the
   length, the mutes and the step settings from the source. It never uses the text of the request. The controller copies
   them again directly before the version plays, so the edits of the user during the generation do not get lost. Such an
@@ -299,12 +299,12 @@ A preset has the sound (`Patch`), the notes (`Composition`) or both halves of a 
 all rules. [Preset.h](../core/include/octet/core/Preset.h) has pure functions for the text of the file and for the join.
 
 ```
-save:  TrackActions ── PresetNameWindow ── PresetStore ── <name>.octetpreset
+save:  TrackActions ── PresetNameWindow ── PresetStore ── <name>.groovelmpreset
 load:  PresetStore ── menu of TrackActions ── SessionController::loadPreset ── check ── new version
 ```
 
-- Each preset is one file in `~/Library/Application Support/Octet/Presets`. The standalone app and all plugins use this
-  folder. A host with a sandbox has its own folder.
+- Each preset is one file in `~/Library/Application Support/GrooveLM/Presets`. The standalone app and all plugins use
+  this folder. A host with a sandbox has its own folder.
 - `PresetStore` in the app does all file work, on the message thread. `PluginProcessor` owns it and gets the folder as
   an argument, so a test never uses the folder of the user.
 - The store reads the folder each time that a menu opens. It keeps the parsed files with their date and size, because
@@ -320,8 +320,8 @@ load:  PresetStore ── menu of TrackActions ── SessionController::loadPre
 
 - `parsePreset` uses the same readers as a session and a pasted part (`json_io.h`), so the limits are the same. It
   refuses a preset without a member that changes the music, and it never guesses such a member.
-- A preset has the version 2 only if its sound has 16 knobs. All others keep the version 1, so an older Octet can load
-  them (F7).
+- A preset has the version 2 only if its sound has 16 knobs. All others keep the version 1, so an older GrooveLM can
+  load them (F7).
 - `Part::pitched` is the kind of the notes. If a preset brings only one half, the sound can be for the other kind.
   `Part::mixed` tells this, so the next preset gives the correct message.
 - `joinPreset` makes a complete version. The half that is not in the preset comes from the version that the track plays.
@@ -342,19 +342,19 @@ SessionController ── ModelProvider ─┬─ ClaudeProvider ── HTTPS ─
 ```
 
 `ModelConnection` in the app has the choice of the user, all providers and the thread that looks at their state. All
-instances of the plugin in one host share it. Its settings file is `model.json` in
-`~/Library/Application Support/Octet`. The API keys are only in the keychain (M5). The file has a random text for each
-key, which changes when the user saves or removes the key. Each other program with Octet then reads the key again. The file also
-has the permission to send audio (`isAudioPermitted`, F5). It is for all routes.
+instances of the plugin in one host share it. Its settings file is `model.json` in `~/Library/Application
+Support/GrooveLM`. The API keys are only in the keychain (M5). The file has a random text for each key, which changes
+when the user saves or removes the key. Each other program with GrooveLM then reads the key again. The file also has the
+permission to send audio (`isAudioPermitted`, F5). It is for all routes.
 
 A look at the provider does not show each problem. For this reason, the provider keeps a rate limit and a payment problem
 that a request found, also if the next look is good. The problem ends after a fixed time or the time that the service
 gives, or earlier with the next request, a new key or "Check again".
 
-`CompanionServer` runs in the standalone app or in Octet Companion, never in a plugin. The first of the two programs has
-the server, and the other one uses it. In the standalone app, the provider asks for a server before each question. So the
-server starts only if the user selects the agent tool, and the app takes over if Octet Companion ends. Octet Companion
-tries again each three seconds while the standalone app has the server.
+`CompanionServer` runs in the standalone app or in GrooveLM Companion, never in a plugin. The first of the two programs
+has the server, and the other one uses it. In the standalone app, the provider asks for a server before each question.
+So the server starts only if the user selects the agent tool, and the app takes over if GrooveLM Companion ends.
+GrooveLM Companion tries again each three seconds while the standalone app has the server.
 
 The socket is `companion-2.sock` in the same folder. The number is the version of the protocol, so an older companion that
 still runs does not stop a new app. One connection has one request and one answer, each as one line of
@@ -365,12 +365,12 @@ A request can have an audio clip (`ModelRequest::clip`, F5):
 
 - `ModelChoice::audio` tells if a model accepts audio. A model without this ability gets the same request without the
   clip. `ModelAnswer::usedAudio` tells what occurred.
-- OpenRouter gets the clip as a part of the message. Octet never repeats a request with a clip.
+- OpenRouter gets the clip as a part of the message. GrooveLM never repeats a request with a clip.
 - The headless mode of Antigravity accepts only text. So `runAcp` starts the tool as a server for the Agent Client
-  Protocol, in a new folder with an agent without tools and a hook that denies each tool. If a tool runs, Octet stops
+  Protocol, in a new folder with an agent without tools and a hook that denies each tool. If a tool runs, GrooveLM stops
   the request. If the tool or the model accepts no audio, the headless mode does the request without the clip.
-- After each session with this protocol, Octet deletes the conversation of the tool, because it can contain the clip.
-- The clip is never in a log, a message or a file of Octet. `withoutBase64` removes it from the errors of a provider.
+- After each session with this protocol, GrooveLM deletes the conversation of the tool, because it can contain the clip.
+- The clip is never in a log, a message or a file of GrooveLM. `withoutBase64` removes it from the errors of a provider.
 
 ## Checks before a part plays
 
@@ -455,8 +455,8 @@ followed by a second limiter at 0.98 (Q7).
 
 A session file, the state of the plugin and the state of the Audio Unit have the same JSON text (D4, H6).
 
-The format has the version 3. Octet also reads the versions 1 and 2, and an old session sounds the same. An older Octet
-refuses a newer version with a message, because it would remove notes or knobs.
+The format has the version 3. GrooveLM also reads the versions 1 and 2, and an old session sounds the same. An older
+GrooveLM refuses a newer version with a message, because it would remove notes or knobs.
 
 | Version | Difference |
 |---|---|
@@ -506,7 +506,7 @@ is missing, CMake shows a warning.
 
 ## Sound modules (F8)
 
-Some opcodes of Octet use open source sound code from hardware modules. `cmake/Modules.cmake` builds this code as the
+Some opcodes of GrooveLM use open source sound code from hardware modules. `cmake/Modules.cmake` builds this code as the
 library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lpgate`, 4 resonators (`res_`) and
 5 effects (`fx_`).
 

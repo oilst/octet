@@ -13,8 +13,8 @@ constexpr std::size_t kBufferBytes = 65536;
 } // namespace
 
 /// Without O_NONBLOCK, the open of a pipe waits for a writer. For a regular file, this flag has no effect.
-/// fstat looks at the open file and not at the path, so it is always the same file. The programs that Octet
-/// starts do not get the file (O_CLOEXEC).
+/// fstat looks at the open file and not at the path, so it is always the same file. The programs that
+/// GrooveLM starts do not get the file (O_CLOEXEC).
 AudioFile::AudioFile(const std::string& path, const std::atomic<bool>& isCancelled)
     : isCancelled_(isCancelled), handle_(::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC)) {
     if (!isOpen())

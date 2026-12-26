@@ -41,8 +41,8 @@ AudioComponent registerComponent() {
     const auto factory =
         reinterpret_cast<AudioComponentFactoryFunction>(CFBundleGetFunctionPointerForName(bundle, name));
     REQUIRE(factory != nullptr);
-    const AudioComponentDescription description{kAudioUnitType_MusicDevice, code("Oct1"), code("Octt"), 0, 0};
-    return AudioComponentRegister(&description, CFSTR("Comerge: Octet"), 1, factory);
+    const AudioComponentDescription description{kAudioUnitType_MusicDevice, code("Grl1"), code("Grlm"), 0, 0};
+    return AudioComponentRegister(&description, CFSTR("Comerge: GrooveLM"), 1, factory);
 }
 
 struct Position {

@@ -384,7 +384,7 @@ TEST_CASE("The user sees how many notes a pasted part lost (T6)") {
     CHECK(rig.status().message.empty());
 
     auto json = nlohmann::json::parse(writePart(part, ""));
-    json.erase("steps"); // from an Octet without the track length
+    json.erase("steps"); // from a GrooveLM without the track length
     rig.controller->importPart(rig.id(), json.dump());
     rig.controller->waitUntilIdle();
     CHECK(rig.status().phase == TrackPhase::ready);
@@ -397,9 +397,8 @@ TEST_CASE("The user sees how many notes a pasted part lost (T6)") {
     rig.controller->importPart(rig.id(), writePart(part, ""));
     rig.controller->waitUntilIdle();
     CHECK(rig.part().notes.size() == 5);
-    CHECK(rig.status().message ==
-          "1 of the notes start after bar 8. Octet cannot store later notes. "
-          "The part does not have these notes.");
+    CHECK(rig.status().message == "1 of the notes start after bar 8. GrooveLM cannot store later notes. "
+                                  "The part does not have these notes.");
 }
 
 TEST_CASE("A pasted part without its own length gets the global length (T6)") {
@@ -3190,7 +3189,7 @@ TEST_CASE("The new version has the changes of the user in the half that the pres
 }
 
 TEST_CASE("The test pattern of a patch follows the notes of the track during the load (F3)") {
-    const std::string note = "The track had no notes, so Octet added a test pattern.";
+    const std::string note = "The track had no notes, so GrooveLM added a test pattern.";
     const PatternAction removeAll = [](PatternData& data, const Scale&) {
         data.notes.clear();
         return PatternResult{true, {}};
@@ -3232,7 +3231,7 @@ TEST_CASE("The user sees what a preset did not have, and what does not fit (F3, 
         rig.controller->setScale({2, ScaleType::minor});
         rig.fake->setSilentKnobs({1});
         loadPreset(rig, presetOf(PresetContent::patch));
-        CHECK(rig.status().message == "The track had no notes, so Octet added a test pattern. "
+        CHECK(rig.status().message == "The track had no notes, so GrooveLM added a test pattern. "
                                       "Texture 2 (Cutoff) does not change the sound.");
         CHECK(rig.part().notes[0].pitch == 50);
         CHECK(rig.part().scale == rig.session().scale);
@@ -3279,8 +3278,9 @@ TEST_CASE("The controller refuses a preset that the track cannot use (F3)") {
     Rig rig;
     SECTION("a composition for an empty track") {
         rig.controller->loadPreset(rig.id(), presetOf(PresetContent::composition));
-        CHECK(rig.status().message == "Octet cannot load the preset. Reason: The track has no sound. Load a "
-                                      "patch first. The track stays empty.");
+        CHECK(rig.status().message ==
+              "GrooveLM cannot load the preset. Reason: The track has no sound. Load a "
+              "patch first. The track stays empty.");
         CHECK(rig.track().versions.empty());
     }
     SECTION("a composition for a sound of a different backend") {
@@ -3296,7 +3296,7 @@ TEST_CASE("The controller refuses a preset that the track cannot use (F3)") {
         stored.backendId = "other";
         rig.controller->loadPreset(
             rig.id(), presetOf(GENERATE(PresetContent::patch, PresetContent::patchAndComposition), stored));
-        CHECK(rig.status().message == "Octet cannot load the preset. Reason: The patch needs the backend "
+        CHECK(rig.status().message == "GrooveLM cannot load the preset. Reason: The patch needs the backend "
                                       "\"other\". Version 1 continues.");
         CHECK(rig.track().versions.size() == 1);
     }
@@ -3661,7 +3661,7 @@ TEST_CASE("A patch on a track without notes tells nothing about step values (F3,
     });
     REQUIRE(rig.part().notes.empty());
     rig.load(presetOf(FakeBackend::makePart("Patch", 16), PresetContent::patch));
-    CHECK(rig.status().message == "The track had no notes, so Octet added a test pattern.");
+    CHECK(rig.status().message == "The track had no notes, so GrooveLM added a test pattern.");
 }
 
 TEST_CASE("An example takes no lock and has only the message about automation (F7)") {

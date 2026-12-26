@@ -14,7 +14,7 @@ TEST_CASE("Each preset of the factory library passes the check, and each knob ch
     const auto backend = makeCsoundBackend();
     int count = 0;
     for (const auto& file : std::filesystem::directory_iterator(OCTET_SOURCE_DIR "/app/factory")) {
-        if (file.path().extension() != ".octetpreset")
+        if (file.path().extension() != ".groovelmpreset")
             continue;
         CAPTURE(file.path().filename().string());
         std::ifstream stream(file.path(), std::ios::binary);

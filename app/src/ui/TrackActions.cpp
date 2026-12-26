@@ -271,7 +271,7 @@ void TrackActions::duplicate(std::uint64_t id) {
     std::optional<std::uint64_t> added;
     edit([&](SessionController& c) { added = c.duplicateTrack(id); });
     if (!added)
-        return processor_.setNotice("Octet cannot duplicate the track. A session has at most 16 tracks.");
+        return processor_.setNotice("GrooveLM cannot duplicate the track. A session has at most 16 tracks.");
     knobPages_[*added] = knobPage(id);
     select(*added);
 }
@@ -599,7 +599,7 @@ bool TrackActions::isQuestionOutOfDate(const SessionController& controller) cons
 }
 
 /// The model can change while the question is open, for example in a different instance. "Send audio" is then
-/// an answer about the wrong provider, and Octet starts again.
+/// an answer about the wrong provider, and GrooveLM starts again.
 void TrackActions::askBeforeUpload(std::uint64_t id, const ModelConnection::View& model) {
     AskedTrack asked{0, id};
     processor_.gate().edit([&](SessionController& c) { asked.session = c.sessionNumber(); });
@@ -802,7 +802,7 @@ juce::PopupMenu TrackActions::makePresetMenu(std::uint64_t id) {
     if (const int count = notUsable.getNumItems(); count > 0)
         menu.addSubMenu("Not usable (" + juce::String(count) + ")", notUsable);
     if (!listing.isComplete)
-        addDisabledItem(menu, "Octet shows only the first " +
+        addDisabledItem(menu, "GrooveLM shows only the first " +
                                   juce::String(static_cast<int>(PresetStore::kMaxFiles)) + " presets.");
     menu.addSeparator();
     menu.addItem("Show presets in Finder", whileOpen([this] { processor_.presets().showInFinder(); }));

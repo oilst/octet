@@ -27,7 +27,8 @@ struct ConnectionStatus {
     bool operator==(const ConnectionStatus&) const = default;
 };
 
-/// Can the model hear audio (F5)? `unknown`: the provider selects the model, and Octet cannot see which one.
+/// Can the model hear audio (F5)? `unknown`: the provider selects the model, and GrooveLM cannot see which
+/// one.
 enum class AudioInput { none, unknown, supported };
 
 /// The selected part of an audio file as a WAV file: PCM, 16 bits, mono, 44.1 kHz, without a name or tags.

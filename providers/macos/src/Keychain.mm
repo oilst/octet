@@ -46,7 +46,7 @@ ApiKey Keychain::read() {
         const OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &found);
         if (status == errSecItemNotFound)
             return {};
-        if (isRefused(status)) // Octet does not ask again by itself, so the user must start it
+        if (isRefused(status)) // GrooveLM does not ask again by itself, so the user must start it
             return {{},
                     "macOS did not permit the access to the API key in the keychain. Open the model settings, "
                     "click Check again, and select Allow."};

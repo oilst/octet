@@ -28,9 +28,9 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 
-constexpr const char* kCannotOpen = "Octet cannot open the file. Load it again.";
+constexpr const char* kCannotOpen = "GrooveLM cannot open the file. Load it again.";
 constexpr const char* kCannotRead =
-    "Octet cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without copy protection.";
+    "GrooveLM cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without copy protection.";
 constexpr const char* kTooLong = "The file is longer than 20 minutes. Use a shorter file.";
 constexpr const char* kTooShort = "The file is too short. Use at least 0.2 seconds.";
 constexpr const char* kSilent = "This part of the file is silent. Select a different start.";
@@ -129,7 +129,7 @@ void patch(const juce::File& file, const char* chunk, int offset, std::uint32_t 
 
 // --- the formats ---
 
-TEST_CASE("Octet reads WAV, AIFF, FLAC and Ogg files with different sample rates (F5)") {
+TEST_CASE("GrooveLM reads WAV, AIFF, FLAC and Ogg files with different sample rates (F5)") {
     const AudioFiles files;
     const double sampleRate = GENERATE(8000.0, 44100.0, 48000.0, 96000.0, 192000.0);
     const auto name = GENERATE(as<std::string>(), "WAV", "AIFF", "FLAC", "Ogg");
@@ -166,7 +166,7 @@ TEST_CASE("Octet reads WAV, AIFF, FLAC and Ogg files with different sample rates
     CHECK_THAT(result.values.length, WithinAbs(1.5, 0.002));
 }
 
-TEST_CASE("Octet reads M4A and CAF files with the decoder of macOS (F5)") {
+TEST_CASE("GrooveLM reads M4A and CAF files with the decoder of macOS (F5)") {
     const AudioFiles files;
     const bool isM4a = GENERATE(true, false);
     writeWithMacOs(files.file("loop"), isM4a ? kAudioFileM4AType : kAudioFileCAFType,
@@ -302,7 +302,7 @@ TEST_CASE("A file with opposite channels gives its louder channel (F5)") {
 
 // --- the errors ---
 
-TEST_CASE("Octet tells why it cannot use a file (F5)") {
+TEST_CASE("GrooveLM tells why it cannot use a file (F5)") {
     const AudioFiles files;
     const auto good = files.tone("good.wav");
 
@@ -366,7 +366,7 @@ TEST_CASE("Octet tells why it cannot use a file (F5)") {
     }
 }
 
-TEST_CASE("Octet reads only regular files and never waits for one (F5)") {
+TEST_CASE("GrooveLM reads only regular files and never waits for one (F5)") {
     const AudioFiles files;
     const auto pipe = files.path("pipe.wav");
     REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
@@ -382,7 +382,7 @@ TEST_CASE("Octet reads only regular files and never waits for one (F5)") {
     CHECK(load(files.path("link.wav")).error.empty());
 }
 
-TEST_CASE("A damaged header does not stop Octet and does not use much memory (F5)") {
+TEST_CASE("A damaged header does not stop GrooveLM and does not use much memory (F5)") {
     const AudioFiles files;
     const auto path = files.tone("loop.wav");
     const auto wav = files.file("loop.wav");
@@ -475,7 +475,7 @@ TEST_CASE("Much metadata in a WAV file does not need much time or memory (F5)") 
     CHECK(differenceFromTone(clip.right, 1, 0.0) < 0.01);
 }
 
-TEST_CASE("Octet finds a problem of the disk and a change of the file during the read (F5)") {
+TEST_CASE("GrooveLM finds a problem of the disk and a change of the file during the read (F5)") {
     const AudioFiles files;
     const auto path = files.tone("loop.wav", 10.0);
     const int when = GENERATE(1, 2, 12); // at the format, at the overview, and at the clip
@@ -669,7 +669,7 @@ struct AudioHost : AudioFiles, Host {
 TEST_CASE("The processor measures a file, and the project does not change (F5, H6)") {
     AudioHost host;
     std::string state = host.state();
-    if (GENERATE(false, true)) { // also after a state that Octet cannot read: the bytes must stay
+    if (GENERATE(false, true)) { // also after a state that GrooveLM cannot read: the bytes must stay
         state = "nonsense";
         host.setState(state);
         runMessages(0.1);

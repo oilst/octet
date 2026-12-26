@@ -50,7 +50,7 @@ itself has solo.
 | The transport is stopped | Yes, as if it plays |
 | The instrument did not load, or the overload protection stopped it | Yes. The part is still in the session |
 
-Octet reads all of this when it starts to write the request, not when the user clicks Generate. A change of the user
+GrooveLM reads all of this when it starts to write the request, not when the user clicks Generate. A change of the user
 while the model reads the prompt thus counts. A repair (G6, K7) uses the same text as the first request.
 
 All other tracks with a current version keep a summary, as today. The summary of drums has their drum numbers, but no
@@ -60,10 +60,11 @@ times.
 
 `kPrivacyText` changes. The first sentence is then:
 
-> Octet sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session (tempo, scale,
+> GrooveLM sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session (tempo,
+scale,
 > other tracks) to the provider that you select.
 
-The README gets the same change: "Octet sends your prompts, the code, the knobs and the notes of the tracks, and
+The README gets the same change: "GrooveLM sends your prompts, the code, the knobs and the notes of the tracks, and
 facts about the session to the provider." F2 adds one message, for the limit of the notes (see "Limits and errors"). It
 adds no question and no new state of a track.
 
@@ -167,8 +168,8 @@ gets the words `A track without a title` in the place of the title in quotes, an
 - Notes with the same start and the same length are one entry with `+` between the pitches. The pitches are ascending,
   and each pitch comes one time.
 - The entries are ascending by start, then by length.
-- Octet rounds the start and the length to 0.001 beats before it compares them. It writes them with `number()`, so there
-  are no zeros at the end. A length is 0.001 at least. A start can become equal to the length of the pass. This is
+- GrooveLM rounds the start and the length to 0.001 beats before it compares them. It writes them with `number()`, so
+  there are no zeros at the end. A length is 0.001 at least. A start can become equal to the length of the pass. This is
   correct, because it is the start of the next pass.
 
 **The introduction.** If at least one track gives its notes, this text replaces the introduction of today, which asks
@@ -186,7 +187,7 @@ asks for a different harmony, follow THE REQUEST:
 If the checkbox is off, or if no track gives its notes, the introduction of today stays, word for word. If there are no
 other tracks with a version, the text "There are no other tracks." stays.
 
-**Example.** The user opens [examples/default.octet](../../examples/default.octet), mutes "Disco bass" and "Glass
+**Example.** The user opens [examples/default.groovelm](../../examples/default.groovelm), mutes "Disco bass" and "Glass
 bells", adds a track and asks for "warm bass, long notes". The list after the introduction is:
 
 ```
@@ -210,9 +211,9 @@ summary line is:
 ```
 
 **The limit.** `kMaxHarmonyBytes` is 12,000. It counts all lines with notes, each with its start and its new line. While
-the sum is larger, Octet removes the longest of these lines. If two lines have the same length, the later track in the
-session loses its line first. The summary line of the track stays. The entries of 400 notes need less than 7,700 bytes,
-so one track always fits. The entries of "Disco bass" need 790 bytes. In the 149 pitched first answers in
+the sum is larger, GrooveLM removes the longest of these lines. If two lines have the same length, the later track in
+the session loses its line first. The summary line of the track stays. The entries of 400 notes need less than 7,700
+bytes, so one track always fits. The entries of "Disco bass" need 790 bytes. In the 149 pitched first answers in
 `quality/results`, the median is 230 bytes and the maximum is 1,442 bytes.
 
 The controller calls `tracksAboveHarmonyLimit` together with `writingRequest`, and keeps the message in `Generation`.
@@ -254,8 +255,8 @@ provider gives real numbers.
   increase `TrackState::edits`, because a repaired part (K7) must still replace the first part.
 - [SessionCodec.cpp](../../core/src/SessionCodec.cpp): `writeTrack` writes `"matchHarmony": false` if the checkbox is
   off, and no member if it is on. `readTrack` uses `member(object, "matchHarmony") != false`. A missing or a wrong value
-  thus gives "on". The number of the format does not change. An older Octet ignores the member and removes it with the
-  next save.
+  thus gives "on". The number of the format does not change. An older GrooveLM ignores the member and removes it with
+  the next save.
 - The state of the plugin and the Audio Unit has the same text, so it needs no more code.
 - All new code runs on the message thread, inside the lock of `SessionGate`. The audio thread gets the same `Pattern` as
   before.
@@ -286,7 +287,7 @@ provider gives real numbers.
 | A different track is still in its own generation | Its current version counts. An empty track has none. Tracks that generate at the same time thus do not match each other |
 | The user mutes a track after the request started | The request does not change. The next one does |
 | The code of a track plays other pitches than its notes, for example a fifth above | The model sees only the notes |
-| The model does not match the harmony | Octet does not measure this. The part plays, and the user can generate again |
+| The model does not match the harmony | GrooveLM does not measure this. The part plays, and the user can generate again |
 
 ## Changes of requirements
 
@@ -299,7 +300,7 @@ provider gives real numbers.
 | [features.md](../features.md), F2 | The text of the checkbox is "Match harmony to existing tracks". The tick when F2 is ready |
 | `kPrivacyText` in [RouteText.cpp](../../app/src/ui/RouteText.cpp), and the [README](../../README.md) | The new sentence (Q8) |
 
-The text of Octet Companion stays, because it speaks only of "the text that Octet gives it".
+The text of GrooveLM Companion stays, because it speaks only of "the text that GrooveLM gives it".
 
 ## Tests
 
@@ -357,7 +358,8 @@ state `no-track` shows the disabled checkbox.
 5. Add `drawToggleButton` to `OctetLookAndFeel`.
 6. Add `Track::matchHarmony`, `setMatchHarmony` and the member in the session file. The value has no effect yet.
 7. Add the lines with notes, the new introduction, the limit, the checkbox, the privacy text and the README sentence in
-   one change. The default is on, so no version of Octet may send notes without the checkbox and the new privacy text.
+   one change. The default is on, so no version of GrooveLM may send notes without the checkbox and the new privacy
+   text.
 8. Correct architecture.md, status.md and features.md, and add the state of `octet_ui_snapshot`.
 
 ## Not in this version

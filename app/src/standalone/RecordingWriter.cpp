@@ -18,7 +18,7 @@ std::filesystem::path systemPath(const juce::File& file) {
 } // namespace
 
 RecordingWriter::RecordingWriter(BarCapture& capture, Job job)
-    : Thread("Octet recording writer"), capture_(capture), job_(std::move(job)) {
+    : Thread("GrooveLM recording writer"), capture_(capture), job_(std::move(job)) {
     if (!startThread())
         failToStart(EAGAIN);
 }

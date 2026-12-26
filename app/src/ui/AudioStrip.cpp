@@ -67,7 +67,8 @@ juce::String AudioStrip::valueText() const {
 }
 
 juce::String AudioStrip::getTooltip() {
-    return isEnabled() ? "Octet uses " + valueText() + ". Click or drag to move the start." : juce::String();
+    return isEnabled() ? "GrooveLM uses " + valueText() + ". Click or drag to move the start."
+                       : juce::String();
 }
 
 void AudioStrip::moveTo(double seconds) {

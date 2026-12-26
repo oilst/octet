@@ -215,7 +215,7 @@ TEST_CASE("A good look does not end a problem that only a request can see (M8)")
         CHECK(rig.refresh({0, {}, {}, "There is no network.", false}).message == "There is no network.");
         CHECK(rig.refresh() == problem);
     }
-    SECTION("a request that Octet cannot send does not end it") {
+    SECTION("a request that GrooveLM cannot send does not end it") {
         ModelRequest request = ClaudeRig::request();
         request.schema = "no JSON";
         CHECK_FALSE(rig.provider.send(request, rig.token).error.empty());

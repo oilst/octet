@@ -183,7 +183,7 @@ bool PluginProcessor::loadSessionText(std::string_view text) {
     std::string error;
     if (openSession(text, error))
         return true;
-    setNotice("Octet could not read the session. The current session stays. Reason: " +
+    setNotice("GrooveLM could not read the session. The current session stays. Reason: " +
               juce::String::fromUTF8(error.c_str()));
     return false;
 }
@@ -214,8 +214,8 @@ void PluginProcessor::setStateInformation(const void* data, int sizeInBytes) {
         versionChangesAtUnreadable_ = controller.versionChanges();
     });
     setNotice(
-        "Octet could not read the session of this project, so the session is empty. The project keeps the "
-        "old data until you change something in Octet. Reason: " +
+        "GrooveLM could not read the session of this project, so the session is empty. The project keeps the "
+        "old data until you change something in GrooveLM. Reason: " +
         juce::String::fromUTF8(error.c_str()));
 }
 

@@ -1,6 +1,6 @@
 // octet_ui_snapshot: writes pictures of the editor to PNG files, without a window or a host.
 //
-//     octet_ui_snapshot folder [session.octet | scene]
+//     octet_ui_snapshot folder [session.groovelm | scene]
 //
 // Without a session file, the pictures show the example session. With the start of the name of a scene, for
 // example "knob-pages", the program writes only these pictures. The pictures with a name show the states of
@@ -346,7 +346,7 @@ public:
     }
     // --- the audio file in the prompt (F5). No file exists: the scenes give the results of the jobs. ---
 
-    /// The first track gets a new file, and Octet measures it.
+    /// The first track gets a new file, and GrooveLM measures it.
     void startAudio(const std::string& name = "Night drive, main loop.wav") {
         processor->gate().edit([&, id = firstTrack()](octet::SessionController& c) {
             audioJob_ = c.startAudio(id, {"/not used/" + name, name, 0.0, 0.0, {}}, true);
@@ -369,7 +369,7 @@ public:
             c.finishAudio(id, audioJob_, std::move(result));
         });
     }
-    /// The model of the agent tool accepts audio, or Octet does not know it.
+    /// The model of the agent tool accepts audio, or GrooveLM does not know it.
     void useAgentModel(const std::string& name, octet::AudioInput audio) {
         fake.agent->setModels({{"fake-model", name, true, false, audio}});
     }
@@ -496,8 +496,8 @@ const std::vector<juce::Point<int>> kHeaderSizes{kSmallest,   {878, 512},  {880,
 const std::vector<juce::Point<int>> kAllSizes{kSmallest, kDefault, kLargest};
 
 const std::string kLongError =
-    "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
-    "Octet app, then try again.";
+    "No program starts the agent tool now. Open the newest version of GrooveLM Companion or of the "
+    "GrooveLM app, then try again.";
 
 std::vector<Scene> makeScenes() {
     return {
@@ -741,8 +741,9 @@ std::vector<Scene> makeScenes() {
         {"audio-error", true,
          [](Stage& stage) {
              stage.startAudio("Notes.pdf");
-             stage.finishAudio("Octet cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without "
-                               "copy protection.");
+             stage.finishAudio(
+                 "GrooveLM cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without "
+                 "copy protection.");
          },
          kAllSizes},
         {"audio-error-old-clip", true, // the clip from before can still go out
@@ -944,7 +945,8 @@ std::vector<Scene> makeScenes() {
         {"recording-no-access", true,
          [](Stage& stage) {
              stage.processor->setNotice(
-                 "Octet cannot write in the folder /Users/me/Music/Recordings. Allow it in System Settings, "
+                 "GrooveLM cannot write in the folder /Users/me/Music/Recordings. Allow it in System "
+                 "Settings, "
                  "Privacy & Security, Files and Folders, or select a different folder in the Session menu.");
          }},
     };
@@ -1016,14 +1018,15 @@ bool writeSplash(const juce::File& folder) {
 
 int main(int argc, char** argv) {
     if (argc < 2 || argc > 3) {
-        std::cerr << "Use: octet_ui_snapshot folder [session.octet | scene]\n";
+        std::cerr << "Use: octet_ui_snapshot folder [session.groovelm | scene]\n";
         return 2;
     }
     const juce::ScopedJuceInitialiser_GUI juceIsRunning;
     const auto current = juce::File::getCurrentWorkingDirectory();
     const auto folder = current.getChildFile(juce::String::fromUTF8(argv[1]));
     const auto choice = juce::String::fromUTF8(argc == 3 ? argv[2] : "");
-    const auto session = choice.endsWith(".octet") ? current.getChildFile(choice) : juce::File();
+    const bool isFile = choice.endsWith(".groovelm") || choice.endsWith(".octet");
+    const auto session = isFile ? current.getChildFile(choice) : juce::File();
     if (!folder.createDirectory()) {
         std::cerr << "Cannot make the folder.\n";
         return 1;

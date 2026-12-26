@@ -21,7 +21,7 @@ const std::vector<ErrorCase> kErrors = {
     {401, "authentication", "not correct", ConnectionState::notSignedIn},
     {402, "payment_required", "Add credits at openrouter.ai/settings/credits", ConnectionState::error},
     {403, "permission_denied", "permission", ConnectionState::error},
-    {404, "not_found", "No company offers the model " + kSonnet + " with the data rule of Octet",
+    {404, "not_found", "No company offers the model " + kSonnet + " with the data rule of GrooveLM",
      ConnectionState::connected},
     {408, "timeout", "too much time", ConnectionState::error},
     {413, "payload_too_large", "too large", ConnectionState::connected},

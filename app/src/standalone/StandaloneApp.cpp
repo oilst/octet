@@ -39,7 +39,8 @@ constexpr int kTitleUpdatesPerSecond = 2;
 class MainWindow final : public juce::DocumentWindow {
 public:
     MainWindow(juce::AudioProcessor& processor, juce::PropertiesFile& settings)
-        : DocumentWindow("Octet", theme::background, allButtons), processor_(processor), settings_(settings) {
+        : DocumentWindow("GrooveLM", theme::background, allButtons), processor_(processor),
+          settings_(settings) {
         setUsingNativeTitleBar(true);
         if (auto* editor = processor.createEditorAndMakeActive()) {
             setResizable(editor->isResizable(), false);
@@ -89,14 +90,14 @@ class StandaloneApp final : public juce::JUCEApplication,
 public:
     StandaloneApp() {
         juce::PropertiesFile::Options options;
-        options.applicationName = "Octet";
-        options.folderName = "Octet";
+        options.applicationName = "GrooveLM";
+        options.folderName = "GrooveLM";
         options.filenameSuffix = ".settings";
         options.osxLibrarySubFolder = "Application Support";
         properties_.setStorageParameters(options);
     }
 
-    const juce::String getApplicationName() override { return "Octet"; }
+    const juce::String getApplicationName() override { return "GrooveLM"; }
     const juce::String getApplicationVersion() override { return JucePlugin_VersionString; }
     bool moreThanOneInstanceAllowed() override { return true; }
 
@@ -332,7 +333,7 @@ private:
     void updateTitle() {
         if (window_ == nullptr)
             return;
-        window_->setName("Octet - " + document_->name() +
+        window_->setName("GrooveLM - " + document_->name() +
                          (document_->hasUnsavedChanges() ? " (not saved)" : ""));
     }
 

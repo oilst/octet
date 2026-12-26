@@ -128,7 +128,7 @@ ConnectionStatus CommandLineTool::notSignedIn() const {
 }
 
 ConnectionStatus CommandLineTool::cannotStart(const std::string& reason) const {
-    return {ConnectionState::error, "Octet cannot start " + name() + ": " + reason + "."};
+    return {ConnectionState::error, "GrooveLM cannot start " + name() + ": " + reason + "."};
 }
 
 ConnectionStatus CommandLineTool::describeFailure(const ChildResult& result,
@@ -295,7 +295,7 @@ ModelAnswer CommandLineTool::finishAudioRun(const ModelRequest& request, AcpResu
         };
         if (result.hasUsedTool)
             return failRequest(name() +
-                               " used a tool. Octet stopped the request, because all tools must be off.");
+                               " used a tool. GrooveLM stopped the request, because all tools must be off.");
         if (result.isClipRefused)
             return failRequest(kClipRefused);
         return fail(request, describeFailure(result.child, result.error));

@@ -48,7 +48,7 @@ std::string makeFolder(const std::string& socketPath) {
     std::filesystem::create_directories(folder.parent_path(), error);
     if (::mkdir(folder.c_str(), S_IRWXU) == 0)
         return {};
-    std::string problem = systemMessage("Octet cannot make the folder " + folder.string());
+    std::string problem = systemMessage("GrooveLM cannot make the folder " + folder.string());
     // A different companion can make it at the same time.
     return std::filesystem::is_directory(folder, error) ? std::string() : problem;
 }
@@ -59,11 +59,11 @@ std::string lockSocket(const std::string& socketPath, Descriptor& lock) {
     const std::string path = socketPath + ".lock";
     lock = Descriptor(::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR));
     if (!lock.isOpen())
-        return systemMessage("Octet cannot open " + path);
+        return systemMessage("GrooveLM cannot open " + path);
     if (::flock(lock.get(), LOCK_EX | LOCK_NB) == 0)
         return {};
     return errno == EWOULDBLOCK ? CompanionServer::kServedElsewhere
-                                : systemMessage("Octet cannot lock " + path);
+                                : systemMessage("GrooveLM cannot lock " + path);
 }
 
 bool isSocketFile(const std::string& path) {
@@ -76,17 +76,17 @@ std::string removeOldSocket(const std::string& path, const sockaddr_un& address,
                             Deadline deadline) {
     struct stat info{};
     if (::lstat(path.c_str(), &info) != 0)
-        return errno == ENOENT ? std::string() : systemMessage("Octet cannot use " + path);
+        return errno == ENOENT ? std::string() : systemMessage("GrooveLM cannot use " + path);
     if (!S_ISSOCK(info.st_mode))
-        return "Octet cannot use " + path + ", because a different file has this name.";
+        return "GrooveLM cannot use " + path + ", because a different file has this name.";
     const Descriptor probe = makeSocket();
     errno = connectTo(probe.get(), address, wake, deadline);
     if (errno == 0)
         return CompanionServer::kServedElsewhere;
     if (errno != ECONNREFUSED)
-        return systemMessage("Octet cannot use " + path);
+        return systemMessage("GrooveLM cannot use " + path);
     if (::unlink(path.c_str()) != 0)
-        return systemMessage("Octet cannot remove " + path);
+        return systemMessage("GrooveLM cannot remove " + path);
     return {};
 }
 
@@ -94,9 +94,9 @@ std::string removeOldSocket(const std::string& path, const sockaddr_un& address,
 std::string listenAt(const std::string& path, const sockaddr_un& address, Descriptor& listener) {
     listener = makeSocket();
     if (::bind(listener.get(), reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0)
-        return systemMessage("Octet cannot make the socket " + path);
+        return systemMessage("GrooveLM cannot make the socket " + path);
     if (::chmod(path.c_str(), S_IRUSR | S_IWUSR) != 0 || ::listen(listener.get(), kListenQueue) != 0) {
-        std::string problem = systemMessage("Octet cannot open the socket " + path);
+        std::string problem = systemMessage("GrooveLM cannot open the socket " + path);
         ::unlink(path.c_str());
         return problem;
     }
@@ -177,7 +177,7 @@ std::string CompanionServer::Impl::start() {
             acceptThread = std::thread([this] { acceptClients(); });
         }
     } catch (const std::exception& e) {
-        problem = std::string("Octet cannot start its server: ") + e.what() + ".";
+        problem = std::string("GrooveLM cannot start its server: ") + e.what() + ".";
     }
     if (!problem.empty())
         close();

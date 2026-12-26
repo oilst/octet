@@ -38,7 +38,7 @@ thread, and the output is not the same in each pass (H3).
 ## Consequences
 
 - Tests find no allocation and no mutex lock in `render()`, also during a release, a reset and a runtime error (H7).
-- Octet needs its own build of Csound. A library without the patch works, but it takes a free lock in each frame.
+- GrooveLM needs its own build of Csound. A library without the patch works, but it takes a free lock in each frame.
 - A compile error or a runtime error of one track cannot change a different track.
 - The old version rings out in its own instance (B5, B8).
 - The backend contract does not change. S7 already forbids the assumption of a shared engine.

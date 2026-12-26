@@ -5,7 +5,9 @@
 namespace octet {
 namespace {
 
-constexpr const char* kExtension = ".octet";
+constexpr const char* kExtension = ".groovelm";
+constexpr const char* kOpenPattern =
+    "*.groovelm;*.octet"; // the second one is from the earlier name of the app
 constexpr const char* kLastSessionKey = "lastSession";
 constexpr const char* kRecentKey = "recentSessions";
 constexpr int kMaximumRecentFiles = 10;
@@ -84,8 +86,7 @@ void SessionDocument::chooseAndOpen() {
         const auto folder = file_ == juce::File()
                                 ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                                 : file_.getParentDirectory();
-        chooser_ =
-            std::make_unique<juce::FileChooser>("Open a session", folder, juce::String("*") + kExtension);
+        chooser_ = std::make_unique<juce::FileChooser>("Open a session", folder, kOpenPattern);
         chooser_->launchAsync(
             juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
             [self = juce::WeakReference<SessionDocument>(this)](const juce::FileChooser& chooser) {
@@ -104,7 +105,7 @@ void SessionDocument::openNow(const juce::File& file) {
     if (!text) {
         recent_.removeFile(file);
         showError("The session did not open",
-                  "Octet could not read the file " + file.getFullPathName() + ".");
+                  "GrooveLM could not read the file " + file.getFullPathName() + ".");
         return;
     }
     tellSessionChange();
@@ -122,14 +123,14 @@ void SessionDocument::openNow(const juce::File& file) {
 
 bool SessionDocument::writeTo(const juce::File& file) {
     const auto text = processor_.saveSessionText();
-    if (text.size() > kMaxSessionTextBytes) { // Octet could not open this file again
+    if (text.size() > kMaxSessionTextBytes) { // GrooveLM could not open this file again
         showError("The session is not saved",
                   "The session is too large. Remove tracks, and then save it again.");
         return false;
     }
     if (!replaceUserFile(file, text)) {
         showError("The session is not saved",
-                  "Octet could not write the file " + file.getFullPathName() + ".");
+                  "GrooveLM could not write the file " + file.getFullPathName() + ".");
         return false;
     }
     file_ = file;
@@ -147,7 +148,7 @@ void SessionDocument::save(std::function<void()> next) {
 
 void SessionDocument::saveAs(std::function<void()> next) {
     const auto start = file_ != juce::File()
-                           ? file_
+                           ? file_.withFileExtension(kExtension)
                            : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                                  .getChildFile(name() + kExtension);
     chooser_ = std::make_unique<juce::FileChooser>("Save the session", start, juce::String("*") + kExtension);

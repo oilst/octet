@@ -1,5 +1,5 @@
 # macOS shows this text if it asks the user for the access to one of these folders.
-set(folder_text "<string>Octet stores your recordings and opens your sessions and audio files in this folder.</string>")
+set(folder_text "<string>GrooveLM stores your recordings and opens your sessions and audio files in this folder.</string>")
 set(folder_plist "")
 foreach(folder DownloadsFolder DocumentsFolder DesktopFolder RemovableVolumes NetworkVolumes)
     string(APPEND folder_plist "<key>NS${folder}UsageDescription</key>${folder_text}")
@@ -10,15 +10,16 @@ juce_add_binary_data(octet_brand HEADER_NAME BrandData.h NAMESPACE BrandData SOU
 set_target_properties(octet_brand PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 juce_add_plugin(Octet
-    PRODUCT_NAME "Octet"
-    PLUGIN_NAME "Octet"
+    PRODUCT_NAME "GrooveLM"
+    PLUGIN_NAME "GrooveLM"
     DESCRIPTION "AI instrument rack"
     COMPANY_NAME "Comerge"
-    BUNDLE_ID ch.octet.rack
+    BUNDLE_ID ch.groovelm.rack
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-small.png"
-    PLUGIN_MANUFACTURER_CODE Octt
-    PLUGIN_CODE Oct1
+    PLUGIN_MANUFACTURER_CODE Grlm
+    PLUGIN_CODE Grl1
+    AU_EXPORT_PREFIX GrooveLMAU
     FORMATS VST3 AU Standalone
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT FALSE
@@ -34,7 +35,7 @@ juce_add_plugin(Octet
     COPY_PLUGIN_AFTER_BUILD ${OCTET_INSTALL_PLUGINS})
 
 # The factory library is part of the program, so each installation has the same presets (F3).
-file(GLOB OCTET_FACTORY_PRESETS CONFIGURE_DEPENDS factory/*.octetpreset)
+file(GLOB OCTET_FACTORY_PRESETS CONFIGURE_DEPENDS factory/*.groovelmpreset)
 juce_add_binary_data(OctetFactoryPresets
     HEADER_NAME FactoryPresetData.h
     NAMESPACE FactoryPresetData
@@ -86,7 +87,7 @@ endif()
 if(APPLE)
     target_link_options(Octet_VST3 PRIVATE
         "LINKER:-exported_symbol,_GetPluginFactory,-exported_symbol,_bundleEntry,-exported_symbol,_bundleExit")
-    target_link_options(Octet_AU PRIVATE "LINKER:-exported_symbol,_OctetAUFactory")
+    target_link_options(Octet_AU PRIVATE "LINKER:-exported_symbol,_GrooveLMAUFactory")
 endif()
 
 # JUCE signs only the VST3 bundle. The linker signs the binaries of the other two, but not their bundles.

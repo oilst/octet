@@ -32,7 +32,7 @@ juce::String causeText(CaptureEnd end) {
     case CaptureEnd::tooSlow:
         return "The disk was too slow, so the recording ended. ";
     case CaptureEnd::writeFailed:
-        return "Octet could not write to the disk, so the recording ended. Look at the free space. ";
+        return "GrooveLM could not write to the disk, so the recording ended. Look at the free space. ";
     case CaptureEnd::tooLong:
         return "A WAV file cannot have more than 4 GB, so the recording ended. ";
     case CaptureEnd::pressed:
@@ -48,7 +48,7 @@ juce::String startErrorMessage(const RecordingWriter& writer) {
     const auto folder = writer.file().getParentDirectory().getFullPathName();
     switch (writer.startError()) {
     case StartError::noAccess:
-        return "Octet cannot write in the folder " + folder +
+        return "GrooveLM cannot write in the folder " + folder +
                ". Allow it in System Settings, Privacy & Security, Files and Folders, or select a different "
                "folder in the Session menu.";
     case StartError::folderMissing:
@@ -58,7 +58,7 @@ juce::String startErrorMessage(const RecordingWriter& writer) {
     case StartError::other:
         break;
     }
-    return "Octet could not make the file for the recording. Reason: " + writer.startErrorText() + ".";
+    return "GrooveLM could not make the file for the recording. Reason: " + writer.startErrorText() + ".";
 }
 
 /// Cuts the text at the border of a character.
@@ -253,7 +253,7 @@ juce::String Recorder::resultMessage(CaptureEnd end) const {
     if (hadNoAudio_)
         return kNoAudioAtStart;
     if (writer_->frames() == 0)
-        return causeText(end) + "The recording has no full bar, so Octet kept no file.";
+        return causeText(end) + "The recording has no full bar, so GrooveLM kept no file.";
     const double samplesPerBar = kBeatsPerBar * 60.0 * sampleRate_ / tempo_;
     const int bars = juce::roundToInt(static_cast<double>(writer_->frames()) / samplesPerBar);
     const auto file = writer_->file();

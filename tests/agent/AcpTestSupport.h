@@ -24,7 +24,7 @@ our @models = ('gemini-4-neon', 'gemini-4-pro-high', 'gemini-5', 'gemini-4-orche
 our @levels = ('low', 'medium', 'high');
 our %value = (model => 'gemini-4-neon', thought_level => 'medium', mode => 'default');
 our $session = 'session-1';
-our $plans = 0; # Octet sets the mode "plan" two times. The prompt follows
+our $plans = 0; # GrooveLM sets the mode "plan" two times. The prompt follows
 
 sub send_line { print STDOUT $json->encode($_[0]), "\n"; }
 sub answer { my ($m, $result) = @_; send_line({jsonrpc => '2.0', id => $m->{id}, result => $result}); }
@@ -147,7 +147,7 @@ inline std::vector<Json> messages(const TestFolder& folder) {
         list.push_back(Json::parse(line));
     return list;
 }
-/// Their methods. An answer of Octet is "answer".
+/// Their methods. An answer of GrooveLM is "answer".
 inline std::vector<std::string> methods(const TestFolder& folder) {
     std::vector<std::string> list;
     for (const Json& message : messages(folder))

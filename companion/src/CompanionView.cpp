@@ -118,17 +118,19 @@ CompanionView::CompanionView()
       privacyTitle_(theme::font(theme::typeBody, true), theme::text),
       privacy_(theme::font(theme::typeSmall), theme::dim),
       closeNote_(theme::font(theme::typeSmall), theme::dim) {
-    title_.setText("Octet Companion");
+    title_.setText("GrooveLM Companion");
     introduction_.setText(
-        "Octet Companion connects Octet to the AI tool that is installed on this computer. When you "
-        "generate a track, it starts the tool and gives the answer to Octet.");
+        "GrooveLM Companion connects GrooveLM to the AI tool that is installed on this computer. When you "
+        "generate a track, it starts the tool and gives the answer to GrooveLM.");
     privacyTitle_.setText("Your data");
-    privacy_.setText(
-        "Octet Companion sends the text that Octet gives it to the installed tool. If you add an audio file "
-        "in Octet and permit the upload, it also sends this audio. The tool sends both to its provider with "
-        "your account, and it can keep a copy on this computer. Octet Companion accepts requests only from "
-        "programs that run on this computer with your user name.");
-    closeNote_.setText("If you close this window, Octet Companion continues in the menu bar.");
+    privacy_.setText("GrooveLM Companion sends the text that GrooveLM gives it to the installed tool. If you "
+                     "add an audio file "
+                     "in GrooveLM and permit the upload, it also sends this audio. The tool sends both to "
+                     "its provider with "
+                     "your account, and it can keep a copy on this computer. GrooveLM Companion accepts "
+                     "requests only from "
+                     "programs that run on this computer with your user name.");
+    closeNote_.setText("If you close this window, GrooveLM Companion continues in the menu bar.");
     addAndMakeVisible(title_);
     addAndMakeVisible(introduction_);
     for (StatusRow& row : rows_)
@@ -142,7 +144,7 @@ CompanionView::CompanionView()
         addAndMakeVisible(component);
     checkButton_.setDescription(
         "Starts the server if it does not run, and looks for the tool and its sign-in");
-    quitButton_.setDescription("Stops all requests and closes Octet Companion");
+    quitButton_.setDescription("Stops all requests and closes GrooveLM Companion");
     checkButton_.onClick = [this] { juce::NullCheckedInvocation::invoke(onCheck); };
     quitButton_.onClick = [this] { juce::NullCheckedInvocation::invoke(onQuit); };
     setSize(kWidth, preferredHeight());

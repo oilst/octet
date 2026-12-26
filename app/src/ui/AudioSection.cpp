@@ -95,7 +95,7 @@ void AudioSection::setView(const AudioView& audio, const juce::String& trackName
 /// After a problem, the clip from before can still go to the model. The destination then stays visible.
 void AudioSection::showText(const AudioView& audio) {
     if (audio.isMeasuring)
-        state_.setText("Octet measures the file...");
+        state_.setText("GrooveLM measures the file...");
     else
         state_.setText(audio.problem, audio.problem.isEmpty() ? "" : "Error. ");
     state_.setVisible(state_.text().isNotEmpty());

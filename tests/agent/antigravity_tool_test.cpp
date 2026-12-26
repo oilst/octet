@@ -482,7 +482,7 @@ TEST_CASE("Only the folders of a companion that does not run are removed") {
     agent::removeOldFolders(folder / "there-is-no-such-folder"); // does nothing
 }
 
-TEST_CASE("Octet finds an installed tool without a start of the tool") {
+TEST_CASE("GrooveLM finds an installed tool without a start of the tool") {
     const TestFolder folder;
     folder.script("touch $T/started", "touch $T/started");
     const Variable path("PATH", folder / "");
@@ -496,7 +496,7 @@ TEST_CASE("The default socket does not depend on HOME") {
     const Variable home("HOME", "/tmp/sandbox");
     CHECK(defaultCompanionSocket() == normal);
     // An older companion uses "companion.sock". It must not answer for the server of this version.
-    CHECK(normal.ends_with("/Library/Application Support/Octet/companion-" +
+    CHECK(normal.ends_with("/Library/Application Support/GrooveLM/companion-" +
                            std::to_string(agent::kProtocolVersion) + ".sock"));
 }
 
@@ -621,7 +621,7 @@ TEST_CASE("A failure with audio has a message and no second try (F5)") {
              ConnectionState::connected},
         Case{"$on{'session/prompt'} = "
              "sub { update({sessionUpdate => 'tool_call', status => 'completed'}); };",
-             "Antigravity used a tool. Octet stopped the request, because all tools must be off.",
+             "Antigravity used a tool. GrooveLM stopped the request, because all tools must be off.",
              ConnectionState::connected},
         Case{"$on{'session/new'} = sub { failure($_[0], -32000, 'Authentication required'); };",
              "Antigravity needs a sign-in. Open Terminal, start agy one time and sign in. Then try again.",

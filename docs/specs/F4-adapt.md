@@ -38,9 +38,9 @@ They are in the side panel, in the rows of the [common rules](README.md#side-pan
 The saved state of Adapt has three values: no value, on, off. "No value" shows as off.
 
 1. A new track and each of the four example tracks have no value.
-2. When the first sound starts to play and there is no value, Octet sets the state to on. After that, the state always
-   has a value, so this occurs one time for each track at most.
-3. A click on the checkbox sets on or off. After that, Octet never changes the state.
+2. When the first sound starts to play and there is no value, GrooveLM sets the state to on. After that, the state
+   always has a value, so this occurs one time for each track at most.
+3. A click on the checkbox sets on or off. After that, GrooveLM never changes the state.
 
 If the user turns Adapt off, it thus stays off, also after more generations, pasted parts and presets. The user can
 turn Adapt on for an example. The model then changes the example.
@@ -89,7 +89,7 @@ An empty field is never equal to the prompt of a version. A version from an audi
 |---|---|
 | "Adapt current sound" for each track, saved. Off for the first sound, on by default after it. Examples do not count, pasted parts and presets count | owner |
 | The source is the sound that plays now. A second click with the same prompt adapts again | owner |
-| "Keep composition" is off by default. On: Octet keeps the notes exactly. Off: the model gets the notes and can change them | owner |
+| "Keep composition" is off by default. On: GrooveLM keeps the notes exactly. Off: the model gets the notes and can change them | owner |
 | Locked knobs stay locked (K4). With F7, this is true only if both sounds have the same number of knobs | owner |
 | "Keep composition" also belongs to the track and is saved. Reason: it is a part of "Adapt", which belongs to the track | spec |
 | A choice of the user before the first sound also counts. Reason: a default is for a user who did not choose | spec |
@@ -99,7 +99,7 @@ An empty field is never equal to the prompt of a version. A version from an audi
 | The model gets the current values of the knobs, not the starting values. Reason: the source is what the user hears | spec |
 | An empty list of notes in the answer means that the notes stay. Reason: the work of the user stays, and the answer is shorter | spec |
 | A list that is equal to the sent notes means the same. Reason: a model can repeat the notes, and the user must not lose step settings for that | spec |
-| Octet copies the composition again directly before the new version plays. Reason: edits during the generation must not get lost | spec |
+| GrooveLM copies the composition again directly before the new version plays. Reason: edits during the generation must not get lost | spec |
 | New notes keep the track length of the source. Reason: the length is a choice of the user (F6). For more bars, the user makes the track longer first | spec |
 | An adapted version keeps the prompt of the original sound. Reason: "darker" alone tells the other tracks nothing | spec |
 | The title, the prompt and the code comments of an imported source do not go to the model. Reason: nobody examined them (G2) | spec |
@@ -159,7 +159,7 @@ std::string describeCurrentSound(const CurrentSound&);
 ```
 
 Example. A `\` at the end of a line shows that the real text continues without a new line. `...` makes only this
-example shorter: Octet never cuts the object.
+example shorter: GrooveLM never cuts the object.
 
 ```
 THE CURRENT SOUND
@@ -177,7 +177,7 @@ what the musician hears now. You can change it.
 - Use the text about the other tracks only for the place of the sound in the mix and for new notes.
 - The notes repeat after 16 beats. For this track, this length replaces the loop length of THE SESSION.
 - If THE REQUEST does not ask for different notes, answer with "notes": []. For this track, an empty list is \
-correct, and Octet keeps the notes.
+correct, and GrooveLM keeps the notes.
 - If THE REQUEST asks for different notes, write all notes of the track, also the ones that do not change. Each note \
 starts before beat 16.
 ```
@@ -185,7 +185,7 @@ starts before beat 16.
 With "Keep composition", this line replaces the last two lines:
 
 ```
-- The musician keeps the notes. Answer with "notes": []. For this track, an empty list is correct. Octet plays the \
+- The musician keeps the notes. Answer with "notes": []. For this track, an empty list is correct. GrooveLM plays the \
 notes above with your sound.
 ```
 
@@ -195,7 +195,7 @@ Rules for the text:
   `"none"`. A part without an effect has `"fx":""`. The JSON text is made in the same way as in `quote()`.
 - A pasted part can have a unit that the schema does not permit, for example `dB`. The model gets `"none"` in its place
   (`isUnitOfAnswer`), also in the text about the locked knobs. If a knob of the answer has `none`, and the label, `min`
-  and `max` of the source, Octet gives it the unit of the source again. Its step values thus stay.
+  and `max` of the source, GrooveLM gives it the unit of the source again. Its step values thus stay.
 - `value`, `t`, `dur` and `vel` have 6 digits, as in `number()`. `min` and `max` are exact, because the step values stay
   only if the range is the same. If the rounding moves `t` to the end of the cycle, `t` is exact also. If not, the
   parser can remove this note from an answer that repeats it. A whole number has no `.0`.
@@ -229,7 +229,7 @@ the request has 3,330 bytes more: 80,334 bytes. With the sections of the table, 
 These are 29,200, 32,000 or 40,800 tokens with the usual estimate, and 38,100, 45,200 or 62,800 with the high estimate.
 A context of 80,000 tokens has space for 48,000. With the usual estimate, all parts thus fit. With the high estimate, only
 the largest possible part does not fit. A request with the notes and the prompts of
-15 other tracks at their limits is rare, so Octet does not cut the section.
+15 other tracks at their limits is rare, so GrooveLM does not cut the section.
 
 ### The description for the other tracks
 
@@ -307,7 +307,7 @@ The copy has all notes with their original scale, also hidden and muted notes. I
 6. If `keepsNotes` is true, call `copyComposition` again in `finishCheck` before the load, in `finishChange`, and before
    each `addVersion`. If it returns true in `finishChange`, `makeProgram` uses the new notes with the loaded instrument.
    There is no second load and no second check, because an edit of the current version has none either (F6). The known
-   load gets the mark "old", so that Octet measures the processor load again, as after an edit in F6.
+   load gets the mark "old", so that GrooveLM measures the processor load again, as after an edit in F6.
 7. If the notes are new and the load is good, `finishChange` puts the message about the muted steps and the step
    settings into `Generation::lostStepsNote`, and `switchVersion` shows it. The text stays there for the repair of a
    silent knob. In this repair, the source is the first adapted version. If this version still had the settings, and the
@@ -360,12 +360,12 @@ and the notes.
 | The current version did not load, or it stopped | It can be the source. The user can ask for a simpler sound |
 | The scale changes while the model works, and the notes stay | The notes follow the new scale (T5) |
 | New notes start after the end of the track | They stay in the data after the end. The user hears them if the track gets longer (F6) |
-| The answer is equal to the source | Octet adds the version. It does not compare the code |
+| The answer is equal to the source | GrooveLM adds the version. It does not compare the code |
 | The check and the repair fail | The source continues, and the track shows the reason (G7). The checkboxes stay the same |
 | The list has 10 versions | The oldest one goes, also if it is the original sound. The source stays until the generation ends |
-| 400 notes and the longest code | About 42 KB of text. This is less than the 512 KB of the agent connection. Octet does not cut it. See [the size of a request](#the-size-of-a-request) |
-| The user edits the source during the check, and the new version needs more than the full processor time | The version plays with the message of F6 about a high load, as after each edit. Octet does not refuse it |
-| An older Octet opens the session | It ignores the new members and removes them with the next save |
+| 400 notes and the longest code | About 42 KB of text. This is less than the 512 KB of the agent connection. GrooveLM does not cut it. See [the size of a request](#the-size-of-a-request) |
+| The user edits the source during the check, and the new version needs more than the full processor time | The version plays with the message of F6 about a high load, as after each edit. GrooveLM does not refuse it |
+| An older GrooveLM opens the session | It ignores the new members and removes them with the next save |
 
 ## Changes of requirements
 
@@ -375,7 +375,7 @@ and the notes.
 | status.md, G3, G4 | With Adapt, the request has the current sound, and an empty list of notes is a correct answer |
 | status.md, K4, T8 | They also apply to an adapted sound. The muted steps stay if the notes stay |
 | status.md, U4 | The checkboxes and the button for Adapt |
-| status.md, "Known limits" | The labels of the knobs and the names of variables in the code of a pasted part go to the model with Adapt. Octet does not look for names of artists in them (G2) |
+| status.md, "Known limits" | The labels of the knobs and the names of variables in the code of a pasted part go to the model with Adapt. GrooveLM does not look for names of artists in them (G2) |
 | [architecture.md](../architecture.md), "Generation" | The current sound in step 2, the empty list, and the copy of the composition |
 | [README](../../README.md) | One sentence about Adapt. F2 changes the privacy sentence |
 

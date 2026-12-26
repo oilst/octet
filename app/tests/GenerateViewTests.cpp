@@ -184,8 +184,8 @@ TEST_CASE("A version plays while the model repairs a knob, and the pad and the p
     rig.startRepair();
     CHECK(rig.track().currentVersion == 1);
     CHECK(rig.versionRow("Version 2, generated, plays now") != nullptr);
-    CHECK(rig.panelShows("does not change the sound. Octet repairs the part while version 2 plays."));
-    CHECK(rig.pad().getTooltip().contains("Octet repairs the part while version 2 plays."));
+    CHECK(rig.panelShows("does not change the sound. GrooveLM repairs the part while version 2 plays."));
+    CHECK(rig.pad().getTooltip().contains("GrooveLM repairs the part while version 2 plays."));
     CHECK(findButton(rig.sidePanel(), "Cancel") != nullptr);
     CHECK(findButton(rig.header(), "Model: working") != nullptr);
 
@@ -211,7 +211,7 @@ TEST_CASE("After a change of the user, the repaired part goes only into the list
         click(rig.sidePanel(), "Version 1, example");
         CHECK(runUntil([&] { return rig.track().currentVersion == 0; }));
         CHECK(rig.padShows("repairing"));
-        CHECK(rig.panelShows("Octet repairs version 2."));
+        CHECK(rig.panelShows("GrooveLM repairs version 2."));
     } else if (way == 1) {
         auto& knob = *findAll<KnobControl>(rig.sidePanel()).front();
         REQUIRE(knob.isEnabled());
@@ -330,7 +330,7 @@ TEST_CASE("The prompt field shows the text without names, and the panel tells it
     rig.answerNames("round funk bass", true);
     REQUIRE(rig.waitForPad("writing"));
     CHECK(rig.promptField().getText() == "round funk bass");
-    CHECK(rig.panelShows("Octet replaced the names"));
+    CHECK(rig.panelShows("GrooveLM replaced the names"));
 }
 
 TEST_CASE("The text without names does not replace a text that the user types") { // G2

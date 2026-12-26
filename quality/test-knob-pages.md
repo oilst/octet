@@ -17,7 +17,7 @@ starts these runs, because they use the accounts and the money of the owner.
 Do the sections in this sequence. If section 2 or 3 has a bad result, correct the text or the schema first. The sections
 5 and 6 cost the most.
 
-What goes out: the prompt, the tempo and the scale of the row, and the instructions of Octet. No audio goes out. In
+What goes out: the prompt, the tempo and the scale of the row, and the instructions of GrooveLM. No audio goes out. In
 section 7, the request also has the code, the notes and the knobs of the track.
 
 What it costs: the program does not know the price of the Claude API. For each track, the instructions and the schema
@@ -31,15 +31,15 @@ Run all commands from the root of the repository, in one terminal window. This s
 
 1. Set a spending limit for the Claude API and a credit limit for the key of OpenRouter, for example 20 and 5 dollars.
    [Run the gate](measure-provider.md#run-the-gate) tells how. These limits are the only safe limits for the money.
-2. Store the keys in Octet, or use `--key-from-stdin` in each command.
+2. Store the keys in GrooveLM, or use `--key-from-stdin` in each command.
 3. Build the programs:
 
    ```bash
    cmake --preset core && cmake --build --preset core --target octet_generate octet_render
    ```
 
-4. For Antigravity, build the apps from the same source, see [Build](../README.md#build). Quit all other copies of Octet
-   and of Octet Companion. Open the new Octet Companion. Its window must show that you are signed in.
+4. For Antigravity, build the apps from the same source, see [Build](../README.md#build). Quit all other copies of
+   GrooveLM and of GrooveLM Companion. Open the new GrooveLM Companion. Its window must show that you are signed in.
 5. Choose ten prompts, one or two from each kind of sound:
 
    ```bash
@@ -79,7 +79,7 @@ tool".
 | `pass`, and the form is `object` | The provider accepts the schema |
 | A message that the request or its schema is not correct | The provider refuses `$defs`. Use the schema without references for this provider. It has 5,453 bytes, see [F7](../docs/specs/F7-knob-pages.md#the-answer-of-the-model) |
 | "must have the knob pages" or "has no knob page" in the first problem | The provider accepts the schema, but it does not force it. The repair can correct this. If it occurs in more prompts of section 3, use the schema without references |
-| `array`, and `pass` | The tool ignored the schema, and the model wrote a list with 16 knobs. Octet accepts this |
+| `array`, and `pass` | The tool ignored the schema, and the model wrote a list with 16 knobs. GrooveLM accepts this |
 | `fail` with a problem in the code | The provider accepts the schema. The problem is a different one |
 
 If you want to use other models at OpenRouter, do step 1 again with `--provider openrouter --model ID` and a new output
@@ -197,7 +197,7 @@ request also has a summary and the notes of the other tracks, and the ten result
    awk -F '\t' -v number=$number '$1 == number { print $3, "beats per minute" }' quality/prompts.tsv
    ```
 
-2. Start a new session in Octet. Set the tempo of the row. Select the empty track and click "Paste track".
+2. Start a new session in GrooveLM. Set the tempo of the row. Select the empty track and click "Paste track".
 3. Turn on "Adapt". Turn on "Keep composition". Write "darker" and click "Adapt".
 4. Wait for the new version. It has the four knob pages. Find the four old labels on them.
 5. Select version 1 and version 2 in the list, one after the other, and listen. The new version must be darker, and the

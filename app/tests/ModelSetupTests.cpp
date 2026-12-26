@@ -120,7 +120,7 @@ TEST_CASE("The first run recommends the Claude API, and only the main button mak
     click(setup, kNone);
     click(setup, kAgent);
     CHECK(shownText(setup).contains(isInstalled ? "found on this computer" : "Install Antigravity"));
-    CHECK(shownText(setup).contains("the Octet Companion app by hand"));
+    CHECK(shownText(setup).contains("the GrooveLM Companion app by hand"));
     CHECK_FALSE(fake.connection->view().isSetUp);
     CHECK(shownText(setup).contains("State: not active"));
     click(setup, "Use Antigravity");
@@ -140,18 +140,19 @@ TEST_CASE("The screen tells which data goes to whom before the user selects a ro
         CAPTURE(route);
         click(setup, route);
         const auto text = shownText(setup);
-        CHECK(text.contains("Octet sends your prompts, the code, the knobs and the notes of the tracks, and "
-                            "facts about the session (tempo, scale, other tracks) to the provider that you "
-                            "select. If you add an audio file, Octet sends measured values of it, for "
-                            "example the key, the tempo and the notes. It sends the audio only after you "
-                            "permit it, and only to a model that accepts audio. Octet never sends other "
-                            "audio or the name of the file."));
+        CHECK(
+            text.contains("GrooveLM sends your prompts, the code, the knobs and the notes of the tracks, and "
+                          "facts about the session (tempo, scale, other tracks) to the provider that you "
+                          "select. If you add an audio file, GrooveLM sends measured values of it, for "
+                          "example the key, the tempo and the notes. It sends the audio only after you "
+                          "permit it, and only to a model that accepts audio. GrooveLM never sends other "
+                          "audio or the name of the file."));
         CHECK(text.contains("With the Claude API and with OpenRouter, a small Claude model (Haiku 5.5) reads "
                             "each new prompt first and replaces the names of artists and songs, also if you "
                             "select a different model."));
         // The setting data_collection "deny" of OpenRouter does not exclude that a company keeps the text.
         CHECK(text.contains("OpenRouter sends the text, and the audio if you permit it, to a company that "
-                            "offers the model. Octet permits only companies that, as far as OpenRouter "
+                            "offers the model. GrooveLM permits only companies that, as far as OpenRouter "
                             "knows, do not store the data to train models. A company can still keep the "
                             "data") == (route == kRouter));
         CHECK(text.contains("Antigravity sends the text, and the audio if you permit it, to its provider "
@@ -374,8 +375,8 @@ TEST_CASE("The text about the agent tool tells which program must be open") { //
     fake.parts.startsAgentTool = startsAgentTool;
     OpenEditor host(std::make_shared<ModelConnection>(fake.parts));
     click(host.header(), "Model: connected");
-    CHECK(shownText(host.setup()).contains("Octet Companion") != startsAgentTool);
-    CHECK(shownText(host.setup()).contains("Octet in a DAW can also use the tool") == startsAgentTool);
+    CHECK(shownText(host.setup()).contains("GrooveLM Companion") != startsAgentTool);
+    CHECK(shownText(host.setup()).contains("GrooveLM in a DAW can also use the tool") == startsAgentTool);
 }
 
 TEST_CASE("The models of the short list need no Show all, and they come after the tested ones") { // M6
@@ -407,14 +408,15 @@ TEST_CASE("The list of OpenRouter with 400 models has a filter and marks the mod
     auto& picker = *findAll<ModelPicker>(setup).front();
     auto& list = *findAll<juce::ListBox>(picker).front();
     CHECK(rowsOf(list) == juce::StringArray{"One, selected", "Two"});
-    CHECK(shownText(setup).contains("Not tested with Octet: 400 more models. Click Show all to see them."));
+    CHECK(
+        shownText(setup).contains("Not tested with GrooveLM: 400 more models. Click Show all to see them."));
 
     const double start = CFAbsoluteTimeGetCurrent();
     findButton(picker, "Show all")->triggerClick();
     REQUIRE(runUntil([&] { return rowsOf(list).size() == 402; }));
     CHECK(CFAbsoluteTimeGetCurrent() - start < 0.5);
-    CHECK(rowsOf(list)[2] == "Model 0, Not tested with Octet");
-    CHECK(shownText(setup).contains("Not tested with Octet: nobody measured the tracks"));
+    CHECK(rowsOf(list)[2] == "Model 0, Not tested with GrooveLM");
+    CHECK(shownText(setup).contains("Not tested with GrooveLM: nobody measured the tracks"));
     CHECK(list.getViewport()->getViewedComponent()->getNumChildComponents() < 60); // only the visible rows
 
     auto& filter = *findAll<juce::TextEditor>(picker).front();
@@ -425,18 +427,18 @@ TEST_CASE("The list of OpenRouter with 400 models has a filter and marks the mod
     CHECK(pressKey(filter, juce::KeyPress(juce::KeyPress::returnKey)));
     CHECK(fake.connection->view().model == "b/model-390");
     CHECK_FALSE(picker.isVisible());
-    CHECK(shownText(setup).contains("Not tested with Octet. A track can be bad"));
+    CHECK(shownText(setup).contains("Not tested with GrooveLM. A track can be bad"));
     CHECK(runUntil([&] {
         return findButton(host.header(), "Model: connected")
             ->getTooltip()
-            .contains("OpenRouter, Model 390. Not tested with Octet.");
+            .contains("OpenRouter, Model 390. Not tested with GrooveLM.");
     }));
 
     click(setup, "Model 390");
     CHECK(filter.isEmpty());
     findButton(picker, "Show all")->triggerClick(); // off again: the selected model stays in the list
     REQUIRE(runUntil([&] { return rowsOf(list).size() == 3; }));
-    CHECK(rowsOf(list)[2] == "Model 390, selected, Not tested with Octet");
+    CHECK(rowsOf(list)[2] == "Model 390, selected, Not tested with GrooveLM");
     filter.setText("no such model");
     host.update();
     CHECK(shownText(setup).contains("Click Show all to look at all models"));

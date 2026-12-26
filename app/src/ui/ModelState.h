@@ -26,6 +26,6 @@ std::optional<ModelChoice> offeredModel(const ModelConnection::View&);
 juce::String modelName(const ModelConnection::View&);
 
 /// Marks a model without a measurement (M6).
-inline constexpr const char* kNotTestedText = "Not tested with Octet";
+inline constexpr const char* kNotTestedText = "Not tested with GrooveLM";
 
 } // namespace octet

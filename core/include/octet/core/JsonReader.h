@@ -1,5 +1,5 @@
-// Reads the JSON texts that come from outside Octet: files, the clipboard, answers of a model and messages of
-// a different program. Only in this header, because the providers do not link the core library. Include it
+// Reads the JSON texts that come from outside GrooveLM: files, the clipboard, answers of a model and messages
+// of a different program. Only in this header, because the providers do not link the core library. Include it
 // only where the program links nlohmann_json.
 #pragma once
 #include <algorithm>

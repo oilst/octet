@@ -192,7 +192,7 @@ TEST_CASE("The user presses Stop during a recording") { // A4
         app.play(5000);
         app.waitForResult();
         CHECK(app.files().isEmpty());
-        CHECK(app.notice() == "The recording has no full bar, so Octet kept no file.");
+        CHECK(app.notice() == "The recording has no full bar, so GrooveLM kept no file.");
         app.startFromStop(); // a new recording removes the message
         CHECK(app.notice().isEmpty());
     }
@@ -308,13 +308,13 @@ TEST_CASE("Without access to the folder there is no recording") { // A4
     SECTION("the user must not write in the folder") {
         REQUIRE(folder.createDirectory());
         REQUIRE(::chmod(folder.getFullPathName().toRawUTF8(), 0500) == 0);
-        expected = "Octet cannot write in the folder " + folder.getFullPathName() +
+        expected = "GrooveLM cannot write in the folder " + folder.getFullPathName() +
                    ". Allow it in System Settings, Privacy & Security, Files and Folders, or select a "
                    "different folder in the Session menu.";
     }
     SECTION("the folder is a file") {
         REQUIRE(folder.replaceWithText("text"));
-        expected = "Octet could not make the file for the recording. Reason: Not a directory.";
+        expected = "GrooveLM could not make the file for the recording. Reason: Not a directory.";
     }
     const auto before = app.folder.findChildFiles(juce::File::findFilesAndDirectories, true).size();
     app.recorder.setFolder(folder);
@@ -448,7 +448,7 @@ TEST_CASE("An interruption before the first full bar gives no file") { // A4
     app.waitForResult();
     CHECK(app.files().isEmpty());
     CHECK(app.notice() == "The session changed, so the recording ended. The recording has no full bar, so "
-                          "Octet kept no file.");
+                          "GrooveLM kept no file.");
 }
 
 TEST_CASE("A new sample rate before the start ends the recording") { // A4
@@ -473,7 +473,7 @@ TEST_CASE("If the disk is full, the file keeps the bars before the problem") { /
         app.waitForResult();
     }
     CHECK(app.notice() ==
-          "Octet could not write to the disk, so the recording ended. Look at the free space. " +
+          "GrooveLM could not write to the disk, so the recording ended. Look at the free space. " +
               app.recorded("1 bar"));
     CHECK(readWav(app.onlyFile()).getNumSamples() == kBar);
 }

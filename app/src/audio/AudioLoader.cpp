@@ -127,7 +127,7 @@ std::vector<AudioLoader::Finished> AudioLoader::takeFinished() {
 }
 
 void AudioLoader::run() {
-    juce::Thread::setCurrentThreadName("Octet audio loader");
+    juce::Thread::setCurrentThreadName("GrooveLM audio loader");
     std::unique_lock lock(mutex_);
     for (;;) {
         wake_.wait(lock, [&] { return isEnding_ || !waiting_.empty(); });

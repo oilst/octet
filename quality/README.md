@@ -1,7 +1,7 @@
 # Generation quality test
 
-This test answers one question: **how good are the tracks that an AI model writes for Octet?** Different agents do the
-same task. Then we compare their results.
+This test answers one question: **how good are the tracks that an AI model writes for GrooveLM?** Different agents do
+the same task. Then we compare their results.
 
 You are an agent and your user pointed you at this file: do the task in the sections 1 to 6. The section
 "Compare the agents" is for the person who runs the test.
@@ -9,7 +9,7 @@ You are an agent and your user pointed you at this file: do the task in the sect
 ## The task
 
 Write 50 tracks for the 50 prompts in [prompts.tsv](prompts.tsv). For each track, you do the work that the model in
-Octet does: you read a prompt and answer with one JSON object that contains notes, Csound code and 16 knobs.
+GrooveLM does: you read a prompt and answer with one JSON object that contains notes, Csound code and 16 knobs.
 
 You write the tracks yourself. Do not call a different model.
 
@@ -36,10 +36,9 @@ The folder `quality/results` has older tracks with 4 knobs. Do not write into it
 
 These rules make the results comparable. If you break a rule, write it in `SUMMARY.md`.
 
-1. **Write all 50 first answers before you check one.** In Octet, each request is separate, and the model does not see
-   the errors of other tracks. Do not run `octet_render --check`, `octet_render --part` or `measure.sh` before all first
-   answers exist.
-   Do not use a different copy of Csound to test your code.
+1. **Write all 50 first answers before you check one.** In GrooveLM, each request is separate, and the model does not
+   see the errors of other tracks. Do not run `octet_render --check`, `octet_render --part` or `measure.sh` before all
+   first answers exist. Do not use a different copy of Csound to test your code.
 2. **Do not change a first answer after the first measurement.** The script saves checksums and refuses a changed or a new
    file. Make sure that all 50 files exist before you measure.
 3. **Repair each failed track one time only.** Write all repairs before you measure them. The script saves their checksums
@@ -49,7 +48,7 @@ These rules make the results comparable. If you break a rule, write it in `SUMMA
    result folders of other agents. They contain finished tracks. Do not search the web.
 5. **Write each track for its prompt.** Do not make tracks with a script or from one template with different numbers.
    A script that only writes your text into files is permitted.
-6. **Change only your result folder.** Do not change the code of Octet. Do not commit or push, unless your user tells
+6. **Change only your result folder.** Do not change the code of GrooveLM. Do not commit or push, unless your user tells
    you to.
 
 ## 1. Build the checker
@@ -137,10 +136,10 @@ what belongs on each page, and the usual order.
 | `notes` | 1 to 400 notes. `t` is the start in beats, from 0 to less than 16. `dur` is the length in beats. `note` is the MIDI number, or the General MIDI drum number. `vel` is from 0.05 to 1 |
 | `knobs` | Exactly 16: the pages `texture`, `shape`, `effects` and `filter`, each with `knob1` to `knob4`. In the code, they are `kK1` to `kK16` in this order. `label` has 12 characters at most, and each knob has a different label. `unit` is `Hz`, `s`, `%`, `x` or `none`. A knob with `%` has values from 0 to 1, and the screen shows 0 to 100 |
 
-Octet cuts a value that is outside these limits, and it does not tell you. For example, it removes a note at beat 17.
+GrooveLM cuts a value that is outside these limits, and it does not tell you. For example, it removes a note at beat 17.
 
 A good track fulfils the prompt, sounds clean, and is music: it has a rhythm, a shape over the four bars, and accents. A
-background layer can be more even. The loop repeats, and releases and effects continue over the loop point. Octet measures
+background layer can be more even. The loop repeats, and releases and effects continue over the loop point. GrooveLM measures
 the level of each track and sets the gain, so small level differences between tracks do not matter.
 Each knob changes something that a musician wants to change, and its starting value gives the best sound. The musician
 sees one page of four knobs at a time, so all four knobs of each page must be useful.
@@ -228,8 +227,8 @@ This part is for the person who runs the test.
 
    A track that failed gets no points. Count it in the average with 0.
 
-4. Open some tracks in Octet and turn the knobs. In the standalone app, select a track, copy the text of a JSON file and
-   click "Paste track".
+4. Open some tracks in GrooveLM and turn the knobs. In the standalone app, select a track, copy the text of a JSON file
+   and click "Paste track".
 
 5. Read "Problems with the reference text" in each summary. If different agents report the same problem, correct the text
    first. Then the test must run again for all agents, because the conditions changed.

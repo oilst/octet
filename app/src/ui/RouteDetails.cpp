@@ -134,7 +134,7 @@ void RouteDetails::showKey() {
     const bool isProblem = !key.isBusy && key.problem.isNotEmpty();
     juce::String note;
     if (key.isBusy)
-        note = "Octet waits for the keychain. macOS can ask for your permission. Select Allow there.";
+        note = "GrooveLM waits for the keychain. macOS can ask for your permission. Select Allow there.";
     else if (isProblem)
         note = key.problem;
     else if (key.isStored)

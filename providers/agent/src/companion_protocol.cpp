@@ -11,7 +11,7 @@ namespace {
 
 constexpr std::size_t kMaxJsonDepth = 64;
 constexpr const char* kVersionMessage =
-    "The programs of Octet have different versions. Update Octet and Octet Companion.";
+    "The programs of GrooveLM have different versions. Update GrooveLM and GrooveLM Companion.";
 
 // These names are part of the protocol, so they are separate from the names for the user.
 constexpr std::array<std::pair<const char*, ConnectionState>, 5> kStates{{
@@ -192,8 +192,8 @@ std::string writeReply(const Reply& reply) {
 }
 
 std::string readReply(std::string_view line, Reply& reply) {
-    constexpr const char* unreadable =
-        "Octet cannot read the answer of the server for the agent tool. Update Octet and Octet Companion.";
+    constexpr const char* unreadable = "GrooveLM cannot read the answer of the server for the agent tool. "
+                                       "Update GrooveLM and GrooveLM Companion.";
     Json message;
     if (std::string problem = readMessage(line, message, unreadable); !problem.empty())
         return problem;

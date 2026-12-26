@@ -22,7 +22,7 @@ In this spec, an **old sound** is a part with 4 knobs, and a **new sound** is a 
 | Filter | One filter for all notes | Cutoff, Reso, then two of Env, Velocity, Sweep, Rate, Follow, Low cut | `kK13` to `kK16` |
 
 The model selects the knobs of each knob page freely. If a knob of the usual order exists, it has its usual place. If
-not, the next one moves up. Octet does not examine the order and does not move a knob.
+not, the next one moves up. GrooveLM does not examine the order and does not move a knob.
 
 ### Select a knob page
 
@@ -107,8 +107,8 @@ the source is not always the version that plays before the new one.
 - If the new version does not load, the message has the sentences 1 to 3 after the reason, because the version is in the
   list. Sentence 4 does not show, because this version does not play.
 
-The owner decided this change of K4. Octet does not ask the model to put a locked knob of an old sound on a knob page,
-because this fails if the model writes a different label.
+The owner decided this change of K4. GrooveLM does not ask the model to put a locked knob of an old sound on a knob
+page, because this fails if the model writes a different label.
 
 ### Match harmony, Adapt and Keep composition
 
@@ -198,7 +198,7 @@ After a change of the knob page, the pad, the strip or the knob that has the foc
 | F7 comes at the end, after F5 | owner |
 | A list type with fixed memory and only the sizes 4 and 16. Reason: in a test with empty knobs in the places 5 to 16, 66 present tests failed, and with the list type 21. Old parts gave equal samples | spec |
 | The place gives the knob page. Nothing in a file names it. Reason: the code uses `kK1` to `kK16`, and the host uses the same numbers | spec |
-| Session format 3. Preset format 2 only for a patch with 16 knobs. Reason: an older Octet must refuse the new data, but it can still load all other presets | spec |
+| Session format 3. Preset format 2 only for a patch with 16 knobs. Reason: an older GrooveLM must refuse the new data, but it can still load all other presets | spec |
 | 192 new host parameters in 16 new groups after the old ones, with the version hint 2. Reason: of the tested variants, only this one keeps each id and each index | spec |
 | Neutral ids (`knob5`) and not names (`filter1`). Reason: an old sound uses `knob1` to `knob4` without a knob page | spec |
 | Each knob moves alone in complete renders at both ends of its range. Reason: the first plan had short renders for each knob and one complete render for the four knobs of a page. It was faster, but it accepted a part with an error if a different knob of the page hid the error, or if the error came after the first audible difference | spec |
@@ -315,7 +315,7 @@ were wrong. Change them before the constant or together with it:
 
 | Place | Fault without a change |
 |---|---|
-| [Host.cpp](../../backends/csound/src/Host.cpp), `octknobsi` and `octknobsk` | The types `"iiiii"` and `"kkkkk"` have 5 letters. Octet writes through pointers that Csound did not set |
+| [Host.cpp](../../backends/csound/src/Host.cpp), `octknobsi` and `octknobsk` | The types `"iiiii"` and `"kkkkk"` have 5 letters. GrooveLM writes through pointers that Csound did not set |
 | `StepValues::mask` in [Backend.h](../../core/include/octet/core/Backend.h) and its cast in `Sequencer.cpp` | `std::uint8_t` loses the step values of the knobs 9 to 16. Use `std::uint16_t` with a `static_assert(kKnobCount <= 16)` |
 | `Param` in `SessionController.h`, the names in `TrackParameter.cpp`, `kPerSlot` in `ParameterBank.h` | `pushTo` (on the audio thread), `followSession` and `sendKnobs` read after the end of the lists |
 | `checkKnobs` in [PartCheck.cpp](../../backends/csound/src/PartCheck.cpp), `describeSilentKnobs` and the `std::count` in `finishCheck` of `SessionController.cpp`, the list of `FakeBackend.h` | Each old sound has 12 silent knobs, thus 12 sentences and one paid repair. Stop at `part.knobs.size()` |
@@ -354,7 +354,7 @@ were wrong. Change them before the constant or together with it:
 
 ### File formats
 
-**Session.** `kSessionFormatVersion` becomes 3, and Octet always writes it. It reads 1, 2 and 3.
+**Session.** `kSessionFormatVersion` becomes 3, and GrooveLM always writes it. It reads 1, 2 and 3.
 
 | Version | Knobs of a part |
 |---|---|
@@ -363,9 +363,9 @@ were wrong. Change them before the constant or together with it:
 
 A session never refuses a part because of its knobs. `values` of a step has one entry for each knob of the part, thus 4
 or 16. `writeStepSettings` gets this number, for a preset from its patch. The reader takes a missing entry as `null` and
-ignores more entries. An older Octet refuses the version 3 with its message "A newer version of Octet made this session.
-Update Octet to open it." With the version 2, it would open the file with silent tracks. 16 tracks with 10 versions each
-need 0.57 MB in place of 0.19 MB, without code and notes.
+ignores more entries. An older GrooveLM refuses the version 3 with its message "A newer version of GrooveLM made this
+session. Update GrooveLM to open it." With the version 2, it would open the file with silent tracks. 16 tracks with 10
+versions each need 0.57 MB in place of 0.19 MB, without code and notes.
 
 **Preset.** `parsePreset` reads the versions 1 and 2. In both versions, `knobs` must have exactly the permitted number:
 
@@ -374,7 +374,8 @@ need 0.57 MB in place of 0.19 MB, without code and notes.
 | 1 | A patch with 4 knobs, or only a composition | 4 |
 | 2 | A patch with 16 knobs, with or without a composition | 4 or 16 |
 
-An Octet without F7 refuses the version 2 with "A newer version of Octet made this preset. Update Octet to load it."
+A GrooveLM without F7 refuses the version 2 with "A newer version of GrooveLM made this preset. Update GrooveLM to load
+it."
 
 **Pasted part.** The text has no version, so the length of the list decides. `writePart` writes a list with all knobs.
 The reader also accepts the object with four pages from the next section, so a user can paste the answer of a model.
@@ -592,14 +593,14 @@ and its starting value. The new knobs start at values that keep the character of
 | Grain cloud | Grain size, Density, Scatter: Texture. Tone: Filter 1 |
 | Wood harp | Body: Texture. Decay: Shape 2. Room: Effects. Bright: Filter 1 |
 
-The gain of each example is measured again, and `examples/default.octet` is new. "Hold" of "Glass bells" is an example
-for a knob that the list of SHAPE permits in the place of Mute.
+The gain of each example is measured again, and `examples/default.groovelm` is new. "Hold" of "Glass bells" is an
+example for a knob that the list of SHAPE permits in the place of Mute.
 
 A saved session has its own copy of an example, so an old session keeps the example with 4 knobs and its sound.
 
 ### The size of a request
 
-These sizes are measured with the code of Octet and the rules of
+These sizes are measured with the code of GrooveLM and the rules of
 [F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 55,971 bytes with
 the sound modules of F9, and 39,410 bytes without them. Before F7 and F9 it had 32,269. KNOBS and STARTING VALUES need
 3,486 of them, before F7 823.
@@ -618,10 +619,10 @@ for this text as F2.
 
 A model in the list of OpenRouter has a context of at least 80,000 tokens. This has space for 48,000 tokens. With the
 usual estimate, only the last request does not fit. With the high estimate, the first two fit. The other requests are
-rare, so Octet does not cut them. The lines of 16 locked knobs need 1,705 bytes at most, before F7 368 for 4. The values
-of an audio file (F5) are not in this table.
+rare, so GrooveLM does not cut them. The lines of 16 locked knobs need 1,705 bytes at most, before F7 368 for 4. The
+values of an audio file (F5) are not in this table.
 
-No limit of Octet is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
+No limit of GrooveLM is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
 OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair can have
 3,000.
 
@@ -669,7 +670,7 @@ one only if it has fewer silent knobs. The model gets each knob with its variabl
 does not change the sound.`, and then:
 
 ```
-Octet compared the sound at the minimum and at the maximum of each knob, also with the other knobs in the middle of \
+GrooveLM compared the sound at the minimum and at the maximum of each knob, also with the other knobs in the middle of \
 their ranges. The usual reasons are: no code uses the knob, its layer is too quiet, or no note of the first two bars \
 uses it. Correct the code so that each knob clearly changes the sound.
 ```
@@ -816,7 +817,7 @@ short examples as with the complete recipes.
 | The user opens a different session in the same window | A track with the same id keeps the knob page. This changes only the view |
 | Four long envelopes at their maximum together | The load can be higher than in the check. The overload protection stays the last protection |
 | The check needs more than 60 seconds | The part is refused, and the model gets the reason one time (G6) |
-| An older Octet gets a pasted part with 16 knobs | It refuses the text: `The member "knobs" must be a list of 4 knobs.` |
+| An older GrooveLM gets a pasted part with 16 knobs | It refuses the text: `The member "knobs" must be a list of 4 knobs.` |
 
 ## Changes of requirements
 
@@ -852,7 +853,7 @@ short examples as with the complete recipes.
 | `tests/csound/check_test.cpp` | A runaway level at each end of one knob of each knob page: the error names the knob. A knob that fails alone while a second knob of its page hides the error. An error that comes after the first audible difference. A knob without use. Room size with Room at 0: unlocked and locked. One knob with too much memory at its maximum: the error names this knob, and the same thread then renders the other knobs without an error. A release with a note of 16 beats. The result of the old method for the stored parts of one model. 44.1, 96 and 192 kHz. Cancel during each step |
 | `tests/csound/examples_test.cpp` | The five recipes and the six examples have 16 audible knobs. The technique examples compile and have no knob variable. No click after a fast change of each knob. The usual order: `Cutoff` is Filter 1, `Reso` is Filter 2, `Attack` is Shape 1 |
 | `tests/csound/realtime_test.cpp` | 64 voices of each example with 16 step values on all steps, without a call of the system allocator |
-| `tests/integration/render_test.cpp` | `session-v2.octet` (new, a copy of the present `default.octet`) and `session-v1.octet` give equal samples. This replaces the comparison of version 1 with `default.octet`, which now has other sounds. A save as version 3 and a load do not change the samples |
+| `tests/integration/render_test.cpp` | `session-v2.octet` (new, a copy of the present `default.groovelm`) and `session-v1.octet` give equal samples. This replaces the comparison of version 1 with `default.groovelm`, which now has other sounds. A save as version 3 and a load do not change the samples |
 | `tests/integration/provider_measurement_test.cpp` | Both texts for silent knobs, and the table for each knob page. `answer.json` is a good answer with 16 knobs |
 | `tests/CMakeLists.txt` | `octet_render --check --knobs 16` refuses a list of 4 knobs. Without the option it accepts the list |
 | `app/tests/ParameterTests.cpp` | 320 parameters. A stored list of the 128 old ids with their indexes. Id 128 is `s01.knob5`, id 319 is `s16.knob16`. A new label of Filter 3 changes the name of Shape 2 with the same label. An old sound with two equal labels keeps its names |
@@ -882,7 +883,7 @@ knobs then shows only its knobs 1 to 4. Do not give a build of the steps 3 to 5 
 5. Add the new check with the second test, the long notes and `KnobEffect`.
 6. Add the knob pages to the interface, the keys, the names and the code text. Test with the five pasted parts.
 7. Change the schema, `parsePart` for answers, all texts for the model and the recipes in one step.
-8. Rewrite the six examples, measure their gains and write `default.octet`.
+8. Rewrite the six examples, measure their gains and write `default.groovelm`.
 9. Change `quality/` and the measurement tool. The owner then starts a small run.
 10. Add the pictures. Correct the other specs and status.md, architecture.md, features.md and the README.
 

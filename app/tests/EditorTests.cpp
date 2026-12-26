@@ -830,10 +830,10 @@ TEST_CASE("The record button shows the state, and Return presses it") { // A4, U
     runMessages(0.1);
     CHECK(shell.presses == 1);
     shows({State::waiting}, "Waits", "The recording starts at the next bar. Press to cancel.");
-    shows({State::recording, 4}, "Bar 4", "Octet records. Press to end at the next bar.");
-    shows({State::recording, 5}, "Bar 5", "Octet records. Press to end at the next bar.");
+    shows({State::recording, 4}, "Bar 4", "GrooveLM records. Press to end at the next bar.");
+    shows({State::recording, 5}, "Bar 5", "GrooveLM records. Press to end at the next bar.");
     shows({State::ending}, "Ends", "The recording ends at the next bar.");
-    shows({State::saving}, "Saves", "Octet completes the file.");
+    shows({State::saving}, "Saves", "GrooveLM completes the file.");
     host.closeEditor();
     host.processor->setShell(nullptr);
 }

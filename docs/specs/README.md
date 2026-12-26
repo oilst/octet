@@ -26,7 +26,7 @@ This page has the rules that more than one feature uses. If a spec and this page
 5. F6, the interface.
 6. F5. It has the largest unknown parts. All parts are built, and the owner still has to start its tests with real
    models.
-7. F7. It changes the number of knobs in all parts of Octet, so it comes after the features that use four knobs. All
+7. F7. It changes the number of knobs in all parts of GrooveLM, so it comes after the features that use four knobs. All
    parts are built, and the owner still has to start its tests with real models.
    F7 also has the [rule](F7-knob-pages.md#together-with-f8-and-f9) for the examples of F7 and F9 together.
 
@@ -44,7 +44,7 @@ Before step 3, draw one layout for all features at 800 x 512, 1180 x 756 and 160
 | Track length | The number of steps that a track plays before it repeats |
 | Page | 16 steps of a track |
 | Knob page | Four of the 16 knobs of a sound: Texture, Shape, Effects or Filter (F7). Always write both words, because "page" alone means 16 steps |
-| Step value | The value of a knob on one step. Elektron says "parameter lock". Octet does not, because a locked knob already has a different meaning (K4) |
+| Step value | The value of a knob on one step. Elektron says "parameter lock". GrooveLM does not, because a locked knob already has a different meaning (K4) |
 | Step settings | The shift, the retrig, the condition and the step values of one step |
 | Active step | A step that is not muted, whose condition is true in this cycle, and that has a note or a step value |
 | Cycle | One pass of a track through its own length. The first cycle of the song has the number 0 |
@@ -77,8 +77,8 @@ Rules:
   not change `steps`, so the hidden steps come back later.
 - Notes and settings after the end stay in the data. The reader must not remove them.
 - Each track repeats freely from beat 0 of the song. There is no common restart.
-- A step value acts until the next active step of the track. To find it after a jump, Octet looks back through 8 track
-  lengths at most.
+- A step value acts until the next active step of the track. To find it after a jump, GrooveLM looks back through 8
+  track lengths at most.
 - A bar is always 4 beats. If the tracks have different lengths, a recording of full bars does not always loop without a
   break.
 - Everything that a track plays is a function of the song position (H2). Two renders of the same position give the same
@@ -112,12 +112,12 @@ This rule applies to F3, F4 and each generation:
 
 ## File format
 
-- The session format gets the version 2 with F6. Octet reads the versions 1 and 2, and writes the version 2.
-- An older Octet refuses the version 2 with a message. It must not open the file, because it would remove notes.
+- The session format gets the version 2 with F6. GrooveLM reads the versions 1 and 2, and writes the version 2.
+- An older GrooveLM refuses the version 2 with a message. It must not open the file, because it would remove notes.
 - For version 1, `steps` is the smaller value of `Part::bars` and `Session::bars`, multiplied by 16. An old session
   sounds the same.
 - F2, F3 and F4 add only optional members. They do not need a new version.
-- The session format gets the version 3 with F7. Octet then reads the versions 1 to 3, and writes the version 3.
+- The session format gets the version 3 with F7. GrooveLM then reads the versions 1 to 3, and writes the version 3.
 - A preset has its own format name and its own version (F3).
 
 ## Side panel

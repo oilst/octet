@@ -202,7 +202,7 @@ private:
     }
     bool fail(const Reply& reply) {
         result_.needsSignIn = reply.errorCode == kNotSignedIn;
-        // Only the prompt has the clip. Before, a wrong parameter is an error of Octet.
+        // Only the prompt has the clip. Before, a wrong parameter is an error of GrooveLM.
         result_.isClipRefused = reply.errorCode == kInvalidParameters && !result_.sessionId.empty();
         return fail(reply.error);
     }
@@ -274,7 +274,7 @@ private:
         if (method == "session/request_permission")
             answer["result"] = {{"outcome", {{"outcome", "cancelled"}}}};
         else
-            answer["error"] = {{"code", kMethodNotFound}, {"message", "Octet does not have this method."}};
+            answer["error"] = {{"code", kMethodNotFound}, {"message", "GrooveLM does not have this method."}};
         send(answer);
     }
 
@@ -282,7 +282,7 @@ private:
         const Json& update = member(parameters, "update");
         const std::string kind = readText(update, "sessionUpdate");
         if (kind == "tool_call" || kind == "tool_call_update") {
-            // A tool that Octet refused goes from "pending" to "failed".
+            // A tool that GrooveLM refused goes from "pending" to "failed".
             const std::string status = readText(update, "status");
             result_.hasUsedTool = result_.hasUsedTool || status == "in_progress" || status == "completed";
         }

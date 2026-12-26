@@ -20,27 +20,31 @@ std::string connectMessage(int error) {
     switch (error) {
     case ENOENT:
     case ECONNREFUSED:
-        return "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
-               "Octet app, then try again.";
+        return "No program starts the agent tool now. Open the newest version of GrooveLM Companion or of "
+               "the "
+               "GrooveLM app, then try again.";
     case EPERM:
     case EACCES:
-        return "This host blocks the connection to Octet Companion and to the Octet app. Enter an API key in "
+        return "This host blocks the connection to GrooveLM Companion and to the GrooveLM app. Enter an API "
+               "key in "
                "the model "
                "settings, or use a different host.";
     default:
-        return std::string("Octet cannot connect to the server for the agent tool: ") + std::strerror(error) +
-               ".";
+        return std::string("GrooveLM cannot connect to the server for the agent tool: ") +
+               std::strerror(error) + ".";
     }
 }
 
 std::string transferMessage(IoEnd end) {
     switch (end) {
     case IoEnd::closed:
-        return "The server for the agent tool closed the connection. Make sure that Octet Companion or the "
-               "Octet "
+        return "The server for the agent tool closed the connection. Make sure that GrooveLM Companion or "
+               "the "
+               "GrooveLM "
                "app still runs, then try again.";
     case IoEnd::timedOut:
-        return "The server for the agent tool does not answer. Quit Octet Companion and the Octet app, open "
+        return "The server for the agent tool does not answer. Quit GrooveLM Companion and the GrooveLM app, "
+               "open "
                "one of "
                "them again, then try again.";
     case IoEnd::tooLong:
@@ -100,7 +104,7 @@ struct AgentProvider::Impl {
                 needsLook = true; // it knows nothing about the tool
             return std::move(start.problem);
         } catch (const std::exception& e) {
-            return std::string("Octet cannot start the server for the agent tool: ") + e.what() + ".";
+            return std::string("GrooveLM cannot start the server for the agent tool: ") + e.what() + ".";
         }
     }
 
@@ -119,7 +123,7 @@ struct AgentProvider::Impl {
                 result.problem = kServerStopped; // this program starts a new one for the next question
             return finish(std::move(result), reply);
         } catch (const std::exception& e) {
-            return fail(std::string("Octet cannot ask the server for the agent tool: ") + e.what() + ".");
+            return fail(std::string("GrooveLM cannot ask the server for the agent tool: ") + e.what() + ".");
         }
     }
 

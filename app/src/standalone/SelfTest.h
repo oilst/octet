@@ -1,6 +1,6 @@
 // The developer option --self-test of the standalone app: plays for some seconds, prints a result and quits.
 //
-//     Octet.app/Contents/MacOS/Octet [session.octet] --self-test
+//     GrooveLM.app/Contents/MacOS/GrooveLM [session.groovelm] --self-test
 //
 // The exit code is 0 if the audio device ran, the position moved and the session made sound.
 #pragma once

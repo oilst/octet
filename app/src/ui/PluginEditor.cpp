@@ -48,7 +48,7 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
       presetName_(processor.presets()) {
     setLookAndFeel(&lookAndFeel_);
     setWantsKeyboardFocus(true);
-    setTitle("Octet");
+    setTitle("GrooveLM");
     addAndMakeVisible(header_);
     addChildComponent(notice_);
     addAndMakeVisible(pads_);

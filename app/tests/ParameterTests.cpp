@@ -70,7 +70,7 @@ TEST_CASE("Automation of a knob that the sound does not have changes nothing") {
     Host host;
     host.prepare();
     host.waitUntilIdle();
-    // The default session of the user can come from an Octet before F7. Its sounds have 4 knobs.
+    // The default session of the user can come from a GrooveLM before F7. Its sounds have 4 knobs.
     const auto old = juce::File(OCTET_SOURCE_DIR).getChildFile("tests/integration/session-v2.octet");
     REQUIRE(host.processor->loadSessionText(old.loadFileAsString().toStdString()));
     host.waitUntilIdle();
