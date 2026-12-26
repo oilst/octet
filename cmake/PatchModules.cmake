@@ -1,4 +1,4 @@
-# Six changes of the pinned sound modules (F8). You can run this script more than once.
+# Ten changes of the pinned sound modules (F8, F10). You can run this script more than once.
 #
 # 1. All modules share one global random state. Then two passes of the same notes are not equal (H3), and two tracks
 #    on two threads write to the same variable. The script takes the state from the function octet_random_state of
@@ -13,12 +13,20 @@
 #    outside its tables. The script limits the path.
 # 6. The echo of the looping delay starts with a time of 0 and needs two seconds to reach its time. During this
 #    time, its pitch is wrong. The script starts it with the correct time.
+# 7. The tape of Beads runs at 48 kHz, as its other qualities, because one opcode has one sample rate. Its wobble then
+#    had only half of its depth, so the script calculates it in seconds. The delay line of the wobble gets longer.
+# 8. The echo of Beads starts after 1.5 seconds, because the module first changes to its delay mode. The script adds a
+#    function that starts in this mode.
+# 9. A filter for the noise of the knob makes the time of this echo 3 percent too short, or too long after a change.
+#    The script removes this filter.
+# 10. The definition TEST makes the grain synth of Beads print a line for each grain that it steals. The script removes
+#    this line, because the audio thread cannot use a file (H7).
 #
 #     cmake -DMODULES_DIR=<folder with eurorack or stmlib> -DPART=<eurorack|stmlib> -P PatchModules.cmake
 #
 # CMake runs the script again after each change of it (see SCRIPT_HASH in Modules.cmake). It first gets the original
 # files back. Modules.cmake also looks for the mark.
-set(_mark "octet-modules-patch-2")
+set(_mark "octet-modules-patch-3")
 
 function(octet_restore)
     if(EXISTS "${MODULES_DIR}/.git")
@@ -102,7 +110,8 @@ ${_start}  float b = table[index_integral + (index_fractional != 0.0f ? 1 : 0)];
 elseif(PART STREQUAL "eurorack")
     octet_restore(plaits/resources.cc plaits/dsp/speech/lpc_speech_synth_words.cc
         plaits/dsp/speech/lpc_speech_synth_phonemes.cc plaits/dsp/engine2/wave_terrain_engine.cc
-        clouds/dsp/window.h clouds/dsp/looping_sample_player.h)
+        clouds/dsp/window.h clouds/dsp/looping_sample_player.h beads/dsp/processor.h beads/dsp/delay_controller.cc
+        beads/dsp/fx/wow_and_flutter.h beads/dsp/wavetable_granular_player.h)
     octet_read("plaits/resources.cc")
     if(_found EQUAL -1)
         octet_replace_range("const uint8_t syx_bank_0[] = {" "  syx_bank_2,\n};\n"
@@ -158,6 +167,37 @@ const LPCSpeechSynthWordBankData word_banks_[LPC_SPEECH_SYNTH_NUM_WORD_BANKS] = 
     done_ = false; // ${_mark}
     regenerated_ = false;
 ")
+    endif()
+    octet_read("beads/dsp/processor.h")
+    if(_found EQUAL -1)
+        octet_replace_range("#define ENABLE_HARDWARE_24K\n" "#define ENABLE_HARDWARE_24K\n"
+            "// ${_mark}: Octet does not set it.\n")
+        file(READ "${_source}" _text)
+        octet_replace_range("  void Configure(Media media, bool mono);\n" "  void Configure(Media media, bool mono);\n"
+"  void Configure(Media media, bool mono);
+  void StartDelayMode() { delay_mode_transition_ = 1.5f; }
+")
+    endif()
+    octet_read("beads/dsp/delay_controller.cc")
+    if(_found EQUAL -1)
+        octet_replace_range("  density_filter_.Init(kFilterCoefficient);\n" "  density_filter_.Init(kFilterCoefficient);\n"
+            "  density_filter_.Init(0.0f); // ${_mark}\n")
+    endif()
+    octet_read("beads/dsp/fx/wow_and_flutter.h")
+    if(_found EQUAL -1)
+        set(_start "    const float delay = 1.0f + (105.0f * wow + 17.0f * flutter) * amount")
+        octet_replace_range("${_start};\n" "${_start};\n"
+"    // ${_mark}: the numbers are samples at 24 kHz.
+${_start} *
+        (1.0f / 24000.0f) / one_hertz_;
+")
+        file(READ "${_source}" _text)
+        octet_replace_range("  stmlib::DelayLine<float, 128>" "  stmlib::DelayLine<float, 128>"
+            "  stmlib::DelayLine<float, 256>")
+    endif()
+    octet_read("beads/dsp/wavetable_granular_player.h")
+    if(_found EQUAL -1)
+        octet_replace_range("#ifdef TEST\n" "#endif  // TEST\n" "      // ${_mark}: no text on the audio thread\n")
     endif()
 else()
     message(FATAL_ERROR "Octet: PART must be eurorack or stmlib.")

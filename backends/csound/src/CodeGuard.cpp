@@ -26,9 +26,17 @@ constexpr double kMaxVoiceDelaySeconds = 2.0;
 // All delay lines of a section together.
 constexpr double kMaxVoiceDelaySum = 4.0;
 constexpr double kMaxFxDelaySum = 30.0;
-// Each one needs a large memory.
-constexpr int kMaxReverbModules = 3;
-constexpr int kMaxGrainModules = 2;
+
+/// Effect modules that need a large memory or much load. The code can have only some of them together.
+struct ModuleLimit {
+    int most;
+    std::string_view names; // with ", " between them
+};
+constexpr std::array kModuleLimits = {
+    ModuleLimit{3, "fx_space"},
+    ModuleLimit{3, "fx_grains, fx_stretch, fx_looper, fx_spectral, fx_texture, fx_echo"},
+};
+
 // A tap must stay some samples below the length of its delay line.
 constexpr double kDelayMargin = 0.0001;
 
@@ -428,12 +436,20 @@ private:
             reject("'" + name + "' works only in voice");
         if (rule.sections == CodeSections::fx && role_ != CodeRole::fx)
             reject("'" + name + "' works only in fx");
-        if (name == "fx_space" && ++reverbModules_ > kMaxReverbModules)
-            reject("use '" + name + "' at most " + std::to_string(kMaxReverbModules) + " times");
-        if (rule.family == OpcodeFamily::moduleEffect && name != "fx_space" &&
-            ++grainModules_ > kMaxGrainModules)
-            reject("use at most " + std::to_string(kMaxGrainModules) +
-                   " of fx_grains, fx_stretch, fx_looper and fx_spectral together");
+        if (rule.family == OpcodeFamily::moduleEffect)
+            countModule(name);
+    }
+
+    void countModule(const std::string& name) {
+        for (std::size_t i = 0; i < kModuleLimits.size(); ++i) {
+            const auto& [most, names] = kModuleLimits[i];
+            if ((std::string(names) + ",").find(name + ",") == std::string::npos ||
+                ++moduleCounts_[i] <= most)
+                continue;
+            if (names == name)
+                reject("use '" + name + "' at most " + std::to_string(most) + " times");
+            reject("use at most " + std::to_string(most) + " of these together: " + std::string(names));
+        }
     }
 
     /// Each delay line needs memory for its complete length, so the sum of the lengths has a limit.
@@ -630,8 +646,7 @@ private:
     int operators_ = 0; // in the current statement
     int depth_ = 0;
     double delaySum_ = 0.0; // seconds
-    int reverbModules_ = 0;
-    int grainModules_ = 0;
+    std::array<int, kModuleLimits.size()> moduleCounts_{};
     std::vector<std::optional<int>> chords_;
     std::string output_;
     int outputLine_ = 1;

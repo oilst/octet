@@ -42,7 +42,8 @@ inline std::string usualValue(const std::string& name) {
         {"kamp", "iVel"},   {"kfreq", "iFreq"}, {"asig", "asig"},     {"aL", "aL"},      {"aR", "aR"},
         {"ichord", "5"},    {"ipatch", "0"},    {"imodel", "0"},      {"karp", "12"},    {"kcutoff", "3"},
         {"kinterval", "7"}, {"kratio", "2"},    {"kformant", "800"},  {"kterrain", "3"}, {"kpitch", "5"},
-        {"kfreeze", "0"},   {"kwarp", "0.1"},   {"kfeedback", "0.3"}, {"kdensity", "0.6"}};
+        {"kfreeze", "0"},   {"kwarp", "0.1"},   {"kfeedback", "0.3"}, {"kdensity", "0.6"},
+        {"krate", "8"},     {"ibank", "3"},     {"itape", "1"}};
     const auto found = values.find(name);
     return found == values.end() ? "0.5" : found->second;
 }

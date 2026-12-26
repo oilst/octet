@@ -1,10 +1,10 @@
-// The common part of the sound modules (F8): memory, blocks, sample rates, levels and random numbers.
+// The common part of the sound modules (F8, F10): memory, blocks, sample rates, levels and random numbers.
 //
 // A module is a class with these members:
 //
 //     static constexpr int kArguments;  // without the amplitude or the audio input
 //     static constexpr int kBlockSize;  // the filters of the originals expect a fixed size
-//     static constexpr int kRate;       // the sample rate of the original: 48000, 32000 or kInstrumentRate
+//     static constexpr int kRate;       // of the original: 96000, 48000, 32000 or kInstrumentRate
 //     static constexpr int kInputs;     // channels: 0 for a source
 //     static constexpr int kOutputs;
 //     using Arguments = std::array<double, kArguments>;
@@ -50,13 +50,20 @@ inline constexpr int kInstrumentRate = 0;
 
 struct ModuleRates {
     explicit ModuleRates(double sampleRate)
-        : high(48000, static_cast<int>(std::lround(sampleRate))),
+        : highest(96000, static_cast<int>(std::lround(sampleRate))),
+          high(48000, static_cast<int>(std::lround(sampleRate))),
           low(32000, static_cast<int>(std::lround(sampleRate))) {}
 
     const RatePair& of(int moduleRate) const {
-        return moduleRate == kInstrumentRate ? equal : moduleRate == 48000 ? high : low;
+        switch (moduleRate) {
+        case 96000: return highest;
+        case 48000: return high;
+        case 32000: return low;
+        default: return equal;
+        }
     }
 
+    RatePair highest;
     RatePair high;
     RatePair low;
     RatePair equal{48000, 48000};
@@ -95,6 +102,33 @@ inline float unit(double value) {
 inline int choice(double value, int count) {
     return static_cast<int>(std::lround(limited(value, 0.0, count - 1.0)));
 }
+
+/// A jump of an argument gives a click. This moves the values for one block. The time constant is 10 ms.
+template <std::size_t count>
+void smoothArguments(std::array<double, count>& smooth, const std::array<double, count>& arguments,
+                     int blockSize, double sampleRate) {
+    const double step = blockSize / (0.01 * sampleRate);
+    for (std::size_t i = 0; i < count; ++i)
+        smooth[i] += (arguments[i] - smooth[i]) * step;
+}
+
+/// A freeze of an empty memory is silent for ever, so the freeze waits until there was a sound for one
+/// second.
+class FreezeGate {
+public:
+    /// Call it one time for each block of a stereo input.
+    bool permits(const float* const* audio, int blockSize, int sampleRate) {
+        const int second = sampleRate / blockSize;
+        const auto isSound = [](float sample) { return std::abs(sample) > 0.001F; };
+        if (heard_ > 0 || std::any_of(audio[0], audio[0] + blockSize, isSound) ||
+            std::any_of(audio[1], audio[1] + blockSize, isSound))
+            heard_ = std::min(heard_ + 1, second);
+        return heard_ == second;
+    }
+
+private:
+    int heard_ = 0; // blocks
+};
 
 template <typename Module>
 typename Module::Arguments readArguments(cs_float* const* values) {
@@ -238,7 +272,8 @@ inline float safeInput(double sample) {
     return std::isfinite(sample) ? static_cast<float>(std::clamp(sample, -8.0, 8.0)) : 0.0F;
 }
 
-inline constexpr std::size_t kReadySize = 256; // for the lowest sample rate of an instrument
+/// At the lowest sample rate of an instrument, a module with 96 kHz and blocks of 60 samples needs 262.
+inline constexpr std::size_t kReadySize = 512;
 
 template <typename Module>
 struct EffectState {
@@ -392,5 +427,6 @@ std::span<const ModuleEntry> synthModules();  // oscillators, chords and noise
 std::span<const ModuleEntry> drumModules();   // sources with an own envelope, and the low-pass gate
 std::span<const ModuleEntry> objectModules(); // struck, blown and bowed objects, and resonators
 std::span<const ModuleEntry> cloudModules();  // effects
+std::span<const ModuleEntry> beadModules();   // grains and an echo (F10)
 
 } // namespace octet::csound

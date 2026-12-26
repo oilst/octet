@@ -320,7 +320,16 @@ TEST_CASE("The guard permits a sound module only in its section", "[csound][guar
     const std::string spectral = "aL, aR fx_spectral aL, aR, 0, 0, 0, 0.5, 0, 0\n";
     const std::string looper = "aL, aR fx_looper aL, aR, 0.5, 0.5, 0, 0, 0, 0, 0\n";
     CHECK(fxError(spectral + looper + space).empty());
-    CHECK_THAT(fxError(spectral + looper + spectral), ContainsSubstring("fx line 3: use at most 2 of"));
+    const std::string texture = "aL, aR fx_texture aL, aR, 4, 0.3, 0.5, 0.3, 0, 0, 0.4, 0\n"; // F10
+    const std::string echo = "aL, aR fx_echo aL, aR, 0.75 * kBeat, 0.6, 0.4, 1\n";
+    CHECK(fxError(spectral + texture + echo + lines(3)).empty());
+    CHECK_THAT(fxError(spectral + looper + texture + echo),
+               ContainsSubstring("fx line 4: use at most 3 of these together: fx_grains, fx_stretch"));
+    CHECK_THAT(voiceError(texture), ContainsSubstring("'fx_texture' works only in fx"));
+    CHECK_THAT(voiceError(echo), ContainsSubstring("'fx_echo' works only in fx"));
+    CHECK_THAT(fxError("aL, aR syn_grains 0.5, 220, 4, 0.5, 0.3, 0.3, 3"),
+               ContainsSubstring("'syn_grains' works only in voice"));
+    CHECK_THAT(fxError("aL, aR fx_echo aL, aR, 4, 0.6, 0.4, 1"), ContainsSubstring("from 0.02 to 3.8"));
 }
 
 TEST_CASE("The guard limits memory and tables", "[csound][guard]") {

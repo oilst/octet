@@ -123,6 +123,11 @@ constexpr std::array kUsages = {
                 "sine, 0.6 to 0.8 has an edge. It speaks slowly, in about 1 s: write long notes, use an "
                 "attack of 0.05 s, and let the notes of a line overlap",
                 "aL, aR"},
+    OpcodeUsage{"syn_grains", module, "kamp, kfreq, krate, ksize, kwave, kspread, ibank",
+                "a cloud of tiny tones at kfreq: airy pad. krate 1 to 40 grains each second. ksize is "
+                "their length in s, 0.05 to 1.5. kwave 0 to 1 moves through 16 waves. kspread 0.25 mixes "
+                "near waves. ibank 0 to 9 selects the waves",
+                "aL, aR"},
     OpcodeUsage{"lpgate", module, "asig, kdecay, kcolor",
                 "a soft plucked envelope with a filter, for any tone that sounds all the time: bongo, west "
                 "coast pluck, bubble. It starts with the note. kdecay is the time in s, 0.05 to 4. kcolor 0"
@@ -172,6 +177,15 @@ constexpr std::array kUsages = {
     OpcodeUsage{"fx_space", moduleEffect, "aL, aR, ktime, kdiffusion, ktone",
                 "a long, smooth reverb. ktime 0 is 1.5 s, 0.5 is 3 s, 0.75 is 6 s, 1 is 40 s. kdiffusion "
                 "0.8 is smooth. ktone 0 dark, 1 bright",
+                "aL, aR"},
+    OpcodeUsage{"fx_texture", moduleEffect,
+                "aL, aR, krate, ksize, kposition, kspread, kpitch, kfeedback, kreverb, kfreeze",
+                "grains from the last 4 seconds. krate 0.5 to 40 grains each second. ksize in s: 0.05 dust, "
+                "0.6 smooth. kposition 0 to 3.8 s ago. kspread 0.35 scatters it. kpitch -24 to 24 semitones",
+                "aL, aR"},
+    OpcodeUsage{"fx_echo", moduleEffect, "aL, aR, ktime, kfeedback, kreverb, itape",
+                "ktime in s, 0.02 to 3.8: 0.75 * kBeat is the dub echo. kfeedback 0.6 is long, 0.9 almost "
+                "endless. itape 1 is dark tape that wobbles, 0 is clean",
                 "aL, aR"},
 
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",

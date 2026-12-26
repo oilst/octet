@@ -1,6 +1,6 @@
 GrooveLM contains sound code from these projects:
 
-    https://github.com/pichenettes/eurorack (the folders plaits, elements, rings and clouds)
+    https://github.com/pichenettes/eurorack (the folders plaits, elements, rings, clouds and beads)
     https://github.com/pichenettes/stmlib
 
 GrooveLM changes the source of the random numbers, corrects some faults, and removes the FM patches, the
