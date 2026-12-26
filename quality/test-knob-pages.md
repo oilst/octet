@@ -185,7 +185,8 @@ Correct STARTING VALUES first, and do the run again.
 
 This answers: "A model moves the 4 knobs of an old sound to the correct knob pages, and the sound stays".
 
-`octet_generate` has no Adapt, so this section uses the standalone app. Use a new session.
+`octet_generate` has no Adapt, so this section uses the standalone app. Use a new session for each part. If not, each
+request also has a summary and the notes of the other tracks, and the ten results do not have equal conditions.
 
 1. Copy the first old part, and look at its four labels:
 
@@ -196,7 +197,7 @@ This answers: "A model moves the 4 knobs of an old sound to the correct knob pag
    awk -F '\t' -v number=$number '$1 == number { print $3, "beats per minute" }' quality/prompts.tsv
    ```
 
-2. Set the tempo of the row in Octet. Select an empty track and click "Paste track".
+2. Start a new session in Octet. Set the tempo of the row. Select the empty track and click "Paste track".
 3. Turn on "Adapt". Turn on "Keep composition". Write "darker" and click "Adapt".
 4. Wait for the new version. It has the four knob pages. Find the four old labels on them.
 5. Select version 1 and version 2 in the list, one after the other, and listen. The new version must be darker, and the

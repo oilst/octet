@@ -19,6 +19,7 @@ constexpr int kBlockFrames = 4096; // Octet can stop after each block
 constexpr double kLowestSampleRate = 2000.0;
 constexpr double kHighestSampleRate = 768000.0;
 constexpr unsigned int kMaxChannels = 64;
+constexpr std::int64_t kMaxWavMetadataBytes = 256 * 1024;
 
 /// The view of a decoder on the file. Each decoder starts at the first byte.
 class FileStream final : public juce::InputStream {
@@ -54,6 +55,39 @@ void registerFormats(juce::AudioFormatManager& formats) {
     formats.registerFormat(new juce::CoreAudioFormat(), false); // AIFF, MP3, M4A, AAC, CAF
 }
 
+/// The WAV decoder of JUCE makes a text of each entry of the metadata. It needs 100 times the memory of the
+/// chunks, and it does not look for a cancel. This walk through the chunks is the same as in that decoder.
+bool hasMuchWavMetadata(AudioFile& file) {
+    const auto textAt = [&file](std::int64_t position) {
+        std::string text(4, '\0');
+        file.read(position, text.data(), 4);
+        return text;
+    };
+    const auto type = textAt(0);
+    if ((type != "RIFF" && type != "RF64") || textAt(8) != "WAVE")
+        return false;
+    std::int64_t dataLength = 0; // of an RF64 file. It is in the chunk "ds64"
+    if (type == "RF64" && textAt(12) == "ds64")
+        file.read(28, &dataLength, 8);
+    std::int64_t metadata = 0;
+    for (std::int64_t position = 12; position + 8 <= file.size() && !file.hasStopped();) {
+        const auto chunk = textAt(position);
+        std::uint32_t shortLength = 0;
+        file.read(position + 4, &shortLength, 4);
+        position += 8;
+        const bool isLongData = chunk == "data" && dataLength > 0;
+        const std::int64_t length = isLongData ? dataLength : shortLength;
+        if (chunk != "fmt " && chunk != "ds64" && chunk != "data")
+            metadata += 8 + std::min(length, file.size() - position);
+        if (metadata > kMaxWavMetadataBytes)
+            return true;
+        if (length > file.size() - position)
+            return false;
+        position += length + length % 2;
+    }
+    return false;
+}
+
 bool hasUsableFormat(const juce::AudioFormatReader& reader) {
     return reader.sampleRate >= kLowestSampleRate && reader.sampleRate <= kHighestSampleRate &&
            reader.numChannels > 0 && reader.numChannels <= kMaxChannels;
@@ -79,13 +113,17 @@ AudioFileReader::AudioFileReader(const std::string& path, const std::atomic<bool
     : file_(path, isCancelled), reader_(findFormat()), formatProblem_(describeFormatProblem()) {}
 
 /// Asks each decoder, because the file name can have a wrong ending. JUCE gives the length 0 for a WAV file
-/// with a data length behind the end of the file. The decoder of macOS can read some of these files.
+/// with a data length behind the end of the file. The decoder of macOS can read some of these files. It also
+/// reads the WAV files with much metadata.
 std::unique_ptr<juce::AudioFormatReader> AudioFileReader::findFormat() {
     if (!file_.isOpen())
         return nullptr;
     juce::AudioFormatManager formats;
     registerFormats(formats);
+    const bool mustSkipWav = hasMuchWavMetadata(file_);
     for (auto* format : formats) {
+        if (mustSkipWav && dynamic_cast<juce::WavAudioFormat*>(format) != nullptr)
+            continue;
         std::unique_ptr<juce::AudioFormatReader> reader(
             format->createReaderFor(new FileStream(file_), true));
         if (reader == nullptr || !hasUsableFormat(*reader))

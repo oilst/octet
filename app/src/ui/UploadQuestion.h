@@ -17,6 +17,8 @@ public:
     /// closes, `onAnswer` gets no call.
     void open(const juce::String& text, std::function<void(UploadAnswer)> onAnswer);
     std::function<void()> onClose;
+    /// The same as the button "Cancel".
+    void cancel() { close(UploadAnswer::cancel); }
     /// Is the Return key down now? For the tests, because only a real key event changes it.
     std::function<bool()> isReturnDown;
 

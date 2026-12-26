@@ -28,6 +28,8 @@ private:
     public:
         explicit AddPad(TrackActions&);
         void setState(int numTracks, bool canUndo);
+        /// Would setState() take the keyboard focus away from one of the buttons?
+        bool losesFocus(int numTracks, bool canUndo) const;
         void paint(juce::Graphics&) override;
         void resized() override;
 
@@ -53,6 +55,7 @@ private:
     void setInsertion(int index);
     void paintInsertion(juce::Graphics&) const;
     void layoutPads();
+    void focusSelected();
 
     TrackActions& actions_;
     juce::Viewport viewport_;

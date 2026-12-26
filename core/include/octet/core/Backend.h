@@ -77,7 +77,8 @@ public:
     // Audio thread only. Real-time safe: no allocation, lock, file, or system call.
     /// Writes numSamples frames. The output must not depend on how the host divides time into blocks.
     virtual void render(const RenderBlock&) noexcept = 0;
-    /// Moves all sounding notes to their release. Effects continue.
+    /// Moves all sounding notes to their release. A note without a release fades out in some milliseconds, so that
+    /// there is no click. Effects continue.
     virtual void releaseNotes() noexcept = 0;
     /// Stops all sound and goes back to the state directly after load(). After it, the output is equal to the
     /// output of a new instrument for the same events (H3). It can come between any two render() calls.

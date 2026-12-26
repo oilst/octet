@@ -325,8 +325,10 @@ void SidePanel::Content::setView(const SessionView& session) {
             knob->cancelInteraction();
     const auto before = std::exchange(view_, next);
     const bool hadTrack = std::exchange(hasTrack_, track != nullptr);
-    if (!hasTrack_)
+    if (!hasTrack_) {
         view_.title = "No track";
+        view_.generateAction = session.hasModel ? GenerateAction::generate : GenerateAction::connectModel;
+    }
     if (hadTrack != hasTrack_ || !looksEqual(before, view_))
         repaint();
     const auto colour = theme::slotColour(view_.slot);
@@ -484,6 +486,7 @@ SidePanel::SidePanel(TrackActions& actions) : content_(actions) {
     viewport_.setViewedComponent(&content_, false);
     viewport_.setScrollBarsShown(true, false);
     viewport_.setScrollBarThickness(theme::scrollBarWidth);
+    viewport_.setWantsKeyboardFocus(false); // it has no name and shows no focus
     addAndMakeVisible(viewport_);
     content_.onHeightChange = [this] { resized(); };
 }

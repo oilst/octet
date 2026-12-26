@@ -32,6 +32,7 @@ constexpr double kHighSessionLoad = 0.6;
 // that its first note is complete. The old part loses only this end of its last notes.
 constexpr double kSecondsBeforeLoop = 0.1;
 constexpr std::int64_t kMeasureDelay = 2'000'000'000; // nanoseconds after the last edit
+constexpr std::string_view kNoSound = "The track still has no sound.";
 constexpr double kMaxLoopsToWait = 2.0; // for example if the interface was busy at each loop start
 
 Param knobParam(int knob) {
@@ -538,6 +539,7 @@ struct SessionController::Impl {
     TrackStatus status(const Track&) const;
     TrackPhase phase(const Track&, const TrackState&) const;
     std::string whatContinues(const Track&) const;
+    void correctNoSoundMessage(const Track&);
     void tell(const Track&, std::string message, bool failed);
     void tellSoundProblem(const Track&, std::string problem);
     static void clearMessages(TrackState& state) {
@@ -633,8 +635,13 @@ void SessionController::Impl::open(Session next) {
     session = std::move(next);
     repair(session);
     findBackend();
-    for (Track& track : session.tracks)
+    for (Track& track : session.tracks) {
+        // The load of the first version for this backend can have failed before the save. The track then
+        // still shows a version of a different backend. A track that shows no version stays empty.
+        if (track.current() != nullptr)
+            showVersionOf(track, session.backendId);
         openTrack(track);
+    }
     touch();
 }
 
@@ -1073,6 +1080,7 @@ void SessionController::Impl::finishReload(const Track& track, JobResult result)
     state.stopped = false;
     state.soundProblem.clear();
     if (state.instrument) {
+        correctNoSoundMessage(track);
         if (result.settings.measureLoad) {
             const bool isOld = state.measuresAt.has_value(); // an edit during the load
             state.loads[number] = {result.settings.sampleRate, result.load.cpuLoad, isOld};
@@ -1156,9 +1164,15 @@ bool SessionController::Impl::joinAgain(const TrackVersion& source, const Scale&
     return changed;
 }
 
-/// F3, F4: the user can edit the source until the new version plays. An edit has no check, as in the source,
-/// so the load is measured again (F6).
+/// K4, F3, F4: the user can edit the source until the new version plays or goes into the list. An edit of the
+/// notes has no check, as in the source, so the load is measured again (F6).
 void SessionController::Impl::copyEdits(const Track& track, Change& change) const {
+    // The user can move or unlock a locked knob. The new version gets its last state (K4). The notes come
+    // after the knobs, because a locked knob keeps its step values.
+    if (const TrackVersion* source = fittingLockSource(track, change))
+        for (std::size_t i = 0; i < source->part.knobs.size(); ++i)
+            if (change.lockedKnobs[i])
+                replaceKnob(change.version.part, i, source->part.knobs[i]);
     bool changed = false;
     if (const int index = indexOfVersion(track, change.sourceVersion); index >= 0)
         changed = joinAgain(track.versions[static_cast<std::size_t>(index)], session.scale, change);
@@ -1327,12 +1341,7 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     ++versionChanges;
     stopReload(state);
     stopMeasurement(state);
-    // The user can move a locked knob during the check. The new version gets the last value (K4).
-    if (const TrackVersion* source = fittingLockSource(track, change))
-        for (std::size_t i = 0; i < source->part.knobs.size(); ++i)
-            if (change.lockedKnobs[i])
-                replaceKnob(change.version.part, i, source->part.knobs[i]);
-    copyEdits(track, change); // after the knobs, because a locked knob keeps its step values
+    copyEdits(track, change);
     // The prompt follows the version, but text that the user typed must not get lost.
     if (const TrackVersion* old = track.current();
         old != nullptr && !change.newPrompt && track.prompt == old->prompt)
@@ -1384,6 +1393,7 @@ void SessionController::Impl::findStoppedInstruments() {
         if (state.stopped && !isSilent) { // the host did a reset after a runtime error
             state.stopped = false;
             state.soundProblem.clear();
+            correctNoSoundMessage(track);
             touch();
         }
         if (state.stopped || !isSilent)
@@ -1881,7 +1891,17 @@ std::string SessionController::Impl::whatContinues(const Track& track) const {
     const TrackState& state = states.at(track.id);
     if ((state.instrument && !state.stopped) || state.reload != 0)
         return versionName(*track.current()) + " continues.";
-    return track.current() == nullptr ? "The track stays empty." : "The track still has no sound.";
+    return std::string(track.current() == nullptr ? "The track stays empty." : kNoSound);
+}
+
+/// The track plays again. The message of an earlier change stays, but its end from whatContinues() is not
+/// correct any more.
+void SessionController::Impl::correctNoSoundMessage(const Track& track) {
+    std::string& message = states[track.id].message;
+    if (!message.ends_with(kNoSound))
+        return;
+    message.resize(message.size() - kNoSound.size());
+    message += whatContinues(track);
 }
 
 void SessionController::Impl::tell(const Track& track, std::string message, bool failed) {

@@ -5,6 +5,7 @@
 #include "octet/macos/Keychain.h"
 #include "octet/macos/UrlSessionTransport.h"
 #include "octet/openrouter/OpenRouterProvider.h"
+#include "plugin/UserFile.h"
 #include <algorithm>
 #include <utility>
 
@@ -267,7 +268,7 @@ void ModelConnection::writeSettings() {
     object->setProperty("isAudioPermitted", isAudioPermitted_);
     const auto text = juce::JSON::toString(juce::var(object));
     if (parts_.settingsFile.getParentDirectory().createDirectory().wasOk() &&
-        parts_.settingsFile.replaceWithText(text, false, false, nullptr)) // without other line ends
+        replaceUserFile(parts_.settingsFile, text.toStdString()))
         settingsText_ = text;
 }
 

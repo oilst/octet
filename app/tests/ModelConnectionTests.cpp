@@ -1,5 +1,6 @@
 // The choice of the provider, the key and the state (M4 to M8, Q8), without a keychain or a network.
 #include "FakeConnection.h"
+#include "FileSizeLimit.h"
 #include "ShellTestSupport.h"
 #include <catch2/generators/catch_generators.hpp>
 
@@ -116,6 +117,22 @@ TEST_CASE("A settings file with an error counts as no file") {
         const ModelConnection next(fake.parts);
         CHECK(next.view().route == Route::none);
     }
+}
+
+TEST_CASE("On a full disk, the old settings file stays") {
+    FakeConnection fake;
+    fake.connection->chooseRoute(Route::claudeApi);
+    REQUIRE(fake.connection->permitAudio(isAnyView));
+    const auto old = fake.parts.settingsFile.loadFileAsString();
+    {
+        const FileSizeLimit limit(20);
+        fake.connection->chooseModel("model-a");
+    }
+    CHECK(fake.connection->view().model == "model-a"); // until the program ends
+    CHECK(fake.parts.settingsFile.loadFileAsString() == old);
+    const ModelConnection next(fake.parts);
+    CHECK(next.view().isSetUp);
+    CHECK(next.mayUploadAudio());
 }
 
 TEST_CASE("The permission to send audio is for all routes and all programs, and it stays (F5)") {

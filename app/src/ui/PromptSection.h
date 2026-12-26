@@ -55,6 +55,13 @@ private:
         std::function<void()> onGenerate;
     };
 
+    /// With a closed list, an arrow key of JUCE selects a word at once, and the prompt would get a word that the
+    /// user did not see. Here it opens the list, as Return does.
+    class WordList final : public juce::ComboBox {
+    public:
+        bool keyPressed(const juce::KeyPress&) override;
+    };
+
     void addCheckbox(juce::ToggleButton&, std::function<void(bool)>& onChange);
     void addPicker(juce::ComboBox&, const juce::String& name, const juce::StringArray& words);
     void appendWord(const juce::String&);
@@ -62,9 +69,9 @@ private:
     void hideAudio();
     int audioHeight(int width) const; // with the gap above it. 0: no rows
 
-    juce::ComboBox style_;
-    juce::ComboBox element_;
-    juce::ComboBox mood_;
+    WordList style_;
+    WordList element_;
+    WordList mood_;
     Field editor_;
     juce::ToggleButton matchHarmony_{"Match harmony to existing tracks"};
     juce::ToggleButton adapt_{"Adapt current sound"};

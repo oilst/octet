@@ -241,9 +241,12 @@ estimate.
 
 A track that plays chords with a module has one more sentence of about 100 bytes (F8).
 
-All requests fit with the usual estimate. With the high estimate, only the repair of an answer with the most code and 400
-notes does not fit, and it fits without the notes. The limit thus stays at 12,000 bytes until a
-provider gives real numbers.
+These sizes are from before F7. With 16 knobs, the last repair with the notes does not fit any more, see
+[F7](F7-knob-pages.md#the-size-of-a-request).
+
+All requests of this table fit with the usual estimate. With the high estimate, the first request fits, but the repairs
+of long answers do not. The last repair does not fit without the notes either. The limit thus stays at 12,000 bytes
+until a provider gives real numbers.
 
 ### The state
 

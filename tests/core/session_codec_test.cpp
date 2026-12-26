@@ -447,6 +447,20 @@ TEST_CASE("currentVersion out of range becomes the newest version") {
     CHECK(load(json).tracks[2].currentVersion == -1);
 }
 
+TEST_CASE("A track keeps the versions of 8 backends at most") {
+    Json object = toJson(makeSession());
+    Json& track = object["tracks"][0];
+    track["versions"] = Json::array();
+    for (int i = 0; i < 1000; ++i)
+        track["versions"].push_back({{"backend", "b" + std::to_string(i)}, {"part", Json::object()}});
+    track["currentVersion"] = 5;
+    const Track loaded = load(object).tracks[0];
+    REQUIRE(loaded.versions.size() == 8);
+    CHECK(loaded.current()->backendId == "b5");
+    for (int i = 1; i < 8; ++i)
+        CHECK(loaded.versions[static_cast<std::size_t>(i)].backendId == "b" + std::to_string(992 + i));
+}
+
 TEST_CASE("The newest 10 versions are kept (G9)") {
     Session session = makeSession();
     session.tracks[0] = makeTrack(7, 3, 14);

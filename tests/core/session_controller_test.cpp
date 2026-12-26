@@ -298,6 +298,31 @@ TEST_CASE("A version that cannot load again after a failed session load gives it
     CHECK_FALSE(rig.status().failed);
 }
 
+TEST_CASE("The message of a failed change is correct after the track has its sound again") {
+    Rig rig;
+    rig.import("Good");
+    SECTION("the version loads at a different sample rate") {
+        rig.fake->setLoadError("no memory");
+        rig.controller->prepare({96000.0, 512});
+        rig.controller->importPart(rig.id(), "no JSON here");
+        CHECK(contains(rig.status().message, "The track still has no sound."));
+        rig.fake->setLoadError("");
+        rig.controller->prepare({44100.0, 512});
+    }
+    SECTION("the host does a reset after a runtime error") {
+        rig.fake->lastLoad("Good")->hasFailed = true;
+        rig.controller->update();
+        rig.controller->importPart(rig.id(), "no JSON here");
+        CHECK(contains(rig.status().message, "The track still has no sound."));
+        rig.fake->lastLoad("Good")->hasFailed = false;
+        rig.controller->update();
+    }
+    CHECK(rig.status().phase == TrackPhase::ready);
+    CHECK(rig.status().failed); // the paste did not work
+    CHECK(contains(rig.status().message, "no JSON object"));
+    CHECK(rig.status().message.ends_with("Version 1 continues."));
+}
+
 TEST_CASE("A runtime error is shown, and the version can be loaded again") {
     Rig rig;
     rig.import("Good");
@@ -2026,6 +2051,28 @@ TEST_CASE("A knob that the user unlocks during the check stays in the new part, 
     CHECK_FALSE(rig.part().knobs[1].locked);
 }
 
+TEST_CASE("A version that did not load has the last state of a locked knob (K4, G7)") {
+    Rig rig;
+    rig.import("One");
+    rig.controller->setKnobPosition(rig.id(), 2, 0.2, true);
+    rig.fake->loadGate.close();
+    rig.controller->importPart(rig.id(), Rig::json("Two"));
+    while (rig.status().phase == TrackPhase::checking)
+        rig.controller->update();
+    SECTION("the user moves it during the load") {
+        rig.controller->setKnobPosition(rig.id(), 2, 0.9, true);
+    }
+    SECTION("the user unlocks it during the load") {
+        rig.controller->setKnobLocked(rig.id(), 2, false);
+    }
+    rig.fake->setLoadError("no memory");
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.track().versions.size() == 2);
+    CHECK(rig.title() == "One");
+    CHECK(rig.track().versions[1].part.knobs[2] == rig.part().knobs[2]);
+}
+
 TEST_CASE("A version comes back with its knobs (G9, K6)") {
     Rig rig;
     rig.import("One");
@@ -2602,6 +2649,21 @@ TEST_CASE("Without a memory, a backend shows its latest version (S3)") {
     CHECK(rig.title() == "V2");
     rig.controller->setBackend("other");
     CHECK(rig.session() == session);
+}
+
+TEST_CASE("A session opens with a version for its backend, also after a failed load (S3)") {
+    Rig rig;
+    rig.import("One");
+    rig.controller->setBackend("other");
+    rig.other->setLoadError("no memory");
+    rig.import("Two");
+    REQUIRE(rig.track().versions.size() == 2);
+    REQUIRE(rig.title() == "One");
+    rig.other->setLoadError("");
+    rig.controller->replaceSession(Session(rig.session()));
+    rig.controller->waitUntilIdle();
+    CHECK(rig.title() == "Two");
+    CHECK(rig.status().phase == TrackPhase::ready);
 }
 
 TEST_CASE("After an edit, a backend without versions shows the title of the new version") {

@@ -13,6 +13,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <chrono>
+#include <cstring>
 #include <limits>
 #include <new>
 #include <optional>
@@ -433,6 +434,47 @@ TEST_CASE("A damaged header does not stop Octet and does not use much memory (F5
     }
 }
 
+TEST_CASE("Much metadata in a WAV file does not need much time or memory (F5)") {
+    const AudioFiles files;
+    const auto path = files.tone("loop.wav");
+    juce::MemoryBlock wav;
+    REQUIRE(files.file("loop.wav").loadFileAsData(wav));
+    const auto chunkType = GENERATE(as<std::string>(), "smpl", "cue ", "LIST");
+    const std::uint32_t length = GENERATE(1000u, 16u << 20);
+    CAPTURE(chunkType, length);
+    std::vector<std::uint32_t> words(length / 4);
+    if (chunkType == "smpl") {
+        words[7] = (length - 36) / 24; // the number of loops
+    } else if (chunkType == "cue ") {
+        words[0] = (length - 4) / 24; // the number of cues
+    } else {
+        std::memcpy(words.data(), "adtl", 4);
+        for (std::size_t i = 1; i + 4 <= words.size(); i += 4) {
+            std::memcpy(&words[i], "labl", 4);
+            words[i + 1] = 8;
+        }
+    }
+    const juce::int64 first = 12; // the first chunk, before the format
+    juce::MemoryOutputStream chunk;
+    chunk.write(chunkType.data(), 4);
+    chunk.writeInt(static_cast<int>(length));
+    chunk.write(words.data(), length);
+    wav.insert(chunk.getData(), chunk.getDataSize(), static_cast<std::size_t>(first));
+    const auto total = static_cast<std::uint32_t>(wav.getSize() - 8);
+    wav.copyFrom(&total, 4, 4);
+    REQUIRE(files.file("loop.wav").replaceWithData(wav.getData(), wav.getSize()));
+
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = load(path);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5)); // before: 11 to 20 s
+    CHECK(result.error.empty());
+    CHECK_THAT(result.source.duration, WithinAbs(3.0, 0.001));
+    AudioFileReader reader(path, kNotCancelled);
+    const auto clip = reader.readClip(0.0);
+    CHECK(differenceFromTone(clip.left, 0, 0.0) < 0.01);
+    CHECK(differenceFromTone(clip.right, 1, 0.0) < 0.01);
+}
+
 TEST_CASE("Octet finds a problem of the disk and a change of the file during the read (F5)") {
     const AudioFiles files;
     const auto path = files.tone("loop.wav", 10.0);
@@ -787,7 +829,7 @@ TEST_CASE("A job does no work on the audio thread, and playback continues (F5, H
     const auto id = host.session().tracks[0].id;
     juce::AudioBuffer<float> audio(host.processor->getTotalNumOutputChannels(), kBlockSize);
     juce::MidiBuffer midi;
-    REQUIRE(LockWatch::works());
+    REQUIRE(LockWatch::works() == AllocationWatch::kWorks); // both are off with a sanitizer
     int calls = 0;
     int locks = 0;
     float peak = 0.0f;

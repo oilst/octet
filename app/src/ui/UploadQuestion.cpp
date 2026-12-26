@@ -68,7 +68,7 @@ bool UploadQuestion::keyPressed(const juce::KeyPress& key) {
     if (key == juce::KeyPress(juce::KeyPress::returnKey))
         press(UploadAnswer::sendAudio);
     else if (key.isKeyCode(juce::KeyPress::escapeKey))
-        close(UploadAnswer::cancel);
+        cancel();
     else
         return false;
     return true;

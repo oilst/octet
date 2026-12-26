@@ -114,6 +114,8 @@ public:
     /// Shows the question before the first upload with this text. `onAnswer` gets one call at most.
     std::function<void(const juce::String& text, std::function<void(UploadAnswer)> onAnswer)>
         onUploadQuestion;
+    /// True if the question is open and its track or its session is gone. The question must then close.
+    bool isQuestionOutOfDate(const SessionController&) const;
 
     /// The number and not the position, because a generation can add a version at any time (G9).
     void selectVersion(std::uint64_t id, int versionNumber);
@@ -185,6 +187,7 @@ private:
     /// editPattern() with an action that also reads the rest of the part.
     bool editVersion(const SequencerView&, std::uint64_t gesture, const VersionAction&);
 
+    void forgetStepProblem();
     using HistoryStep = std::optional<std::uint64_t> (SessionController::*)();
     bool useHistory(bool (SessionController::*canDo)() const, HistoryStep);
 
@@ -204,7 +207,13 @@ private:
     std::map<std::uint64_t, SetPitch> lastPitches_; // for each track of this session
     std::optional<StepCopy> copiedStep_;
     std::unique_ptr<juce::FileChooser> audioChooser_; // closes its dialog in the destructor
-    bool isQuestionOpen_ = false; // onUploadQuestion has no answer yet
+    struct AskedTrack {
+        std::uint64_t session = 0;
+        std::uint64_t id = 0;
+        bool isIn(const SessionController&) const;
+    };
+    std::optional<AskedTrack> askedTrack_; // onUploadQuestion has no answer yet
+    juce::String stepProblem_;             // the last text of editVersion() in the notice bar
 };
 
 } // namespace octet

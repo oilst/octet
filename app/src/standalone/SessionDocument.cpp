@@ -1,4 +1,6 @@
 #include "standalone/SessionDocument.h"
+#include "octet/core/SessionCodec.h"
+#include "plugin/UserFile.h"
 
 namespace octet {
 namespace {
@@ -98,15 +100,15 @@ void SessionDocument::open(const juce::File& file) {
 }
 
 void SessionDocument::openNow(const juce::File& file) {
-    juce::MemoryBlock data;
-    if (!file.loadFileAsData(data)) {
+    const auto text = readUserFile(file, kMaxSessionTextBytes); // loadSession() refuses the byte after it
+    if (!text) {
         recent_.removeFile(file);
         showError("The session did not open",
                   "Octet could not read the file " + file.getFullPathName() + ".");
         return;
     }
     tellSessionChange();
-    if (!processor_.loadSessionText({static_cast<const char*>(data.getData()), data.getSize()})) {
+    if (!processor_.loadSessionText(*text)) {
         const auto reason = processor_.notice();
         processor_.setNotice({});
         showError("The session did not open", reason);
@@ -120,7 +122,12 @@ void SessionDocument::openNow(const juce::File& file) {
 
 bool SessionDocument::writeTo(const juce::File& file) {
     const auto text = processor_.saveSessionText();
-    if (!file.replaceWithData(text.data(), text.size())) {
+    if (text.size() > kMaxSessionTextBytes) { // Octet could not open this file again
+        showError("The session is not saved",
+                  "The session is too large. Remove tracks, and then save it again.");
+        return false;
+    }
+    if (!replaceUserFile(file, text)) {
         showError("The session is not saved",
                   "Octet could not write the file " + file.getFullPathName() + ".");
         return false;

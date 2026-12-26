@@ -1,4 +1,5 @@
 #include "plugin/PresetStore.h"
+#include "plugin/UserFile.h"
 #include <algorithm>
 #include <utility>
 
@@ -6,23 +7,9 @@ namespace octet {
 namespace {
 
 constexpr const char* kNotReadable = "Octet could not read the file.";
-constexpr int kMaxLinks = 32; // as macOS. Two links can point to each other
 
 std::filesystem::path pathOf(const juce::File& file) {
     return file.getFullPathName().toStdString();
-}
-
-/// False for a pipe, a device and a link to one. A read of them can wait or give data without an end.
-bool isRegularFile(const juce::File& file) {
-    std::error_code ignored;
-    return std::filesystem::is_regular_file(pathOf(file), ignored);
-}
-
-/// The file at the end of the links.
-juce::File targetOf(juce::File file) {
-    for (int i = 0; i < kMaxLinks && file.isSymbolicLink(); ++i)
-        file = file.getLinkedTarget();
-    return file;
 }
 
 } // namespace
@@ -45,19 +32,13 @@ PresetStore::Entry PresetStore::read(const juce::File& file, const Stamp& stamp)
         entry.problem = "The preset is too large.";
         return entry;
     }
-    juce::MemoryBlock data;
-    bool isRead = false;
-    if (isRegularFile(file)) {
-        juce::FileInputStream stream(file);
-        // The file can grow after the look at its size. parsePreset() refuses the byte after the limit.
-        stream.readIntoMemoryBlock(data, static_cast<ssize_t>(kMaxPresetBytes + 1));
-        isRead = stream.getStatus().wasOk();
-    }
-    if (!isRead) {
+    // The file can grow after the look at its size. parsePreset() refuses the byte after the limit.
+    const auto text = readUserFile(file, kMaxPresetBytes);
+    if (!text) {
         entry.problem = kNotReadable;
         return entry;
     }
-    auto result = parsePreset({static_cast<const char*>(data.getData()), data.getSize()});
+    auto result = parsePreset(*text);
     if (result.preset)
         entry.preset = std::make_shared<const Preset>(std::move(*result.preset));
     else
@@ -124,16 +105,9 @@ bool PresetStore::isFolder(const juce::String& name) const {
     return fileFor(name).isDirectory();
 }
 
-/// As File::replaceWithData(), so no program sees a half file. But JUCE does not report a short write, for
-/// example on a full disk, so this looks at the size before the new file replaces the old one.
 bool PresetStore::save(const juce::String& name, const std::string& text) const {
-    if (legalName(name).isEmpty() || isFolder(name) || !folder_.createDirectory())
-        return false;
-    const juce::TemporaryFile temporary(targetOf(fileFor(name)), juce::TemporaryFile::useHiddenFile);
-    const auto& written = temporary.getFile();
-    return written.appendData(text.data(), text.size()) &&
-           written.getSize() == static_cast<juce::int64>(text.size()) &&
-           temporary.overwriteTargetFileWithTemporary();
+    return !legalName(name).isEmpty() && !isFolder(name) && folder_.createDirectory() &&
+           replaceUserFile(fileFor(name), text);
 }
 
 void PresetStore::showInFinder() const {

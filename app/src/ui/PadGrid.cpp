@@ -28,6 +28,11 @@ void PadGrid::AddPad::setState(int numTracks, bool canUndo) {
     resized();
 }
 
+bool PadGrid::AddPad::losesFocus(int numTracks, bool canUndo) const {
+    return (add_.hasKeyboardFocus(false) && numTracks >= kMaxTracks) ||
+           (undo_.hasKeyboardFocus(false) && !canUndo);
+}
+
 void PadGrid::AddPad::paint(juce::Graphics& g) {
     juce::Path outline;
     outline.addRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), theme::radiusL);
@@ -53,6 +58,7 @@ PadGrid::PadGrid(TrackActions& actions) : actions_(actions), addPad_(actions) {
     viewport_.setViewedComponent(&content_, false);
     viewport_.setScrollBarsShown(true, false);
     viewport_.setScrollBarThickness(theme::scrollBarWidth);
+    viewport_.setWantsKeyboardFocus(false); // it has no name and shows no focus
     content_.paintMark = [this](juce::Graphics& g) { paintInsertion(g); };
     content_.addAndMakeVisible(addPad_);
     addAndMakeVisible(viewport_);
@@ -77,7 +83,13 @@ void PadGrid::setView(const SessionView& view) {
         }
         pads_.back()->setView(track, track.id == actions_.selected());
     }
-    addPad_.setState(static_cast<int>(view.tracks.size()), view.canUndoRemove);
+    // If the control with the focus goes away, JUCE gives the focus to the first pad or to no component. A
+    // second Delete would then remove a track that is not the selected one.
+    const int numTracks = static_cast<int>(view.tracks.size());
+    const auto hasFocus = [](const auto& pad) { return pad != nullptr && pad->hasKeyboardFocus(true); };
+    if (std::any_of(old.begin(), old.end(), hasFocus) || addPad_.losesFocus(numTracks, view.canUndoRemove))
+        focusSelected();
+    addPad_.setState(numTracks, view.canUndoRemove);
     if (sameOrder)
         return;
     // The Tab key follows the order of the pads, also after a move.
@@ -85,6 +97,16 @@ void PadGrid::setView(const SessionView& view) {
         pads_[i]->setExplicitFocusOrder(static_cast<int>(i) + 1);
     addPad_.setExplicitFocusOrder(static_cast<int>(pads_.size()) + 1);
     resized();
+}
+
+void PadGrid::focusSelected() {
+    const auto selected = std::find_if(pads_.begin(), pads_.end(), [&](const auto& pad) {
+        return pad->trackId() == actions_.selected();
+    });
+    if (selected != pads_.end())
+        (*selected)->grabKeyboardFocus();
+    else
+        addPad_.grabKeyboardFocus();
 }
 
 float PadGrid::showPlayback(Engine& engine, double beat) {

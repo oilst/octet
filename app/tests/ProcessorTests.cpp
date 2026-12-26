@@ -408,7 +408,7 @@ TEST_CASE("In 10 minutes of playback, the processor does not allocate or lock") 
     });
     juce::AudioBuffer<float> audio(host.processor->getTotalNumOutputChannels(), kBlockSize);
     juce::MidiBuffer midi;
-    REQUIRE(LockWatch::works());
+    REQUIRE(LockWatch::works() == AllocationWatch::kWorks); // both are off with a sanitizer
     int calls = 0;
     int locks = 0;
     float peak = 0.0f;
@@ -455,7 +455,7 @@ TEST_CASE("In 5 minutes of a recording, the processor does not allocate or lock"
     host.processor->transport().play();
     juce::AudioBuffer<float> audio(host.processor->getTotalNumOutputChannels(), kBlockSize);
     juce::MidiBuffer midi;
-    REQUIRE(LockWatch::works());
+    REQUIRE(LockWatch::works() == AllocationWatch::kWorks); // both are off with a sanitizer
     int calls = 0;
     int locks = 0;
     float peak = 0.0f;

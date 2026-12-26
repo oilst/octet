@@ -354,6 +354,105 @@ TEST_CASE("Delete and Command+D act on a track only if its pad has the focus") {
     CHECK(host.session().tracks.size() == (key.getModifiers().isCommandDown() ? 5 : 3));
 }
 
+TEST_CASE("After a removal, the pad of the selected track has the focus") { // T1, U6
+    OpenEditor host;
+    FakeWindow window(host.editor);
+    window.activate();
+    const auto tracks = host.session().tracks;
+    auto& actions = dynamic_cast<PluginEditor&>(host.editor).actions();
+    const auto focused = [&]() -> std::uint64_t {
+        const auto* pad = dynamic_cast<TrackPad*>(juce::Component::getCurrentlyFocusedComponent());
+        return pad != nullptr ? pad->trackId() : 0;
+    };
+    actions.select(tracks[2].id);
+    host.update();
+    padOf(host.editor, tracks[2].id).grabKeyboardFocus();
+    SECTION("Delete two times") {
+        window.press(juce::KeyPress::deleteKey);
+        CHECK(focused() == tracks[1].id);
+        window.press(juce::KeyPress::deleteKey);
+        CHECK(focused() == tracks[0].id);
+        REQUIRE(host.session().tracks.size() == 2);
+        CHECK(host.session().tracks[0].id == tracks[0].id);
+        CHECK(host.session().tracks[1].id == tracks[3].id);
+    }
+    SECTION("the copy is selected") {
+        window.press('d', juce::ModifierKeys::commandModifier);
+        const auto copy = actions.selected();
+        REQUIRE(copy != tracks[2].id);
+        REQUIRE(focused() == tracks[2].id);
+        window.press(juce::KeyPress::deleteKey);
+        CHECK(host.session().find(tracks[2].id) == nullptr);
+        CHECK(focused() == copy);
+    }
+    SECTION("the last track goes away") {
+        for (int i = 0; i < 4; ++i)
+            window.press(juce::KeyPress::deleteKey);
+        CHECK(host.session().tracks.empty());
+        CHECK(findButton(host.editor, "Add track")->hasKeyboardFocus(false));
+    }
+}
+
+TEST_CASE("Add track gives the focus away when the session is full") { // T1, U6
+    Host host(juce::AudioProcessor::wrapperType_Standalone);
+    auto& editor = host.openEditor();
+    FakeWindow window(editor);
+    window.activate();
+    findButton(editor, "Add track")->grabKeyboardFocus();
+    for (int i = 4; i < kMaxTracks; ++i)
+        window.press(juce::KeyPress::returnKey);
+    REQUIRE(host.session().tracks.size() == static_cast<std::size_t>(kMaxTracks));
+    CHECK_FALSE(findButton(editor, "16 of 16 tracks")->isEnabled());
+    CHECK(padOf(editor, host.session().tracks.back().id).hasKeyboardFocus(false));
+    window.press(juce::KeyPress::spaceKey);
+    CHECK(host.processor->transport().isPlaying());
+}
+
+TEST_CASE("The scrolled areas are not stops of the Tab key") { // U6: they have no name and show no focus
+    OpenEditor host;
+    const auto areas = findAll<juce::Viewport>(host.editor);
+    CHECK(areas.size() >= 2);
+    for (const auto* area : areas)
+        CHECK_FALSE(area->getWantsKeyboardFocus());
+}
+
+TEST_CASE("Without a track, the large button does not ask for a model that is connected") { // G1
+    const bool isConnected = GENERATE(true, false);
+    FakeConnection fake(isConnected);
+    OpenEditor host(fake.connection);
+    if (isConnected)
+        REQUIRE(runUntil([&] { return hasModel(fake.connection->view()); }));
+    host.processor->editSession([](SessionController& c) {
+        while (!c.session().tracks.empty())
+            c.removeTrack(c.session().tracks[0].id);
+    });
+    host.update();
+    const auto* button = findButton(host.sidePanel(), isConnected ? "Generate" : "Connect a model");
+    REQUIRE(button != nullptr);
+    CHECK_FALSE(button->isEnabled());
+}
+
+TEST_CASE("An arrow key on a list of words opens the list and does not change the prompt") { // U4, U6
+    OpenEditor host;
+    const auto id = host.session().tracks[0].id;
+    const auto code = GENERATE(juce::KeyPress::downKey, juce::KeyPress::upKey, juce::KeyPress::leftKey,
+                               juce::KeyPress::rightKey);
+    const auto before = host.session().find(id)->prompt;
+    int lists = 0;
+    for (auto* list : findAll<juce::ComboBox>(host.sidePanel())) {
+        if (!list->getTitle().startsWith("Add a word"))
+            continue;
+        ++lists;
+        CHECK(pressKey(*list, juce::KeyPress(code)));
+        CHECK(list->isPopupActive());
+        list->hidePopup();
+        list->setEnabled(false); // no menu of the system opens in the test
+    }
+    CHECK(lists == 3);
+    host.update();
+    CHECK(host.session().find(id)->prompt == before);
+}
+
 TEST_CASE("The keyboard selects, moves and restores tracks") { // T1, T2, U6
     OpenEditor host;
     const auto id = host.session().tracks[1].id;

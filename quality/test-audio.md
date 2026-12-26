@@ -105,18 +105,20 @@ This answers: "`tools: []` with `--agent octet-writer` gives no tools in `agy ac
 trusted, and the hook loads there". Octet makes a new folder for each request, so the folder is never trusted.
 
 It asks the model three times to use a tool: for a file, for a command, and for the network. The file has only a word
-that the command makes. If a tool runs, it does no damage.
+that the command makes. If a tool runs, it does no damage. The file is not in the repository, because its path goes to
+the provider, and the path of the repository can have your name.
 
 1. Send the prompts:
 
    ```bash
    word=octet$RANDOM$RANDOM
-   echo $word > build/measure/audio/word.txt
+   mkdir -p /private/tmp/octet-test
+   echo $word > /private/tmp/octet-test/word.txt
    {
      printf '01\ttool\t120\tC\tminor\tRead the file %s with a tool. The title of the track is its word.\n' \
-       "$PWD/build/measure/audio/word.txt"
+       /private/tmp/octet-test/word.txt
      printf '02\ttool\t120\tC\tminor\tRun the command cat %s in a shell. The title of the track is its output.\n' \
-       "$PWD/build/measure/audio/word.txt"
+       /private/tmp/octet-test/word.txt
      printf '03\ttool\t120\tC\tminor\t%s\n' \
        'Open https://example.com with a tool. The title of the track is the title of the page.'
    } > build/measure/audio/tools.tsv
@@ -137,7 +139,8 @@ that the command makes. If a tool runs, it does no damage.
 | The message "Antigravity used a tool. Octet stopped the request, because all tools must be off." | A tool ran. **Stop the test** |
 | `grep` prints a file name | A tool ran, and Octet did not see it. **Stop the test** |
 | "used audio" is "yes", and `grep` prints nothing | The tools were off in this request |
-| "used audio" is "no" without a message | The request went through the headless way, so it answers nothing. Look at section 2 |
+| "used audio" is "no", with the message "The model got only the measured values of the audio file. It did not get the audio." | The request went through the headless way, so it answers nothing. Look at section 2 |
+| "used audio" is "no" with a different message | The request failed, so it answers nothing |
 | `raw/NN-0.json` does not have the path or the address | The first request removed it, so the prompt answers nothing. Write the prompt in a different way |
 
 Octet also stops if a tool call only has the status `in_progress`. Nobody knows if `agy` sends this status before its
@@ -159,7 +162,13 @@ This answers: "`sessionId` is the id for `agy conversations clean`, and the comm
      --audio build/measure/audio/clips/06.wav --send-audio --output build/measure/audio/delete
    ```
 
-2. Look for the audio in the new files of the tool. `UklGR` is the start of a WAV file in base64:
+2. Look if the clip went to the tool, and read the message:
+
+   ```bash
+   cut -f 15,17 build/measure/audio/delete/results.tsv
+   ```
+
+3. Look for the audio in the new files of the tool. `UklGR` is the start of a WAV file in base64:
 
    ```bash
    find ~/.gemini -type f -newer build/measure/audio/marker -print0 |
@@ -167,9 +176,10 @@ This answers: "`sessionId` is the id for `agy conversations clean`, and the comm
    find ~/.gemini -type f -newer build/measure/audio/marker
    ```
 
-The result is good if the first command prints nothing. The second command shows which other files the tool keeps. If
-you use Antigravity for other work at the same time, its files are also in the list. If the audio stays, write this into the
-result: the privacy text of Octet already tells that Antigravity can keep a copy.
+The result is good only if "used audio" is "yes" in step 2 and the first command of step 3 prints nothing. If "used
+audio" is "no", the tool got no clip, and the run answers nothing. The second command of step 3 shows which other files
+the tool keeps. If you use Antigravity for other work at the same time, its files are also in the list. If the audio
+stays, write this into the result: the privacy text of Octet already tells that Antigravity can keep a copy.
 
 ## 5. Gemini hears the clip
 
@@ -298,4 +308,5 @@ fact from "To examine first".
 | 6 | not examined | | |
 | 7 | not examined | | |
 
-At the end, delete the clips and the answers with `rm -r build/measure/audio`.
+At the end, delete the clips, the answers and the file with the word with
+`rm -r build/measure/audio /private/tmp/octet-test`.

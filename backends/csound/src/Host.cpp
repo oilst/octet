@@ -236,6 +236,10 @@ int32_t addVoice(CSOUND* csound, VoiceOpcode* op) {
         host.busRight[i] += op->right[i];
     }
     op->samplesLeft -= kFrameSize;
+    if (op->h.insdshead->xtratim == 0 && op->samplesLeft > 0) {
+        host.cutLeft += op->left[kFrameSize - 1];
+        host.cutRight += op->right[kFrameSize - 1];
+    }
     return OK;
 }
 

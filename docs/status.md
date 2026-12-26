@@ -19,7 +19,7 @@ meanings:
 | D3 | Built | `--self-test` starts the app and plays the session |
 | D4 | Tested | The tests give the state of the standalone processor to the plugin processor and back. Sessions of the versions 1 and 2 play the same samples as before (F7) |
 | D5, D6 | Open | Windows; signed and notarized releases with an installer. Builds have an ad-hoc signature |
-| D7 | Partial | The licence file is in the repository. The source is not published |
+| D7 | Partial | The licence file and the source are in the public repository. There is no release yet |
 
 ## Session and tracks
 
@@ -63,7 +63,7 @@ meanings:
 | B1 to B10 | Tested | |
 | S1 | Built | |
 | S2, S5 | Tested | |
-| S3 | Tested | Each backend has its own limit of 10 versions. The confirmation dialog has no test |
+| S3 | Tested | Each backend has its own limit of 10 versions. A track in a file can have 8 backends. The confirmation dialog has no test |
 | S4 | Tested | Also after a save and a load. All tests use test backends, because Csound is the only real one |
 | S6, S7 | Built | |
 | C1 | Tested | Each track version has its own Csound instance. See [ADR 0001](adr/0001-one-csound-instance-per-version.md) |
@@ -138,7 +138,7 @@ meanings:
 |---|---|---|
 | A model follows the chords better with the notes | Open | No request went to a real model |
 | A new part does not copy a different track, and drums do not get worse | Open | |
-| A request with the most notes fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request) |
+| A request with the most notes fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F2](specs/F2-match-harmony.md#the-size-of-a-request), and [F7](specs/F7-knob-pages.md#the-size-of-a-request) for the sizes with 16 knobs |
 | A screen reader tells the state of the checkbox | Open | |
 
 ## Presets (F3)
@@ -167,7 +167,7 @@ A test costs money, so the owner starts it. These facts need a real model or a p
 | A model keeps the page, the position, the label and the range of the knobs | Open | If not, step values and host automation lose their meaning (K5) |
 | Adapted parts pass the check as often as new parts | Open | |
 | Each provider accepts an empty list of notes with the present schema | Open | |
-| A request with a very long sound fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
+| A request with a very long sound fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request), and [F7](specs/F7-knob-pages.md#the-size-of-a-request) for the sizes with 16 knobs |
 | A screen reader tells the state of the two checkboxes | Open | |
 
 ## Use an audio file in the prompt (F5)

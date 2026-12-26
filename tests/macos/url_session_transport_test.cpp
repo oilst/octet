@@ -14,6 +14,15 @@ using namespace octet;
 
 namespace {
 
+/// The checks of Catch2 are not safe on two threads at the same time. So the thread of a server only sets this,
+/// and the main thread looks at it after the end of the thread.
+std::atomic<bool> hasWriteFailed{false};
+
+void write(int socket, const std::string& text) {
+    if (::write(socket, text.data(), text.size()) != static_cast<ssize_t>(text.size()))
+        hasWriteFailed = true;
+}
+
 /// Accepts one connection, reads the request, and lets the test write the answer.
 class OneShotServer {
 public:
@@ -42,6 +51,7 @@ public:
         ::shutdown(listener_, SHUT_RDWR);
         ::close(listener_);
         thread_.join();
+        CHECK_FALSE(hasWriteFailed.exchange(false));
     }
     std::string url() const { return "http://127.0.0.1:" + std::to_string(port_) + "/v1"; }
     std::string request; // read it after send() returned
@@ -69,10 +79,6 @@ private:
     int port_ = 0;
     std::thread thread_;
 };
-
-void write(int socket, const std::string& text) {
-    CHECK(::write(socket, text.data(), text.size()) == static_cast<ssize_t>(text.size()));
-}
 
 } // namespace
 

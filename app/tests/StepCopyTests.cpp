@@ -324,6 +324,64 @@ TEST_CASE("Notes with pitches do not go to a track with drums, and the notice te
           "This step does not fit here. One track plays pitches, and the other one plays drums.");
 }
 
+TEST_CASE("The notice about a refused edit goes away after the next edit") { // F6
+    Copier s({note(3, 63), note(5, 60)});
+    s.changePart(1, [](Part& part) {
+        part.pitched = false;
+        part.notes = {note(0, 36)};
+        part.bars = 1;
+        part.steps = 16;
+    });
+    s.selectTrack(1);
+    s.clickStep(0);
+    s.press(kCopy);
+    s.selectTrack(0);
+    s.clickStep(3);
+    REQUIRE(s.press(kPaste));
+    REQUIRE(s.processor->notice().startsWith("This step does not fit here."));
+    juce::String expected;
+    if (GENERATE(false, true))
+        s.processor->setNotice(expected = "A newer message.");
+    s.clickStep(5);
+    s.press(kCopy);
+    s.clickStep(3);
+    REQUIRE(s.press(kPaste));
+    CHECK(s.view().steps[3].notes[0].pitch == 60);
+    CHECK(s.processor->notice() == expected);
+}
+
+TEST_CASE("Undo, redo and a click on a pad also remove the notice about a refused edit") { // F6
+    Copier s({note(3, 63), note(5, 60)});
+    s.changePart(1, [](Part& part) {
+        part.pitched = false;
+        part.notes = {note(0, 36)};
+        part.bars = 1;
+        part.steps = 16;
+    });
+    s.clickStep(1); // a new note, so there is an edit to take back
+    const bool isRedo = GENERATE(false, true);
+    if (isRedo)
+        s.press(kUndo);
+    s.selectTrack(1);
+    s.clickStep(0);
+    s.press(kCopy);
+    s.selectTrack(0);
+    s.selectStep(3);
+    REQUIRE(s.press(kPaste));
+    REQUIRE(s.processor->notice().startsWith("This step does not fit here."));
+    SECTION("undo or redo") {
+        CHECK(s.press(isRedo ? kRedo : kUndo));
+    }
+    SECTION("a step of a pad") {
+        TrackView view;
+        s.processor->gate().edit([&](SessionController& c) {
+            view = makeSessionView(c, 0, s.processor->connection().view()).tracks[0];
+        });
+        s.actions().toggleStep(view, 3);
+    }
+    CHECK(s.processor->notice().isEmpty());
+}
+
 TEST_CASE("The copy stays after a different version and a different session") { // F6
     Copier s({note(3, 63)});
     s.change([](Session& session) {

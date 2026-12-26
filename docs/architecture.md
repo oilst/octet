@@ -287,7 +287,8 @@ The interface of the audio file:
   the track is gone when the user selects a file or answers the question, nothing occurs.
 - `TrackActions::generate` asks before the first upload, for the side panel and for the pads. `UploadQuestion` covers
   the editor, as `PresetNameWindow` does, because a system window of a plugin can go behind the window of the host.
-  `EarlyPress` ignores a press that the user did before the question was visible.
+  `EarlyPress` ignores a press that the user did before the question was visible. The editor closes the question if its
+  track or its session goes away.
 
 ## Presets
 
@@ -308,7 +309,8 @@ load:  PresetStore ── menu of TrackActions ── SessionController::loadPre
   regular files, and `parseJson` needs linear time for each text, so one bad file does not stop the message
   thread.
 - A save writes a hidden temporary file, compares its size and then moves it. The old file thus stays if the disk is
-  full. A link stays a link: its file gets the preset.
+  full. A link stays a link: its file gets the preset. `replaceUserFile` in
+  [UserFile.h](../app/src/plugin/UserFile.h) does this, also for the session file and for the settings of the model.
 - The factory library is part of the program: `app/factory` has the files, and `FactoryPresets` gives them to the menu.
 - `TrackActions` makes one menu for the pad, the menu "..." and the side panel. `PresetNameWindow` is a component that
   covers the editor. A save does not change the session, so the host hears of no change (H6).

@@ -100,6 +100,7 @@ private:
     void smoothKnobs();
     void collectNotes(const RenderBlock& block, int blockStart, int count);
     void addEvent(const FrameEvent& event);
+    void addFade();
     void runFrame();
     bool performFrame();
     void sendEvent(const FrameEvent& event);
@@ -125,6 +126,10 @@ private:
     StepValues stepValues_;                        // at the last sample that arrived
     StepValues usedStepValues_;                    // of the last frame
     std::array<int, kKnobCount> fastFramesLeft_{};
+    const int releaseFadeFrames_;
+    int fadeFramesLeft_ = 0;
+    double fadeLeft_ = 0.0; // goes to 0 after a release, in the place of the notes that Csound stopped
+    double fadeRight_ = 0.0;
     std::array<float, kFrameSize> readyLeft_{};
     std::array<float, kFrameSize> readyRight_{};
     bool hasInvalidOutput_ = false;

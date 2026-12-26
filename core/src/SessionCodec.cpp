@@ -12,7 +12,7 @@ namespace {
 using namespace jsonio;
 
 constexpr const char* kFormatName = "octet-session";
-constexpr std::size_t kMaxSessionTextBytes = 64'000'000;
+constexpr std::size_t kMaxBackendsOfTrack = 8; // a file can have any number of names
 constexpr int kMaxVersionNumber = 1'000'000'000;
 // Leaves room to count up. Other JSON tools also keep these numbers exact.
 constexpr std::uint64_t kMaxTrackId = 1ull << 53;
@@ -93,7 +93,8 @@ TrackVersion readVersion(const Json& object, const Session& session, int formatV
 
 /// Keeps the newest versions of each backend (G9, S3). The current version stays also if it is older, because
 /// it is what plays: then the oldest of the others goes. A currentVersion that is out of range becomes the
-/// newest version. -1 is a correct value.
+/// newest version. -1 is a correct value. Without the limit of the backends, a small file with many names would
+/// become a session that is too large to save.
 void readVersions(Track& track, const Json& object, const Session& session, int formatVersion) {
     const Json& list = member(object, "versions");
     if (!list.is_array())
@@ -117,7 +118,9 @@ void readVersions(Track& track, const Json& object, const Session& session, int 
     std::map<std::string, int> kept;
     const auto keep = [&](int index) {
         const auto place = static_cast<std::size_t>(index);
-        keeps[place] = keeps[place] || kept[readBackendId(*usable[place], session)]++ < kMaxVersions;
+        const std::string backend = readBackendId(*usable[place], session);
+        if (!keeps[place] && (kept.contains(backend) || kept.size() < kMaxBackendsOfTrack))
+            keeps[place] = kept[backend]++ < kMaxVersions;
     };
     if (current >= 0)
         keep(current);

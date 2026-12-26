@@ -789,27 +789,35 @@ TEST_CASE("An early press does not send audio (F5)") {
     CHECK(rig.model.waitForRequests(1));
 }
 
-TEST_CASE("The answer is safe if the track, the session or the editor is gone (F5)") {
+TEST_CASE("The question closes without an answer if its track, its session or the editor is gone (F5)") {
     Rig rig;
     rig.load();
     const auto id = rig.trackId();
     rig.actions().generate(id);
     REQUIRE(rig.question().isVisible());
+    // The user can also press a button before the interface sees the change.
+    const auto* button = GENERATE(as<const char*>(), nullptr, kSendAudio, kOnlyValues);
+    const auto answer = [&] {
+        if (button != nullptr)
+            findButton(rig.question(), button)->onClick();
+        rig.update();
+        CHECK_FALSE(rig.question().isVisible());
+        CHECK(rig.sidePanel().isAccessible());
+    };
+    rig.waitForEarlyPress();
     SECTION("the track") {
         rig.processor->editSession([&](SessionController& c) { c.removeTrack(id); });
-        rig.update();
-        rig.answer(kSendAudio);
+        answer();
     }
     SECTION("the session") {
         rig.setState(rig.state()); // the same tracks with the same ids
-        rig.update();
-        rig.answer(kOnlyValues);
+        answer();
     }
     SECTION("the editor") {
         rig.closeEditor();
-        CHECK_FALSE(rig.fake.connection->mayUploadAudio());
         rig.openEditor();
     }
     rig.update();
+    CHECK_FALSE(rig.fake.connection->mayUploadAudio());
     CHECK(rig.model.requests().empty());
 }

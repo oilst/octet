@@ -58,6 +58,10 @@ struct Host {
     double beatSeconds = 0.5;
     Channel busLeft{}; // sum of the notes
     Channel busRight{};
+    /// The sum of the last samples of the notes that sound without a release. Csound stops these notes at once
+    /// when all notes go to their release.
+    double cutLeft = 0.0;
+    double cutRight = 0.0;
     Channel outLeft{};
     Channel outRight{};
     std::array<InstanceImage, 2> images{}; // of the instruments 1 and 2

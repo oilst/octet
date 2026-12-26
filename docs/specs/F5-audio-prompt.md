@@ -87,7 +87,7 @@ send the audio.
 
 The answer applies only to the provider in the question. If the route or the model changed while the question was open,
 "Send audio" stores nothing. Octet then looks at the new model and asks again with the new text, if a question is
-necessary.
+necessary. If the track or the session goes away, the question closes, as after "Cancel".
 
 ### States and messages
 
@@ -197,10 +197,11 @@ prompt of the original sound, if there is one.
 - New class `AudioFileReader` in `app/src/audio/`. It uses the decoders of JUCE for WAV, FLAC, Ogg and Opus, and the one
   of macOS for AIFF, MP3, M4A, AAC and CAF. It does not use `registerBasicFormats()`. The MP3 decoder of JUCE uses
   memory outside of its tables for a damaged file, and finds audio in random data. The AIFF decoder of JUCE reads the
-  header as audio if the file ends too early. The content decides about the format, not the name.
-  `juce::ResamplingAudioSource` changes the sample rate. The reader takes the first two channels. For a file with a
-  channel layout that JUCE knows, these are the left and the right one. One pass gives `duration` and `overview`. After
-  that, a change of the start reads only the clip.
+  header as audio if the file ends too early. The WAV decoder of JUCE needs 100 times the memory of the metadata, so
+  the one of macOS reads the WAV files with more than 256 KiB of metadata. The content decides about the format, not
+  the name. `juce::ResamplingAudioSource` changes the sample rate. The reader takes the first two channels. For a file
+  with a channel layout that JUCE knows, these are the left and the right one. One pass gives `duration` and `overview`.
+  After that, a change of the start reads only the clip.
 - New class `AudioLoader` in `app/src/audio/`, a member of `PluginProcessor`. It has one thread and one job for each
   track. A new job for a track stops the old one. `PluginProcessor::startAudio` calls the function of the controller and
   gives the job to the loader. `timerCallback` takes the results, calls `finishAudio` and stops the jobs of tracks and
@@ -385,7 +386,8 @@ does not apply to a clip that the user loads with the notice about the rights. T
   not offer it now.
 - `TrackActions::generate` shows the question with `UploadQuestion`, a component in the editor. A window of
   `juce::AlertWindow::showAsync` can go behind the window of the host, and it stays open after the end of the editor. If
-  the track or the session is gone at the answer, there is no generation. If the editor closes, there is no answer.
+  the track or the session is gone at the answer, there is no permission and no generation. If the editor closes, there
+  is no answer.
 - `PluginProcessor::startAudio` can get the number of the session of the dialog. A different session does not get the
   file.
 - `PluginProcessor::generate` calculates `sendsAudio`: the permission exists, `isUploadRefused` is false, and the

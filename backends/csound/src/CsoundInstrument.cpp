@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -28,6 +29,7 @@ constexpr double kPortHalfTime = 0.02; // seconds, as in the prototype
 // A step value must act at the start of its step, but a jump gives a click in an effect.
 constexpr double kStepHalfTime = 0.002;
 constexpr double kStepSeconds = 0.02; // then the normal half time applies again
+constexpr double kReleaseFadeSeconds = 0.005;
 constexpr double kLoudestValidSample = 1.0e6;
 
 /// Very small numbers make filters slow. The state is per thread, so it is set for each call: audio must be
@@ -141,7 +143,8 @@ CsoundInstrument::CsoundInstrument(const Part& part, double sampleRate, std::siz
     : part_(part), sampleRate_(sampleRate), host_(memoryLimit),
       smoothing_(smoothingFor(kPortHalfTime, sampleRate)),
       fastSmoothing_(smoothingFor(kStepHalfTime, sampleRate)),
-      fastFrames_(static_cast<int>(std::ceil(kStepSeconds * sampleRate / kFrameSize))) {}
+      fastFrames_(static_cast<int>(std::ceil(kStepSeconds * sampleRate / kFrameSize))),
+      releaseFadeFrames_(static_cast<int>(std::ceil(kReleaseFadeSeconds * sampleRate / kFrameSize))) {}
 
 CsoundInstrument::~CsoundInstrument() {
     // After an error exit Csound holds its own lock, and a destroy call would wait for it without end. The
@@ -280,6 +283,8 @@ void CsoundInstrument::resetSound() {
     // First, because the new effect reads the bus and an old invalid value would stop the instrument.
     host_.busLeft.fill(0.0);
     host_.busRight.fill(0.0);
+    fadeFramesLeft_ = 0;
+    fadeLeft_ = fadeRight_ = 0.0;
     addEvent({kStopInstrument, 0, 0.0, 0.0, kFrameSeconds});
     runFrame();
     addEvent({kSeedInstrument, 0, 0.0, 0.0, kFrameSeconds});
@@ -326,6 +331,8 @@ void CsoundInstrument::render(const RenderBlock& block) noexcept {
     }
 }
 
+/// Csound stops a note at once if its code has no release, for example most drums and plucked strings. A short
+/// fade from the last sample of these notes then replaces the click.
 void CsoundInstrument::releaseNotes() noexcept {
     // The notes that wait for the end of this frame did not start, so they go away. The effect continues.
     int kept = 0;
@@ -334,6 +341,9 @@ void CsoundInstrument::releaseNotes() noexcept {
             events_[static_cast<std::size_t>(kept++)] = events_[static_cast<std::size_t>(i)];
     eventCount_ = kept;
     addEvent({kReleaseInstrument, 0, 0.0, 0.0, kFrameSeconds});
+    fadeLeft_ += std::exchange(host_.cutLeft, 0.0);
+    fadeRight_ += std::exchange(host_.cutRight, 0.0);
+    fadeFramesLeft_ = releaseFadeFrames_;
 }
 
 void CsoundInstrument::reset() noexcept {
@@ -416,11 +426,27 @@ void CsoundInstrument::addEvent(const FrameEvent& event) {
     ++eventCount_;
 }
 
+void CsoundInstrument::addFade() {
+    if (fadeFramesLeft_ == 0)
+        return;
+    const double samplesLeft = fadeFramesLeft_ * kFrameSize;
+    const double stepLeft = fadeLeft_ / samplesLeft;
+    const double stepRight = fadeRight_ / samplesLeft;
+    for (std::size_t i = 0; i < kFrameSize; ++i) {
+        host_.busLeft[i] += fadeLeft_ -= stepLeft;
+        host_.busRight[i] += fadeRight_ -= stepRight;
+    }
+    if (--fadeFramesLeft_ == 0)
+        fadeLeft_ = fadeRight_ = 0.0; // without the rounding errors
+}
+
 void CsoundInstrument::runFrame() {
     if (failed())
         return;
     updateTargets();
     smoothKnobs();
+    host_.cutLeft = host_.cutRight = 0.0;
+    addFade();
     const bool performed = performFrame();
     eventCount_ = 0;
     if (!performed || log_.hasRuntimeError()) {

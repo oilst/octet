@@ -141,6 +141,7 @@ void PluginEditor::refreshModel() {
 
 void PluginEditor::refreshView() {
     bool isNew = false;
+    bool mustCloseQuestion = false;
     SessionView view;
     processor_.gate().tryRead([&](const SessionController& controller) {
         const bool busy = controller.isBusy();
@@ -151,6 +152,7 @@ void PluginEditor::refreshView() {
         seenRevision_ = controller.revision();
         seenBusy_ = busy;
         actions_.keepSelectionValid(controller);
+        mustCloseQuestion = actions_.isQuestionOutOfDate(controller);
         view = makeSessionView(controller, actions_.selected(), model_);
     });
     if (!isNew)
@@ -165,6 +167,8 @@ void PluginEditor::refreshView() {
     side_.setView(view);
     if (scroll)
         pads_.scrollToSelected();
+    if (mustCloseQuestion)
+        uploadQuestion_.cancel();
 }
 
 /// JUCE does not tell a screen reader about a new name. The strip of a pad does it itself, and a button gets

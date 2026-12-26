@@ -314,6 +314,7 @@ void TrackActions::toggleStep(const TrackView& track, int step) {
     if (index >= track.steps.size() || track.steps[index].velocity <= 0.0f)
         return;
     edit([&](SessionController& c) { c.toggleStep(track.id, step); });
+    forgetStepProblem();
 }
 
 // --- the step sequencer (F6) ---
@@ -331,9 +332,21 @@ bool TrackActions::editVersion(const SequencerView& view, std::uint64_t gesture,
     });
     if (result.changed)
         processor_.markProjectChanged();
-    if (!result.problem.empty())
-        processor_.setNotice(juce::String::fromUTF8(result.problem.c_str()));
+    if (!result.problem.empty()) {
+        stepProblem_ = juce::String::fromUTF8(result.problem.c_str());
+        processor_.setNotice(stepProblem_);
+    } else if (result.changed) {
+        forgetStepProblem();
+    }
     return result.changed;
+}
+
+/// Call it after a change of the notes. The problem is then not about the last edit any more. A newer message
+/// about something else stays.
+void TrackActions::forgetStepProblem() {
+    if (stepProblem_.isNotEmpty() && processor_.notice() == stepProblem_)
+        processor_.setNotice({});
+    stepProblem_.clear();
 }
 
 bool TrackActions::editPattern(const SequencerView& view, std::uint64_t gesture,
@@ -473,8 +486,10 @@ bool TrackActions::useHistory(bool (SessionController::*canDo)() const, HistoryS
         if (isPossible)
             changed = (c.*step)();
     });
-    if (isPossible)
+    if (isPossible) {
         processor_.markProjectChanged();
+        forgetStepProblem();
+    }
     if (changed)
         select(*changed);
     return isPossible;
@@ -503,7 +518,7 @@ void TrackActions::setKeepComposition(std::uint64_t id, bool isOn) {
 }
 
 void TrackActions::generate(std::uint64_t id) {
-    if (isQuestionOpen_)
+    if (askedTrack_)
         return;
     if (onBeforeGenerate)
         onBeforeGenerate();
@@ -575,31 +590,40 @@ bool TrackActions::mustAskBeforeUpload(std::uint64_t id, const ModelConnection::
     return isReady;
 }
 
+bool TrackActions::AskedTrack::isIn(const SessionController& controller) const {
+    return controller.sessionNumber() == session && controller.session().find(id) != nullptr;
+}
+
+bool TrackActions::isQuestionOutOfDate(const SessionController& controller) const {
+    return askedTrack_ && !askedTrack_->isIn(controller);
+}
+
 /// The model can change while the question is open, for example in a different instance. "Send audio" is then
 /// an answer about the wrong provider, and Octet starts again.
 void TrackActions::askBeforeUpload(std::uint64_t id, const ModelConnection::View& model) {
-    std::uint64_t session = 0;
-    processor_.gate().edit([&](SessionController& c) { session = c.sessionNumber(); });
-    isQuestionOpen_ = true;
+    AskedTrack asked{0, id};
+    processor_.gate().edit([&](SessionController& c) { asked.session = c.sessionNumber(); });
+    askedTrack_ = asked;
     const auto question = uploadQuestionText(model);
-    onUploadQuestion(question, [this, id, session, question, route = model.route](UploadAnswer answer) {
-        isQuestionOpen_ = false;
+    onUploadQuestion(question, [this, asked, question, route = model.route](UploadAnswer answer) {
+        askedTrack_.reset();
         if (answer == UploadAnswer::cancel)
+            return;
+        // The track or the session can be gone in the meantime. There is then also no permission.
+        bool isThere = false;
+        processor_.gate().edit([&](SessionController& c) {
+            isThere = asked.isIn(c);
+            if (isThere && answer == UploadAnswer::onlyValues)
+                c.refuseAudioUpload(asked.id);
+        });
+        if (!isThere)
             return;
         const auto isAsked = [&](const auto& view) {
             return view.route == route && uploadQuestionText(view) == question;
         };
         const bool mustAskAgain =
             answer == UploadAnswer::sendAudio && !processor_.connection().permitAudio(isAsked);
-        // The track or the session can be gone in the meantime.
-        bool isThere = false;
-        processor_.gate().edit([&](SessionController& c) {
-            isThere = c.sessionNumber() == session && c.session().find(id) != nullptr;
-            if (isThere && answer == UploadAnswer::onlyValues)
-                c.refuseAudioUpload(id);
-        });
-        if (isThere)
-            mustAskAgain ? generate(id) : generateNow(id);
+        mustAskAgain ? generate(asked.id) : generateNow(asked.id);
     });
 }
 

@@ -134,6 +134,12 @@ void PromptSection::addPicker(juce::ComboBox& box, const juce::String& name, con
     addAndMakeVisible(box);
 }
 
+bool PromptSection::WordList::keyPressed(const juce::KeyPress& key) {
+    const bool isArrow = key == juce::KeyPress::upKey || key == juce::KeyPress::downKey ||
+                         key == juce::KeyPress::leftKey || key == juce::KeyPress::rightKey;
+    return ComboBox::keyPressed(isArrow ? juce::KeyPress(juce::KeyPress::returnKey) : key);
+}
+
 void PromptSection::appendWord(const juce::String& word) {
     const auto text = editor_.getText().trim();
     if (!text.containsIgnoreCase(word))

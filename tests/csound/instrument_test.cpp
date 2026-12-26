@@ -228,6 +228,61 @@ TEST_CASE("Release moves sounding notes to their release and keeps the effect", 
     CHECK(next.left[2000] == 1.0F);
 }
 
+TEST_CASE("Release fades notes without a release in 5 ms", "[csound][instrument]") {
+    const auto instrument = load(makeTestPart("aL = a(0.25)\naR = a(-0.5)"));
+    REQUIRE(instrument);
+    const std::vector<NoteEvent> chord = {{0, 60, 0.8F, 30.0}, {0, 64, 0.8F, 30.0}};
+    render(*instrument, chord, 4800, {512}, kHalf);
+    instrument->releaseNotes();
+    const bool isRepeated = GENERATE(false, true);
+    if (isRepeated)
+        instrument->releaseNotes(); // before the first release acts
+    // The first 32 samples are the latency.
+    const Stereo audio = render(*instrument, {}, 4800, {512}, kHalf);
+    CHECK(audio.left[31] == 0.5F);
+    CHECK(audio.right[31] == -1.0F);
+    CHECK(std::ranges::max(audio.left) == 0.5F);
+    for (std::size_t i = 32; i < 4800; ++i) {
+        REQUIRE(std::abs(audio.left[i] - audio.left[i - 1]) < 0.0021F);
+        REQUIRE(std::abs(audio.right[i] - audio.right[i - 1]) < 0.0041F);
+    }
+    CHECK(lastSound(audio.left) < 32 + 256);
+
+    // A note that ended by itself does not come back.
+    render(*instrument, {{0, 60, 0.8F, 0.05}}, 4800, {512}, kHalf);
+    instrument->releaseNotes();
+    CHECK(lastSound(render(*instrument, {}, 4800, {512}, kHalf).left) == -1);
+}
+
+TEST_CASE("Release makes no click in the percussive examples (B5, B8)", "[csound][instrument]") {
+    constexpr int kLatency = 32;
+    constexpr int kFrames = 5 * 48; // 5 ms
+    const Part& part = example(GENERATE("House kit", "Wood harp"));
+    const std::vector<NoteEvent> events = eventsOf(part);
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    int clicks = 0;
+    for (int stop = 0; stop < 40; ++stop) {
+        instrument->reset();
+        const int position = 24000 + stop * 1607;
+        const Stereo before = render(*instrument, events, position, {512}, startValues(part));
+        instrument->releaseNotes();
+        const Stereo after = render(*instrument, {}, 4800, {512}, startValues(part));
+        // The release acts at the end of the current frame.
+        const auto end = after.left.begin() + kLatency + 32;
+        std::vector<float> samples(before.left.end() - kFrames, before.left.end());
+        samples.insert(samples.end(), after.left.begin(), end);
+        double normal = 0.0;
+        double highest = 0.0;
+        for (std::size_t i = 1; i < samples.size(); ++i) {
+            double& target = i < kFrames ? normal : highest;
+            target = std::max(target, static_cast<double>(std::abs(samples[i] - samples[i - 1])));
+        }
+        clicks += highest > std::max(3.0 * normal, 0.01 * extremesOf(before).peak) ? 1 : 0;
+    }
+    CHECK(clicks == 0);
+}
+
 TEST_CASE("Release also stops notes that wait in an incomplete frame", "[csound][instrument]") {
     const auto instrument = load(gatePart());
     REQUIRE(instrument);

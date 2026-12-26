@@ -317,6 +317,7 @@ SessionView makeSessionView(const SessionController& controller, std::uint64_t s
     view.backendId = session.backendId;
     view.busy = controller.isBusy();
     view.canUndoRemove = controller.canUndoRemove();
+    view.hasModel = hasModel(model);
     view.tracks.reserve(session.tracks.size());
     for (const auto& track : session.tracks)
         view.tracks.push_back(makeTrackView(controller, track, model));

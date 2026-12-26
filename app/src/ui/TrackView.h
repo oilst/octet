@@ -153,6 +153,7 @@ struct SessionView {
     std::string backendId;
     bool busy = false;
     bool canUndoRemove = false;
+    bool hasModel = false; // a model can write a track now
     std::vector<TrackView> tracks;
     std::vector<VersionView> versions; // of the selected track, newest first
     juce::String code;                 // of the selected track

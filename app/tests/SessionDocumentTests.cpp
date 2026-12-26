@@ -1,11 +1,15 @@
 // The session file of the standalone app (requirement A3). The tests answer the questions, so no dialog
 // opens.
+#include "FileSizeLimit.h"
 #include "ShellTestSupport.h"
 #include "TemporaryFolder.h"
 #include "octet/core/PartJson.h"
+#include "octet/core/SessionCodec.h"
 #include "standalone/Recorder.h"
 #include "standalone/SessionDocument.h"
 #include <catch2/generators/catch_generators.hpp>
+#include <sys/stat.h>
+#include <unistd.h>
 
 using namespace octet;
 using namespace octet::test;
@@ -72,6 +76,71 @@ TEST_CASE("A session goes to a file and comes back") {
     SessionDocument next(*app.processor, app.settings); // the next start of the app
     next.restoreLastSession();
     CHECK(next.name() == "One");
+    CHECK(app.session().tracks[0].prompt == "new text");
+}
+
+TEST_CASE("After a save that fails, the old session file and the changes are still there") { // A3
+    App app;
+    const auto file = app.folder.getChildFile("One.octet");
+    const auto old = app.processor->saveSessionText();
+    REQUIRE(file.replaceWithData(old.data(), old.size()));
+    app.document.open(file);
+    SECTION("the disk becomes full during the write") {
+        app.changePrompt("new text");
+        const FileSizeLimit limit(1000);
+        REQUIRE(old.size() > 1000);
+        app.document.save();
+    }
+    SECTION("the session is larger than a file that Octet can open") {
+        app.changePrompt(std::string(kMaxSessionTextBytes, 'x'));
+        app.document.save();
+        app.changePrompt("new text");
+    }
+    REQUIRE(app.questions.size() == 1);
+    const bool isOld = file.loadFileAsString().toStdString() == old; // the full text would not help
+    CHECK(isOld);
+    CHECK(app.document.hasUnsavedChanges());
+    CHECK(app.folder.getNumberOfChildFiles(juce::File::findFiles) == 2); // with the settings
+    app.button = App::save;
+    CHECK(app.askToSave());
+    CHECK(file.loadFileAsString().contains("new text"));
+}
+
+TEST_CASE("A session file can be a link to a file in a different folder") { // A3
+    App app;
+    const auto real = app.folder.getChildFile("Shared/Real.octet");
+    REQUIRE(real.create().wasOk());
+    REQUIRE(real.replaceWithText(app.processor->saveSessionText()));
+    const auto link = app.folder.getChildFile("Link.octet");
+    REQUIRE(::symlink("Shared/Real.octet", link.getFullPathName().toRawUTF8()) == 0);
+    app.document.open(link);
+    app.changePrompt("new text");
+    app.document.save();
+    CHECK(app.document.name() == "Link");
+    CHECK(link.isSymbolicLink());
+    CHECK(real.loadFileAsString().contains("new text"));
+}
+
+TEST_CASE("The app does not wait for a pipe and does not read a file that is too large") { // A3
+    App app;
+    const auto file = app.folder.getChildFile("Bad.octet");
+    const auto path = file.getFullPathName();
+    juce::String problem;
+    SECTION("a pipe") {
+        REQUIRE(::mkfifo(path.toRawUTF8(), 0600) == 0);
+        problem = "could not read the file";
+    }
+    SECTION("a file of 1 TB without data on the disk") {
+        REQUIRE(file.create().wasOk());
+        REQUIRE(::truncate(path.toRawUTF8(), 1'000'000'000'000) == 0);
+        problem = "too large";
+    }
+    app.changePrompt("new text");
+    app.button = App::discard;
+    app.document.open(file);
+    REQUIRE(app.questions.size() == 2); // the question about the changes, and the problem
+    CHECK(app.questions[1].contains(problem));
+    CHECK(app.document.name() == "Untitled");
     CHECK(app.session().tracks[0].prompt == "new text");
 }
 
