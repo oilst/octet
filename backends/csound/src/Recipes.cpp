@@ -294,18 +294,19 @@ std::vector<Note> phrase(double duration) {
 }
 
 Recipe handDrum() {
-    return technique("Organic hand drum: a short, soft noise burst strikes three tuned resonators with a "
-                     "falling pitch.",
+    return technique("Organic hand drum: a click and a quiet noise burst strike three tuned resonators "
+                     "with a falling pitch.",
                      "Hand drum", R"(iF = iFreq * 0.5
 p3 = 0.65
 kex expseg 1, 0.005, 0.001, 1, 0.001
-anz rand iVel
-aex butterlp anz * kex, 2200
+anz noise iVel * 0.05, 0
+aclick mpulse iVel, 60
+aex butterlp aclick + anz * kex, 2200
 kbend expseg 1.12, 0.03, 1, 1, 1
 a1 mode aex, iF * kbend, 42
 a2 mode aex, iF * 1.59, 24
 a3 mode aex, iF * 2.14, 16
-aL = (a1 + a2 * 0.45 + a3 * 0.2) * 0.25
+aL = (a1 + a2 * 0.45 + a3 * 0.2) * 0.5
 aR = aL)",
                      {{0.0, 0.25, 48, 1.0},
                       {0.75, 0.25, 55, 0.5},
@@ -401,17 +402,16 @@ Recipe dubChord() {
                            "Dub chord", R"(p3 = 1.25
 kenv expseg 0.001, 0.004, 1, 1.2, 0.001, 1, 0.001
 kopen expseg 1, 0.3, 0.05, 1, 0.05
-a1 syn_chord 0.8 * iVel, iFreq * 1.003, 5, 0.4, 0.38
-a2 syn_chord 0.8 * iVel, iFreq * 0.997, 5, 0.4, 0.38
-kcut limit 900 * octave(1.8 * iVel * kopen), 60, 16000
-a1 zdf_2pole a1 * kenv, kcut, 0.6
-a2 zdf_2pole a2 * kenv, kcut, 0.6
-a1 zdf_2pole a1, kcut, 1.6
-a2 zdf_2pole a2, kcut * 1.05, 1.6
-aL = tanh(a1 * 3) * 0.7
-aR = tanh(a2 * 3) * 0.7)",
-                           R"(aL butterhp aL, 150
-aR butterhp aR, 150
+aL syn_chord 0.8 * iVel, iFreq * 1.003, 5, 0.4, 0.38
+aR syn_chord 0.8 * iVel, iFreq * 0.997, 5, 0.4, 0.38
+itop = (sr < 45000 ? sr * 0.35 : 16000)
+kcut limit 900 * octave(1.8 * iVel * kopen), 60, itop
+aL zdf_2pole aL * kenv, kcut, 0.6
+aR zdf_2pole aR * kenv, kcut, 0.6
+aL zdf_2pole aL, kcut, 1.6
+aR zdf_2pole aR, kcut * 1.05, 1.6)",
+                           R"(aL butterhp tanh(aL * 3) * 0.7, 150
+aR butterhp tanh(aR * 3) * 0.7, 150
 ktime portk kBeat * 0.75, 0.05, 0.4
 kwow lfo 0.0012, 0.4
 aER init 0
@@ -454,8 +454,7 @@ aR = aR + aSR * 0.2)",
 }
 
 Recipe bowedGlass() {
-    return moduleTechnique("Bowed glass: syn_bowed needs long notes. The bow speaks slowly, so the attack "
-                           "is short.",
+    return moduleTechnique("Bowed glass: syn_bowed with long notes and a short attack.",
                            "Bowed glass", R"(aenv linsegr 0, 0.05, 1, 1.5, 0
 kmove jspline 0.06, 0.1, 0.4
 aL, aR syn_bowed 0.4 * iVel, iFreq, 0.35, 0.5 + kmove, 0.45, 0.8, 0.3 + kmove
@@ -484,8 +483,7 @@ aR = aR + aSR * 0.35)",
 }
 
 Recipe cloudPad() {
-    return moduleTechnique("Cloud pad: syn_strings into fx_grains, one octave higher, then fx_space. The "
-                           "dry sound stays.",
+    return moduleTechnique("Cloud pad: syn_strings into fx_grains, one octave higher, then fx_space.",
                            "Cloud pad", R"(aenv linsegr 0, 0.6, 1, 1.5, 0
 kmove lfo 0.08, 0.13
 aL, aR syn_strings 0.4 * iVel, iFreq, 5, 0.2 + kmove, 0.25 + kmove
@@ -501,8 +499,8 @@ aR = aR * 0.7 + aGR * 0.4 + aSR * 0.5)",
 }
 
 Recipe machineDrums() {
-    return moduleTechnique("Drum machine: syn_kick, syn_snare and syn_hat, one for each iNote. The drums "
-                           "have their own envelopes, so p3 is only the ring time.",
+    return moduleTechnique("Drum machine: syn_kick, syn_snare and syn_hat, one for each iNote. p3 is "
+                           "only the ring time.",
                            "Machine", R"(asig = 0
 if iNote == 36 then
   p3 = 0.6
@@ -571,8 +569,8 @@ aR = tanh(aR * 2) * 0.5)",
 }
 
 Recipe rain() {
-    return moduleTechnique("Rain: syn_dust makes the drops, one pitch range for each side, and syn_noise "
-                           "the air behind them.",
+    return moduleTechnique("Rain: syn_dust for the drops and syn_noise for the air, different on each "
+                           "side.",
                            "Rain", R"(aenv linsegr 0, 1, 1, 1.5, 0
 kslow jspline 0.3, 0.1, 0.5
 a1 syn_dust 0.5, 2200, 0.6, 0.5, 0.6

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes a page on which a person hears and rates the tracks of one agent (F9).
 
-    python3 tools/listening_page.py quality/results/<name> prompts-modules.tsv
+    python3 tools/listening_page.py quality/results-16/<name> prompts-modules.tsv
 
 It writes listen.html into the result folder. Open the file in a browser. The page plays the files of wav/ with about
 the same loudness. It keeps the ratings in the browser, and one button saves them as a TSV file. It sends nothing."""

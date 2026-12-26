@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts the sound modules (F8) in the tracks of one agent.
 
-    python3 quality/count-modules.py quality/results/<name> prompts-modules.tsv
+    python3 quality/count-modules.py quality/results-16/<name> prompts-modules.tsv
 
 For each prompt, it uses the repair if results.tsv says that only the repair passed, or else the first answer. It
 prints one line for each track and a summary, and writes modules.tsv into the result folder."""

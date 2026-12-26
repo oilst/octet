@@ -4,7 +4,7 @@
 #
 #     quality/measure.sh quality/results-16/<name> [prompt file]
 #
-# Without a prompt file, it uses prompts.tsv.
+# Without a prompt file, it uses prompts.tsv, or prompts-modules.tsv if the folder has the first track of that list.
 #
 # A track in quality/results-16 must have 16 knobs. The folder quality/results has the older tracks with 4 knobs.
 # It reads first/NN.json and repair/NN.json, and writes results.tsv, messages/ and wav/. You can run it again.
@@ -14,7 +14,9 @@ render=$here/../build/core/tools/octet_render
 [ -x "$render" ] || { echo "Build octet_render first. See quality/README.md." >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] && [ -d "$1/first" ] ||
     { echo "Use: quality/measure.sh quality/results-16/<name> [prompt file]" >&2; exit 2; }
-prompts=${2:-prompts.tsv}
+prompts=prompts.tsv
+[ -f "$1/first/101.json" ] && prompts=prompts-modules.tsv
+prompts=${2:-$prompts}
 [ -f "$prompts" ] || prompts=$here/$prompts # a name without a folder is a file of this folder
 [ -f "$prompts" ] || { echo "There is no file $prompts." >&2; exit 2; }
 prompts=$(cd "$(dirname "$prompts")" && pwd)/$(basename "$prompts")

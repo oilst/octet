@@ -21,7 +21,7 @@ What goes out: the prompt, the tempo and the scale of the row, and the instructi
 section 7, the request also has the code, the notes and the knobs of the track.
 
 What it costs: the program does not know the price of the Claude API. For each track, the instructions and the schema
-have about 42,000 bytes. This is about 14,000 tokens, calculated with 3 bytes for each token. The same instructions can
+have about 59,000 bytes. This is about 20,000 tokens, calculated with 3 bytes for each token. The same instructions can
 come from the cache of the provider in the next request, which costs less. The answer costs more for each token than the
 input. So do section 3 first and look at its price: section 5 costs about 5 times as much.
 

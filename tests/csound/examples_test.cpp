@@ -383,7 +383,32 @@ TEST_CASE("The examples of a technique play and have no knob (F7)", "[csound][re
         CHECK(result.gain < 4.0);
         for (const CodeSection& section : part.code)
             CHECK_FALSE(std::regex_search(section.text, knobVariable));
+        CHECK(voice.find("tanh") == std::string::npos); // the rules put the drive into fx
     }
+}
+
+TEST_CASE("Equal hits of the hand drum in the reference text have almost the same level",
+          "[csound][reference]") {
+    // The rules say why: with only a noise burst as the input, each hit has a random level.
+    const Part part = csound::techniqueExamples().front().part;
+    REQUIRE(part.title == "Hand drum");
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    constexpr int kHit = 36000;
+    std::vector<NoteEvent> events;
+    for (int i = 0; i < 16; ++i)
+        events.push_back({i * kHit, 48, 0.9F, 0.5});
+    const Stereo audio = render(*instrument, events, 16 * kHit, {512}, startValues(part));
+    double lowest = INFINITY;
+    double highest = 0.0;
+    for (int i = 0; i < 16; ++i) {
+        const double level = rms(audio.left, i * kHit, kHit);
+        lowest = std::min(lowest, level);
+        highest = std::max(highest, level);
+    }
+    INFO(lowest << " to " << highest);
+    CHECK(lowest > 0.01);
+    CHECK(highest < 1.6 * lowest); // 4 dB
 }
 
 TEST_CASE("The parts of the tests with 16 knobs are the recipes (F7)", "[csound][reference][knob-pages]") {

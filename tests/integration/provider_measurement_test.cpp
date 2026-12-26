@@ -301,7 +301,7 @@ TEST_CASE("A track that plays with a silent knob is not a pass (K7)") {
     CHECK(track.plays);
     CHECK(parsePart(track.part).part->title == final);
     REQUIRE(track.secondsToFirst);
-    CHECK(*track.secondsToFirst < track.seconds);
+    CHECK(*track.secondsToFirst <= track.seconds); // equal if the repair ends before the next look
 }
 
 TEST_CASE("A repaired part with a silent knob is not a pass (K7)") {

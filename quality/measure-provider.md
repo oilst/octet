@@ -214,6 +214,7 @@ the gate. [test-audio.md](test-audio.md) has the commands and tells what each on
 | `--audio FILE` | A WAV file with 44.1 kHz. Its first 30 seconds are the clip of all prompts. The model gets the measured values |
 | `--audio-mode MODE` | `match` (default) or `imitate` |
 | `--send-audio` | The model also gets the audio. Without it, no audio goes out. The program refuses it for a model that accepts no audio |
+| `--without-modules` | The reference text does not have the sound modules. Only for the comparison in [F9](../docs/specs/F9-module-instructions.md#the-proof) |
 | `--key-from-stdin` | For the Claude API and OpenRouter: the program asks for the key and does not show it |
 
 There is no option for the key itself, because other users of the computer can see the arguments of a program.

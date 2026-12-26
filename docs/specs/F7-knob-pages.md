@@ -600,12 +600,13 @@ A saved session has its own copy of an example, so an old session keeps the exam
 ### The size of a request
 
 These sizes are measured with the code of Octet and the rules of
-[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 55,974 bytes with
-the sound modules of F9, and 39,023 bytes without them. Before F7 and F9 it had 32,269. KNOBS and STARTING VALUES need
+[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 55,971 bytes with
+the sound modules of F9, and 39,410 bytes without them. Before F7 and F9 it had 32,269. KNOBS and STARTING VALUES need
 3,486 of them, before F7 823.
 
-The bytes with F7 are measured. The columns with F9 are calculated: the reference text adds 16,951 bytes, and the high
-estimate uses the same rate for this text as F2.
+The bytes with F7 are measured, before the merge with F9. At that time, the reference text had 39,023 bytes. The columns
+with F9 are calculated: the reference text adds the difference of 16,948 bytes, and the high estimate uses the same rate
+for this text as F2.
 
 | Request | Bytes before F7 | Bytes with F7 | Bytes with F7 and F9 | Tokens, usual estimate | High estimate |
 |---|---|---|---|---|---|
@@ -796,10 +797,10 @@ The limit of F9 for the reference text is 56,000 bytes. Two rules keep the text 
 
 | Part of the reference text (measured) | Bytes |
 |---|---|
-| The introduction, the choice of a module, the opcodes and all rules | 42,355 |
+| The introduction, the choice of a module, the opcodes and all rules | 42,389 |
 | Five complete recipes with 16 knobs | 8,601 |
-| Ten examples of a technique: the hand drum and nine with modules | 5,018 |
-| Sum | 55,974 |
+| Ten examples of a technique: the hand drum and nine with modules | 4,981 |
+| Sum | 55,971 |
 
 If the text gets above the limit, remove one more example. Nobody examined if a model uses the modules as well with the
 short examples as with the complete recipes.

@@ -28,7 +28,8 @@ quality/results-16/<name>/
 
 There is a second list of 50 prompts, [prompts-modules.tsv](prompts-modules.tsv), with the numbers 101 to 150. It tests
 how the model uses the sound modules. If your user names this list, use its numbers for the files, and give its name to
-the script: `quality/measure.sh quality/results/<name> prompts-modules.tsv`.
+the script: `quality/measure.sh quality/results-16/<name> prompts-modules.tsv`.
+
 The folder `quality/results` has older tracks with 4 knobs. Do not write into it.
 
 ## Rules
@@ -43,8 +44,8 @@ These rules make the results comparable. If you break a rule, write it in `SUMMA
    file. Make sure that all 50 files exist before you measure.
 3. **Repair each failed track one time only.** Write all repairs before you measure them. The script saves their checksums
    also.
-4. **Use only the reference text, the files `README.md`, `prompts.tsv` and `measure.sh` in this folder, and your
-   knowledge.** Do not read `backends/`, `examples/`, `tests/` or the
+4. **Use only the reference text, the files `README.md`, `prompts.tsv` or `prompts-modules.tsv`, and `measure.sh` in this
+   folder, and your knowledge.** Do not read `backends/`, `examples/`, `tests/` or the
    result folders of other agents. They contain finished tracks. Do not search the web.
 5. **Write each track for its prompt.** Do not make tracks with a script or from one template with different numbers.
    A script that only writes your text into files is permitted.
@@ -206,6 +207,8 @@ This part is for the person who runs the test.
    ```bash
    for agent in quality/results-16/*/; do echo "$agent $(quality/measure.sh "$agent" | tail -1)"; done
    ```
+
+   For a folder with the numbers 101 to 150, the script uses `prompts-modules.tsv`.
 
 2. Compare the pass rates with the targets from the requirements (Q4):
 

@@ -65,6 +65,7 @@ Spec: [F3](specs/F3-presets.md)
 - If the user loads only a patch into an empty track, Octet adds a short test pattern. Octet refuses to load only a
   composition into an empty track.
 - Each preset is one file. The standalone app and the plugins use the same folder.
+- The menu also has a factory library with 18 presets. They have 4 knobs.
 
 ## F4: Adapt the current sound
 
@@ -178,7 +179,12 @@ Spec: [F8](specs/F8-sound-modules.md)
 - All engines of Plaits are available, and also Elements, Rings and Clouds.
 - Each module is an opcode, so it works together with all other opcodes.
 
-Today, the model can use only the opcodes of Csound.
+All parts are built, and automatic tests cover them. The checkbox has no tick, because these facts are still open:
+
+- the owner did not listen to the 32 FM patches one by one
+- nobody examined the rights of the waves in the third wave bank.
+
+[Status](status.md#sound-modules-f8-f9) has all open facts.
 
 ## F9: Teach the model to use the sound modules
 
@@ -186,3 +192,11 @@ Spec: [F9](specs/F9-module-instructions.md)
 
 - The model gets very good instructions for the modules of F8.
 - The model uses a module if it makes sense for the prompt.
+
+The instructions are built, and automatic tests cover them. The checkbox has no tick, because these parts are still open:
+
+- the comparison of the text with and without the modules, with a real model
+- the three listening sessions of the owner
+- the table of `octet_generate` that counts the modules.
+
+[Status](status.md#sound-modules-f8-f9) has all open facts.

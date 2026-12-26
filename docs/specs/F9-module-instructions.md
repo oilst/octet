@@ -12,8 +12,11 @@ A module is a means and not a goal. A high number of modules in the answers is n
 tracks without them.
 
 **State:** the text, the entries, the recipes and the 50 prompts are built. The owner rated 49 tracks of a first test, see
-[Status](../status.md#sound-modules-f8-f9). The comparison A and B with a real model and the three listening sessions are
-open. The 50 prompts and their tracks were used to correct the text, so a new proof needs new prompts.
+[Status](../status.md#sound-modules-f8-f9). These tracks have 4 knobs. No model used the modules in a track with 16 knobs
+yet. The comparison A and B with a real model and the three listening sessions are open. The new table of
+`octet_generate` and its test are also open: today, only `quality/count-modules.py` counts the modules, and it reads only
+the folders of `quality/measure.sh`. The 50 prompts and their tracks were used to correct the text, so a new proof needs
+new prompts.
 
 ## Decisions
 
@@ -53,10 +56,9 @@ Nine short examples in [Recipes.cpp](../../backends/csound/src/Recipes.cpp) show
 [F7](F7-knob-pages.md#together-with-f8-and-f9), there were 11, and each one was a complete recipe with 4 knobs. The first
 test of the owner used the text with these 11 recipes.
 
-
 | Example | Modules | Shows |
 |---|---|---|
-| Dub chord | `syn_chord`, `fx_space` | Filter envelope, slow sweep, echo with a filter in its loop |
+| Dub chord | `syn_chord`, `fx_space` | Filter envelope, drive in "fx", echo with a filter in its loop |
 | Marimba | `syn_struck` | `p3` as the ring time |
 | Bowed glass | `syn_bowed`, `fx_space` | A long note with a release |
 | Breath pipe | `syn_blown` | Level of breath and tone |
@@ -71,11 +73,11 @@ reset is equal to a new load. The five complete recipes of F7 show the knobs. Th
 
 ### The size of the text
 
-The present reference text has 31,835 bytes. F2 calculated that a request with the most notes and a repair is already
-near the limit of a context of 64,000 tokens. For this reason:
+Before F7 and F9, the reference text had 32,269 bytes. A model in the list of OpenRouter has a context of at least 80,000
+tokens, so a request can have 48,000. The largest requests are near this limit, see
+[F7](F7-knob-pages.md#the-size-of-a-request). For this reason:
 
-- The new text has about 20,000 bytes: 5,000 for the choice and its rules, 8,500 for the entries, and the rest for the
-  recipes. The recipes must be short.
+- The text with the modules is about 16,600 bytes longer than the text without them. The examples must be short.
 - The text with the modules does not have the five examples that a module replaces, for example "Granular pad" and
   "Bowed". The text without the modules has them.
 - A test fails if the reference text has more than 56,000 bytes.
@@ -117,7 +119,7 @@ Write the prompts before the text of the instructions, and do not use them to co
 ### Automatic values
 
 `octet_generate` makes the tracks two times with the same model: A with `--without-modules`, and B without this option.
-The report gets a new table:
+The report gets a new table (not built yet):
 
 | Value | Target for B |
 |---|---|
@@ -139,7 +141,7 @@ The owner listens at three points. The times are estimates from the number of fi
 
 | Session | When | Task | Time |
 |---|---|---|---|
-| 1. Recipes | After F8 step 6 | For each of the 11 recipes, select the best of three variations, or refuse all three | 30 minutes |
+| 1. Recipes | After F8 step 6 | For each of the nine examples with a module, select the best of three variations, or refuse all three | 30 minutes |
 | 2. Blind comparison | After the two runs | Hear 30 pairs, A and B in a random order without names. Select the better track, or "equal" | 45 minutes |
 | 3. FM patches | F8 step 8 | Select 32 of about 60 patches | 30 minutes |
 
@@ -172,17 +174,17 @@ the text in the wrong direction.
 |---|---|
 | `tests/csound/examples_test.cpp` | The tests of the short examples also cover the nine examples with a module |
 | `tests/csound/opcode_guide_test.cpp` | Each module has an entry of 500 bytes at most, and `syn_sixfm` of 750. The entry names each argument. Each module of the section "SOUND SOURCE" exists |
-| | With the option `modules` off, the text has no name with `syn_`, `res_` or `fx_`, and it is the same text as before F9 |
+| | With the option `modules` off, the text has no name with `syn_`, `res_` or `fx_`. It is not the same text as before F9: it has the general corrections of F9 for two bands, for `mpulse` in hand drums and for a loud reverb, and the knobs of F7 |
 | | The reference text has 56,000 bytes at most |
 | | No text for the model has the name of an original or of its author |
-| `tests/integration` | The report counts the modules in a part, by family and by section |
+| `tests/integration` | Not built yet: the report counts the modules in a part, by family and by section |
 
 ## Work steps
 
 1. Write `prompts-modules.tsv`. Do this first, so that the prompts do not follow the instructions.
 2. After F8 step 4, write the entries for the sources of Plaits from the facts. Then complete them for each group of
    modules that F8 adds.
-3. Add `--without-modules` and the new table to `octet_generate`.
+3. Add `--without-modules` (built) and the new table (not built yet) to `octet_generate`.
 4. Write `listening_page.py`.
 5. Write three variations of each recipe. Owner: session 1.
 6. Write the section "SOUND SOURCE". Correct it with the 50 known prompts.
