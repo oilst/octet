@@ -1,5 +1,6 @@
 #include "octet/core/SessionCodec.h"
 #include "json_io.h"
+#include "octet/core/ExplanationPrompt.h"
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -17,6 +18,13 @@ constexpr int kMaxVersionNumber = 1'000'000'000;
 // Leaves room to count up. Other JSON tools also keep these numbers exact.
 constexpr std::uint64_t kMaxTrackId = 1ull << 53;
 
+OrderedJson writeExplanation(const Explanation& explanation) {
+    return {{"soundDesign", explanation.soundDesign},
+            {"composition", explanation.composition},
+            {"model", explanation.model},
+            {"isOutdated", explanation.isOutdated}};
+}
+
 OrderedJson writeVersion(const TrackVersion& version) {
     OrderedJson object{{"number", version.number},
                        {"prompt", version.prompt},
@@ -29,6 +37,8 @@ OrderedJson writeVersion(const TrackVersion& version) {
         object["modelNotes"] = writeNoteSet(*version.modelNotes);
     if (version.adaptedFrom) // optional: only an adapted version
         object["adaptedFrom"] = *version.adaptedFrom;
+    if (version.explanation) // optional: only after a request of the user (F12)
+        object["explanation"] = writeExplanation(*version.explanation);
     return object;
 }
 
@@ -74,6 +84,18 @@ std::string readBackendId(const Json& version, const Session& session) {
     return id.empty() ? session.backendId : id;
 }
 
+/// An explanation without its two texts is not an explanation. The answer of a model has the same limits.
+std::optional<Explanation> readExplanation(const Json& object) {
+    Explanation explanation;
+    explanation.soundDesign = readText(member(object, "soundDesign"), kMaxExplanationCharacters);
+    explanation.composition = readText(member(object, "composition"), kMaxExplanationCharacters);
+    explanation.model = readText(member(object, "model"), kMaxNameLength);
+    explanation.isOutdated = member(object, "isOutdated") == true;
+    if (isBlank(explanation.soundDesign) || isBlank(explanation.composition))
+        return std::nullopt;
+    return explanation;
+}
+
 TrackVersion readVersion(const Json& object, const Session& session, int formatVersion, int previousNumber) {
     TrackVersion version;
     const int lowest = previousNumber + 1; // numbers are ascending and unique
@@ -88,6 +110,7 @@ TrackVersion readVersion(const Json& object, const Session& session, int formatV
         version.modelNotes = readNoteSet(notes, version.part);
     if (const Json& prompt = member(object, "adaptedFrom"); prompt.is_string())
         version.adaptedFrom = readPrompt(prompt);
+    version.explanation = readExplanation(member(object, "explanation"));
     return version;
 }
 

@@ -12,8 +12,6 @@ constexpr int kKnobHeight = 112;
 constexpr int kKnobPagesHeight = 20;
 /// From this height of the visible part, all buttons "Lock" are visible with the usual rows of the prompt.
 constexpr int kUsualHeight = 416;
-constexpr int kMinimumCodeHeight = 110;
-constexpr int kMeterWidth = 12;
 constexpr int kMixLabelWidth = 52;
 
 juce::String panText(double position) {
@@ -80,7 +78,7 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     addChildComponent(stepPage_);
     addChildComponent(banner_);
     trackPage_.addAndMakeVisible(prompt_);
-    for (auto* button : {&generate_, &cancel_, &paste_, &copy_, &presets_, &copyCode_})
+    for (auto* button : {&generate_, &cancel_, &paste_, &copy_, &presets_})
         trackPage_.addAndMakeVisible(button);
     trackPage_.addAndMakeVisible(knobPages_);
     knobPages_.onPage = [this](KnobPage page) { actions_.selectKnobPage(view_.id, page); };
@@ -98,21 +96,8 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     trackPage_.addAndMakeVisible(volume_);
     addSection(panLabel_, "Pan");
     trackPage_.addAndMakeVisible(pan_);
-    addSection(codeLabel_, "Code (read-only)");
-    addSection(levelLabel_, "Level");
+    trackPage_.addAndMakeVisible(explanation_);
     addSection(versionsLabel_, "Versions");
-    levelLabel_.setJustificationType(juce::Justification::centredRight);
-
-    code_.setMultiLine(true, true);
-    code_.setReadOnly(true);
-    code_.setCaretVisible(false);
-    code_.setTabKeyUsedAsCharacter(false);
-    code_.setFont(theme::mono(theme::typeSmall));
-    code_.setColour(juce::TextEditor::textColourId, theme::code);
-    code_.setTitle("Code of the track, read-only");
-    code_.setScrollBarThickness(theme::scrollBarWidth);
-    trackPage_.addAndMakeVisible(code_);
-    trackPage_.addAndMakeVisible(meter_);
     trackPage_.addAndMakeVisible(versions_);
 
     generate_.setColour(juce::TextButton::buttonColourId, theme::accent);
@@ -123,6 +108,7 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     cancel_.setTooltip("Stops the work. The version that plays does not change.");
     connectPrompt();
     connectButtons();
+    connectExplanation();
     for (int i = 0; i < kKnobsPerPage; ++i)
         connectKnob(i);
     connectMixFader(volume_, Param::volume);
@@ -180,8 +166,15 @@ void SidePanel::Content::connectButtons() {
     paste_.onClick = [this] { actions_.pasteFromClipboard(view_.id); };
     copy_.onClick = [this] { actions_.copyToClipboard(view_.id); };
     presets_.onClick = [this] { actions_.showPresetMenu(view_.id, presets_); };
-    copyCode_.onClick = [this] { juce::SystemClipboard::copyTextToClipboard(code_.getText()); };
     versions_.onSelect = [this](int number) { actions_.selectVersion(view_.id, number); };
+}
+
+void SidePanel::Content::connectExplanation() {
+    explanation_.showRegister(actions_.isCodeShown());
+    explanation_.onRegister = [this](bool isCode) { actions_.setCodeShown(isCode); };
+    explanation_.onExplain = [this] { actions_.explain(view_.id); };
+    explanation_.onCancel = [this] { actions_.cancelExplanation(view_.id); };
+    explanation_.onAnnounce = [this](const juce::String& text) { actions_.onAnnounce(text); };
 }
 
 /// While the track works, Cancel is in the place of the button, and the keyboard must do the same.
@@ -345,7 +338,6 @@ void SidePanel::Content::setView(const SessionView& session) {
     paste_.setEnabled(hasTrack_);
     presets_.setEnabled(hasTrack_);
     copy_.setEnabled(view_.hasPart);
-    copyCode_.setEnabled(view_.hasPart);
     showKnobs();
     showKnobPages();
     for (auto* fader : {&volume_, &pan_}) {
@@ -356,11 +348,7 @@ void SidePanel::Content::setView(const SessionView& session) {
     volume_.setTitle("Volume of " + trackName);
     pan_.setPosition((view_.pan + 1.0) * 0.5);
     pan_.setTitle("Pan of " + trackName);
-    const auto shownCode = view_.hasPart ? session.code : juce::String("; This track has no code.");
-    if (code_.getText() != shownCode)
-        code_.setText(shownCode, juce::dontSendNotification);
-    meter_.setAccentColour(colour);
-    meter_.setTitle("Level of " + trackName);
+    explanation_.setView(view_, session.explanation, session.code);
     versions_.setVersions(session.versions, colour);
     versionsLabel_.setText(session.versions.empty() ? "Versions: none" : "Versions",
                            juce::dontSendNotification);
@@ -372,8 +360,7 @@ void SidePanel::Content::setView(const SessionView& session) {
 }
 
 void SidePanel::Content::addPeak(float peak) {
-    meter_.addPeak(peak);
-    levelLabel_.setText(meter_.levelText(), juce::dontSendNotification);
+    explanation_.addPeak(peak);
 }
 
 void SidePanel::Content::layout(int width, int availableHeight) {
@@ -386,12 +373,13 @@ void SidePanel::Content::layout(int width, int availableHeight) {
         theme::spaceS + kKnobPagesHeight + theme::spaceS + kKnobHeight;
     const int fixedHeight =
         knobsBottom + theme::spaceM +
-        2 * (theme::smallControlHeight + theme::spaceS) + theme::spaceM + theme::smallControlHeight +
-        theme::spaceS + theme::spaceM + theme::labelHeight + theme::spaceS + versionHeight;
-    const int codeHeight = juce::jmax(kMinimumCodeHeight, availableHeight - fixedHeight);
+        2 * (theme::smallControlHeight + theme::spaceS) + 2 * theme::spaceM +
+        theme::labelHeight + theme::spaceS + versionHeight;
+    const int explanationHeight =
+        juce::jmax(ExplanationSection::kMinimumHeight, availableHeight - fixedHeight);
     const int stepHeight = knobsBottom + StepPage::kSettingsHeight;
-    setSize(width, stepPage_.isVisible() ? stepHeight : fixedHeight + codeHeight);
-    trackPage_.setSize(width, fixedHeight + codeHeight);
+    setSize(width, stepPage_.isVisible() ? stepHeight : fixedHeight + explanationHeight);
+    trackPage_.setSize(width, fixedHeight + explanationHeight);
     stepPage_.setSize(width, stepHeight);
 
     StepPage::Places step;
@@ -444,15 +432,7 @@ void SidePanel::Content::layout(int width, int availableHeight) {
     pan_.setBounds(panRow);
     area.removeFromTop(theme::spaceS + theme::spaceM);
 
-    auto codeHeader = area.removeFromTop(theme::smallControlHeight);
-    levelLabel_.setBounds(codeHeader.removeFromRight(62));
-    copyCode_.setBounds(codeHeader.removeFromRight(76));
-    codeLabel_.setBounds(codeHeader);
-    area.removeFromTop(theme::spaceS);
-    auto codeRow = area.removeFromTop(codeHeight);
-    meter_.setBounds(codeRow.removeFromRight(kMeterWidth));
-    codeRow.removeFromRight(theme::spaceS);
-    code_.setBounds(codeRow);
+    explanation_.setBounds(area.removeFromTop(explanationHeight));
     area.removeFromTop(theme::spaceM);
     versionsLabel_.setBounds(area.removeFromTop(theme::labelHeight));
     area.removeFromTop(theme::spaceS);

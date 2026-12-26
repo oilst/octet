@@ -251,6 +251,35 @@ juce::String makeCode(const TrackVersion& version) {
     return text;
 }
 
+ExplainAction explainActionOf(const ExplanationView& view, bool hasModel) {
+    if (!view.hasSound())
+        return ExplainAction::explain; // the button is disabled
+    if (!hasModel)
+        return ExplainAction::connectModel;
+    if (view.problem.isNotEmpty())
+        return ExplainAction::tryAgain;
+    return view.hasText() ? ExplainAction::explainAgain : ExplainAction::explain;
+}
+
+ExplanationView makeExplanationView(const SessionController& controller, const Track& track, bool hasModel) {
+    const auto status = controller.status(track.id);
+    ExplanationView view;
+    view.modules = toText(controller.modulesLine(track.id));
+    view.isWorking = status.isExplaining;
+    view.problem = toText(status.explanationProblem);
+    if (const auto* version = track.current()) {
+        if (status.explainedVersion != version->number)
+            view.otherVersion = status.explainedVersion;
+        if (const auto& explanation = version->explanation) {
+            view.soundDesign = toText(explanation->soundDesign);
+            view.composition = toText(explanation->composition);
+            view.isOutdated = explanation->isOutdated;
+        }
+    }
+    view.action = explainActionOf(view, hasModel);
+    return view;
+}
+
 VersionView makeVersionView(const TrackVersion& version, bool isCurrent, const std::string& backendId) {
     VersionView view;
     view.number = version.number;
@@ -303,6 +332,20 @@ juce::String name(GenerateAction action) {
     return {};
 }
 
+juce::String name(ExplainAction action) {
+    switch (action) {
+    case ExplainAction::explain:
+        return "Explain sound design and composition";
+    case ExplainAction::connectModel:
+        return "Connect a model";
+    case ExplainAction::explainAgain:
+        return "Explain again";
+    case ExplainAction::tryAgain:
+        return "Try again";
+    }
+    return {};
+}
+
 juce::String titleTooltip(const TrackView& view) {
     auto text = view.prompt.trim();
     if (text.length() > kMaxTooltipPrompt)
@@ -340,6 +383,7 @@ SessionView makeSessionView(const SessionController& controller, std::uint64_t s
         view.sequencer = makeSequencerView(controller, *track);
         if (const auto* version = track->current())
             view.code = makeCode(*version);
+        view.explanation = makeExplanationView(controller, *track, view.hasModel);
     }
     return view;
 }

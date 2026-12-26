@@ -135,6 +135,15 @@ struct LoadResult {
     double peakLoad = 0.0;
 };
 
+/// A module of open source code that the code of a track uses (F12).
+struct SoundModule {
+    std::string word;   // in the code of the track
+    std::string name;   // of the original
+    std::string author; // of the original
+    std::string role;   // what it does, in some words
+    bool operator==(const SoundModule&) const = default;
+};
+
 class Backend {
 public:
     virtual ~Backend() = default;
@@ -151,6 +160,9 @@ public:
     /// One sentence for the model of a different track if a note of this code plays more than its own pitch,
     /// for example a complete chord (F8). Else an empty text. The function never throws.
     virtual std::string harmonyNote(const TrackCode&) const { return {}; }
+    /// The modules in the order of the code, each one a single time (F12). The user and the model of an
+    /// explanation see the names of the originals. The function never throws.
+    virtual std::vector<SoundModule> modules(const TrackCode&) const { return {}; }
 
     // Worker threads only. Both functions can run at the same time as each other and as playback.
     virtual CheckResult check(const CheckRequest&) = 0;

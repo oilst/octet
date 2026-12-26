@@ -212,6 +212,15 @@ std::string displayLength(int steps);
 enum class VersionOrigin { example, imported, preset, generated, repaired };
 std::string_view name(VersionOrigin);
 
+/// The text of a model that tells how a version is made (F12). It is plain text in English.
+struct Explanation {
+    std::string soundDesign;
+    std::string composition;
+    std::string model;       // that wrote it
+    bool isOutdated = false; // the user changed a knob, a note or a step of the version after the request
+    bool operator==(const Explanation&) const = default;
+};
+
 struct TrackVersion {
     int number = 1;
     std::string prompt;
@@ -225,6 +234,7 @@ struct TrackVersion {
     /// F4: the prompt of the sound from which the adaptations started. No value: this version is not adapted.
     /// Empty: that sound had no prompt that can go to a model (G2).
     std::optional<std::string> adaptedFrom;
+    std::optional<Explanation> explanation; // F12: only of this version, so a new version has none
     bool operator==(const TrackVersion&) const = default;
 };
 

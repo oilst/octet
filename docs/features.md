@@ -19,7 +19,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [ ] **F9** [Teach the model to use the sound modules](#f9-teach-the-model-to-use-the-sound-modules)
 - [ ] **F10** [More sound modules](#f10-more-sound-modules)
 - [x] **F11** [Remove the companion app](#f11-remove-the-companion-app)
-- [ ] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
+- [x] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
 - [x] **F13** [Debug panel](#f13-debug-panel)
 - [x] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
 
@@ -234,7 +234,8 @@ Spec: [F12](specs/F12-explain.md)
 - GrooveLM names the sound modules in the code, for example Plaits.
 - Each version keeps its explanation in the session.
 
-Nothing is built yet.
+All parts are built, and automatic tests cover them with test providers. No request went to a real model yet, so nobody
+knows how good the explanations are. [Status](status.md#explanation-f12) has the open facts.
 
 ## F13: Debug panel
 

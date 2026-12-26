@@ -120,6 +120,7 @@ if(OCTET_BUILD_TESTS)
         tests/BarCaptureTests.cpp
         tests/DebugPanelTests.cpp
         tests/EditorTests.cpp
+        tests/ExplanationViewTests.cpp
         tests/FactoryPresetTests.cpp
         tests/FileCallGate.cpp
         tests/FileReadHook.cpp

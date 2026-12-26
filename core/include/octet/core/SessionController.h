@@ -37,6 +37,10 @@ struct TrackStatus {
     /// much processor time, each track that plays has this information.
     std::string message;
     bool failed = false;
+    bool isExplaining = false; // F12: a model writes an explanation. The phase does not change
+    int explainedVersion = 0;  // the number of its version, or 0. The user can select a different one
+    /// Why the last explanation of the current version failed, or empty.
+    std::string explanationProblem = {};
 };
 
 /// The version that the interface shows. An edit of a version that is not current any more does nothing.
@@ -62,7 +66,7 @@ public:
     TrackStatus status(std::uint64_t trackId) const;
     /// True while a track waits for a version that is not in the session yet: a new part, an example or a
     /// version from the list. A save at this time does not have the change. isBusy() is not the same, because
-    /// it is also true while the instruments of an opened session load.
+    /// it is also true while the instruments of an opened session load. An explanation does not count.
     bool hasPendingChange() const noexcept;
     /// Increases when such a change arrives in the session. The host must then know that its project changed.
     /// revision() is not the same, because automation, the tempo and messages also increase it.
@@ -183,9 +187,24 @@ public:
     /// 2 also has the audio. A change of the clip does not change a generation that runs. While GrooveLM
     /// measures the clip, and if the file gave no clip, there is no request, and status() has the reason.
     void generate(std::uint64_t id, bool sendsAudio = false);
-    /// The number of tracks that wait for an answer of a model (M8: "working").
+    /// The number of tracks that wait for an answer of a model (M8: "working"), also for an explanation.
     int waitingForModel() const noexcept;
     static constexpr double kGenerationTimeoutSeconds = 150.0; // G10, for all steps together
+
+    // --- the explanation (F12) ---
+    /// The sound modules of the current version as one line for the user, from its present code. Empty if the
+    /// track has no sound of the session backend.
+    std::string modulesLine(std::uint64_t id) const;
+    /// The model of setProvider() explains the current version. The result goes to this version, also if the
+    /// user selects a different one, and versionChanges() then increases. status() has the reason of a
+    /// failure, and an old explanation stays. A change of the version by the user marks its explanation as
+    /// out of date, also during the request. Does nothing if modulesLine() is empty.
+    ///
+    /// The track plays on, and a generation can run at the same time. Only cancelExplanation(), a new
+    /// request for the track, a different session, the removal of the track, and setProvider(nullptr) stop
+    /// it. The time limit is kGenerationTimeoutSeconds.
+    void explain(std::uint64_t id);
+    void cancelExplanation(std::uint64_t id);
 
     // --- the audio file in the prompt (F5) ---
     // The controller stores what the owner reads and measures. The session does not change, so

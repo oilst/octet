@@ -32,7 +32,7 @@ A model provider uses only the contract in [ModelProvider.h](../core/include/oct
 | Message | `SessionController`, interface, `Engine::setProgram`, `Engine::collectGarbage` | Waits for the load threads in `prepare`, and for the worker when a state opens during an offline render |
 | Worker (one) | `Backend::check`, `Backend::load` | Results go to the message thread in `update()` |
 | Load threads (temporary) | `Backend::load` in `prepare` | One for each processor core at most. `prepare` waits for them and takes the results directly |
-| Request threads (temporary) | `ModelProvider::send`, `RequestLog` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
+| Request threads (temporary) | `ModelProvider::send`, `RequestLog` | One for each generation and one for each explanation (F12), so two for each track at most. Results go to the message thread in `update()`. A bounce does not wait for them |
 | Recording writer (temporary) | All file calls of a recording | Reads the ring buffer each 50 ms. The audio thread never waits for it or wakes it |
 | Audio loader (one for each processor, from the first file) | Reads the audio file of a prompt, measures the clip and makes its WAV data (F5) | One job at a time, and one for each track. The timer of the processor takes the results. It never takes a lock that the audio thread needs |
 | Connection (one for each program) | `ModelProvider::refresh`, the keychain, the settings file | Looks at the provider only while an editor is open |
@@ -181,6 +181,11 @@ places of the title, the message and the large knobs, so they do not move. `Step
   The lists of the scale and the bars in `HeaderBar` use it also.
 - A drag measures the way on the screen, because a message can move the panel during a drag.
 
+Below the faders, `ExplanationSection` has the registers "Explanation" and "Code" (F12) and the level of the track. Both
+registers show their text in one `ReadOnlyText`, so the user can select and copy it with the keys. The function
+`explanationParagraphs` gives the text for each state. `PluginProcessor` knows which register is open, so it stays when
+the user closes the window and opens it again.
+
 ## Generation
 
 `SessionController::generate` starts a generation. The state of the track shows each step (G11):
@@ -291,6 +296,30 @@ The interface of the audio file:
   the editor, as `PresetNameWindow` does, because a system window of a plugin can go behind the window of the host.
   `EarlyPress` ignores a press that the user did before the question was visible. The editor closes the question if its
   track or its session goes away.
+
+## Explanation
+
+`SessionController::explain` asks the model to explain the current version (F12). It is not a generation: the track
+plays on, its phase does not change, and there is no check and no repair.
+
+```
+ExplanationSection ── SessionController::explain ── explanationRequest ── RequestThreads
+                                                                             │
+TrackVersion::explanation ── parseExplanation ───────────────────────────────┘
+```
+
+- `Explanations` in [controller_explanation.h](../core/src/controller_explanation.h) has the requests that run, one for
+  each track at most, and the reasons of the last failures. The explained version cannot leave the version list.
+- [ExplanationPrompt.cpp](../core/src/ExplanationPrompt.cpp) has the texts. It shares the parts for the notes and the
+  other tracks with the generation (`prompt_text.h`). The rule for unexamined names is also the same
+  (`hasExaminedText`, G2).
+- `Backend::modules` finds the sound modules in the code and gives their original names. `describeModules` makes the
+  line for the user from them. The line never comes from the model.
+- Only this request has the names of the originals. The writing request stays without them (F9).
+- `countEdit` in the controller counts each edit of the user. It also marks the explanation of the version as out of
+  date. Automation of the host does not go through it.
+- The session has the explanation as an optional member of the version. The format version stays 3, because an older
+  GrooveLM ignores the member. A preset and a copied track do not have it.
 
 ## Presets
 
@@ -537,6 +566,8 @@ library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lp
   make the file again with `octet_modules_map --levels`. The struck, blown and bowed objects smooth their arguments, so
   their gain falls at once and rises with a half time of 80 ms.
 - `OpcodeRule::sections` tells the guard in which section an opcode works.
+- `ModuleOrigins.cpp` has the original, the author and the role of each opcode for the explanation (F12). A new opcode
+  needs one line there. A test compares the table with the opcode table.
 - `Backend::harmonyNote` tells "Match harmony" which chord a module plays, because the notes have only the root.
 
 `cmake/PatchModules.cmake` changes the originals before the build. For example, the random numbers come from the state of

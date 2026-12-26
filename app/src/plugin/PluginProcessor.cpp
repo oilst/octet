@@ -240,6 +240,13 @@ void PluginProcessor::generate(std::uint64_t trackId) {
     });
 }
 
+void PluginProcessor::explain(std::uint64_t trackId) {
+    gate_.edit([&](SessionController& controller) {
+        followConnection(controller);
+        controller.explain(trackId);
+    });
+}
+
 // --- the audio file in the prompt (F5) ---
 
 /// The connection of this moment counts, not the one that the editor shows.

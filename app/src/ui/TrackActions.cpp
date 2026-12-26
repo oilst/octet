@@ -539,6 +539,28 @@ void TrackActions::cancel(std::uint64_t id) {
     edit([&](SessionController& c) { c.cancelWork(id); });
 }
 
+// --- the explanation (F12) ---
+
+void TrackActions::explain(std::uint64_t id) {
+    if (processor_.connection().provider() != nullptr)
+        processor_.explain(id);
+    else if (onModelNeeded)
+        onModelNeeded();
+}
+
+/// The session does not change, so the host hears nothing (H6).
+void TrackActions::cancelExplanation(std::uint64_t id) {
+    processor_.gate().edit([&](SessionController& c) { c.cancelExplanation(id); });
+}
+
+bool TrackActions::isCodeShown() const {
+    return processor_.isCodeShown();
+}
+
+void TrackActions::setCodeShown(bool isShown) {
+    processor_.setCodeShown(isShown);
+}
+
 // --- the audio file in the prompt (F5) ---
 
 void TrackActions::loadAudio(std::uint64_t id) {

@@ -457,7 +457,8 @@ TEST_CASE("Only a part that did not pass a check here is measured when it loads"
 TEST_CASE("A part from a file that needs more than the full processor time does not play (Q9)") {
     Rig rig;
     Session session = makeNewSession("fake");
-    session.tracks[0].versions.push_back({1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy"), {}, {}});
+    session.tracks[0].versions.push_back(
+        {1, "", "fake", "", "", {}, FakeBackend::makePart("Heavy"), {}, {}, {}});
     session.tracks[0].currentVersion = 0;
     rig.fake->setCpuLoad(1.01);
     SECTION("the worker loads it") {

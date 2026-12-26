@@ -3,6 +3,7 @@
 #pragma once
 #include "ui/DebugText.h"
 #include "ui/OctetLookAndFeel.h"
+#include "ui/ReadOnlyText.h"
 #include "ui/TextBlock.h"
 #include <array>
 #include <cstdint>
@@ -30,12 +31,6 @@ public:
     bool keyPressed(const juce::KeyPress&) override;
 
 private:
-    /// The user can move through the text and select a part of it with the keys, but cannot change it.
-    class TextView final : public juce::TextEditor {
-    public:
-        bool keyPressed(const juce::KeyPress&) override;
-    };
-
     void connectDetails();
     void placeRegisters(juce::Rectangle<int> area);
     void refresh();
@@ -76,7 +71,7 @@ private:
     juce::TextButton clear_{"Clear"};
     TextBlock summary_;
     std::array<juce::TextButton, std::size(kDebugRegisters)> registers_;
-    TextView text_;
+    ReadOnlyText text_;
     juce::TextEditor find_;
     juce::Label matchCount_;
     juce::TextButton copy_{"Copy"};

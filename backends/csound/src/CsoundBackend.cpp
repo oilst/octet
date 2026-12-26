@@ -2,6 +2,7 @@
 #include "CodeGuard.h"
 #include "CsoundInstrument.h"
 #include "Examples.h"
+#include "ModuleOrigins.h"
 #include "Modules.h"
 #include "PartCheck.h"
 #include "ReferenceText.h"
@@ -70,6 +71,16 @@ public:
         } catch (...) {
             return {};
         }
+    }
+
+    std::vector<SoundModule> modules(const TrackCode& code) const override {
+        std::vector<SoundModule> result;
+        try {
+            for (const CodeSection& section : code)
+                csound::findModules(section.text, result);
+        } catch (...) { // the code has an error, so it does not play
+        }
+        return result;
     }
 
     CheckResult check(const CheckRequest& request) override {

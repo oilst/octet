@@ -37,7 +37,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | G1 | Tested | With test providers. No request went to a real model |
-| G2 | Tested | As G1. Only the first writing request can have an audio clip, and its repair has none (F5). The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them |
+| G2 | Tested | As G1. Only the first writing request can have an audio clip, and its repair has none (F5). The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them. The request for an explanation has the same rule (F12) |
 | G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4). With an audio file, it has the measured values of the clip (F5) |
 | G4 | Tested | An answer without the pitched flag or without 16 complete knobs on four pages is refused, and the model gets the reason. A pasted part has 4 or 16 knobs (F7). With Adapt, an empty list of notes is correct (F4) |
 | G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks. It stops after 60 seconds (F7) |
@@ -107,14 +107,14 @@ meanings:
 | M5 | Built | The keychain code has no test, because a test would change the keychain of the user |
 | M6 | Tested | The use of a model with audio needs its own test (F5). Nobody did it yet |
 | M7 | Tested | |
-| M8 | Tested | The text that finds a quota error of `agy` is a guess |
+| M8 | Tested | "Working" also counts the explanations (F12). The text that finds a quota error of `agy` is a guess |
 
 ## Interface
 
 | ID | State | Note |
 |---|---|---|
-| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), the audio file (F5), Cancel, the state of the model, the page "Step" (F6) and the prompt in the tooltip at the title (F14). Nobody looked at this tooltip in a real window yet |
-| U6 | Partial | Tests cover the keys of the pads, their description with the prompt (F14), the knobs, the step sequencer, the page "Step", the audio file, the transport and the record button. It was not tested with a screen reader |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), the audio file (F5), Cancel, the state of the model, the page "Step" (F6), the explanation (F12) and the prompt in the tooltip at the title (F14). Nobody looked at this tooltip in a real window yet |
+| U6 | Partial | Tests cover the keys of the pads, their description with the prompt (F14), the knobs, the step sequencer, the page "Step", the audio file, the explanation (F12), the transport and the record button. It was not tested with a screen reader |
 | U7 | Tested | Also the wheel: one movement is one gesture for the host and one change for undo |
 | U9 | Partial | The first run, the model settings, the view for a missing backend, the question before the first upload, the errors of an audio file (F5) and the standalone transport exist. The other screens are open |
 
@@ -261,6 +261,18 @@ The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all
 | The menu entry with its tick, the shortcut Option+Command+D, and the end of the panel at a quit | Built | Nobody opened the panel in the running app yet |
 | A screen reader reads the list and the texts | Open | Test with VoiceOver |
 
+## Explanation (F12)
+
+The [explanation](specs/F12-explain.md) is complete, and automatic tests cover it with test providers. These facts are
+open:
+
+| Fact | State | Note |
+|---|---|---|
+| Each provider accepts the request and its schema | Open | No request went to a real model. The owner starts the first one |
+| The text is correct, has about 200 words, and a musician understands it | Open | |
+| The text names only the modules in the list, and no artists, code or note numbers | Open | The request has these rules. GrooveLM does not examine the text |
+| A screen reader reads the text and tells the end of the work | Open | Tests cover the names and the messages. Test with VoiceOver |
+
 ## Known limits
 
 - A step value changes a knob of the effect and of the notes that sound in some milliseconds. A new note starts with the
@@ -292,7 +304,8 @@ The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all
 - If the user locks a knob of a pasted track or of a preset and generates this track again, the label of the knob goes
   to the model. GrooveLM does not look for names of artists in it (G2).
 - If the user adapts a pasted track or a preset, the labels of its knobs and the names of the variables in its code go
-  to the model. GrooveLM does not look for names of artists in them (G2, F4).
+  to the model. GrooveLM does not look for names of artists in them (G2, F4). The same is true for the explanation of
+  such a track (F12).
 - Nobody examines the speech in an audio clip for names. A name in the speech can thus go to the model (G2, F5).
 - The measured values of an audio clip can be wrong, for example the key and the tempo of a mix of many instruments. The
   request gives them to the model together with their confidence (F5).
@@ -300,7 +313,7 @@ The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all
   true one, and its accents are wrong (F5).
 - The interface cannot take the permission for the upload back. For one track, remove its file (F5).
 - If the notes of the other tracks need more than 12,000 bytes, the notes of some tracks do not go to the model. The new
-  version then tells which tracks (F2).
+  version then tells which tracks (F2). An explanation does not tell it (F12).
 - If the folder has 500 presets of 20 KB, the first menu after the start needs about 0.1 seconds. Later menus are fast (F3).
 - If two programs save a preset with the same new name at the same moment, the last file stays (F3).
 - Tracks that generate at the same time do not match each other, because each request has only the notes of the current

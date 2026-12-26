@@ -203,7 +203,7 @@ request also has a summary and the notes of the other tracks, and the ten result
 4. Wait for the new version. It has the four knob pages. Find the four old labels on them.
 5. Select version 1 and version 2 in the list, one after the other, and listen. The new version must be darker, and the
    rest of the sound must stay.
-6. Click "Copy code" for both versions, and compare the code if the sound is very different.
+6. If the sound is very different, compare the code: open the register "Code" for both versions and click "Copy".
 7. Do the steps 1 to 6 for the numbers 06, 11, 16, 21, 26, 31, 36, 41 and 46.
 
 The result is good if at least 8 of the 10 parts have all four old knobs on a page that fits, and if the sound stays. If

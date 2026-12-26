@@ -21,8 +21,9 @@ struct RequestResult {
     ModelAnswer answer;
 };
 
-/// One thread for each request, because a request waits for seconds and there are at most 16 tracks. All
-/// public functions belong to the message thread, and only the destructor waits.
+/// One thread for each request, because a request waits for seconds and there are at most 32: a track can
+/// wait for a generation and for an explanation at the same time. All public functions belong to the message
+/// thread, and only the destructor waits.
 class RequestThreads {
 public:
     RequestThreads() = default;

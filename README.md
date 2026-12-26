@@ -27,13 +27,13 @@ You can do this today:
 - Add an audio file to the prompt.
 - Match the harmony of the other tracks.
 - Go back to an earlier version, and lock a knob.
+- Read an explanation of the sound design and the composition of a track.
 - Load a factory preset, save your own presets, and record full bars to a WAV file.
 
 This comes next:
 
-- Tests of the 16 knobs, the sound modules and the audio files with real models. Automatic tests cover these features,
-  but no request with them went from GrooveLM to a real model yet.
-- Explanations of the sound and the harmony from the model. This feature has no spec yet.
+- Tests of the 16 knobs, the sound modules, the audio files and the explanations with real models. Automatic tests cover
+  these features, but no request with them went from GrooveLM to a real model yet.
 - A signed release with an installer.
 
 [Planned features](docs/features.md) has the details. [Status of the requirements](docs/status.md) shows what is tested.
@@ -60,6 +60,10 @@ With "Add audio", you load an audio file for the prompt of a track. "Match" writ
 "Imitate" comes as near to the file as the model can. GrooveLM uses 30 seconds of the file at most. Drag on the waveform
 to select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
 the right to use.
+
+The register "Explanation" in the side panel names the sound modules of the track. Click "Explain sound design and
+composition", and the model explains how the sound is made and why the composition works. The register "Code" has the
+code. Each version keeps its explanation in the session.
 
 The Session menu of the standalone app has the entry "Debug panel" (Option+Command+D). It shows the last 50 requests to
 the model with their complete texts and answers. They stay in memory until you quit, and never go to the disk.

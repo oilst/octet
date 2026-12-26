@@ -101,6 +101,14 @@ public:
     std::function<void()> onBeforeGenerate;
     void cancel(std::uint64_t id);
 
+    // --- the explanation (F12) ---
+    /// Without a provider, it calls onModelNeeded.
+    void explain(std::uint64_t id);
+    void cancelExplanation(std::uint64_t id);
+    /// The register of the side panel that is open for all tracks: "Code" or "Explanation".
+    bool isCodeShown() const;
+    void setCodeShown(bool);
+
     // --- the audio file in the prompt (F5) ---
     /// Lets the user select an audio file for the prompt of the track.
     void loadAudio(std::uint64_t id);

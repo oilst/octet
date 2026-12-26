@@ -1,9 +1,11 @@
 #include "octet/core/SessionController.h"
 #include "composition.h"
+#include "controller_explanation.h"
 #include "controller_requests.h"
 #include "controller_versions.h"
 #include "controller_worker.h"
 #include "edit_history.h"
+#include "octet/core/ExplanationPrompt.h"
 #include "octet/core/GenerationPrompt.h"
 #include <algorithm>
 #include <atomic>
@@ -33,6 +35,7 @@ constexpr double kHighSessionLoad = 0.6;
 constexpr double kSecondsBeforeLoop = 0.1;
 constexpr std::int64_t kMeasureDelay = 2'000'000'000; // nanoseconds after the last edit
 constexpr std::string_view kNoSound = "The track still has no sound.";
+constexpr std::string_view kNoProvider = "GrooveLM is not connected to a model. Open the model settings.";
 constexpr double kMaxLoopsToWait = 2.0; // for example if the interface was busy at each loop start
 
 Param knobParam(int knob) {
@@ -461,6 +464,7 @@ struct SessionController::Impl {
     Engine::Program makeProgram(const Track&, const TrackState&) const;
     void sendPattern(const Track&);
     void sendAllPatterns();
+    void countEdit(Track&);
 
     // --- jobs ---
     Job makeJob(Job::Kind, const Track&, const Part&);
@@ -506,6 +510,9 @@ struct SessionController::Impl {
     std::string describeHighLoad() const;
 
     // --- generation ---
+    std::int64_t requestDeadline() const { // G10
+        return clock() + static_cast<std::int64_t>(kGenerationTimeoutSeconds * 1e9);
+    }
     bool needsNameCheck(const Track&) const;
     void sendRequest(const Track&, Change&);
     static std::string partRequest(const Track&, const Change&);
@@ -532,11 +539,12 @@ struct SessionController::Impl {
     std::string workNote(const Track&) const;
     std::string repairNote(const Track&) const;
     void forgetRepairNote(const Track&);
-    void stopGenerations();
-    void stopLateGenerations();
+    void stopModelWork();
+    void stopLateRequests();
 
     // --- status ---
     TrackStatus status(const Track&) const;
+    TrackStatus workStatus(const Track&) const;
     TrackPhase phase(const Track&, const TrackState&) const;
     std::string whatContinues(const Track&) const;
     void correctNoSoundMessage(const Track&);
@@ -568,6 +576,7 @@ struct SessionController::Impl {
     std::uint64_t lastGeneration = 0;
     Worker worker;
     RequestThreads requests;
+    Explanations explanations{requests}; // F12
 };
 
 // --- backend ---
@@ -650,6 +659,7 @@ void SessionController::Impl::close(Track& track) {
     stopChanges(state);
     stopReload(state);
     stopMeasurement(state);
+    explanations.cancel(track.id);
     state.instrument.reset();
     engine.releaseSlot(track.slot); // the instrument rings out with its present mix (B8)
 }
@@ -763,13 +773,19 @@ void SessionController::Impl::remember(OtherPattern before, PatternData& after, 
 void SessionController::Impl::changePattern(Track& track, PatternData data) {
     setPattern(*track.current(), std::move(data));
     TrackState& state = states[track.id];
-    ++state.edits;
+    countEdit(track);
     if (const auto load = state.loads.find(track.current()->number); load != state.loads.end())
         load->second.isOld = true;
     stopMeasurement(state);
     state.measuresAt = clock() + kMeasureDelay;
     sendPattern(track);
     touch();
+}
+
+/// The user changed a knob, a note or a step of the current version.
+void SessionController::Impl::countEdit(Track& track) {
+    ++states[track.id].edits;
+    explanations.markEdited(track);
 }
 
 void SessionController::Impl::changeBars(int bars) {
@@ -1107,6 +1123,8 @@ std::vector<int> SessionController::Impl::versionsInUse(const Track& track) cons
     for (const std::optional<Change>* change : {&state.change, &state.modelChange})
         if (*change)
             addVersionsOf(**change, numbers);
+    if (const int explained = explanations.explainedVersion(track.id); explained != 0)
+        numbers.push_back(explained);
     return numbers;
 }
 
@@ -1539,6 +1557,13 @@ void SessionController::Impl::applyAnswer(RequestResult result) {
     Track* track = session.find(result.trackId);
     if (track == nullptr)
         return;
+    using Outcome = Explanations::Outcome;
+    if (const Outcome outcome = explanations.apply(*track, result); outcome != Outcome::notWanted) {
+        if (outcome == Outcome::explained)
+            ++versionChanges;
+        touch();
+        return;
+    }
     TrackState& state = states[track->id];
     if (!state.modelChange || state.modelChange->generation != result.generation)
         return;
@@ -1820,7 +1845,9 @@ void SessionController::Impl::forgetRepairNote(const Track& track) {
 }
 
 /// Also in the check and in the load, because a repair can come after them. The changes of the user continue.
-void SessionController::Impl::stopGenerations() {
+void SessionController::Impl::stopModelWork() {
+    if (explanations.cancelAll())
+        touch();
     for (const Track& track : session.tracks) {
         TrackState& state = states[track.id];
         if (!state.modelChange)
@@ -1831,7 +1858,9 @@ void SessionController::Impl::stopGenerations() {
 }
 
 /// G10. The check and the load are short, so only the requests have a limit.
-void SessionController::Impl::stopLateGenerations() {
+void SessionController::Impl::stopLateRequests() {
+    if (explanations.stopLate(clock()))
+        touch();
     for (const Track& track : session.tracks) {
         TrackState& state = states[track.id];
         if (!state.modelChange || state.modelChange->stage > Change::Stage::write ||
@@ -1875,6 +1904,15 @@ TrackPhase SessionController::Impl::phase(const Track& track, const TrackState& 
 }
 
 TrackStatus SessionController::Impl::status(const Track& track) const {
+    TrackStatus result = workStatus(track);
+    result.explainedVersion = explanations.explainedVersion(track.id);
+    result.isExplaining = result.explainedVersion != 0;
+    result.explanationProblem = explanations.problem(track);
+    return result;
+}
+
+/// Without the explanation.
+TrackStatus SessionController::Impl::workStatus(const Track& track) const {
     const TrackState& state = states.at(track.id);
     const TrackPhase now = phase(track, state);
     if (!backendProblem.empty())
@@ -2183,7 +2221,7 @@ void SessionController::setKnobPosition(std::uint64_t id, int knob, double posit
         impl_->engine.setKnob(track->slot, knob, static_cast<float>(current));
     const bool newLock = byUser && assign(target.locked, true);
     if (byUser && (moved || newLock))
-        ++impl_->states[id].edits;
+        impl_->countEdit(*track);
     if (moved || newLock)
         impl_->touch();
 }
@@ -2199,7 +2237,7 @@ void SessionController::resetKnob(std::uint64_t id, int knob) {
         return;
     const double position = target.toNormalised(target.value);
     impl_->engine.setKnob(track->slot, knob, static_cast<float>(position));
-    ++impl_->states[id].edits;
+    impl_->countEdit(*track);
     impl_->touch();
     impl_->report(track->slot, knobParam(knob), position);
 }
@@ -2210,7 +2248,7 @@ void SessionController::setKnobLocked(std::uint64_t id, int knob, bool locked) {
     if (version == nullptr || !hasKnob(version->part, knob) ||
         !assign(version->part.knobs[static_cast<std::size_t>(knob)].locked, locked))
         return;
-    ++impl_->states[id].edits;
+    impl_->countEdit(*track);
     impl_->touch();
 }
 
@@ -2220,7 +2258,7 @@ void SessionController::setProvider(std::shared_ptr<ModelProvider> provider, std
     impl_->provider = std::move(provider);
     impl_->model = std::move(model);
     if (impl_->provider == nullptr)
-        impl_->stopGenerations();
+        impl_->stopModelWork();
 }
 
 void SessionController::setRequestLog(std::shared_ptr<RequestLog> log) {
@@ -2230,7 +2268,7 @@ void SessionController::setRequestLog(std::shared_ptr<RequestLog> log) {
 /// The text for the user, or an empty text.
 std::string SessionController::Impl::reasonNotToGenerate(const Track& track) const {
     if (provider == nullptr)
-        return "GrooveLM is not connected to a model. Open the model settings.";
+        return std::string(kNoProvider);
     const auto& audio = states.at(track.id).audio;
     if (audio && audio->needsMeasure)
         return "GrooveLM still measures the audio file. Try again in a moment.";
@@ -2255,7 +2293,7 @@ void SessionController::generate(std::uint64_t id, bool sendsAudio) {
     Generation& generation = change.model.emplace();
     generation.provider = impl_->provider;
     generation.model = impl_->model;
-    generation.deadline = impl_->clock() + static_cast<std::int64_t>(kGenerationTimeoutSeconds * 1e9);
+    generation.deadline = impl_->requestDeadline();
     const bool isEmpty = isBlank(track->prompt); // only with an audio clip
     if (!isEmpty)
         generation.userPrompt = generation.prompt = track->prompt;
@@ -2274,9 +2312,39 @@ void SessionController::generate(std::uint64_t id, bool sendsAudio) {
 }
 
 int SessionController::waitingForModel() const noexcept {
-    return static_cast<int>(std::count_if(impl_->states.begin(), impl_->states.end(), [](const auto& entry) {
-        return entry.second.modelChange && entry.second.modelChange->stage <= Change::Stage::write;
+    return static_cast<int>(std::count_if(impl_->states.begin(), impl_->states.end(), [&](const auto& entry) {
+        const auto& change = entry.second.modelChange;
+        return (change && change->stage <= Change::Stage::write) ||
+               impl_->explanations.explainedVersion(entry.first) != 0;
     }));
+}
+
+// --- public interface: the explanation (F12) ---
+
+std::string SessionController::modulesLine(std::uint64_t id) const {
+    const Track* track = impl_->session.find(id);
+    if (track == nullptr || !impl_->canPlay(*track))
+        return {};
+    const Backend& backend = *impl_->backend;
+    return describeModules(backend.modules(track->current()->part.code), backend.info().name);
+}
+
+void SessionController::explain(std::uint64_t id) {
+    const Track* track = impl_->session.find(id);
+    if (track == nullptr || !impl_->canPlay(*track))
+        return;
+    if (impl_->provider == nullptr)
+        impl_->explanations.fail(*track, std::string(kNoProvider));
+    else
+        impl_->explanations.start(
+            impl_->session, *track, *impl_->backend,
+            {++impl_->lastGeneration, impl_->provider, impl_->model, impl_->requestDeadline()});
+    impl_->touch();
+}
+
+void SessionController::cancelExplanation(std::uint64_t id) {
+    if (impl_->explanations.cancel(id))
+        impl_->touch();
 }
 
 // --- public interface: the audio file (F5) ---
@@ -2512,7 +2580,7 @@ void SessionController::prepare(const PlaybackSettings& settings) {
 void SessionController::update() {
     impl_->applyResults();
     impl_->playRepairedParts();
-    impl_->stopLateGenerations();
+    impl_->stopLateRequests();
     impl_->findStoppedInstruments();
     impl_->startMeasurements();
     impl_->engine.collectGarbage();

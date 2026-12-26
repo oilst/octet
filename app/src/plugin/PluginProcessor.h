@@ -97,6 +97,9 @@ public:
     const PresetStore& presets() const noexcept { return presets_; }
     /// Starts a generation with the provider that the user chose (G1).
     void generate(std::uint64_t trackId);
+    /// The provider that the user chose explains the current version (F12). The host hears of a change only
+    /// with the result.
+    void explain(std::uint64_t trackId);
     /// Reads this part of an audio file for the prompt of the track, and measures it (F5). It returns at
     /// once, and SessionController::audio() has the result later. `isNewFile` is true for a file from the
     /// dialog, and false for a different start. The session does not change, so the host hears nothing (H6).
@@ -115,6 +118,10 @@ public:
     /// the session, but it stays when the user closes the window and opens it again.
     bool isSequencerHidden() const noexcept { return isSequencerHidden_; }
     void setSequencerHidden(bool isHidden) noexcept { isSequencerHidden_ = isHidden; }
+
+    /// The side panel shows the code and not the explanation, for all tracks (F12). It stays in the same way.
+    bool isCodeShown() const noexcept { return isCodeShown_; }
+    void setCodeShown(bool isShown) noexcept { isCodeShown_ = isShown; }
 
     void setShell(StandaloneShell* shell) noexcept { shell_ = shell; }
     StandaloneShell* shell() const noexcept { return shell_; }
@@ -155,6 +162,7 @@ private:
     std::uint64_t seenVersionChanges_ = 0; // message thread
     bool projectChanged_ = false;          // message thread
     bool isSequencerHidden_ = false;       // message thread
+    bool isCodeShown_ = false;             // message thread
     StandaloneShell* shell_ = nullptr;
     OutputTap* outputTap_ = nullptr; // changes only with the callback lock, which JUCE holds in each block
 

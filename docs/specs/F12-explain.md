@@ -79,14 +79,18 @@ the code do not go to the model (G2).
 | The mark is a stored flag. Reason: automation must not set it | spec |
 | The names of the modules go to the model only in this request. The writing request stays without them (F9) | spec |
 | The answer is plain text. GrooveLM removes Markdown signs at the start of a line | spec |
+| If a different version plays than the one that the model explains, the text has its number, for example "The model writes the explanation of version 2." | spec |
+| The button is above the text. Reason: it then shows in the default window without scrolling | spec |
+| Without a model, the button is always "Connect a model". An old explanation stays | spec |
+| The instance of GrooveLM knows the selected register, as it does for the step sequencer. So the register also stays when the user closes the window | spec |
 
 ## Design
 
 - `TrackVersion::explanation` is optional: `soundDesign`, `composition`, `model` and `isOutdated`. The session codec
   writes it as an optional member. The format version stays 3, and an older GrooveLM ignores it.
-- `Backend::modules(const TrackCode&)` gives the modules in the order of the code: the name of the original, its author
-  and its role in some words. The table is in `backends/csound/src/ModuleOrigins.cpp`. A test compares it with the
-  opcode table, so a new module cannot be forgotten.
+- `Backend::modules(const TrackCode&)` gives the modules in the order of the code: the word in the code, the name of the
+  original, its author and its role in some words. The table is in `backends/csound/src/ModuleOrigins.cpp`. A test
+  compares it with the opcode table, so a new module cannot be forgotten.
 - `ExplanationPrompt.h` in `core` has pure functions for the system text, the request, the schema and the parser.
 - `SessionController::explain(id)` and `cancelExplanation(id)`. `TrackStatus` gets `isExplaining` and
   `explanationProblem`. The phase of the track does not change. `waitingForModel()` counts the request.

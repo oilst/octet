@@ -222,6 +222,7 @@ JoinResult joinPreset(const Preset& preset, const TrackVersion* source, const Sc
         setPatch(version, *preset.patch);
     else
         version = *source;
+    version.explanation.reset(); // it is about the source (F12)
     version.origin = VersionOrigin::preset;
     const bool isPitchedPatch = version.part.isSoundPitched();
     if (preset.composition) {

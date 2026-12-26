@@ -99,6 +99,7 @@ public:
         setKnobEffects(KnobEffect::hiddenByLock, knobs);
     }
     void setThrows(bool throws) { set(throws_, throws); }
+    void setModules(std::vector<SoundModule> modules) { set(modules_, std::move(modules)); } // of each code
 
     // --- what the controller did ---
     int checks() const { return get(checks_); }
@@ -149,6 +150,8 @@ public:
         }
         return result;
     }
+
+    std::vector<SoundModule> modules(const TrackCode&) const override { return get(modules_); }
 
     CheckResult check(const CheckRequest& request) override {
         set(lastCheckTempo_, request.tempo);
@@ -247,6 +250,7 @@ private:
     double peakLoad_ = 0.0;
     double renderLoad_ = 0.0;
     std::array<KnobEffect, kKnobCount> knobEffects_{};
+    std::vector<SoundModule> modules_;
     bool throws_ = false;
     int checks_ = 0;
     int cancelledChecks_ = 0;

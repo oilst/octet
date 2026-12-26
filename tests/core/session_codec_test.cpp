@@ -235,6 +235,33 @@ TEST_CASE("The file has the checkbox for the harmony only if it is off (F2)") {
     }
 }
 
+TEST_CASE("An explanation stays in the file with its version (F12)") {
+    Session session = makeSession();
+    session.tracks[0].versions[1].explanation = {"A tone.\n\nA filter.", "A \u00fc rhythm.", "model-2", true};
+    session.tracks[1].versions[0].explanation = {"A tone.", "A rhythm.", "", false};
+    Json json = toJson(session);
+    CHECK(json["version"] == 3); // an older GrooveLM ignores the member
+    CHECK_FALSE(json["tracks"][0]["versions"][0].contains("explanation"));
+    CHECK(load(json) == session);
+
+    auto& explanation = json["tracks"][0]["versions"][1]["explanation"];
+    const Json good = explanation;
+    explanation.erase("model");
+    explanation["isOutdated"] = "yes";
+    const auto loaded = load(json).tracks[0].versions[1].explanation;
+    CHECK(loaded == Explanation{"A tone.\n\nA filter.", "A \u00fc rhythm.", "", false});
+    for (const char* text : {"soundDesign", "composition"}) // without both texts, there is no explanation
+        for (const Json& wrong : {Json(), Json(7), Json(" \n"), Json::array()}) {
+            explanation = good;
+            explanation[text] = wrong;
+            CHECK_FALSE(load(json).tracks[0].versions[1].explanation);
+        }
+    for (const Json& wrong : {Json(), Json("text"), Json::array(), Json::object()}) {
+        explanation = wrong;
+        CHECK_FALSE(load(json).tracks[0].versions[1].explanation);
+    }
+}
+
 TEST_CASE("The states for Adapt survive a save and a load (F4)") {
     Session session = makeSession();
     session.tracks[0].adapt = false;

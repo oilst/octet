@@ -52,12 +52,6 @@ juce::String shownText(const juce::String& text) {
 
 } // namespace
 
-/// JUCE gives a text that the user cannot change only the keys for Copy and Select all.
-bool DebugPanel::TextView::keyPressed(const juce::KeyPress& key) {
-    return juce::TextEditorKeyMapper<juce::TextEditor>::invokeKeyFunction(*this, key) ||
-           TextEditor::keyPressed(key);
-}
-
 DebugPanel::DebugPanel(std::shared_ptr<RequestLog> log) : log_(std::move(log)) {
     setLookAndFeel(&lookAndFeel_);
     setOpaque(true);
@@ -107,14 +101,8 @@ void DebugPanel::connectDetails() {
     }
     registers_.front().setToggleState(true, juce::dontSendNotification);
 
-    text_.setMultiLine(true, true);
-    text_.setReadOnly(true);
-    text_.setTabKeyUsedAsCharacter(false);
-    text_.setFont(theme::mono(theme::typeSmall));
-    text_.setColour(juce::TextEditor::textColourId, theme::code);
     // JUCE draws it with half of this strength while the find field has the focus.
     text_.setColour(juce::TextEditor::highlightColourId, theme::accent.withAlpha(0.8f));
-    text_.setScrollBarThickness(theme::scrollBarWidth);
 
     find_.setTitle("Find in the text");
     find_.setTooltip("Return goes to the next place, and Shift and Return go to the one before.");

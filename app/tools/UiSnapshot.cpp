@@ -14,6 +14,7 @@
 #include "ui/DebugPanel.h"
 #include "ui/KnobPageText.h"
 #include "ui/PluginEditor.h"
+#include "ui/ReadOnlyText.h"
 #include "ui/SidePanel.h"
 #include "ui/Theme.h"
 #include <CoreFoundation/CoreFoundation.h>
@@ -60,6 +61,22 @@ const std::string kLongModelId =
     "company-with-a-long-name/model-with-a-very-long-name-3.5-405b-instruct:free";
 const std::string kLongModelName =
     "Company With a Long Name: Model With a Very Long Name 3.5 405B Instruct (free)";
+
+/// An answer for the register "Explanation" with the usual length (F12). It tells about "Gilded Harp".
+const std::string kExplanationAnswer = R"json({"soundDesign":")json"
+    "Plaits makes the tone with its model of a plucked string. A small filter then adds warmth, as the "
+    "wooden body of a harp does. Low strings are more to the left, and high strings are more to the right. "
+    "Clouds cuts the sound into short grains and plays them one octave higher, which gives a fine shine "
+    "above the strings. At the end, Rings puts everything into a long room. Turn Fingers up, and each pluck "
+    "becomes brighter and harder. Turn Ring down, and the strings stop early. Shimmer brings the high cloud "
+    "nearer."
+    R"json(","composition":")json"
+    "The harp plays slow broken chords: one note after the other, from low to high. Each bar starts with a "
+    "low note that stays, so you always hear which chord it is. The upper notes become louder until the top, "
+    "and this makes each bar feel like one breath. All notes are from D major, so the chords change without "
+    "tension. The last notes come a little late, as from the hands of a player. The part leaves the strong "
+    "beats to the drums and fills the space between them, so both stay clear."
+    R"json("})json";
 
 /// One editor with a fake connection.
 class Stage {
@@ -413,6 +430,33 @@ public:
         editor();
         waitFor([&] { return modelState() == ConnectionState::connected; });
         openModelScreen("OpenRouter");
+    }
+
+    // --- the explanation (F12) ---
+
+    /// The first track gets a sound with the modules Plaits, Clouds and Rings.
+    void loadHarp() {
+        const auto preset = octet::parsePreset(readSource("app/factory/Chords - Gilded Harp.groovelmpreset"));
+        processor->editSession([&, id = firstTrack()](auto& c) { c.loadPreset(id, *preset.preset); });
+        waitUntilIdle();
+        editor();
+        runTimers(0.1);
+    }
+    void explain() {
+        processor->explain(firstTrack());
+        const auto works = [&] {
+            bool isExplaining = false;
+            processor->gate().edit([&](auto& c) { isExplaining = c.status(firstTrack()).isExplaining; });
+            return isExplaining;
+        };
+        waitFor([&] { return !works(); });
+    }
+    /// The harp has an explanation, and the panel shows it.
+    void showExplanation() {
+        loadHarp();
+        fake.agent->answer(kExplanationAnswer, "fake-model-2");
+        explain();
+        scrollSidePanelToEnd();
     }
 
     // --- the debug panel (F13) ---
@@ -898,6 +942,79 @@ std::vector<Scene> makeScenes() {
              stage.addMarks();
              stage.fillSession();
              stage.shell.view = {octet::RecordingView::State::recording, 12};
+         },
+         kAllSizes},
+        {"explain-none", true,
+         [](Stage& stage) {
+             stage.loadHarp();
+             stage.scrollSidePanelToEnd();
+         },
+         kAllSizes},
+        {"explain-no-sound", true,
+         [](Stage& stage) {
+             stage.editor();
+             stage.runTimers(0.1);
+             stage.click("Add track");
+             stage.scrollSidePanelToEnd();
+         },
+         kAllSizes},
+        {"explain-no-model", true,
+         [](Stage& stage) {
+             stage.fake.connection->chooseRoute(Route::none);
+             stage.scrollSidePanelToEnd();
+         },
+         kAllSizes},
+        {"explain-works", true,
+         [](Stage& stage) {
+             stage.loadHarp();
+             stage.click("Explain sound design and composition");
+             stage.scrollSidePanelToEnd();
+             stage.focus("Cancel the explanation");
+         },
+         kAllSizes},
+        {"explain-ready", true, [](Stage& stage) { stage.showExplanation(); }, kAllSizes},
+        {"explain-ready-focus", true, // the keys move through the text
+         [](Stage& stage) {
+             stage.showExplanation();
+             stage.focus("Copy"); // makes the window
+             stage.findPart<octet::ReadOnlyText>(stage.editor())->grabKeyboardFocus();
+             stage.findPart<octet::ReadOnlyText>(stage.editor())->moveCaretToEnd(false);
+         },
+         kAllSizes},
+        {"explain-outdated", true,
+         [](Stage& stage) {
+             stage.showExplanation();
+             stage.processor->editSession([id = stage.firstTrack()](auto& c) { c.toggleStep(id, 0); });
+         },
+         kAllSizes},
+        {"explain-other-version", true, // the user selected a different version during the work
+         [](Stage& stage) {
+             stage.loadHarp();
+             stage.click("Explain sound design and composition");
+             stage.processor->editSession([id = stage.firstTrack()](auto& c) { c.selectVersion(id, 0); });
+             stage.waitUntilIdle();
+             stage.scrollSidePanelToEnd();
+         },
+         kAllSizes},
+        {"explain-failure", true,
+         [](Stage& stage) {
+             stage.fake.agent->answerError(kLongError);
+             stage.editor();
+             stage.explain();
+             stage.scrollSidePanelToEnd();
+         },
+         kAllSizes},
+        {"explain-failure-old-text", true,
+         [](Stage& stage) {
+             stage.showExplanation();
+             stage.fake.agent->answerError(kLongError);
+             stage.explain();
+         },
+         kAllSizes},
+        {"explain-code", true,
+         [](Stage& stage) {
+             stage.showExplanation();
+             stage.click("Code");
          },
          kAllSizes},
         {"no-track", true,

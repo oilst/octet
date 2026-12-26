@@ -23,6 +23,10 @@ int playingStep(double beat, int playedSteps);
 enum class GenerateAction { connectModel, generate, generateAgain, adapt, adaptAgain };
 juce::String name(GenerateAction);
 
+/// What the button of the register "Explanation" does (F12). During the work, "Cancel" is in its place.
+enum class ExplainAction { explain, connectModel, explainAgain, tryAgain };
+juce::String name(ExplainAction);
+
 /// What is on one knob page of a track (F7). Its button and its cell show it.
 struct KnobPageView {
     int lockedKnobs = 0;
@@ -101,6 +105,22 @@ struct TrackView {
 /// The tooltip at the title of a track: its prompt, and then its message (F14).
 juce::String titleTooltip(const TrackView&);
 
+/// The explanation of the version that plays (F12).
+struct ExplanationView {
+    juce::String modules; // the line with the sound modules, or empty: the track has no sound
+    juce::String soundDesign;
+    juce::String composition;
+    bool isOutdated = false;
+    bool isWorking = false;
+    int otherVersion = 0; // the number of the version that the model explains, if a different one plays
+    juce::String problem; // of the last request, or empty
+    ExplainAction action = ExplainAction::explain;
+    bool operator==(const ExplanationView&) const = default;
+
+    bool hasSound() const { return modules.isNotEmpty(); }
+    bool hasText() const { return soundDesign.isNotEmpty(); }
+};
+
 struct VersionView {
     int number = 1; // of TrackVersion
     juce::String origin;
@@ -160,6 +180,7 @@ struct SessionView {
     std::vector<TrackView> tracks;
     std::vector<VersionView> versions; // of the selected track, newest first
     juce::String code;                 // of the selected track
+    ExplanationView explanation;       // of the selected track
     SequencerView sequencer;           // of the selected track
 
     const TrackView* find(std::uint64_t id) const;

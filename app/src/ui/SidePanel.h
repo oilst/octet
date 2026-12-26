@@ -1,10 +1,10 @@
 // Everything about the selected track (requirement U4), or about the selected step (F6). It scrolls if the
 // window is low.
 #pragma once
+#include "ui/ExplanationSection.h"
 #include "ui/Fader.h"
 #include "ui/KnobControl.h"
 #include "ui/KnobPageButtons.h"
-#include "ui/LevelMeter.h"
 #include "ui/PromptSection.h"
 #include "ui/StepPage.h"
 #include "ui/TextBlock.h"
@@ -48,7 +48,7 @@ private:
         /// Shows a knob page if a large knob or the button of a knob page has the keyboard focus. False: the
         /// key is not for the knob pages.
         bool useKnobPageKey(KnobPage);
-        /// Sets the bounds of all parts. On the page "Track", the code view takes the height that remains.
+        /// Sets the bounds of all parts. On the page "Track", the registers take the height that remains.
         void layout(int width, int availableHeight);
         void addPeak(float peak);
         void paint(juce::Graphics&) override;
@@ -61,6 +61,7 @@ private:
         void cancelInteraction();
         void connectPrompt();
         void connectButtons();
+        void connectExplanation();
         void showGenerate();
         void generate();
         void connectKnob(int index);
@@ -95,11 +96,7 @@ private:
         Fader volume_{Fader::Style::horizontal};
         juce::Label panLabel_;
         Fader pan_{Fader::Style::centred};
-        juce::Label codeLabel_;
-        juce::TextButton copyCode_{"Copy code"};
-        juce::TextEditor code_;
-        LevelMeter meter_{LevelMeter::Direction::vertical};
-        juce::Label levelLabel_;
+        ExplanationSection explanation_; // F12
         juce::Label versionsLabel_;
         VersionList versions_;
     };
