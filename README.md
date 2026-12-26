@@ -23,7 +23,7 @@ You can do this today:
 - Generate a track from a prompt, with the notes, the sound and 16 knobs on four pages.
 - Change the current sound with a prompt, for example "darker".
 - Change each step in a step sequencer in the style of the Elektron machines.
-- Use sounds that contain modules from the open source code of Mutable Instruments.
+- Use sounds that contain modules from the open source code of Mutable Instruments, Airwindows and Ghost Note Audio.
 - Add an audio file to the prompt.
 - Match the harmony of the other tracks.
 - Go back to an earlier version, and lock a knob.
@@ -169,6 +169,8 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app/Contents/Ma
 ## Licence
 
 GrooveLM is licensed under AGPL-3.0-only. See [LICENSE](LICENSE). It uses JUCE under AGPLv3 and Csound under
-LGPL-2.1-or-later. The sound modules use code by Emilie Gillet under the [MIT licence](docs/licenses/modules.txt).
+LGPL-2.1-or-later. The sound modules use code by Emilie Gillet, Chris Johnson and Ghost Note Audio
+under the [MIT licence](docs/licenses/modules.txt).
 
-GrooveLM is an independent project. It has no connection with Elektron or Mutable Instruments.
+GrooveLM is an independent project. It has no connection with Elektron, Mutable Instruments, Airwindows or
+Ghost Note Audio.

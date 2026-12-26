@@ -123,6 +123,13 @@ constexpr std::array kUsages = {
                 "sine, 0.6 to 0.8 has an edge. It speaks slowly, in about 1 s: write long notes, use an "
                 "attack of 0.05 s, and let the notes of a line overlap",
                 "aL, aR"},
+    OpcodeUsage{"syn_grains", module, "kamp, kfreq, krate, ksize, kwave, kspread, ibank",
+                "a cloud of tiny tones at kfreq: airy pad, glass choir, swarm. krate 1 to 40 grains each "
+                "second: 4 is sparse, 12 full. ksize is their length in s, 0.05 to 1.5. If krate * ksize "
+                "is below 1, you hear single drops. kwave 0 to 1 moves through 16 waves: move it slowly. "
+                "kspread 0.25 mixes near waves. ibank 0 harmonics 1 to 16, 1 stacked triangles, 2 organ, "
+                "3 soft, 4 nasal, 5 vowels, 6 to 9 soft to bright FM. Use a slow attack",
+                "aL, aR"},
     OpcodeUsage{"lpgate", module, "asig, kdecay, kcolor",
                 "a soft plucked envelope with a filter, for any tone that sounds all the time: bongo, west "
                 "coast pluck, bubble. It starts with the note. kdecay is the time in s, 0.05 to 4. kcolor 0"
@@ -172,6 +179,66 @@ constexpr std::array kUsages = {
     OpcodeUsage{"fx_space", moduleEffect, "aL, aR, ktime, kdiffusion, ktone",
                 "a long, smooth reverb. ktime 0 is 1.5 s, 0.5 is 3 s, 0.75 is 6 s, 1 is 40 s. kdiffusion "
                 "0.8 is smooth. ktone 0 dark, 1 bright",
+                "aL, aR"},
+    OpcodeUsage{"fx_texture", moduleEffect,
+                "aL, aR, krate, ksize, kposition, kspread, kpitch, kfeedback, kreverb, kfreeze",
+                "clear grains from the last 4 seconds: scattered chords, broken drums, shimmer. krate 0.5 "
+                "to 40 grains each second. ksize in s: 0.05 dust, 0.3 pieces, 0.6 or more smooth. "
+                "kposition 0 to 3.8 s ago. kspread 0 to 1 scatters it: 0.35 is good. kpitch -24 to 24 "
+                "semitones, 12 is shimmer, -12 heavy. Do not use kfeedback with kspread 0. kreverb 0.45 "
+                "joins the grains. kfreeze 1 holds the memory",
+                "aL, aR"},
+    OpcodeUsage{"fx_echo", moduleEffect, "aL, aR, ktime, kfeedback, kreverb, itape",
+                "a warm echo in one line, for dub and ambient. ktime in s, 0.02 to 3.8: 0.75 * kBeat is "
+                "the dub echo. kfeedback 0.6 is long, 0.9 almost endless. itape 1 is dark tape that "
+                "wobbles, 0 is clean. Do not write a delay line if this echo is enough",
+                "aL, aR"},
+    OpcodeUsage{"fx_tape", moduleEffect, "aL, aR, kdrive, kwobble, kbass",
+                "a tape machine: rounds hits, joins the layers, warm and dusty. kdrive 0.4 is warm, 1 is "
+                "saturated. kwobble 0 stable, 0.6 old, 0.9 seasick. kbass 0.6 adds weight. It delays the "
+                "sound a little, so do not mix it with the dry sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_drive", moduleEffect, "aL, aR, kdrive",
+                "an overdriven mixer: punch and grit for drums, bass and techno. kdrive 0.1 warm, 0.25 "
+                "clear grit, 0.6 or more crushed. A quiet sound stays clean: give it a peak of 0.4 or "
+                "more. For drums it is better than tanh",
+                "aL, aR"},
+    OpcodeUsage{"fx_drift", moduleEffect, "aL, aR, ktime, ktone, kdetune",
+                "a huge reverb that moves in pitch: ambient, drone, slow pads. ktime in s, 4 to 30. ktone "
+                "0 is only a rumble, 0.35 dark, 1 bright. kdetune 0.4 is gentle, 0.8 is seasick. It hides "
+                "fast notes and drums. Mix 0.3 to 0.5",
+                "aL, aR"},
+    OpcodeUsage{"fx_hall", moduleEffect, "aL, aR, ktime, ktone",
+                "a dense hall for drums, stabs and strikes. ktime in s, 0.3 to 20: 1 to 2 for drums, 4 to "
+                "8 for chords. ktone 0 dark, 1 bright. Mix 0.2 to 0.4",
+                "aL, aR"},
+    OpcodeUsage{"fx_plate", moduleEffect, "aL, aR, ktime, ktone",
+                "the finest reverb, smooth and wide, for chords, piano, bells and voices. It takes almost no "
+                "lows, so a kick or a bass stays dry and clear. ktime in s, 1 to 30: 6 is long, 18 is a "
+                "cathedral. ktone 1 open, 0.4 soft, 0 dark. Mix 0.2 to 0.4. Use it one time at most: it "
+                "needs 2 percent of a core",
+                "aL, aR"},
+    OpcodeUsage{"fx_fold", moduleEffect, "aL, aR, kfold, kdrive",
+                "a wave folder: bright, moving overtones for a simple tone, bass or chord. Move kfold "
+                "slowly from 0.2 to 0.8. kdrive 0.6. It lifts quiet tails and noise, so give it a clean "
+                "sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_ring", moduleEffect, "aL, aR, kfreq, kcolor, kdrive",
+                "adds copies of each partial, 2 * kfreq higher and lower, and keeps a part of the sound: "
+                "metal drums, robot, broken bells. Drums 100 to 400 Hz. For a melody it is out of tune: mix "
+                "only 0.2 to 0.4 of it. kcolor 0 to 1 is harder. kdrive 0.7",
+                "aL, aR"},
+    OpcodeUsage{"fx_vocoder", moduleEffect, "aModL, aModR, aCarL, aCarR, kformant, krelease, kdrive",
+                "the rhythm and the vowels of the first pair shape the second pair: talking or pulsing "
+                "chords. The first pair needs a wide spectrum that changes: drums, or noise with a gate. "
+                "The second pair needs a bright, held sound: saw or strings, not a sine. If one pair is "
+                "silent, the output is silent. kformant 0.5 is neutral, krelease 0.2 is clear, 0.9 smears. "
+                "kdrive 0.8",
+                "aL, aR"},
+    OpcodeUsage{"fx_shift", moduleEffect, "aL, aR, kleft, kright, kfeedback",
+                "moves all partials by some Hz, a value for each side, -2000 to 2000. 0.2 to 4 with "
+                "opposite signs is a wide, endless phaser for chords and pads. 20 to 300 is metal and out "
+                "of tune: only for drums and noise. kfeedback 0.45. Mix 0.6 of it with 0.4 of the dry sound",
                 "aL, aR"},
 
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",

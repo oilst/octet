@@ -160,6 +160,8 @@ commit below.
   5. The table with LPC sounds is zero. See [Data that GrooveLM does not use](#data-that-groovelm-does-not-use).
   6. The path of `syn_terrain` cannot go outside its tables, also after a jump of the pitch.
   7. The echo of `fx_looper` has its correct time from the first note. The original moves slowly to this time.
+- [F10](F10-more-modules.md) added the changes 7 to 16 of the script. The start of the script has the complete list. The
+  numbers there are different from the numbers on this page.
 - The code is under the MIT licence. The licence text and the copyright lines go into `docs/licenses/`, and the README
   names the author. The MIT licence permits the use in a program under the AGPL.
 
@@ -211,7 +213,8 @@ it is silent near `kdensity` 0. The level of a resonator depends on its input.
 - New letters for the ranges: a chord number, an octave from -2 to 8, and semitones from -24 to 24. The other arguments
   use the present letters `A`, `P`, `U` and `S`.
 - An `ichord`, `iarp`, `imodel` or `ipatch` that is not a whole number goes to the nearest one.
-- "fx" can have two modules of Clouds at most, and three reverbs. Reason: the memory and the load.
+- "fx" has a limit for each group of modules, because of the memory and the load.
+  [F10](F10-more-modules.md#limits-in-the-guard) has the present limits.
 - `CsoundBackend` gets an option `modules`, which is on by default. If it is off, the reference text does not have the
   modules. The guard always permits them, so a session always plays. Only `octet_generate --without-modules` uses it,
   for the comparison in F9.
@@ -250,7 +253,7 @@ rights first.
 | A note of 1 ms | No error. A drum plays to its end if the code sets `p3` |
 | 64 notes at the same time | At most 64 x 110 KB for Elements, which fits in the 64 MB of an instance |
 | The instance has no memory | The present way: the instrument stops and shows the reason (Q9) |
-| `kfreeze` is on before there was a sound | The effect first records about one second of sound. Then it holds this sound |
+| `kfreeze` is on before there was a sound | The effect first records sound until its memory is full: about one second, and 4 seconds for `fx_texture` of [F10](F10-more-modules.md). Then it holds this sound |
 | An older GrooveLM opens a session with a module | The track does not load. The message names the opcode. The other tracks play |
 | Intel Mac | The code must compile and pass the tests. Samples can differ from the samples of an Apple silicon Mac in the last bits |
 
@@ -268,7 +271,7 @@ rights first.
 | | A fast change of these arguments gives no loud click. `ktexture` of `syn_dust` and `kvowel` of `syn_vowel` have higher limits, because their sound itself jumps. A fast fall of `kair` gives no burst |
 | | One test for each fault that a review found: the release of the bow and the breath, the arpeggio, the FM drums, the chord inversion, the gate, the terrain, the time of the looper, and freeze |
 | `tests/csound/realtime_test.cpp` | Playback of each module and its first sound do not allocate and do not lock (H7) |
-| `tests/csound/code_guard_test.cpp` | A module in the wrong section, a chord number of 11, and three modules of Clouds |
+| `tests/csound/code_guard_test.cpp` | A module in the wrong section, a chord number of 11, and one module more than each limit |
 | `tests/csound/opcode_guide_test.cpp` | Each new entry compiles |
 | `tests/core/generation_prompt_test.cpp` | The sentence of `harmonyNote` for a fixed chord and for a calculated chord |
 
@@ -292,9 +295,9 @@ After step 2, F9 can start with a small text. The complete text of F9 needs step
 
 ## Not in this version
 
-- Beads. Its code is public since October 2026 and compiles on a Mac, but its own README says that nobody tested it on
-  a module. It can later replace or complete the modules of Clouds.
-- Braids, Warps, Tides, Marbles and the other modules.
+- Beads and Warps. [F10](F10-more-modules.md) added them later, with four effects of Airwindows and a reverb of
+  CloudSeed.
+- Braids, Tides, Marbles and the other modules.
 - A choice of modules in the interface. The model selects them.
 - FM patches that the model writes in the code of a track.
 

@@ -55,6 +55,12 @@ TEST_CASE("The backend finds the modules in the order of the code (F12)", "[csou
     CHECK(modules.back() == SoundModule{"fx_space", "Rings", "Mutable Instruments", "a reverb"});
     CHECK(describeModules(modules, backend().info().name) ==
           "Modules: Plaits, Rings (open source code by Mutable Instruments).");
+    const TrackCode others = {{"fx", "aL, aR fx_echo aL, aR, 0.5, 0.5, 0.5, 1\n"
+                                     "aL, aR fx_tape aL, aR, 0.4, 0.2, 0.5\n"
+                                     "aL, aR fx_plate aL, aR, 6, 0.5"}}; // F10
+    CHECK(describeModules(backend().modules(others), backend().info().name) ==
+          "Modules: Beads (open source code by Mutable Instruments), ToTape8 (Airwindows), "
+          "CloudSeed (Ghost Note Audio).");
     CHECK(backend().modules({}).empty());
     CHECK(backend().modules({{"voice", "aL = ((("}}).empty()); // the code does not play
 }

@@ -26,14 +26,7 @@ public:
     void render(const Arguments& arguments, float* const* audio) {
         processor_.Prepare();
         setParameters(arguments); // after Prepare, which turns the freeze off at the first call
-        // A freeze of an empty memory is silent for ever, so the freeze waits until there was a sound for one
-        // second.
-        constexpr int kSecond = kRate / kBlockSize;
-        const auto isSound = [](float sample) { return std::abs(sample) > 0.001F; };
-        if (heard_ > 0 || std::any_of(audio[0], audio[0] + kBlockSize, isSound) ||
-            std::any_of(audio[1], audio[1] + kBlockSize, isSound))
-            heard_ = std::min(heard_ + 1, kSecond);
-        if (heard_ < kSecond)
+        if (!freeze_.permits(audio, kBlockSize, kRate, 1))
             processor_.mutable_parameters()->freeze = false;
         std::array<clouds::ShortFrame, kBlockSize> input{};
         std::array<clouds::ShortFrame, kBlockSize> output{};
@@ -61,7 +54,7 @@ private:
     }
 
     clouds::GranularProcessor processor_;
-    int heard_ = 0;
+    FreezeGate freeze_;
     alignas(16) std::array<char, 118784> large_;
     alignas(16) std::array<char, 65536 - 128> small_;
 };
@@ -161,10 +154,7 @@ public:
     }
 
     void render(const Arguments& arguments, float* const* audio) {
-        // A jump of these values gives a click. The time constant is 10 ms.
-        constexpr double kSmoothing = kBlockSize / (0.01 * kRate);
-        for (std::size_t i = 0; i < smooth_.size(); ++i)
-            smooth_[i] += (arguments[i] - smooth_[i]) * kSmoothing;
+        smoothArguments(smooth_, arguments, kBlockSize, kRate);
         const auto [time, diffusion, tone] = smooth_;
         reverb_.set_time(static_cast<float>(0.35 + 0.63 * time));
         reverb_.set_diffusion(static_cast<float>(0.75 * diffusion));

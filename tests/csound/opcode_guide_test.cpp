@@ -173,7 +173,7 @@ TEST_CASE("The interval that the text recommends gives one click for each note",
 
 TEST_CASE("The text about the sound modules is short and complete", "[csound][reference]") { // F9
     const std::string text = csound::makeReferenceText();
-    CHECK(text.size() <= 56'000);
+    CHECK(text.size() <= 62'500);
     std::set<std::string> modules;
     for (const csound::OpcodeRule& rule : csound::opcodeRules()) {
         using enum csound::OpcodeFamily;
@@ -187,7 +187,7 @@ TEST_CASE("The text about the sound modules is short and complete", "[csound][re
         // The list of the 32 patches needs more place.
         CHECK(text.find('\n', start + 1) - start <= (name == "syn_sixfm" ? 750 : 500));
     }
-    CHECK(modules.size() == 35);
+    CHECK(modules.size() == 47);
     // Each name with the prefix of a module is a module.
     static const std::regex names(R"(\b((syn|res|fx)_[a-z]+)\b)");
     for (std::sregex_iterator found(text.begin(), text.end(), names), end; found != end; ++found) {
@@ -195,7 +195,10 @@ TEST_CASE("The text about the sound modules is short and complete", "[csound][re
         CHECK(modules.contains((*found)[1]));
     }
     // The author asks that nobody uses these names for other products.
-    for (const char* original : {"Mutable", "Plaits", "Elements", "Rings", "Clouds", "Gillet", "Eurorack"})
+    for (const char* original :
+         {"Mutable", "Plaits", "Elements", "Rings", "Clouds", "Beads", "Warps", "Gillet",
+          "Eurorack", "Airwindows", "ToTape", "Mackity", "Galactic", "Verbity",
+          "CloudSeed", "Ghost Note"})
         CHECK(text.find(original) == std::string::npos);
 }
 

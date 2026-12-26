@@ -550,18 +550,25 @@ system calls, such as file access.
 The library contains the text `octet-csound-patch-1`. If you give your own Csound with `OCTET_CSOUND_ROOT` and the text
 is missing, CMake shows a warning.
 
-## Sound modules (F8)
+## Sound modules (F8, F10)
 
-Some opcodes of GrooveLM use open source sound code from hardware modules. `cmake/Modules.cmake` builds this code as the
-library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lpgate`, 4 resonators (`res_`) and
-5 effects (`fx_`).
+Some opcodes of GrooveLM use open source sound code from hardware modules and from effect plug-ins.
+`cmake/Modules.cmake` builds this code as the library `octet_modules`. There are 47 opcodes: 26 sources (`syn_`), the
+gate `lpgate`, 4 resonators (`res_`) and 16 effects (`fx_`). The code comes from Plaits, Elements, Rings, Clouds, Beads
+and Warps, from CloudSeedCore, and from four effects of Airwindows in `third_party/airwindows`.
 
-- `SynthModules.cpp`, `DrumModules.cpp`, `ObjectModules.cpp` and `CloudModules.cpp` have one small class for each opcode.
-  It sets the arguments of the original code. `Modules.cpp` registers them.
+- `SynthModules.cpp`, `DrumModules.cpp`, `ObjectModules.cpp`, `CloudModules.cpp`, `BeadModules.cpp`, `WarpsModules.cpp`,
+  `AirwindowsModules.cpp` and `PlateModule.cpp` have one small class for each opcode. It sets the arguments of the
+  original code. `Modules.cpp` registers them.
 - `ModuleRunner.h` has the common part: the memory, the blocks, the amplitude and the random numbers. All state is in
   one block of memory of the note, so `octstart` removes it before a new note (H3).
-- `RateConverter.h` converts between the rate of the module (48 or 32 kHz) and the rate of the instrument. The load makes the
-  filters, so the audio thread only reads them (H7).
+- `RateConverter.h` converts between the rate of the module (96, 48 or 32 kHz) and the rate of the instrument. The load
+  makes the filters, so the audio thread only reads them (H7). The effects of Airwindows run at the rate of the
+  instrument.
+- `LevelMatch` in `ModuleRunner.h` gives an effect with distortion the level of its input. Without it, a knob for the
+  drive is only a knob for the volume.
+- `kModuleLimits` in `CodeGuard.cpp` has the highest number of effects for each group, because of the load and the
+  memory.
 - A source starts at the exact sample of its note. The output of an effect is late, always by the same time.
 - `ModuleLevelData.cpp` has the measured level of each source, so that `kamp` is the peak. After a change of a source,
   make the file again with `octet_modules_map --levels`. The struck, blown and bowed objects smooth their arguments, so
@@ -571,9 +578,9 @@ library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lp
   needs one line there. A test compares the table with the opcode table.
 - `Backend::harmonyNote` tells "Match harmony" which chord a module plays, because the notes have only the root.
 
-`cmake/PatchModules.cmake` changes the originals before the build. For example, the random numbers come from the state of
-the opcode, not from one variable for the program. [F8](specs/F8-sound-modules.md#source-code) has the list of all
-changes.
+`cmake/PatchModules.cmake` changes the originals before the build. For example, the random numbers come from the state
+of the opcode, not from one variable for the program. The start of the script has the list of all changes. The files of
+Airwindows have no change: a small header gives them the random numbers and the memory.
 
 ## Patch for JUCE
 

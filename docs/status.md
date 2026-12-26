@@ -249,6 +249,22 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 | The rights of the waves in the third wave bank | Open | The owner decided that the waves stay. Nobody examined the rights. See [F8](specs/F8-sound-modules.md#data-that-groovelm-does-not-use) |
 | The modules run on an Intel Mac | Open | The originals compile. No test ran there |
 
+## More sound modules (F10)
+
+All 12 modules of [F10](specs/F10-more-modules.md) and [their instructions](specs/F10-model-text.md) exist:
+`syn_grains`, `fx_texture`, `fx_echo`, `fx_fold`, `fx_ring`, `fx_vocoder`, `fx_shift`, `fx_tape`, `fx_drive`,
+`fx_drift`, `fx_hall` and `fx_plate`.
+
+| Fact | State | Note |
+|---|---|---|
+| The pitch, the echo time, the decay times and the frequency shift are correct, no argument gives a click, and a reset gives the same samples | Tested | |
+| Two tracks with the same module do not change each other, and playback does not allocate and does not lock | Tested | |
+| The effects have the sound of the originals | Tested | Tests compare the effects of Airwindows, Warps and CloudSeed with the original code. For the modules of Beads, there is only a [comparison of the renders](specs/F10-more-modules.md#the-renders) |
+| The modules sound as good as in the listening test | Open | The owner compares the renders |
+| A model uses the modules correctly | Open | No model got the new text yet |
+| The three new examples for the model sound good | Open | They pass the check. Nobody listened to them |
+| The modules run on an Intel Mac | Open | No test ran there |
+
 ## Debug panel (F13)
 
 The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all tested:
@@ -287,6 +303,11 @@ open:
   of the loop. Such a note is then very short.
 - The example part "Grain cloud" needs more than 25 percent of one core at 176.4 kHz and above if its Grain size is at
   the maximum, so it does not pass the check there. The user can load it, because examples do not go through the check.
+- `fx_texture` with `kspread` 0, very dense grains and a `kfeedback` of 0.4 or more never becomes silent. Its level has
+  a limit. The text for the model tells it not to do this (F10).
+- `fx_echo` with the tape keeps a very quiet noise after the sound, at -84 to -70 dB (F10).
+- `syn_noise` and `syn_pluck` can give very high peaks if their arguments jump far outside their ranges many times in
+  each second. The limiter of the track turns them down (F8).
 - If the user turns many knobs of one track to the maximum together, the track can be much louder than at the start. The
   limiter of the track then turns it down, and the sound can be compressed (F7).
 - Automation of a sound with 4 knobs moves different knobs after the track gets a sound with 16. A plugin tells this in

@@ -1,10 +1,10 @@
-// The common part of the sound modules (F8): memory, blocks, sample rates, levels and random numbers.
+// The common part of the sound modules (F8, F10): memory, blocks, sample rates, levels and random numbers.
 //
 // A module is a class with these members:
 //
 //     static constexpr int kArguments;  // without the amplitude or the audio input
 //     static constexpr int kBlockSize;  // the filters of the originals expect a fixed size
-//     static constexpr int kRate;       // the sample rate of the original: 48000, 32000 or kInstrumentRate
+//     static constexpr int kRate;       // of the original: 96000, 48000, 32000 or kInstrumentRate
 //     static constexpr int kInputs;     // channels: 0 for a source
 //     static constexpr int kOutputs;
 //     using Arguments = std::array<double, kArguments>;
@@ -14,8 +14,10 @@
 //     void setSampleRate(double);       // necessary for kInstrumentRate
 //     static const LevelMap& levels();  // optional: a source with a level that changes with its arguments
 //     static constexpr double kGainHalfTime; // optional: seconds. The original smooths its arguments slowly
+//     static constexpr bool kStopsAtOne; // optional: true for an effect with an output that is never above 1
 #pragma once
 #include "ModuleLevels.h"
+#include "RandomScope.h"
 #include "RateConverter.h"
 #include "csdl.h"
 #include <algorithm>
@@ -50,26 +52,23 @@ inline constexpr int kInstrumentRate = 0;
 
 struct ModuleRates {
     explicit ModuleRates(double sampleRate)
-        : high(48000, static_cast<int>(std::lround(sampleRate))),
+        : highest(96000, static_cast<int>(std::lround(sampleRate))),
+          high(48000, static_cast<int>(std::lround(sampleRate))),
           low(32000, static_cast<int>(std::lround(sampleRate))) {}
 
     const RatePair& of(int moduleRate) const {
-        return moduleRate == kInstrumentRate ? equal : moduleRate == 48000 ? high : low;
+        switch (moduleRate) {
+        case 96000: return highest;
+        case 48000: return high;
+        case 32000: return low;
+        default: return equal;
+        }
     }
 
+    RatePair highest;
     RatePair high;
     RatePair low;
     RatePair equal{48000, 48000};
-};
-
-/// While this object exists, the originals on this thread take their random numbers from the given state.
-/// Without it, two tracks would change one common state (H3).
-class RandomScope {
-public:
-    explicit RandomScope(std::uint32_t& state);
-    ~RandomScope();
-    RandomScope(const RandomScope&) = delete;
-    RandomScope& operator=(const RandomScope&) = delete;
 };
 
 const ModuleRates& moduleRatesOf(CSOUND* csound);
@@ -95,6 +94,90 @@ inline float unit(double value) {
 inline int choice(double value, int count) {
     return static_cast<int>(std::lround(limited(value, 0.0, count - 1.0)));
 }
+
+/// A jump of an argument gives a click. This moves the values for one block. The time constant is 10 ms.
+template <std::size_t count>
+void smoothArguments(std::array<double, count>& smooth, const std::array<double, count>& arguments,
+                     int blockSize, double sampleRate) {
+    const double step = blockSize / (0.01 * sampleRate);
+    for (std::size_t i = 0; i < count; ++i)
+        smooth[i] += (arguments[i] - smooth[i]) * step;
+}
+
+/// A freeze of an empty memory is silent for ever. So the freeze waits until the sound fills the memory.
+class FreezeGate {
+public:
+    /// Call it one time for each block of a stereo input. The memory has a length of `seconds`.
+    bool permits(const float* const* audio, int blockSize, int sampleRate, int seconds) {
+        const int full = seconds * sampleRate / blockSize;
+        const auto isSound = [](float sample) { return std::abs(sample) > 0.001F; };
+        if (heard_ > 0 || std::any_of(audio[0], audio[0] + blockSize, isSound) ||
+            std::any_of(audio[1], audio[1] + blockSize, isSound))
+            heard_ = std::min(heard_ + 1, full);
+        return heard_ == full;
+    }
+
+private:
+    int heard_ = 0; // blocks
+};
+
+/// A gain for stereo audio that moves to its new value in one block.
+class SmoothGain {
+public:
+    void start(double gain) { gain_ = gain; }
+
+    void apply(float* const* audio, int blockSize, double gain) {
+        const double step = (gain - gain_) / blockSize;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < blockSize; ++i)
+                audio[c][i] *= static_cast<float>(gain_ + step * (i + 1));
+        gain_ = gain;
+    }
+
+private:
+    double gain_ = 1.0;
+};
+
+/// Keeps a sample in the range of -1 to 1 without a hard edge. Below 0.7 it changes nothing.
+inline float softLimit(float sample) {
+    constexpr float kStart = 0.7F;
+    const float over = std::abs(sample) - kStart;
+    if (over <= 0.0F)
+        return sample;
+    return std::copysign(kStart + (1.0F - kStart) * std::tanh(over / (1.0F - kStart)), sample);
+}
+
+/// Gives a stereo effect with distortion the level of its input. The distortion lifts a quiet input much more
+/// than a loud one, so no constant gain is correct for both. The time constant is 0.3 s: the effect keeps its
+/// punch.
+class LevelMatch {
+public:
+    /// Before the effect changes the block.
+    void measureInput(const float* const* audio, int blockSize, double sampleRate) {
+        follow(input_, audio, blockSize, sampleRate, 1.0);
+    }
+
+    /// The factor for `gain`, the constant gain for a usual input. After a jump of an argument, `gain`
+    /// changes at once.
+    double correction(const float* const* audio, int blockSize, double sampleRate, double gain) {
+        follow(output_, audio, blockSize, sampleRate, gain);
+        constexpr double kSilence = 1.0e-6;
+        return std::clamp(std::sqrt((input_ + kSilence) / (output_ + kSilence)), 0.1, 4.0);
+    }
+
+private:
+    static void follow(double& power, const float* const* audio, int blockSize, double sampleRate,
+                       double gain) {
+        double sum = 0.0;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < blockSize; ++i)
+                sum += static_cast<double>(audio[c][i]) * audio[c][i];
+        power += (sum * gain * gain / (2.0 * blockSize) - power) * blockSize / (0.3 * sampleRate);
+    }
+
+    double input_ = 0.0; // the mean of the squares
+    double output_ = 0.0;
+};
 
 template <typename Module>
 typename Module::Arguments readArguments(cs_float* const* values) {
@@ -238,7 +321,8 @@ inline float safeInput(double sample) {
     return std::isfinite(sample) ? static_cast<float>(std::clamp(sample, -8.0, 8.0)) : 0.0F;
 }
 
-inline constexpr std::size_t kReadySize = 256; // for the lowest sample rate of an instrument
+/// At the lowest sample rate of an instrument, a module with 96 kHz and blocks of 60 samples needs 262.
+inline constexpr std::size_t kReadySize = 512;
 
 template <typename Module>
 struct EffectState {
@@ -266,8 +350,10 @@ struct EffectOpcode {
 
 template <typename Module>
 int32_t initEffect(CSOUND* csound, EffectOpcode<Module>* op) {
+    std::uint32_t random = firstRandom(csound);
+    const RandomScope scope(random); // some originals take random numbers in their constructor
     auto* state = makeState<EffectState<Module>>(csound, op->memory);
-    state->random = firstRandom(csound);
+    state->random = random;
     if constexpr (Module::kRate == kInstrumentRate)
         state->module.setSampleRate(op->h.insdshead->esr);
     const RatePair& rates = moduleRatesOf(csound).of(Module::kRate);
@@ -298,6 +384,17 @@ void feed(EffectState<Module>& state, const typename Module::Arguments& argument
     }
 }
 
+/// One sample of an effect for the instrument. A filter for the sample rate can lift the peak of a loud
+/// sound, so the limit is after the filter.
+template <typename Module>
+float takeOutput(RateConverter& output) {
+    const float sample = output.take();
+    if constexpr (requires { Module::kStopsAtOne; })
+        return std::clamp(sample, -1.0F, 1.0F);
+    else
+        return sample;
+}
+
 /// The output is late by one block and by the length of the two filters, always by the same time.
 template <typename Module>
 int32_t performEffect(CSOUND*, EffectOpcode<Module>* op) {
@@ -323,7 +420,7 @@ int32_t performEffect(CSOUND*, EffectOpcode<Module>* op) {
             for (std::size_t c = 0; c < state.outputs.size(); ++c)
                 state.outputs[c].push(state.ready[c][state.read % kReadySize]);
         for (std::size_t c = 0; c < state.outputs.size(); ++c)
-            op->out[c][i] = state.outputs[c].take();
+            op->out[c][i] = takeOutput<Module>(state.outputs[c]);
     }
     return OK;
 }
@@ -388,9 +485,13 @@ constexpr ModuleEntry moduleEntry(const char* name, const char* inputs) {
         return {name, inputs, appendModule<Module>, nullptr};
 }
 
-std::span<const ModuleEntry> synthModules();  // oscillators, chords and noise
-std::span<const ModuleEntry> drumModules();   // sources with an own envelope, and the low-pass gate
-std::span<const ModuleEntry> objectModules(); // struck, blown and bowed objects, and resonators
-std::span<const ModuleEntry> cloudModules();  // effects
+std::span<const ModuleEntry> synthModules();      // oscillators, chords and noise
+std::span<const ModuleEntry> drumModules();       // sources with an own envelope, and the low-pass gate
+std::span<const ModuleEntry> objectModules();     // struck, blown and bowed objects, and resonators
+std::span<const ModuleEntry> cloudModules();      // effects
+std::span<const ModuleEntry> beadModules();       // grains and an echo (F10)
+std::span<const ModuleEntry> airwindowsModules(); // tape, drive and reverbs (F10)
+std::span<const ModuleEntry> warpsModules();      // folder, ring modulator, vocoder and shifter (F10)
+std::span<const ModuleEntry> plateModules();      // a long reverb (F10)
 
 } // namespace octet::csound

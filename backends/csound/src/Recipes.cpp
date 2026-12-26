@@ -398,7 +398,8 @@ aR = (a2 * kmove + aring * 0.7) * aenv * iVel)",
 
 Recipe dubChord() {
     return moduleTechnique("Dub techno chord: syn_chord with one detuned chord for each side, a filter with "
-                           "a short envelope, a dark echo that changes sides, and fx_space.",
+                           "a short envelope, a dark echo that changes sides (fx_echo does not), and "
+                           "fx_space.",
                            "Dub chord", R"(p3 = 1.25
 kenv expseg 0.001, 0.004, 1, 1.2, 0.001, 1, 0.001
 kopen expseg 1, 0.3, 0.05, 1, 0.05
@@ -482,20 +483,51 @@ aR = aR + aSR * 0.35)",
                             {7.0, 0.9, 65, 0.6}});
 }
 
-Recipe cloudPad() {
-    return moduleTechnique("Cloud pad: syn_strings into fx_grains, one octave higher, then fx_space.",
-                           "Cloud pad", R"(aenv linsegr 0, 0.6, 1, 1.5, 0
-kmove lfo 0.08, 0.13
-aL, aR syn_strings 0.4 * iVel, iFreq, 5, 0.2 + kmove, 0.25 + kmove
+Recipe grainSynthPad() {
+    return moduleTechnique("Grain pad: syn_grains with a slow wave, scattered again by fx_texture one octave "
+                           "higher, then fx_plate.",
+                           "Grain pad", R"(aenv linsegr 0, 0.8, 1, 1.5, 0
+kmove lfo 0.12, 0.09
+aL, aR syn_grains 0.3 * iVel, iFreq, 12, 0.5, 0.3 + kmove, 0.25, 3
 aL = aL * aenv
 aR = aR * aenv)",
-                           R"(aGL, aGR fx_grains aL, aR, 0.3, 0.6, 12, 0.65, 0.6, 0.7, 0.3, 0
-aGL = aGL * 0.4
-aGR = aGR * 0.4
-aSL, aSR fx_space aL * 0.5 + aGL, aR * 0.5 + aGR, 0.65, 0.9, 0.5
-aL = aL * 0.7 + aGL * 0.4 + aSL * 0.5
-aR = aR * 0.7 + aGR * 0.4 + aSR * 0.5)",
-                           {{0.0, 3.8, 48, 0.8}, {4.0, 3.8, 53, 0.7}});
+                           R"(aGL, aGR fx_texture aL, aR, 6, 0.5, 0.5, 0.35, 12, 0.3, 0.3, 0
+aSL, aSR fx_plate aL * 0.5 + aGL * 0.4, aR * 0.5 + aGR * 0.4, 10, 0.8
+aL = aL * 0.7 + aGL * 0.35 + aSL * 0.4
+aR = aR * 0.7 + aGR * 0.35 + aSR * 0.4)",
+                           {{0.0, 3.8, 57, 0.8}, {0.0, 3.8, 64, 0.6}, {4.0, 3.8, 53, 0.7},
+                            {4.0, 3.8, 60, 0.6}});
+}
+
+Recipe dustyStab() {
+    return moduleTechnique("Dusty dub stab: syn_chord with a short envelope, a tape echo of three "
+                           "sixteenths, fx_hall, and fx_tape at the end.",
+                           "Dusty stab", R"(p3 = 0.6
+kenv expseg 0.001, 0.004, 1, 0.59, 0.001
+aL syn_chord 0.6 * iVel, iFreq * 1.003, 5, 0.4, 0.38
+aR syn_chord 0.6 * iVel, iFreq * 0.997, 5, 0.4, 0.38
+aL zdf_2pole aL * kenv, 300 + 1800 * iVel * kenv, 0.8
+aR zdf_2pole aR * kenv, 300 + 1800 * iVel * kenv, 0.8)",
+                           R"(aEL, aER fx_echo aL, aR, 0.75 * kBeat, 0.6, 0.2, 1
+aSL, aSR fx_hall aL * 0.4 + aEL * 0.6, aR * 0.4 + aER * 0.6, 4, 0.4
+aL, aR fx_tape aL + aEL * 0.6 + aSL * 0.3, aR + aER * 0.6 + aSR * 0.3, 0.4, 0.5, 0.6)",
+                           {{0.5, 0.25, 45, 0.9}, {3.25, 0.25, 45, 0.6}, {4.5, 0.25, 45, 0.9}});
+}
+
+Recipe pulsingChord() {
+    return moduleTechnique("Pulsing chord: syn_strings holds the chord, and fx_vocoder gives it the rhythm "
+                           "and the vowels of gated noise.",
+                           "Pulsing chord", R"(aenv linsegr 0, 0.05, 1, 0.5, 0
+aL, aR syn_strings 0.4 * iVel, iFreq, 5, 0.7, 0.5
+aL = aL * aenv
+aR = aR * aenv)",
+                           R"(kgate loopseg 4 / kBeat, 0, 0, 1, 0.4, 0, 0.6, 0
+kvowel lfo 1, 0.5 / kBeat
+anoise noise 0.4, 0
+amod zdf_2pole anoise, 900 * octave(kvowel), 1, 3
+amod = (amod * 3 + anoise * 0.2) * kgate
+aL, aR fx_vocoder amod, amod, aL, aR, 0.5, 0.3, 0.8)",
+                           {{0.0, 7.8, 45, 0.8}});
 }
 
 Recipe machineDrums() {
@@ -605,7 +637,9 @@ std::vector<Recipe> techniqueExamples() {
             replacedByModules(bowed()),
             replacedByModules(noiseTexture()),
             dubChord(),
-            cloudPad(),
+            grainSynthPad(),
+            dustyStab(),
+            pulsingChord(),
             mallet(),
             bowedGlass(),
             breath(),

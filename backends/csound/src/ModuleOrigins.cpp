@@ -7,6 +7,7 @@ namespace octet::csound {
 namespace {
 
 constexpr std::string_view kMutable = "Mutable Instruments";
+constexpr std::string_view kAirwindows = "Airwindows";
 
 // Add a new module here with one line. A test compares this table with the opcode table.
 constexpr auto kOrigins = std::to_array<ModuleOrigin>({
@@ -45,6 +46,18 @@ constexpr auto kOrigins = std::to_array<ModuleOrigin>({
     {"fx_looper", "Clouds", kMutable, "a delay that can repeat a loop"},
     {"fx_spectral", "Clouds", kMutable, "blurs and freezes the frequencies of the sound"},
     {"fx_space", "Rings", kMutable, "a reverb"},
+    {"syn_grains", "Beads", kMutable, "a cloud of many tiny tones, which together make one airy sound"},
+    {"fx_texture", "Beads", kMutable, "plays small pieces of the last four seconds of the sound again"},
+    {"fx_echo", "Beads", kMutable, "an echo that can sound like an old tape"},
+    {"fx_fold", "Warps", kMutable, "a wavefolder, which folds the sound and adds overtones"},
+    {"fx_ring", "Warps", kMutable, "a ring modulator, which adds metallic copies of each partial"},
+    {"fx_vocoder", "Warps", kMutable, "a vocoder, which gives the rhythm and vowels of one sound to another"},
+    {"fx_shift", "Warps", kMutable, "a frequency shifter, which moves all partials by the same amount"},
+    {"fx_tape", "ToTape8", kAirwindows, "a tape machine, which makes the sound warm and rounds its hits"},
+    {"fx_drive", "Mackity", kAirwindows, "an overdriven mixer, which adds punch and grit"},
+    {"fx_drift", "Galactic", kAirwindows, "a very long reverb that moves in pitch"},
+    {"fx_hall", "Verbity2", kAirwindows, "a dense reverb, as in a hall"},
+    {"fx_plate", "CloudSeed", "Ghost Note Audio", "a smooth and wide reverb, as from a large metal plate"},
 });
 
 } // namespace
