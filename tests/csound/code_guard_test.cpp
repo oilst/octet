@@ -340,6 +340,13 @@ TEST_CASE("The guard permits a sound module only in its section", "[csound][guar
         CHECK_THAT(voiceError(effect), ContainsSubstring("works only in fx"));
     CHECK_THAT(fxError("aL, aR fx_drift aL, aR, 3, 0.5, 0.4"), ContainsSubstring("from 4 to 30"));
     CHECK_THAT(fxError("aL, aR fx_hall aL, aR, 21, 0.5"), ContainsSubstring("from 0.3 to 20"));
+    const std::string plate = "aL, aR fx_plate aL, aR, 10, 1\n";
+    CHECK(fxError(plate + hall + drift + tape).empty());
+    CHECK_THAT(fxError(plate + plate), ContainsSubstring("fx line 2: use 'fx_plate' at most 1 time"));
+    CHECK_THAT(fxError(hall + drift + space + "\n" + plate),
+               ContainsSubstring("fx line 4: use at most 3 of these together: fx_space, fx_drift, fx_hall"));
+    CHECK_THAT(voiceError(plate), ContainsSubstring("works only in fx"));
+    CHECK_THAT(fxError("aL, aR fx_plate aL, aR, 31, 1"), ContainsSubstring("from 1 to 30"));
     const std::string fold = "aL, aR fx_fold aL, aR, 0.5, 0.6\n";
     const std::string ring = "aL, aR fx_ring aL, aR, 165, 0.55, 0.7\n";
     const std::string vocoder = "aL, aR fx_vocoder aL, aR, aR, aL, 0.5, 0.44, 0.8\n";

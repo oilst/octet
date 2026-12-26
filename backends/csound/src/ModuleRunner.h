@@ -481,5 +481,6 @@ std::span<const ModuleEntry> cloudModules();      // effects
 std::span<const ModuleEntry> beadModules();       // grains and an echo (F10)
 std::span<const ModuleEntry> airwindowsModules(); // tape, drive and reverbs (F10)
 std::span<const ModuleEntry> warpsModules();      // folder, ring modulator, vocoder and shifter (F10)
+std::span<const ModuleEntry> plateModules();      // a long reverb (F10)
 
 } // namespace octet::csound

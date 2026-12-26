@@ -33,7 +33,8 @@ struct ModuleLimit {
     std::string_view names; // with ", " between them
 };
 constexpr std::array kModuleLimits = {
-    ModuleLimit{3, "fx_space, fx_drift, fx_hall"},
+    ModuleLimit{1, "fx_plate"},
+    ModuleLimit{3, "fx_space, fx_drift, fx_hall, fx_plate"},
     ModuleLimit{3, "fx_grains, fx_stretch, fx_looper, fx_spectral, fx_texture, fx_echo"},
     ModuleLimit{2, "fx_fold, fx_ring, fx_shift, fx_vocoder"},
 };
@@ -448,7 +449,7 @@ private:
                 ++moduleCounts_[i] <= most)
                 continue;
             if (names == name)
-                reject("use '" + name + "' at most " + std::to_string(most) + " times");
+                reject("use '" + name + "' at most " + std::to_string(most) + (most == 1 ? " time" : " times"));
             reject("use at most " + std::to_string(most) + " of these together: " + std::string(names));
         }
     }

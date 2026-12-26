@@ -205,6 +205,12 @@ constexpr std::array kUsages = {
                 "a dense, dark hall for drums, stabs and strikes. ktime in s, 0.3 to 20: 1 to 2 for drums, 4 "
                 "to 8 for chords. ktone 0 dark, 1 bright. Mix 0.2 to 0.4",
                 "aL, aR"},
+    OpcodeUsage{"fx_plate", moduleEffect, "aL, aR, ktime, ktone",
+                "the finest reverb, smooth and wide, for chords, piano, bells and voices. It takes almost no "
+                "lows, so a kick or a bass stays dry and clear. ktime in s, 1 to 30: 6 is long, 18 is a "
+                "cathedral. ktone 1 open, 0.4 soft, 0 dark. Mix 0.2 to 0.4. Use it one time at most: it "
+                "needs 2 percent of a core",
+                "aL, aR"},
     OpcodeUsage{"fx_fold", moduleEffect, "aL, aR, kfold, kdrive",
                 "a wave folder: bright, moving overtones for a simple tone, bass or chord. It replaces the "
                 "sound. Move kfold slowly from 0.2 to 0.8. kdrive 0.6. It lifts quiet tails and noise, so "

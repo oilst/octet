@@ -35,6 +35,7 @@ constexpr std::array kRanges = {
     ArgumentRange{'m', 0.0, 3.8},          // position in the memory of a module in seconds
     ArgumentRange{'N', 1.0, 32.0},         // filter stages
     ArgumentRange{'P', 20.0, 12000.0},     // pitch of a physical model
+    ArgumentRange{'p', 1.0, 30.0},         // time of a plate reverb in seconds
     ArgumentRange{'Q', -10.0, 10.0},       // speed of the read position
     ArgumentRange{'R', 0.0005, 2.0},       // grain length in seconds
     ArgumentRange{'r', 0.01, 3.0},         // grain length of a module in seconds
@@ -352,6 +353,7 @@ constexpr std::array kRules = {
     OpcodeRule{"fx_drive", moduleEffect, "..U", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_drift", moduleEffect, "..tUU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_hall", moduleEffect, "..hU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_plate", moduleEffect, "..pU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_fold", moduleEffect, "..UU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_ring", moduleEffect, "..PUU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_vocoder", moduleEffect, "....UUU", {}, {}, CodeSections::fx},

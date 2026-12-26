@@ -52,7 +52,10 @@ inline std::string usualValue(const std::string& name) {
 /// The value for one module. For some effects, the usual value has a different meaning or is not permitted.
 inline std::string valueFor(std::string_view module, const std::string& name, const std::string& value) {
     static const std::map<std::string, std::string> exceptions = {
-        {"fx_drift ktime", "8"}, {"fx_ring kfreq", "165"}, {"fx_vocoder kformant", "0.5"}};
+        {"fx_drift ktime", "8"},
+        {"fx_plate ktime", "8"},
+        {"fx_ring kfreq", "165"},
+        {"fx_vocoder kformant", "0.5"}};
     const auto found = exceptions.find(std::string(module) + " " + name);
     return found != exceptions.end() && value == usualValue(name) ? found->second : value;
 }

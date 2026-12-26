@@ -1,4 +1,5 @@
 // The sound modules (F8, F10): they must give the sound of the original code, at each sample rate.
+#include "../../backends/csound/src/CsoundInstrument.h"
 #include "../../backends/csound/src/OpcodeTable.h"
 #include "../../backends/csound/src/RandomScope.h"
 #include "../../backends/csound/src/RateConverter.h"
@@ -7,6 +8,8 @@
 #include "CsoundTestSupport.h"
 #include "ModuleParts.h"
 #include "airwindows.h"
+#include "cloudseed/DSP/ReverbController.h"
+#include "cloudseed/Programs.h"
 #include "plaits/dsp/engine/chord_engine.h"
 #include "rings/dsp/fx/reverb.h"
 #include "warps/dsp/modulator.h"
@@ -265,7 +268,7 @@ TEST_CASE("The reverb module has the same length at each sample rate", "[csound]
 
 TEST_CASE("Each module makes a sound, and a reset is equal to a new load", "[csound][modules]") { // H2, H3
     const auto usages = moduleUsages();
-    REQUIRE(usages.size() == 46);
+    REQUIRE(usages.size() == 47);
     for (const csound::OpcodeUsage& usage : usages) {
         INFO(usage.name);
         const Part part = modulePart(usage);
@@ -401,6 +404,7 @@ TEST_CASE("The wet signal of each effect has the level of its input", "[csound][
         {"fx_drive", "0.25"},
         {"fx_drift", "11, 0.35, 0.4"},
         {"fx_hall", "4, 0.55"},
+        {"fx_plate", "10, 1"},
         {"fx_fold", "0.5, 0.6"},
         {"fx_ring", "165, 0.55, 0.7"},
         {"fx_shift", "2, -2, 0.45"},
@@ -788,10 +792,10 @@ std::vector<csound::OpcodeUsage> newEffects() {
     std::vector<csound::OpcodeUsage> result;
     for (const csound::OpcodeUsage& usage : moduleUsages())
         if (std::set<std::string_view>{"fx_texture", "fx_echo", "fx_tape", "fx_drive", "fx_drift", "fx_hall",
-                                       "fx_fold", "fx_ring", "fx_vocoder", "fx_shift"}
+                                       "fx_fold", "fx_ring", "fx_vocoder", "fx_shift", "fx_plate"}
                 .contains(usage.name))
             result.push_back(usage);
-    REQUIRE(result.size() == 10);
+    REQUIRE(result.size() == 11);
     return result;
 }
 
@@ -1158,7 +1162,13 @@ TEST_CASE("The long reverbs have the time of their argument at each sample rate"
                                               {"fx_hall aL, aR, 4, 0", 4.0},
                                               {"fx_hall aL, aR, 4, 1", 4.0},
                                               {"fx_hall aL, aR, 13, 0.55", 13.0},
-                                              {"fx_hall aL, aR, 20, 0.5", 20.0}}) {
+                                              {"fx_hall aL, aR, 20, 0.5", 20.0},
+                                              {"fx_plate aL, aR, 1, 1", 1.0},
+                                              {"fx_plate aL, aR, 4, 0.5", 4.0},
+                                              {"fx_plate aL, aR, 10, 1", 10.0},
+                                              {"fx_plate aL, aR, 10, 0", 10.0},
+                                              {"fx_plate aL, aR, 30, 1", 30.0},
+                                              {"fx_plate aL, aR, 30, 0", 30.0}}) {
             const std::vector<float> audio =
                 play("aL noise 0.5, 0\naR noise 0.5, 0", 57, 0.5, 0.8 + 0.6 * seconds,
                      std::string("aL, aR ") + effect, sampleRate);
@@ -1380,6 +1390,98 @@ TEST_CASE("Two tracks with the effects of Warps do not change each other", "[cso
         voice, "aL, aR fx_fold aL, aR, 0.5, 0.6\naL, aR fx_shift aL, aR, 2, -2, 0.45");
     const Part second = makeTestPart(
         voice, "aL, aR fx_ring aL, aR, 165, 0.5, 0.7\naL, aR fx_vocoder aL, aR, aL, aR, 0.5, 0.4, 0.8");
+    CHECK(playsAloneAndTogether(first, second));
+    CHECK(playsAloneAndTogether(second, first));
+}
+
+namespace {
+
+/// Plays the audio from `start` through the preset of the original with a time of 4.8 s.
+Stereo playPlate(const Stereo& input, std::size_t start) {
+    struct Zeroed { // the original does not set all of its members
+        Cloudseed::ReverbController reverb{48000};
+    };
+    std::uint32_t random = 1;
+    const csound::RandomScope scope(random);
+    Cloudseed::initPrograms();
+    const auto original = std::make_unique<Zeroed>();
+    for (int i = 0; i < Cloudseed::Parameter::COUNT; ++i)
+        original->reverb.SetParameter(i, Cloudseed::ProgramDarkPlate[i]);
+    original->reverb.SetParameter(Cloudseed::Parameter::DryOut, 0.0);
+    original->reverb.SetSamplerate(48000);
+    const auto skip = static_cast<std::ptrdiff_t>(start);
+    Stereo audio;
+    audio.left.assign(input.left.begin() + skip, input.left.end());
+    audio.right.assign(input.right.begin() + skip, input.right.end());
+    for (std::size_t i = 0; i + 128 <= audio.left.size(); i += 128)
+        original->reverb.Process(&audio.left[i], &audio.right[i], &audio.left[i], &audio.right[i], 128);
+    return audio;
+}
+
+} // namespace
+
+TEST_CASE("The plate gives the samples of the original preset", "[csound][modules]") { // F10
+    const std::string voice = "aenv linsegr 0, 0.01, 1, 0.2, 0\naL vco2 0.1, iFreq\n"
+                              "aR vco2 0.1, iFreq * 1.5\naL = aL * aenv\naR = aR * aenv";
+    const std::vector<NoteEvent> events = {{100, 57, 1.0F, 0.3}, {30000, 64, 1.0F, 0.3}};
+    constexpr int kLength = 96000;
+    const Stereo dry = render(*load(makeTestPart(voice)), events, kLength, {512}, kKnobs);
+    const Stereo wet = render(*load(makeTestPart(voice, "aL, aR fx_plate aL, aR, 10, 1")), events, kLength,
+                              {512}, kKnobs);
+    constexpr std::size_t kDelay = 130; // a block, and 2 for the conversion of other rates
+    double smallest = 1.0;
+    for (std::size_t start = 0; start <= 64; start += 32) { // Csound can start one frame later
+        const Stereo original = playPlate(dry, start);
+        const double gain = 1.3 / std::sqrt(0.022 * 11.1);
+        double error = 0.0;
+        for (std::size_t i = 0; i + 256 < original.left.size() - kDelay; ++i)
+            error = std::max({error, std::abs(wet.left[start + i + kDelay] - gain * original.left[i]),
+                              std::abs(wet.right[start + i + kDelay] - gain * original.right[i])});
+        smallest = std::min(smallest, error);
+    }
+    INFO(smallest);
+    CHECK(smallest < 1.0e-5);
+    CHECK(rms(wet.left, 48000, 48000) > 0.01);
+}
+
+TEST_CASE("The plate has about the level of its input", "[csound][modules]") { // F10
+    // The original differs by 13 dB. Its low cut removes most of a kick.
+    for (const char* time : {"1", "3", "10", "30"})
+        for (const char* tone : {"0", "0.5", "1"}) {
+            const std::string effect = std::string("fx_plate aL, aR, ") + time + ", " + tone;
+            const double saw = levelChange("aL vco2 0.2, iFreq\naR = aL", effect, {{0, 57, 1.0F, 8.0}});
+            const double drums = levelChange(kDrums, effect, drumEvents(4));
+            INFO(effect << ": saw " << saw << " dB, drums " << drums << " dB");
+            CHECK(std::abs(saw) < 3.0);
+            CHECK(drums > -12.0);
+            CHECK(drums < -3.0);
+        }
+}
+
+TEST_CASE("The plate is silent without a sound and after its end", "[csound][modules]") { // F10
+    const std::string effect = "aL, aR fx_plate aL, aR, 1, 1";
+    CHECK(peakOf(play("aL = 0\naR = 0", 57, 1.0, 5.0, effect)) == 0.0);
+    CHECK(peakOf(play("aL vco2 0.5, iFreq\naR = aL", 57, 0.5, 5.0, effect)) > 0.3);
+    CHECK(rms(play("aL vco2 0.5, iFreq\naR = aL", 57, 0.5, 5.0, effect), 4 * 48000, 48000) < 1.0e-4);
+}
+
+TEST_CASE("The plate leaves most of the memory of a track free", "[csound][modules]") { // F10
+    // The original needs 65 MB, and a track has 64 MB.
+    const auto memoryOf = [](const std::string& fx) {
+        const auto [instrument, error] =
+            csound::CsoundInstrument::create(makeTestPart("aL vco2 0.2, iFreq\naR = aL", fx), 120.0, 48000.0);
+        INFO(error);
+        REQUIRE(instrument);
+        return instrument->memoryUsed();
+    };
+    CHECK(memoryOf("aL, aR fx_plate aL, aR, 10, 1") - memoryOf("") < std::size_t{4} << 20);
+}
+
+TEST_CASE("Two tracks with a plate do not change each other", "[csound][modules]") { // F10, H3
+    const std::string voice = "aL vco2 0.3, iFreq\naR = aL";
+    const Part first = makeTestPart(voice, "aL, aR fx_plate aL, aR, 10, 1");
+    const Part second =
+        makeTestPart(voice, "aL, aR fx_plate aL, aR, 3, 0.2\naL, aR fx_drift aL, aR, 5, 1, 1");
     CHECK(playsAloneAndTogether(first, second));
     CHECK(playsAloneAndTogether(second, first));
 }

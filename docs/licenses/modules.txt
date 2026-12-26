@@ -3,13 +3,16 @@ GrooveLM contains sound code from these projects:
     https://github.com/pichenettes/eurorack (the folders plaits, elements, rings, clouds, beads and warps)
     https://github.com/pichenettes/stmlib
     https://github.com/airwindows/airwindows (the effects ToTape8, Mackity, Galactic and Verbity2)
+    https://github.com/GhostNoteAudio/CloudSeedCore (the reverb with the preset Dark Plate)
 
 GrooveLM changes the source of the random numbers. In eurorack and stmlib, it corrects some faults, and it
 removes the FM patches, the spoken words and the table with LPC sounds. The wave tables are those of the
-original. GrooveLM has no connection with the authors of this code, with Mutable Instruments or with Airwindows.
+original. In CloudSeedCore, it makes the delay lines shorter and removes the allocation of memory. GrooveLM has no
+connection with the authors of this code, with Mutable Instruments, with Airwindows or with Ghost Note Audio.
 
 eurorack and stmlib: Copyright 2011-2021 Emilie Gillet.
 airwindows: Copyright (c) 2018 Chris Johnson.
+CloudSeedCore: Copyright (c) 2024 Ghost Note Audio, Ghost Note Engineering Ltd.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

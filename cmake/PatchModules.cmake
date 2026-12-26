@@ -1,4 +1,4 @@
-# Eleven changes of the pinned sound modules (F8, F10). You can run this script more than once.
+# Sixteen changes of the pinned sound modules (F8, F10). You can run this script more than once.
 #
 # 1. All modules share one global random state. Then two passes of the same notes are not equal (H3), and two tracks
 #    on two threads write to the same variable. The script takes the state from the function octet_random_state of
@@ -23,12 +23,21 @@
 #    this line, because the audio thread cannot use a file (H7).
 # 11. A loud, bright sound is a little above 1 after the filter for the higher sample rate, and the wave folder of Warps
 #    then reads outside its table. The script limits the position.
+# 12. The delay lines of CloudSeed have a constant size for 192 kHz and for a room of any size. A stereo reverb then
+#    needs 65 MB, and a track has 64 MB. Octet uses one size of the room at 48 kHz, so the script makes them shorter.
+# 13. CloudSeed makes a std::vector of random numbers for each change of an argument. The script makes arrays (H7).
+# 14. CloudSeed takes the start of its slow movements from std::rand(). The script takes them from the state of the
+#    opcode, as in change 1.
+# 15. CloudSeed does not build without the names of its plug-in. The script sets the block size to the 128 samples that
+#    Octet uses, and it removes a function that makes text. The preset becomes inline, so two files can include it.
+# 16. The low-pass filter of CloudSeed keeps an old sample while it is off. This sample makes a click when the filter
+#    goes on. The script lets the filter follow the sound.
 #
-#     cmake -DMODULES_DIR=<folder with eurorack or stmlib> -DPART=<eurorack|stmlib> -P PatchModules.cmake
+#     cmake -DMODULES_DIR=<folder of the sources> -DPART=<eurorack|stmlib|cloudseed> -P PatchModules.cmake
 #
 # CMake runs the script again after each change of it (see SCRIPT_HASH in Modules.cmake). It first gets the original
 # files back. Modules.cmake also looks for the mark.
-set(_mark "octet-modules-patch-4")
+set(_mark "octet-modules-patch-5")
 
 function(octet_restore)
     if(EXISTS "${MODULES_DIR}/.git")
@@ -208,6 +217,122 @@ ${_start} *
 "${_start}  CONSTRAIN(sum, -2.294f, 2.294f); // ${_mark}: the table ends at 2.295
 ")
     endif()
+elseif(PART STREQUAL "cloudseed")
+    octet_restore(Parameters.h Programs.h DSP/Utils.h DSP/RandomBuffer.h DSP/AllpassDiffuser.h DSP/ModulatedAllpass.h
+        DSP/ModulatedDelay.h DSP/MultitapDelay.h DSP/DelayLine.h DSP/ReverbChannel.h)
+    octet_read("DSP/Utils.h")
+    if(_found EQUAL -1)
+        octet_replace_range("namespace Cloudseed\n{\n" "namespace Cloudseed\n{\n"
+"// ${_mark}: the state belongs to the opcode that runs on this thread.
+extern \"C\" uint32_t* octet_random_state();
+
+namespace Cloudseed
+{
+    const int BUFFER_SIZE = 128;
+
+    /// In place of std::rand(). The highest number is INT32_MAX.
+    inline int Random()
+    {
+        uint32_t* state = octet_random_state();
+        *state = *state * 1664525U + 1013904223U;
+        return (int)(*state >> 1);
+    }
+
+")
+    endif()
+    octet_read("DSP/ModulatedDelay.h")
+    if(_found EQUAL -1)
+        octet_replace_range("DelayBufferSize = 192000 * 2;" "DelayBufferSize = 192000 * 2;"
+            "DelayBufferSize = 7168; // ${_mark}: 149 ms at 48 kHz")
+        file(READ "${_source}" _text)
+        octet_replace_range("std::rand() / (float)RAND_MAX" "std::rand() / (float)RAND_MAX"
+            "Random() / (float)INT32_MAX")
+    endif()
+    octet_read("DSP/ModulatedAllpass.h")
+    if(_found EQUAL -1)
+        octet_replace_range("DelayBufferSize = 19200; // 100ms at 192Khz" "DelayBufferSize = 19200; // 100ms at 192Khz"
+            "DelayBufferSize = 1600; // ${_mark}: 33 ms at 48 kHz")
+        file(READ "${_source}" _text)
+        octet_replace_range("std::rand() / (float)RAND_MAX" "std::rand() / (float)RAND_MAX"
+            "Random() / (float)INT32_MAX")
+    endif()
+    octet_read("DSP/MultitapDelay.h")
+    if(_found EQUAL -1)
+        octet_replace_range("DelayBufferSize = 192000 * 2;" "DelayBufferSize = 192000 * 2;"
+            "DelayBufferSize = 1; // ${_mark}: the preset does not use these taps")
+        file(READ "${_source}" _text)
+        octet_replace_range("std::vector<float> seedValues;" "std::vector<float> seedValues;"
+            "std::array<float, MaxTaps * 3> seedValues;")
+        file(READ "${_source}" _text)
+        octet_replace_range("Generate(seed, MaxTaps * 3, crossSeed)" "Generate(seed, MaxTaps * 3, crossSeed)"
+            "Generate<MaxTaps * 3>(seed, crossSeed)")
+    endif()
+    octet_read("DSP/AllpassDiffuser.h")
+    if(_found EQUAL -1)
+        octet_replace_range("std::vector<float> seedValues;" "std::vector<float> seedValues;"
+            "std::array<float, MaxStageCount * 3> seedValues; // ${_mark}")
+        file(READ "${_source}" _text)
+        octet_replace_range("Generate(seed, MaxStageCount * 3" "Generate(seed, MaxStageCount * 3, crossSeed)"
+            "Generate<MaxStageCount * 3>(seed, crossSeed)")
+    endif()
+    octet_read("DSP/DelayLine.h")
+    if(_found EQUAL -1)
+        set(_old "\t\t\t\tlowPass.Process(tempBuffer, tempBuffer, bufSize);\n")
+        octet_replace_range("${_old}" "${_old}"
+"${_old}\t\t\telse
+\t\t\t\tlowPass.Output = tempBuffer[bufSize - 1]; // ${_mark}
+")
+    endif()
+    octet_read("DSP/ReverbChannel.h")
+    if(_found EQUAL -1)
+        octet_replace_range("Generate(delayLineSeed, TotalLineCount * 3, crossSeed);"
+            "Generate(delayLineSeed, TotalLineCount * 3, crossSeed);"
+            "Generate<TotalLineCount * 3>(delayLineSeed, crossSeed); // ${_mark}")
+    endif()
+    octet_read("DSP/RandomBuffer.h")
+    if(_found EQUAL -1)
+        octet_replace_range("#include <vector>\n" "\t};\n}\n"
+"#include <array>
+#include <climits>
+#include <stdint.h>
+#include \"LcgRandom.h\"
+
+namespace Cloudseed
+{
+	// ${_mark}: the calculation of RandomBuffer.cpp, with arrays.
+	class RandomBuffer
+	{
+	public:
+		template<int count>
+		static std::array<float, count> Generate(uint64_t seed, float crossSeed)
+		{
+			LcgRandom randomA(seed);
+			LcgRandom randomB(~seed);
+			std::array<float, count> output;
+			for (float& value : output)
+			{
+				float a = randomA.NextUInt() / (float)UINT_MAX;
+				float b = randomB.NextUInt() / (float)UINT_MAX;
+				value = a * (1 - crossSeed) + b * crossSeed;
+			}
+			return output;
+		}
+	};
+}
+")
+    endif()
+    octet_read("Parameters.h")
+    if(_found EQUAL -1)
+        octet_replace_range("    inline void FormatParameter(" "\n    }\n}"
+            "    // ${_mark}: FormatParameter is not in Octet.\n}")
+    endif()
+    octet_read("Programs.h")
+    if(_found EQUAL -1)
+        octet_replace_range("\tfloat ProgramDarkPlate[" "\tfloat ProgramDarkPlate["
+            "\t// ${_mark}\n\tinline float ProgramDarkPlate[")
+        file(READ "${_source}" _text)
+        octet_replace_range("\tvoid initPrograms()" "\tvoid initPrograms()" "\tinline void initPrograms()")
+    endif()
 else()
-    message(FATAL_ERROR "Octet: PART must be eurorack or stmlib.")
+    message(FATAL_ERROR "Octet: PART must be eurorack, stmlib or cloudseed.")
 endif()

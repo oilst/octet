@@ -16,9 +16,9 @@ pthread_key_t randomKey() {
     return key;
 }
 
-std::array<std::span<const ModuleEntry>, 7> moduleLists() {
+std::array<std::span<const ModuleEntry>, 8> moduleLists() {
     return {synthModules(), drumModules(),       objectModules(), cloudModules(),
-            beadModules(),  airwindowsModules(), warpsModules()};
+            beadModules(),  airwindowsModules(), warpsModules(),  plateModules()};
 }
 
 } // namespace

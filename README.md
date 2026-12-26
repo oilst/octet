@@ -167,7 +167,7 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app/Contents/Ma
 ## Licence
 
 GrooveLM is licensed under AGPL-3.0-only. See [LICENSE](LICENSE). It uses JUCE under AGPLv3 and Csound under
-LGPL-2.1-or-later. The sound modules use code by Emilie Gillet and Chris Johnson under the
-[MIT licence](docs/licenses/modules.txt).
+LGPL-2.1-or-later. The sound modules use code by Emilie Gillet, Chris Johnson and Ghost Note Audio
+under the [MIT licence](docs/licenses/modules.txt).
 
 GrooveLM is an independent project. It has no connection with Elektron or Mutable Instruments.
