@@ -14,6 +14,11 @@ the list and the state.
 | F7 | [Four knob pages for each sound](F7-knob-pages.md) |
 | F8 | [Sound modules as opcodes](F8-sound-modules.md) |
 | F9 | [Teach the model to use the sound modules](F9-module-instructions.md) |
+| F10 | [More sound modules](F10-more-modules.md), with [the text for the model](F10-model-text.md) |
+| F11 | [Remove the companion app](F11-remove-companion.md) |
+| F12 | [Explain sound design and composition](F12-explain.md) |
+| F13 | [Debug panel](F13-debug-panel.md) |
+| F14 | [Track description only on hover](F14-description-on-hover.md) |
 
 This page has the rules that more than one feature uses. If a spec and this page do not agree, this page is correct.
 
@@ -31,6 +36,9 @@ This page has the rules that more than one feature uses. If a spec and this page
    F7 also has the [rule](F7-knob-pages.md#together-with-f8-and-f9) for the examples of F7 and F9 together.
 
 F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.
+
+The order of the next features is F11, F14, F13, F12, F10. F12 uses the log of F13 and the place that F14 does not change.
+F10 adds its modules to the table of F12.
 
 Before step 3, draw one layout for all features at 800 x 512, 1180 x 756 and 1600 x 1024 pixels.
 

@@ -17,6 +17,11 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [ ] **F7** [Four pages of sound knobs](#f7-four-pages-of-sound-knobs)
 - [ ] **F8** [Sound modules as opcodes](#f8-sound-modules-as-opcodes)
 - [ ] **F9** [Teach the model to use the sound modules](#f9-teach-the-model-to-use-the-sound-modules)
+- [ ] **F10** [More sound modules](#f10-more-sound-modules)
+- [ ] **F11** [Remove the companion app](#f11-remove-the-companion-app)
+- [ ] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
+- [ ] **F13** [Debug panel](#f13-debug-panel)
+- [ ] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
 
 ## F1: Record to a WAV file
 
@@ -200,3 +205,50 @@ The instructions are built, and automatic tests cover them. The checkbox has no 
 - the table of `octet_generate` that counts the modules.
 
 [Status](status.md#sound-modules-f8-f9) has all open facts.
+
+## F10: More sound modules
+
+Spec: [F10](specs/F10-more-modules.md), with [the text for the model](specs/F10-model-text.md)
+
+- The code of a track can use 12 more modules: a grain source, grains, tape echo, wave folder, ring modulator, vocoder,
+  frequency shifter, tape, mixer drive and three long reverbs.
+- The model gets instructions for them, as for the modules of F8.
+
+Nothing is built yet.
+
+## F11: Remove the companion app
+
+Spec: [F11](specs/F11-remove-companion.md)
+
+- The app GrooveLM Companion goes away. The standalone app starts the agent tool.
+- In a DAW, a plugin can use the agent tool only while the GrooveLM app is open.
+
+Nothing is built yet.
+
+## F12: Explain sound design and composition
+
+Spec: [F12](specs/F12-explain.md)
+
+- The side panel has two registers in the place of the code: "Explanation" and "Code".
+- A button asks the model to explain the sound design first, and then the composition.
+- GrooveLM names the sound modules in the code, for example Plaits.
+- Each version keeps its explanation in the session.
+
+Nothing is built yet.
+
+## F13: Debug panel
+
+Spec: [F13](specs/F13-debug-panel.md)
+
+- The Session menu of the standalone app opens a window with the last 50 requests to the model.
+- The window shows the complete prompts and the complete answers. Nothing goes to the disk.
+
+Nothing is built yet.
+
+## F14: Track description only on hover
+
+Spec: [F14](specs/F14-description-on-hover.md)
+
+- The pads do not show the prompt. A tooltip at the title shows it.
+
+Nothing is built yet.
