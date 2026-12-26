@@ -205,6 +205,28 @@ constexpr std::array kUsages = {
                 "a dense, dark hall for drums, stabs and strikes. ktime in s, 0.3 to 20: 1 to 2 for drums, 4 "
                 "to 8 for chords. ktone 0 dark, 1 bright. Mix 0.2 to 0.4",
                 "aL, aR"},
+    OpcodeUsage{"fx_fold", moduleEffect, "aL, aR, kfold, kdrive",
+                "a wave folder: bright, moving overtones for a simple tone, bass or chord. It replaces the "
+                "sound. Move kfold slowly from 0.2 to 0.8. kdrive 0.6. It lifts quiet tails and noise, so "
+                "give it a clean sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_ring", moduleEffect, "aL, aR, kfreq, kcolor, kdrive",
+                "multiplies the sound with a tone of kfreq: metal drums, robot, broken bells. It replaces "
+                "the sound. Drums 100 to 400 Hz. For a melody it is out of tune: mix only 0.2 to 0.4 of it. "
+                "kcolor 0 to 1 is harder. kdrive 0.7",
+                "aL, aR"},
+    OpcodeUsage{"fx_vocoder", moduleEffect, "aModL, aModR, aCarL, aCarR, kformant, krelease, kdrive",
+                "the rhythm and the vowels of the first pair shape the second pair: talking or pulsing "
+                "chords. The first pair needs a wide spectrum that changes: drums, or noise with a gate. The "
+                "second pair needs a bright, held sound: saw or strings, not a sine. If one pair is silent, "
+                "the output is silent. kformant 0.5 is neutral, krelease 0.2 is clear, 0.9 smears. kdrive "
+                "0.8",
+                "aL, aR"},
+    OpcodeUsage{"fx_shift", moduleEffect, "aL, aR, kleft, kright, kfeedback",
+                "moves all partials by some Hz, a value for each side, -2000 to 2000. 0.2 to 4 with opposite "
+                "signs is a wide, endless phaser for chords and pads. 20 to 300 is metal and out of tune: "
+                "only for drums and noise. kfeedback 0.45. Mix 0.6 of it with 0.4 of the dry sound",
+                "aL, aR"},
 
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",
                 "imode 0 saw, 10 square, 12 triangle, 2 pulse, 4 saw to triangle. 2 and 4 need kpw 0.01 to "

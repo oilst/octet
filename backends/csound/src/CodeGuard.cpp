@@ -35,6 +35,7 @@ struct ModuleLimit {
 constexpr std::array kModuleLimits = {
     ModuleLimit{3, "fx_space, fx_drift, fx_hall"},
     ModuleLimit{3, "fx_grains, fx_stretch, fx_looper, fx_spectral, fx_texture, fx_echo"},
+    ModuleLimit{2, "fx_fold, fx_ring, fx_shift, fx_vocoder"},
 };
 
 // A tap must stay some samples below the length of its delay line.

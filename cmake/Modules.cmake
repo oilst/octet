@@ -1,8 +1,8 @@
 # Builds the sound modules (F8, F10) as a static library and defines octet::modules.
 #
-# The sources are the open source sound code of Plaits, Elements, Rings, Clouds and Beads by Emilie Gillet (MIT).
-# Their hardware interface and their tests are not in the library. Four effects of Airwindows by Chris Johnson (MIT)
-# are in third_party/airwindows. docs/licenses/modules.txt has the licences.
+# The sources are the open source sound code of Plaits, Elements, Rings, Clouds, Beads and Warps by Emilie Gillet
+# (MIT). Their hardware interface and their tests are not in the library. Four effects of Airwindows by Chris Johnson
+# (MIT) are in third_party/airwindows. docs/licenses/modules.txt has the licences.
 #
 # cmake/PatchModules.cmake makes the random numbers repeatable (H3) and removes data with unclear rights.
 include(FetchContent)
@@ -26,9 +26,9 @@ FetchContent_Declare(eurorack
         -P "${_mod_patch}")
 FetchContent_MakeAvailable(stmlib eurorack)
 # FETCHCONTENT_SOURCE_DIR_<NAME> selects a local copy, and CMake then does not run the patch.
-foreach(_mod_file "${stmlib_SOURCE_DIR}/utils/random.h" "${eurorack_SOURCE_DIR}/clouds/dsp/window.h")
+foreach(_mod_file "${stmlib_SOURCE_DIR}/utils/random.h" "${eurorack_SOURCE_DIR}/warps/dsp/modulator.cc")
     file(READ "${_mod_file}" _mod_text)
-    if(NOT _mod_text MATCHES "octet-modules-patch-3")
+    if(NOT _mod_text MATCHES "octet-modules-patch-4")
         message(WARNING "Octet: ${_mod_file} does not have the patch. Run cmake/PatchModules.cmake for this copy. "
                         "Without it, two passes of the same notes are not equal, and some modules have faults.")
     endif()
@@ -39,7 +39,8 @@ file(GLOB_RECURSE _mod_sources
     "${eurorack_SOURCE_DIR}/elements/dsp/*.cc"
     "${eurorack_SOURCE_DIR}/rings/dsp/*.cc"
     "${eurorack_SOURCE_DIR}/clouds/dsp/*.cc"
-    "${eurorack_SOURCE_DIR}/beads/dsp/*.cc")
+    "${eurorack_SOURCE_DIR}/beads/dsp/*.cc"
+    "${eurorack_SOURCE_DIR}/warps/dsp/*.cc")
 # This class connects all engines with the hardware. It needs the FM patches.
 list(REMOVE_ITEM _mod_sources "${eurorack_SOURCE_DIR}/plaits/dsp/voice.cc")
 add_library(octet_modules STATIC ${_mod_sources}
@@ -48,6 +49,7 @@ add_library(octet_modules STATIC ${_mod_sources}
     "${eurorack_SOURCE_DIR}/rings/resources.cc"
     "${eurorack_SOURCE_DIR}/clouds/resources.cc"
     "${eurorack_SOURCE_DIR}/beads/resources.cc"
+    "${eurorack_SOURCE_DIR}/warps/resources.cc"
     "${PROJECT_SOURCE_DIR}/third_party/airwindows/airwindows.cpp"
     "${stmlib_SOURCE_DIR}/dsp/atan.cc"
     "${stmlib_SOURCE_DIR}/dsp/units.cc")

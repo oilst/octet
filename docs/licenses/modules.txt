@@ -1,6 +1,6 @@
 GrooveLM contains sound code from these projects:
 
-    https://github.com/pichenettes/eurorack (the folders plaits, elements, rings, clouds and beads)
+    https://github.com/pichenettes/eurorack (the folders plaits, elements, rings, clouds, beads and warps)
     https://github.com/pichenettes/stmlib
     https://github.com/airwindows/airwindows (the effects ToTape8, Mackity, Galactic and Verbity2)
 

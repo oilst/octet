@@ -1,4 +1,4 @@
-# Ten changes of the pinned sound modules (F8, F10). You can run this script more than once.
+# Eleven changes of the pinned sound modules (F8, F10). You can run this script more than once.
 #
 # 1. All modules share one global random state. Then two passes of the same notes are not equal (H3), and two tracks
 #    on two threads write to the same variable. The script takes the state from the function octet_random_state of
@@ -21,12 +21,14 @@
 #    The script removes this filter.
 # 10. The definition TEST makes the grain synth of Beads print a line for each grain that it steals. The script removes
 #    this line, because the audio thread cannot use a file (H7).
+# 11. A loud, bright sound is a little above 1 after the filter for the higher sample rate, and the wave folder of Warps
+#    then reads outside its table. The script limits the position.
 #
 #     cmake -DMODULES_DIR=<folder with eurorack or stmlib> -DPART=<eurorack|stmlib> -P PatchModules.cmake
 #
 # CMake runs the script again after each change of it (see SCRIPT_HASH in Modules.cmake). It first gets the original
 # files back. Modules.cmake also looks for the mark.
-set(_mark "octet-modules-patch-3")
+set(_mark "octet-modules-patch-4")
 
 function(octet_restore)
     if(EXISTS "${MODULES_DIR}/.git")
@@ -111,7 +113,7 @@ elseif(PART STREQUAL "eurorack")
     octet_restore(plaits/resources.cc plaits/dsp/speech/lpc_speech_synth_words.cc
         plaits/dsp/speech/lpc_speech_synth_phonemes.cc plaits/dsp/engine2/wave_terrain_engine.cc
         clouds/dsp/window.h clouds/dsp/looping_sample_player.h beads/dsp/processor.h beads/dsp/delay_controller.cc
-        beads/dsp/fx/wow_and_flutter.h beads/dsp/wavetable_granular_player.h)
+        beads/dsp/fx/wow_and_flutter.h beads/dsp/wavetable_granular_player.h warps/dsp/modulator.cc)
     octet_read("plaits/resources.cc")
     if(_found EQUAL -1)
         octet_replace_range("const uint8_t syx_bank_0[] = {" "  syx_bank_2,\n};\n"
@@ -198,6 +200,13 @@ ${_start} *
     octet_read("beads/dsp/wavetable_granular_player.h")
     if(_found EQUAL -1)
         octet_replace_range("#ifdef TEST\n" "#endif  // TEST\n" "      // ${_mark}: no text on the audio thread\n")
+    endif()
+    octet_read("warps/dsp/modulator.cc")
+    if(_found EQUAL -1)
+        set(_start "  sum *= 0.02f + parameter;\n")
+        octet_replace_range("${_start}" "${_start}"
+"${_start}  CONSTRAIN(sum, -2.294f, 2.294f); // ${_mark}: the table ends at 2.295
+")
     endif()
 else()
     message(FATAL_ERROR "Octet: PART must be eurorack or stmlib.")

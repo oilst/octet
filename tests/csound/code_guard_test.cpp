@@ -340,6 +340,18 @@ TEST_CASE("The guard permits a sound module only in its section", "[csound][guar
         CHECK_THAT(voiceError(effect), ContainsSubstring("works only in fx"));
     CHECK_THAT(fxError("aL, aR fx_drift aL, aR, 3, 0.5, 0.4"), ContainsSubstring("from 4 to 30"));
     CHECK_THAT(fxError("aL, aR fx_hall aL, aR, 21, 0.5"), ContainsSubstring("from 0.3 to 20"));
+    const std::string fold = "aL, aR fx_fold aL, aR, 0.5, 0.6\n";
+    const std::string ring = "aL, aR fx_ring aL, aR, 165, 0.55, 0.7\n";
+    const std::string vocoder = "aL, aR fx_vocoder aL, aR, aR, aL, 0.5, 0.44, 0.8\n";
+    const std::string shift = "aL, aR fx_shift aL, aR, 2, -2, 0.45\n";
+    CHECK(fxError(fold + shift + echo + drift).empty());
+    CHECK(fxError(ring + vocoder).empty());
+    CHECK_THAT(fxError(fold + ring + shift), ContainsSubstring("fx line 3: use at most 2 of these"));
+    CHECK_THAT(fxError(vocoder + vocoder + vocoder), ContainsSubstring("fx line 3: use at most 2 of these"));
+    for (const std::string& effect : {fold, ring, vocoder, shift})
+        CHECK_THAT(voiceError(effect), ContainsSubstring("works only in fx"));
+    CHECK_THAT(fxError("aL, aR fx_ring aL, aR, 10, 0.5, 0.7"), ContainsSubstring("from 20 to 12000"));
+    CHECK_THAT(fxError("aL, aR fx_shift aL, aR, 2, -3000, 0.4"), ContainsSubstring("from -2000 to 2000"));
 }
 
 TEST_CASE("The guard limits memory and tables", "[csound][guard]") {

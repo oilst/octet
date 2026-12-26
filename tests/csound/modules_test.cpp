@@ -9,6 +9,7 @@
 #include "airwindows.h"
 #include "plaits/dsp/engine/chord_engine.h"
 #include "rings/dsp/fx/reverb.h"
+#include "warps/dsp/modulator.h"
 #include <catch2/catch_test_macros.hpp>
 #include <numbers>
 #include <random>
@@ -264,7 +265,7 @@ TEST_CASE("The reverb module has the same length at each sample rate", "[csound]
 
 TEST_CASE("Each module makes a sound, and a reset is equal to a new load", "[csound][modules]") { // H2, H3
     const auto usages = moduleUsages();
-    REQUIRE(usages.size() == 42);
+    REQUIRE(usages.size() == 46);
     for (const csound::OpcodeUsage& usage : usages) {
         INFO(usage.name);
         const Part part = modulePart(usage);
@@ -400,6 +401,9 @@ TEST_CASE("The wet signal of each effect has the level of its input", "[csound][
         {"fx_drive", "0.25"},
         {"fx_drift", "11, 0.35, 0.4"},
         {"fx_hall", "4, 0.55"},
+        {"fx_fold", "0.5, 0.6"},
+        {"fx_ring", "165, 0.55, 0.7"},
+        {"fx_shift", "2, -2, 0.45"},
     };
     for (const auto& [name, arguments] : calls) {
         const Part part = makeTestPart("aL vco2 0.2, iFreq\naR = aL",
@@ -450,12 +454,13 @@ TEST_CASE("The modules are stable for all arguments", "[csound][modules]") {
             // The guard limits them.
             Part part = modulePart(usage, [&](const std::string& name) -> std::string {
                 if (name.starts_with("a"))
-                    return "(" + name + " * " + number(1.0, 100.0) + ")";
+                    return "(" + usualValue(name) + " * " + number(1.0, 100.0) + ")";
                 const bool isEffect = usage.family == csound::OpcodeFamily::moduleEffect;
                 if (name.starts_with("i"))
                     return (isEffect ? "(1 * " : "(iVel * ") + number(-5.0, 40.0) + ")";
                 const bool isPitch = name == "kfreq" || name == "kformant";
-                const double most = isPitch ? 30000.0 : name == "kamp" ? 1.0 : 3.0;
+                const bool isShift = name == "kleft" || name == "kright";
+                const double most = isPitch ? 30000.0 : isShift ? 3000.0 : name == "kamp" ? 1.0 : 3.0;
                 return "(kjump * " + number(-most, most) + " + " + number(-most, most) + ")";
             });
             for (CodeSection& section : part.code)
@@ -782,10 +787,11 @@ namespace {
 std::vector<csound::OpcodeUsage> newEffects() {
     std::vector<csound::OpcodeUsage> result;
     for (const csound::OpcodeUsage& usage : moduleUsages())
-        if (std::set<std::string_view>{"fx_texture", "fx_echo", "fx_tape", "fx_drive", "fx_drift", "fx_hall"}
+        if (std::set<std::string_view>{"fx_texture", "fx_echo", "fx_tape", "fx_drive", "fx_drift", "fx_hall",
+                                       "fx_fold", "fx_ring", "fx_vocoder", "fx_shift"}
                 .contains(usage.name))
             result.push_back(usage);
-    REQUIRE(result.size() == 6);
+    REQUIRE(result.size() == 10);
     return result;
 }
 
@@ -843,7 +849,7 @@ TEST_CASE("The new effects stay below 1 with their arguments at both ends", "[cs
             const Part part = modulePart(usage, [&](const std::string& name) {
                 const auto found = ends.find(name);
                 if (found == ends.end())
-                    return name;
+                    return usualValue(name);
                 const auto bit = std::distance(ends.begin(), found);
                 return std::to_string((mask >> bit & 1) != 0 ? found->second.second : found->second.first);
             });
@@ -864,8 +870,11 @@ TEST_CASE("A fast change of an argument gives no click in the new effects", "[cs
                 continue;
             const std::string knob = moved;
             Part part = modulePart(usage, [&](const std::string& name) {
+                if (name.starts_with("aMod")) // the vocoder is silent for a sine
+                    return std::string("anoise");
                 return name == knob ? "kK1" : name == "kfeedback" ? "0" : usualValue(name);
             });
+            part.code[1].text = "anoise noise 0.5, 0\n" + part.code[1].text;
             part.code[0].text = "aenv linsegr 0, 0.01, iVel, 0.05, 0\naL oscili 0.4 * aenv, iFreq\naR = aL";
             part.knobs[0] = testKnob(ends.first, ends.second, ends.first);
             part.notes.clear();
@@ -1104,7 +1113,8 @@ TEST_CASE("Tape and drive have the level of their input for all arguments", "[cs
 
 TEST_CASE("The first hit and a jump of the drive are not too loud", "[csound][modules]") { // F10
     const std::string jump = "kdrive = (timeinsts() < 1 ? 0 : 1)\n";
-    for (const std::string effect : {"fx_drive aL, aR, kdrive", "fx_tape aL, aR, kdrive, 0.6, 0.6"}) {
+    for (const std::string effect : {"fx_drive aL, aR, kdrive", "fx_tape aL, aR, kdrive, 0.6, 0.6",
+                                     "fx_fold aL, aR, 0.5, kdrive", "fx_ring aL, aR, 165, 0.55, kdrive"}) {
         const std::vector<float> audio =
             play("aL vco2 0.3, iFreq\naR = aL", 57, 4.0, 3.0, jump + "aL, aR " + effect);
         const double before = rms(audio, 24000, 20000);
@@ -1112,7 +1122,8 @@ TEST_CASE("The first hit and a jump of the drive are not too loud", "[csound][mo
         for (int begin = 48000; begin < 72000; begin += 1200)
             CHECK(std::abs(decibels(rms(audio, begin, 1200) / before)) < 6.0);
     }
-    for (const std::string effect : {"fx_drive aL, aR, 1", "fx_tape aL, aR, 1, 0.6, 0.6"}) {
+    for (const std::string effect : {"fx_drive aL, aR, 1", "fx_tape aL, aR, 1, 0.6, 0.6",
+                                     "fx_fold aL, aR, 0.5, 1", "fx_ring aL, aR, 165, 0.55, 1"}) {
         const std::vector<float> audio =
             play("kenv expseg 1, 0.3, 0.01, 1, 0.001\naL oscili 0.8 * kenv, iFreq\naR = aL", 45, 1.0, 1.0,
                  "aL, aR " + effect);
@@ -1189,4 +1200,186 @@ TEST_CASE("Two tracks with random reverbs do not change each other", "[csound][m
     const Part second = makeTestPart("aL vco2 0.3, iFreq\naR = aL",
                                      "aL, aR fx_hall aL, aR, 5, 0\naL, aR fx_tape aL, aR, 0.5, 1, 0.5");
     CHECK(playsAloneAndTogether(first, second));
+}
+
+namespace {
+
+/// Plays a sound at 96 kHz through the original. `carrier` can be empty.
+std::vector<float> playWarps(const std::vector<float>& input, const std::vector<float>& carrier,
+                             const warps::Parameters& settings, float gain, bool easterEgg = false) {
+    struct Zeroed { // the original does not set all of its members
+        warps::Modulator modulator;
+    };
+    const auto original = std::make_unique<Zeroed>();
+    original->modulator.Init(96000.0F);
+    original->modulator.set_easter_egg(easterEgg);
+    *original->modulator.mutable_parameters() = settings;
+    std::vector<float> audio;
+    std::array<warps::ShortFrame, 60> frames{};
+    original->modulator.Process(frames.data(), frames.data(), frames.size());
+    frames = {};
+    while (audio.size() + frames.size() <= input.size()) {
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            const float left = carrier.empty() ? 0.0F : carrier[audio.size() + i];
+            frames[i] = {static_cast<short>(gain * left * 32767.0F),
+                         static_cast<short>(gain * input[audio.size() + i] * 32767.0F)};
+        }
+        original->modulator.Process(frames.data(), frames.data(), frames.size());
+        for (const warps::ShortFrame& frame : frames)
+            audio.push_back(static_cast<float>(frame.l) / 32768.0F);
+    }
+    return audio;
+}
+
+} // namespace
+
+TEST_CASE("The four effects of Warps have the sound of the original", "[csound][modules]") { // F10
+    // The settings of the listening test. The vocoder gives its original a peak of 0.8.
+    const auto playPart = [&](const std::string& fx) {
+        const auto instrument =
+            load(makeTestPart("aL vco2 0.2, iFreq\naR vco2 0.2, iFreq * 1.5", fx), 96000.0);
+        REQUIRE(instrument);
+        return render(*instrument, {{0, 45, 1.0F, 2.0}}, 96000, {512}, kKnobs);
+    };
+    // Csound starts one frame after the start of the render. Without this frame, and with one block of
+    // silence before the sound, the tone of the ring modulator has the same phase as in the opcode.
+    Stereo dry = playPart("");
+    dry.left.erase(dry.left.begin(), dry.left.begin() + 32);
+    dry.right.erase(dry.right.begin(), dry.right.begin() + 32);
+    const auto check = [&](const std::string& fx, const std::vector<float>& original) {
+        const Stereo audio = playPart(fx);
+        for (const std::size_t begin : {20000U, 50000U, 80000U}) {
+            const double equal = likeness(audio.left, original, begin, 9600);
+            INFO(fx << ": " << equal);
+            CHECK(equal > 0.98); // the opcode also has a high-pass filter at 10 Hz
+        }
+    };
+    check("aL, aR fx_fold aL, aR, 0.5, 0.6",
+          playWarps(dry.left, dry.left, {{0.6F, 0.6F}, 0.125F, 0.5F, 0, 0, 0, 0, 0}, 1.0F));
+    const auto note = static_cast<float>(69.0 + 12.0 * std::log2(165.0 / 440.0));
+    check("aL, aR fx_ring aL, aR, 165, 0.55, 0.7",
+          playWarps(dry.left, {}, {{0.7F, 0.7F}, 0.27F, 0.55F, 0, 0, 0, note, 2}, 1.0F));
+    check("aL, aR fx_vocoder aL, aL, aR, aR, 0.5, 0.44, 0.8",
+          playWarps(dry.left, dry.right, {{0.8F, 0.8F}, 0.86F, 0.5F, 0, 0, 0, 0, 0}, 4.0F));
+    const auto knob = static_cast<float>(0.5 + 0.5 * std::cbrt(2.0 / 62.5));
+    check("aL, aR fx_shift aL, aR, 2, -2, 0.45",
+          playWarps(dry.left, {}, {{0.45F, 1.0F}, 0, 1.0F, knob, 0, 0, 0, 1}, 1.0F, true));
+}
+
+TEST_CASE("The shifter moves each partial by its arguments at each sample rate", "[csound][modules]") { // F10
+    for (const double sampleRate : {44100.0, 48000.0, 96000.0})
+        for (const double shift : {0.2, 2.0, 4.0, 5.0, 100.0, 300.0, 2000.0}) {
+            const auto instrument = load(makeTestPart("aL oscili 0.4, 1000\naR = aL",
+                                                      "aL, aR fx_shift aL, aR, " + std::to_string(shift) +
+                                                          ", " + std::to_string(-shift) + ", 0"),
+                                         sampleRate);
+            REQUIRE(instrument);
+            Stereo audio = render(*instrument, {{0, 60, 1.0F, 9.0}}, static_cast<int>(4.0 * sampleRate),
+                                  {512}, kKnobs);
+            for (const auto& [channel, wanted] :
+                 {std::pair(&audio.left, 1000.0 + shift), {&audio.right, 1000.0 - shift}}) {
+                channel->erase(channel->begin(), channel->begin() + static_cast<int>(sampleRate / 2.0));
+                double best = 0.0;
+                double bestError = 0.0;
+                for (double error = -2.0; error <= 2.0; error += 0.05) {
+                    // A frequency below 0 is the same as the frequency above 0.
+                    const double level = levelAt(*channel, std::abs(wanted + error), sampleRate);
+                    if (level > best) {
+                        best = level;
+                        bestError = error;
+                    }
+                }
+                INFO(sampleRate << " Hz, to " << wanted << " Hz: error " << bestError << ", level " << best);
+                CHECK(std::abs(bestError) < 0.05 + 0.0005 * shift);
+                CHECK(std::abs(decibels(best / 0.4)) < 0.5);
+                if (shift >= 2.0) // the other side band
+                    CHECK(levelAt(*channel, std::abs(2000.0 - wanted), sampleRate) < 0.001);
+            }
+        }
+}
+
+TEST_CASE("The feedback of the shifter stops after the sound", "[csound][modules]") { // F10
+    // In the original, a shift down with a feedback of 0.45 or more sounds for ever.
+    for (const char* shift : {"0.2", "-2", "-30", "-300", "300"})
+        for (const char* feedback : {"0.45", "1"}) {
+            const std::vector<float> audio =
+                play("aL vco2 0.3, iFreq\naR = aL", 57, 2.0, 9.0,
+                     std::string("aL, aR fx_shift aL, aR, ") + shift + ", 2, " + feedback);
+            INFO("shift " << shift << ", feedback " << feedback);
+            CHECK(rms(audio, 48000, 40000) > 0.1);
+            CHECK(rms(audio, 8 * 48000, 48000) < 1.0e-4);
+        }
+}
+
+TEST_CASE("Folder and ring modulator have the level of their input for all arguments",
+          "[csound][modules]") { // F10
+    // The originals are silent at the lowest drive and up to 30 dB louder at the highest one.
+    std::vector<std::string> effects;
+    for (const char* color : {"0", "0.3", "1"})
+        for (const char* drive : {"0", "0.6", "1"}) {
+            effects.push_back(std::string("fx_fold aL, aR, ") + color + ", " + drive);
+            effects.push_back(std::string("fx_ring aL, aR, 165, ") + color + ", " + drive);
+        }
+    for (const std::string& effect : effects)
+        for (const std::string amplitude : {"0.05", "0.3", "0.6"}) {
+            INFO(effect << ", amplitude " << amplitude);
+            const std::string saw = "aL vco2 " + amplitude + ", iFreq\naR = aL";
+            CHECK(std::abs(levelChange(saw, effect, {{0, 57, 1.0F, 8.0}})) < 2.5);
+            const std::string drums = kDrums + "\naL = aL * 2 * " + amplitude + "\naR = aL";
+            CHECK(std::abs(levelChange(drums, effect, drumEvents(4))) < 5.0);
+        }
+}
+
+TEST_CASE("The vocoder gives the second sound the rhythm of the first one", "[csound][modules]") { // F10
+    // The original changes its level by 100 dB with its drive, and it is silent for a quiet sound.
+    const auto vocoderPart = [](const std::string& modulator, const std::string& carrier,
+                                const std::string& arguments) {
+        return makeTestPart("aL vco2 " + carrier + ", iFreq\naR = aL",
+                            "kgate = (timeinsts() % 1 < 0.5 ? 1 : 0)\nanoise noise " + modulator +
+                                ", 0\namod = anoise * kgate\naL, aR fx_vocoder amod, amod, aL, aR, " +
+                                arguments);
+    };
+    for (const std::string modulator : {"0.1", "0.9"})
+        for (const std::string carrier : {"0.05", "0.3"})
+            for (const std::string arguments :
+                 {"0.5, 0.2, 0", "0.5, 0.2, 0.8", "0.5, 0.2, 1", "0, 0.2, 0.8", "1, 0.2, 0.8",
+                  "0.5, 1, 0.8"}) {
+                const auto instrument = load(vocoderPart(modulator, carrier, arguments));
+                REQUIRE(instrument);
+                const std::vector<float> audio =
+                    render(*instrument, {{0, 45, 1.0F, 9.0}}, 4 * 48000, {512}, kKnobs).left;
+                const double open = rms(audio, 2 * 48000 + 9600, 9600);
+                const double closed = rms(audio, 2 * 48000 + 38400, 9600);
+                const double level = decibels(open / (std::stod(carrier) / std::sqrt(3.0)));
+                INFO(modulator << ", " << carrier << ", " << arguments << ": " << level << " dB, closed "
+                               << decibels(closed / open) << " dB");
+                CHECK(level > -9.0);
+                CHECK(level < 6.0);
+                if (arguments != "0.5, 1, 0.8") // the highest release smears the rhythm
+                    CHECK(decibels(closed / open) < -20.0);
+            }
+    for (const Part& part : {vocoderPart("0", "0.5", "0.5, 0.2, 1"), vocoderPart("0.9", "0", "0, 0.2, 1")})
+        CHECK(peakOf(render(*load(part), {{0, 45, 1.0F, 9.0}}, 48000, {512}, kKnobs).left) < 1.0e-5);
+}
+
+TEST_CASE("The effects of Warps are silent without a sound", "[csound][modules]") { // F10
+    // The folder of the original gives a constant value of 0.005.
+    for (const char* effect : {"fx_fold aL, aR, 1, 1", "fx_fold aL, aR, 0, 0", "fx_ring aL, aR, 165, 1, 1",
+                               "fx_shift aL, aR, 2, -2, 1"}) {
+        INFO(effect);
+        CHECK(peakOf(play("aL = 0\naR = 0", 57, 1.0, 2.0, std::string("aL, aR ") + effect)) < 1.0e-5);
+        const std::vector<float> after =
+            play("aL vco2 0.5, iFreq\naR = aL", 57, 1.0, 6.0, std::string("aL, aR ") + effect);
+        CHECK(rms(after, 5 * 48000, 48000) < 1.0e-5);
+    }
+}
+
+TEST_CASE("Two tracks with the effects of Warps do not change each other", "[csound][modules]") { // F10, H3
+    const std::string voice = "aL vco2 0.3, iFreq\naR = aL";
+    const Part first = makeTestPart(
+        voice, "aL, aR fx_fold aL, aR, 0.5, 0.6\naL, aR fx_shift aL, aR, 2, -2, 0.45");
+    const Part second = makeTestPart(
+        voice, "aL, aR fx_ring aL, aR, 165, 0.5, 0.7\naL, aR fx_vocoder aL, aR, aL, aR, 0.5, 0.4, 0.8");
+    CHECK(playsAloneAndTogether(first, second));
+    CHECK(playsAloneAndTogether(second, first));
 }

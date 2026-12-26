@@ -24,6 +24,7 @@ constexpr std::array kRanges = {
     ArgumentRange{'e', 0.02, 3.8},         // time of an echo in seconds
     ArgumentRange{'E', 1.0, 2000.0},       // grains per second that change in small steps
     ArgumentRange{'F', -20000.0, 20000.0}, // oscillator frequency
+    ArgumentRange{'f', -2000.0, 2000.0},   // shift of all partials in Hz
     ArgumentRange{'G', 1.0, 200.0},        // overlapping grains
     ArgumentRange{'g', 0.4, 50.0},         // grains per second of a module
     ArgumentRange{'H', 1.0, 500.0},        // harmonics or particles
@@ -351,6 +352,10 @@ constexpr std::array kRules = {
     OpcodeRule{"fx_drive", moduleEffect, "..U", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_drift", moduleEffect, "..tUU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_hall", moduleEffect, "..hU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_fold", moduleEffect, "..UU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_ring", moduleEffect, "..PUU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_vocoder", moduleEffect, "....UUU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_shift", moduleEffect, "..ffU", {}, {}, CodeSections::fx},
 };
 
 std::unordered_set<std::string> readCsoundOpcodes() {
