@@ -10,6 +10,7 @@
 #include "octet/core/PartJson.h"
 #include "octet/core/PatternEdit.h"
 #include "octet/core/Preset.h"
+#include "octet/core/RequestLog.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -160,6 +161,8 @@ public:
     /// The provider and the model for the next generations (M1, M6). A generation that runs keeps its
     /// provider. Null: no provider. All generations then stop, so nothing more goes to a provider (Q8).
     void setProvider(std::shared_ptr<ModelProvider>, std::string model);
+    /// The next requests to a model and their answers go to this log (F13). Null, the default: no log.
+    void setRequestLog(std::shared_ptr<RequestLog>);
     /// Writes a new version from the prompt of the track, with the model (G1 to G7, G10, G11). The steps are:
     /// 1. The model replaces names in the prompt (G2). A text without a change since the last time does not
     ///    need this step. The track then shows the new text.

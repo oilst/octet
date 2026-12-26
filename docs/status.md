@@ -84,7 +84,7 @@ meanings:
 | A1 | Tested | The record button also starts the transport |
 | A2 | Built | |
 | A3 | Tested | Without the file dialogs |
-| A4 | Partial | The standalone app records full bars to a WAV file. The app has no offline export and no MIDI export. `octet_render` writes audio files from the command line. A recording in the running app works. The loss of an audio device during a recording was not tested, and the file was not opened in a DAW. The commands of the Session menu have no test |
+| A4 | Partial | The standalone app records full bars to a WAV file. The app has no offline export and no MIDI export. `octet_render` writes audio files from the command line. A recording in the running app works. The loss of an audio device during a recording was not tested, and the file was not opened in a DAW. The commands of the Session menu have no test, also "Debug panel" (F13) |
 | A5 | Open | |
 
 ## Presets
@@ -248,6 +248,18 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 | The 32 FM patches sound good | Open | The owner did not listen to them one by one |
 | The rights of the waves in the third wave bank | Open | The owner decided that the waves stay. Nobody examined the rights. See [F8](specs/F8-sound-modules.md#data-that-groovelm-does-not-use) |
 | The modules run on an Intel Mac | Open | The originals compile. No test ran there |
+
+## Debug panel (F13)
+
+The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all tested:
+
+| Fact | State | Note |
+|---|---|---|
+| Each step, a cancelled request and an exception of a provider give a complete entry | Tested | With test providers. No request went to a real model |
+| The log keeps 50 requests and 32 MB of text at most, also with many threads | Tested | The tests also passed with the thread sanitizer. This is not a part of the usual test run |
+| The list, the registers, Copy, Copy all, Clear, Find, and the size and place of the window | Tested | The test replaces the clipboard |
+| The menu entry with its tick, the shortcut Option+Command+D, and the end of the panel at a quit | Built | Nobody opened the panel in the running app yet |
+| A screen reader reads the list and the texts | Open | Test with VoiceOver |
 
 ## Known limits
 

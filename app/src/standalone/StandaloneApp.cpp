@@ -4,6 +4,7 @@
 #include "octet/agent/AgentAddress.h"
 #include "plugin/PluginProcessor.h"
 #include "standalone/AgentServer.h"
+#include "standalone/DebugWindow.h"
 #include "standalone/Recorder.h"
 #include "standalone/SelfTest.h"
 #include "standalone/SessionDocument.h"
@@ -27,7 +28,8 @@ enum Command : juce::CommandID {
     saveSessionAs,
     record,
     chooseRecordingsFolder,
-    audioSettings
+    audioSettings,
+    debugPanel
 };
 
 constexpr int kRecentMenuBase = 100;
@@ -120,6 +122,7 @@ public:
         recorder_->onStateChange = [this] { commands_.commandStatusChanged(); };
         document_->beforeSessionChange = [this] { recorder_->interrupt(CaptureEnd::sessionChanged); };
         processor_->setShell(this);
+        processor_->gate().edit([this](SessionController& c) { c.setRequestLog(requestLog_); });
         commands_.registerAllCommandsForTarget(this);
 
         const auto argument = commandLine.replace(SelfTest::kOption, "").trim().unquoted();
@@ -152,6 +155,7 @@ public:
 #if JUCE_MAC
         setMacMainMenu(nullptr);
 #endif
+        debugWindow_ = nullptr;
         window_ = nullptr;
         chooser_ = nullptr;
         document_ = nullptr;
@@ -178,7 +182,7 @@ public:
     void getAllCommands(juce::Array<juce::CommandID>& commands) override {
         JUCEApplication::getAllCommands(commands);
         commands.addArray({newSession, openExample, openSession, saveSessionFile, saveSessionAs, record,
-                           chooseRecordingsFolder, audioSettings});
+                           chooseRecordingsFolder, audioSettings, debugPanel});
     }
 
     void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override {
@@ -219,6 +223,11 @@ public:
         case audioSettings:
             describe("Audio settings...", "Selects the audio device, sample rate and buffer size", ',');
             break;
+        case debugPanel:
+            describe("Debug panel", "Shows the last requests to the model and their answers", 'D',
+                     juce::ModifierKeys::altModifier);
+            info.setTicked(debugWindow_ != nullptr);
+            break;
         default:
             JUCEApplication::getCommandInfo(id, info);
             break;
@@ -251,6 +260,9 @@ public:
         case audioSettings:
             holder_->showAudioSettingsDialog();
             break;
+        case debugPanel:
+            toggleDebugPanel();
+            break;
         default:
             return JUCEApplication::perform(info);
         }
@@ -282,6 +294,19 @@ private:
             recorder_->toggle();
     }
 
+    void toggleDebugPanel() {
+        if (debugWindow_ != nullptr) {
+            debugWindow_ = nullptr;
+        } else {
+            debugWindow_ = std::make_unique<DebugWindow>(requestLog_, *properties_.getUserSettings());
+            debugWindow_->onClose = [this] { toggleDebugPanel(); };
+            debugWindow_->addKeyListener(commands_.getKeyMappings());
+            debugWindow_->setVisible(true);
+            debugWindow_->toFront(true);
+        }
+        commands_.commandStatusChanged(); // the tick
+    }
+
     void chooseFolder() {
         chooser_ =
             std::make_unique<juce::FileChooser>("Select the folder for recordings", recorder_->folder());
@@ -307,6 +332,7 @@ private:
         menu.addCommandItem(&commands_, chooseRecordingsFolder);
         menu.addSeparator();
         menu.addCommandItem(&commands_, audioSettings);
+        menu.addCommandItem(&commands_, debugPanel);
         return menu;
     }
 
@@ -349,6 +375,8 @@ private:
     std::unique_ptr<SessionDocument> document_;
     std::unique_ptr<juce::FileChooser> chooser_; // for the folder of the recordings
     std::unique_ptr<MainWindow> window_;
+    const std::shared_ptr<RequestLog> requestLog_ = std::make_shared<RequestLog>();
+    std::unique_ptr<DebugWindow> debugWindow_; // null: the debug panel is closed
     std::unique_ptr<SelfTest> selfTest_;
 };
 

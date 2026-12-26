@@ -1,6 +1,7 @@
 // The requests of the SessionController to a model, away from the message thread (M7).
 #pragma once
 #include "octet/core/ModelProvider.h"
+#include "octet/core/RequestLog.h"
 #include <algorithm>
 #include <cstdint>
 #include <exception>
@@ -35,13 +36,18 @@ public:
                 entry.thread.join();
     }
 
+    /// For the next requests (F13). Null: no log.
+    void setLog(std::shared_ptr<RequestLog> log) { log_ = std::move(log); }
+
     void submit(std::uint64_t trackId, std::uint64_t generation, std::shared_ptr<ModelProvider> provider,
-                ModelRequest request) {
+                ModelRequest request, RequestSource source) {
         Entry& entry = entries_.emplace_back();
         entry.result.trackId = trackId;
         entry.result.generation = generation;
         entry.provider = std::move(provider);
         entry.request = std::move(request);
+        entry.source = std::move(source);
+        entry.log = log_;
         try {
             entry.thread = std::thread([this, &entry] { run(entry); });
         } catch (const std::system_error&) {
@@ -80,14 +86,27 @@ private:
         RequestResult result;
         std::shared_ptr<ModelProvider> provider;
         ModelRequest request;
+        RequestSource source;
+        std::shared_ptr<RequestLog> log; // can be null
         CancelToken token;
         bool isWanted = true;  // message thread
         bool finished = false; // with mutex_
         std::thread thread;
     };
 
-    /// Never throws: a problem in a provider becomes the error of the answer.
     void run(Entry& entry) {
+        const auto number =
+            entry.log != nullptr ? entry.log->begin(entry.source, *entry.provider, entry.request) : 0;
+        ModelAnswer answer = send(entry);
+        if (entry.log != nullptr)
+            entry.log->finish(number, *entry.provider, answer, entry.token.isCancelled());
+        const std::lock_guard lock(mutex_);
+        entry.result.answer = std::move(answer);
+        entry.finished = true;
+    }
+
+    /// Never throws: a problem in a provider becomes the error of the answer.
+    static ModelAnswer send(Entry& entry) {
         ModelAnswer answer;
         try {
             answer = entry.provider->send(entry.request, entry.token);
@@ -98,9 +117,7 @@ private:
         }
         if (answer.error.empty() && answer.text.empty())
             answer.error = "The model gave an empty answer.";
-        const std::lock_guard lock(mutex_);
-        entry.result.answer = std::move(answer);
-        entry.finished = true;
+        return answer;
     }
 
     bool isFinished(const Entry& entry) const {
@@ -108,6 +125,7 @@ private:
         return entry.finished;
     }
 
+    std::shared_ptr<RequestLog> log_; // message thread
     mutable std::mutex mutex_;
     std::list<Entry> entries_;
 };

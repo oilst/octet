@@ -21,7 +21,8 @@ struct RecordingView {
 class StandaloneShell {
 public:
     virtual ~StandaloneShell() = default;
-    /// New, Open, Save, Save as, recent sessions, recording and audio settings (requirements A2 to A4).
+    /// New, Open, Save, Save as, recent sessions, recording and audio settings (requirements A2 to A4), and
+    /// the debug panel (F13).
     virtual juce::PopupMenu createSessionMenu() = 0;
     virtual RecordingView recording() const = 0;
     /// The function of the record button (A4).

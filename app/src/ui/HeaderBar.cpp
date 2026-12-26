@@ -93,7 +93,7 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
 }
 
 void HeaderBar::connectControls() {
-    session_.setTooltip("New, Open, Save, recent sessions, recording and audio settings");
+    session_.setTooltip("New, Open, Save, recent sessions, recording, audio settings and debug panel");
     session_.onClick = [this] {
         auto* shell = processor_.shell();
         if (shell == nullptr)

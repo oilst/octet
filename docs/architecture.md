@@ -32,7 +32,7 @@ A model provider uses only the contract in [ModelProvider.h](../core/include/oct
 | Message | `SessionController`, interface, `Engine::setProgram`, `Engine::collectGarbage` | Waits for the load threads in `prepare`, and for the worker when a state opens during an offline render |
 | Worker (one) | `Backend::check`, `Backend::load` | Results go to the message thread in `update()` |
 | Load threads (temporary) | `Backend::load` in `prepare` | One for each processor core at most. `prepare` waits for them and takes the results directly |
-| Request threads (temporary) | `ModelProvider::send` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
+| Request threads (temporary) | `ModelProvider::send`, `RequestLog` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
 | Recording writer (temporary) | All file calls of a recording | Reads the ring buffer each 50 ms. The audio thread never waits for it or wakes it |
 | Audio loader (one for each processor, from the first file) | Reads the audio file of a prompt, measures the clip and makes its WAV data (F5) | One job at a time, and one for each track. The timer of the processor takes the results. It never takes a lock that the audio thread needs |
 | Connection (one for each program) | `ModelProvider::refresh`, the keychain, the settings file | Looks at the provider only while an editor is open |
@@ -372,6 +372,22 @@ A request can have an audio clip (`ModelRequest::clip`, F5):
 - After each session with this protocol, GrooveLM deletes the conversation of the tool, because it can contain the clip.
 - The clip is never in a log, a message or a file of GrooveLM. `withoutBase64` removes it from the errors of a provider.
 
+The debug panel of the standalone app shows the last requests (F13):
+
+```
+RequestThreads ── RequestLog ── DebugPanel in DebugWindow
+```
+
+- `RequestLog` in `core` has a lock. Each request thread writes to it before and after `ModelProvider::send`, so a
+  cancelled request and an exception of a provider also end their entry. The audio thread never uses it.
+- An entry never changes. `finish()` puts a new one in its place, so the interface reads the entries without a copy of
+  the texts. Entries with the same instructions or the same schema share one text.
+- The log has the last 50 requests and 32 MB of text at most. It is only in memory. It has the length of an audio clip,
+  but no samples, and it never has a key, because a request has none.
+- `SessionController::setRequestLog` gives the log. Only `StandaloneApp` calls it, so a plugin keeps no requests.
+- `DebugPanel` looks at the number of the last change five times each second. `DebugWindow` exists only while it is
+  open, so a closed panel needs no time.
+
 ## Checks before a part plays
 
 1. The part is parsed and limited (`parsePart`).
@@ -484,7 +500,7 @@ than the action of the user.
 
 | Program | Contents |
 |---|---|
-| `octet_app_tests` | The processor, the parameters, the editor, and the session file and the recorder of the standalone app. The test calls the processor as a host does and sends events to the components |
+| `octet_app_tests` | The processor, the parameters, the editor, and the session file, the recorder and the debug panel of the standalone app. The test calls the processor as a host does and sends events to the components |
 | `octet_vst3_tests` | Loads the built VST3 in a JUCE host and compares its samples with an engine that has no plugin |
 | `octet_au_tests` | Loads the built Audio Unit through the system interface |
 

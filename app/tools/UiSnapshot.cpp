@@ -11,6 +11,7 @@
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
 #include "standalone/Splash.h"
+#include "ui/DebugPanel.h"
 #include "ui/KnobPageText.h"
 #include "ui/PluginEditor.h"
 #include "ui/SidePanel.h"
@@ -39,6 +40,10 @@ constexpr double kPatienceSeconds = 20.0;
 constexpr juce::Point<int> kSmallest{800, 512};
 constexpr juce::Point<int> kDefault{octet::theme::defaultWidth, octet::theme::defaultHeight};
 constexpr juce::Point<int> kLargest{1600, 1024};
+const std::vector<juce::Point<int>> kDebugSizes{
+    {octet::DebugPanel::kMinimumWidth, octet::DebugPanel::kMinimumHeight},
+    {octet::DebugPanel::kDefaultWidth, octet::DebugPanel::kDefaultHeight},
+    kLargest};
 
 /// Without a shell, the editor hides the buttons "Session" and "Record" of the standalone app.
 class FakeShell final : public octet::StandaloneShell {
@@ -410,6 +415,46 @@ public:
         openModelScreen("OpenRouter");
     }
 
+    // --- the debug panel (F13) ---
+
+    /// The next requests go to the log of the panel.
+    void startRequestLog() {
+        processor->gate().edit([this](octet::SessionController& c) { c.setRequestLog(requestLog_); });
+    }
+    /// A generation with a repair, and one that works now.
+    void askModel() {
+        startRequestLog();
+        setPrompt("warm pad");
+        answerNames("warm pad", false);
+        fake.agent->answer("This is not a track.");
+        answerPart();
+        generate();
+        waitFor([&] { return session().tracks.front().versions.size() == 2; });
+        waitForPhase(TrackPhase::ready);
+        setPrompt("a darker pad");
+        generate();
+        waitFor([&] { return fake.agent->requests().size() == 4; });
+    }
+    /// The pictures show this panel and not the editor.
+    octet::DebugPanel& openDebugPanel() {
+        debugPanel_ = std::make_unique<octet::DebugPanel>(requestLog_);
+        return *debugPanel_;
+    }
+    void clickInDebugPanel(const juce::String& name) {
+        auto* button = findButton(*debugPanel_, name);
+        hasFailed |= button == nullptr;
+        if (button != nullptr)
+            button->onClick();
+    }
+    void findInDebugPanel(const juce::String& text) {
+        for (auto* part : findPart<juce::ListBox>(*debugPanel_)->getParentComponent()->getChildren())
+            if (auto* field = dynamic_cast<juce::TextEditor*>(part); field != nullptr && !field->isReadOnly())
+                field->setText(text, true);
+    }
+    juce::Component& shownPart() {
+        return debugPanel_ != nullptr ? static_cast<juce::Component&>(*debugPanel_) : editor();
+    }
+
     juce::AudioProcessorEditor& editor() {
         if (editor_ == nullptr)
             editor_.reset(processor->createEditorAndMakeActive());
@@ -479,6 +524,8 @@ private:
 
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
     std::unique_ptr<FakeWindow> window_; // only for the keyboard focus
+    const std::shared_ptr<octet::RequestLog> requestLog_ = std::make_shared<octet::RequestLog>();
+    std::unique_ptr<octet::DebugPanel> debugPanel_;
     std::uint64_t audioJob_ = 0;
 };
 
@@ -949,6 +996,34 @@ std::vector<Scene> makeScenes() {
                  "Settings, "
                  "Privacy & Security, Files and Folders, or select a different folder in the Session menu.");
          }},
+        {"debug-empty", true, [](Stage& stage) { stage.openDebugPanel(); }, kDebugSizes},
+        {"debug-requests", true,
+         [](Stage& stage) {
+             stage.askModel();
+             stage.openDebugPanel();
+         },
+         kDebugSizes},
+        {"debug-answer", true,
+         [](Stage& stage) {
+             stage.startRequestLog();
+             stage.answerPart(kLongModelId);
+             stage.generate();
+             stage.waitFor([&] { return stage.session().tracks.front().versions.size() == 2; });
+             stage.openDebugPanel();
+             stage.clickInDebugPanel("Answer");
+             stage.findInDebugPanel("knob");
+         },
+         kDebugSizes},
+        {"debug-error", true,
+         [](Stage& stage) {
+             stage.startRequestLog();
+             stage.fake.agent->answerError(kLongError);
+             stage.generate();
+             stage.waitForPhase(TrackPhase::ready);
+             stage.openDebugPanel();
+             stage.clickInDebugPanel("Error");
+         },
+         kDebugSizes},
     };
 }
 
@@ -969,12 +1044,12 @@ bool writeImage(const juce::Image& image, const juce::File& file) {
 }
 
 bool writePicture(Stage& stage, juce::Point<int> size, const juce::File& file) {
-    auto& editor = stage.editor();
-    editor.setSize(size.x, size.y);
+    auto& part = stage.shownPart();
+    part.setSize(size.x, size.y);
     play(*stage.processor);
-    editor.createComponentSnapshot(editor.getLocalBounds()); // a button stays pressed until it is painted
-    stage.runTimers(0.3);                                    // the timers update the views
-    const auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, 2.0f);
+    part.createComponentSnapshot(part.getLocalBounds()); // a button stays pressed until it is painted
+    stage.runTimers(0.3);                                // the timers update the views
+    const auto image = part.createComponentSnapshot(part.getLocalBounds(), true, 2.0f);
     return writeImage(image, file);
 }
 

@@ -20,7 +20,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [ ] **F10** [More sound modules](#f10-more-sound-modules)
 - [x] **F11** [Remove the companion app](#f11-remove-the-companion-app)
 - [ ] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
-- [ ] **F13** [Debug panel](#f13-debug-panel)
+- [x] **F13** [Debug panel](#f13-debug-panel)
 - [x] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
 
 ## F1: Record to a WAV file
@@ -243,7 +243,8 @@ Spec: [F13](specs/F13-debug-panel.md)
 - The Session menu of the standalone app opens a window with the last 50 requests to the model.
 - The window shows the complete prompts and the complete answers. Nothing goes to the disk.
 
-Nothing is built yet.
+All parts are built, and automatic tests cover the log, the panel and its window. The menu entry and the shortcut have
+no test, and nobody opened the window in the running app yet.
 
 ## F14: Track description only on hover
 

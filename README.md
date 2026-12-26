@@ -61,6 +61,9 @@ With "Add audio", you load an audio file for the prompt of a track. "Match" writ
 to select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
 the right to use.
 
+The Session menu of the standalone app has the entry "Debug panel" (Option+Command+D). It shows the last 50 requests to
+the model with their complete texts and answers. They stay in memory until you quit, and never go to the disk.
+
 ## Knob pages
 
 Each new sound has 16 knobs on four pages: Texture, Shape, Effects and Filter. Select a page on the pad or in the side

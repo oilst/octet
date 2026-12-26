@@ -1457,7 +1457,11 @@ void SessionController::Impl::sendRequest(const Track& track, Change& change) {
     const Generation& generation = *change.model;
     ModelRequest request;
     request.model = generation.model;
+    RequestSource source{RequestStep::write, track.slot + 1, {}};
+    if (track.current() != nullptr)
+        source.trackTitle = track.current()->part.title;
     if (change.stage == Change::Stage::read) {
+        source.step = RequestStep::names;
         request.system = nameInstructions();
         request.prompt = nameRequest(generation.userPrompt);
         request.schema = nameSchema();
@@ -1466,11 +1470,13 @@ void SessionController::Impl::sendRequest(const Track& track, Change& change) {
         request.system = writingInstructions(backend->referenceText());
         request.prompt = partRequest(track, change);
         request.schema = partSchema();
+        if (generation.isRepair)
+            source.step = RequestStep::repair;
         if (generation.audio && !generation.isRepair) // a repair corrects the code (F5)
             request.clip = generation.audio->clip;
     }
     change.generation = ++lastGeneration;
-    requests.submit(track.id, change.generation, generation.provider, std::move(request));
+    requests.submit(track.id, change.generation, generation.provider, std::move(request), std::move(source));
 }
 
 /// The locked knobs of this moment, because the user can lock a knob between the first request and the
@@ -2215,6 +2221,10 @@ void SessionController::setProvider(std::shared_ptr<ModelProvider> provider, std
     impl_->model = std::move(model);
     if (impl_->provider == nullptr)
         impl_->stopGenerations();
+}
+
+void SessionController::setRequestLog(std::shared_ptr<RequestLog> log) {
+    impl_->requests.setLog(std::move(log));
 }
 
 /// The text for the user, or an empty text.

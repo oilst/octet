@@ -62,6 +62,7 @@ Right are the details of the selected request, with these registers:
 | The last 50 requests, also from before the panel opened. Nothing goes to the disk | owner |
 | The panel shows the request as GrooveLM gives it to the provider. A provider adds its own frame, for example the schema in the text for Antigravity | spec |
 | 32 MB at most for all texts together. The oldest requests go first | spec |
+| The panel shows 300,000 characters of a text at most, and a line tells it. Copy gives the complete text. Reason: a longer text stops the interface for some seconds | spec |
 
 ## Design
 

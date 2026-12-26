@@ -118,6 +118,7 @@ if(OCTET_BUILD_TESTS)
         tests/AudioPromptTests.cpp
         tests/AudioViewTests.cpp
         tests/BarCaptureTests.cpp
+        tests/DebugPanelTests.cpp
         tests/EditorTests.cpp
         tests/FactoryPresetTests.cpp
         tests/FileCallGate.cpp
@@ -141,6 +142,7 @@ if(OCTET_BUILD_TESTS)
         tests/StepPageTests.cpp
         src/standalone/AgentServer.cpp
         src/standalone/BarCapture.cpp
+        src/standalone/DebugWindow.cpp
         src/standalone/Recorder.cpp
         src/standalone/RecordingWriter.cpp
         src/standalone/SessionDocument.cpp
