@@ -1,11 +1,43 @@
-# Octet
+<p align="center"><img src="docs/images/splash.png" width="600" alt="GrooveLM. The model starts. You take over."></p>
 
-Octet is an instrument rack for macOS. An AI model writes each track from a text prompt: the notes, the sound, and 16
-knobs that change the sound. Octet is a VST3 plugin, an Audio Unit plugin and a standalone app. Csound is the first
-sound backend. "Octet" is a working title.
+# GrooveLM
 
-This repository contains phase 1 (the core, the Csound backend and the plugin shell) and phase 2 (the connection to AI
-models). There is no release yet. See [docs/status.md](docs/status.md) for the state of each requirement.
+**GrooveLM is a groovebox with a language model as your studio partner. The model starts a sound. You shape it with your
+hands, and you learn how it works.**
+
+It is a standalone app, a VST3 plugin and an Audio Unit plugin for macOS.
+
+## Mission
+
+AI can write a full song from one sentence. But you cannot turn a knob on it, and you do not learn anything from it.
+Language is a good way to ask for an idea. It is a bad way to shape a sound.
+
+GrooveLM uses the model in a different way: as the partner that you know from programming or research. You ask for one
+element, such as a bass line. The model writes the notes, the sound and the knobs. Then you take over.
+
+- **Words start a sound. Hands shape it.** Each sound has knobs that fit it.
+- **Elements, not songs.** The model writes one track at a time. You make the music.
+- **Nothing is hidden.** A track is code and notes, not a finished audio file. A synthesis engine plays it live.
+- **You learn from each sound.** You can read how it is made.
+
+I am a programmer and an AI researcher, and I have played modular synthesizers and drum machines for more than 20 years.
+I build the studio partner that I want for my own music. [Read the full mission](docs/mission.md).
+
+## State of the project
+
+There is no release yet. GrooveLM is the new name of the project "Octet". The app, the files and the code still use the
+earlier name.
+
+| You can do this today | This comes next |
+|---|---|
+| Generate a track from a prompt, with the notes, the sound and four knobs | A step sequencer in the style of the Elektron machines |
+| Change the current sound with a prompt, for example "darker" | 16 knobs for each sound, on four pages |
+| Match the harmony of the other tracks | Sound modules from the open source code of Mutable Instruments |
+| Go back to an earlier version, and lock a knob | An audio file as a part of the prompt |
+| Save presets, and record full bars to a WAV file | Explanations of the sound and the harmony from the model |
+
+[Planned features](docs/features.md) has the details, except for the explanations, which have no spec yet. [Status of the
+requirements](docs/status.md) shows what is tested.
 
 ## Models
 
@@ -121,6 +153,7 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 
 ## Documents
 
+- [Mission](docs/mission.md)
 - [Architecture](docs/architecture.md)
 - [Status of the requirements](docs/status.md)
 - [Planned features](docs/features.md)
@@ -131,5 +164,7 @@ build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/Octet.app/Contents/MacOS
 
 ## Licence
 
-Octet is licensed under AGPL-3.0-only. See [LICENSE](LICENSE). It uses JUCE under AGPLv3 and Csound under
+GrooveLM is licensed under AGPL-3.0-only. See [LICENSE](LICENSE). It uses JUCE under AGPLv3 and Csound under
 LGPL-2.1-or-later. The sound modules use code by Emilie Gillet under the [MIT licence](docs/licenses/modules.txt).
+
+GrooveLM is an independent project. It has no connection with Elektron or Mutable Instruments.

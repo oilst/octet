@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="tile" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#33246b"/><stop offset="1" stop-color="#120c28"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="346" x2="0" y2="678" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc4f5"/></linearGradient>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
+<path d="M446.8 310.3 A212 212 0 0 1 577.2 310.3 L638.5 162.2 A372 372 0 0 0 385.5 162.2 Z" fill="#b79cff"/>
+<path d="M608.6 323.3 A212 212 0 0 1 700.7 415.4 L823.4 364.6 A344.5 344.5 0 0 0 659.4 200.6 Z" fill="#ffa63d"/>
+<path d="M713.7 446.8 A212 212 0 0 1 713.7 577.2 L861.8 638.5 A372 372 0 0 0 861.8 385.5 Z" fill="#b79cff"/>
+<path d="M700.7 608.6 A212 212 0 0 1 608.6 700.7 L634.1 762.3 A278.5 278.5 0 0 0 762.3 634.1 Z" fill="#4b3c8a"/>
+<path d="M577.2 713.7 A212 212 0 0 1 446.8 713.7 L385.5 861.8 A372 372 0 0 0 638.5 861.8 Z" fill="#b79cff"/>
+<path d="M415.4 700.7 A212 212 0 0 1 323.3 608.6 L261.7 634.1 A278.5 278.5 0 0 0 389.9 762.3 Z" fill="#4b3c8a"/>
+<path d="M310.3 577.2 A212 212 0 0 1 310.3 446.8 L162.2 385.5 A372 372 0 0 0 162.2 638.5 Z" fill="#b79cff"/>
+<path d="M323.3 415.4 A212 212 0 0 1 415.4 323.3 L389.9 261.7 A278.5 278.5 0 0 0 261.7 389.9 Z" fill="#4b3c8a"/>
+<circle cx="512" cy="512" r="166" fill="url(#cap)"/>
+<rect x="482" y="362" width="60" height="102.92" rx="30" fill="#e8791a" transform="rotate(45 512 512)"/>
+</svg>

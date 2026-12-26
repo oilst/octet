@@ -4,6 +4,8 @@ juce_add_gui_app(OctetCompanion
     DESCRIPTION "Connects Octet to the AI tool on this computer"
     COMPANY_NAME "Comerge"
     BUNDLE_ID ch.octet.companion
+    ICON_BIG "${PROJECT_SOURCE_DIR}/app/assets/icon.png"
+    ICON_SMALL "${PROJECT_SOURCE_DIR}/app/assets/icon-small.png"
     NEEDS_CURL FALSE
     NEEDS_WEB_BROWSER FALSE
     # The app starts without an icon in the Dock. It shows the icon while its window is open.

@@ -5,12 +5,18 @@ foreach(folder DownloadsFolder DocumentsFolder DesktopFolder RemovableVolumes Ne
     string(APPEND folder_plist "<key>NS${folder}UsageDescription</key>${folder_text}")
 endforeach()
 
+# The logo, for the splash screen. The PNG files of the icon come from the SVG files. See assets/README.md.
+juce_add_binary_data(octet_brand HEADER_NAME BrandData.h NAMESPACE BrandData SOURCES assets/mark.svg)
+set_target_properties(octet_brand PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 juce_add_plugin(Octet
     PRODUCT_NAME "Octet"
     PLUGIN_NAME "Octet"
     DESCRIPTION "AI instrument rack"
     COMPANY_NAME "Comerge"
     BUNDLE_ID ch.octet.rack
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-small.png"
     PLUGIN_MANUFACTURER_CODE Octt
     PLUGIN_CODE Oct1
     FORMATS VST3 AU Standalone
@@ -66,6 +72,7 @@ target_link_libraries(Octet
 # Only the standalone target has files, sessions and an audio device. The plug-in formats do not contain this code.
 file(GLOB OCTET_STANDALONE_SOURCES CONFIGURE_DEPENDS src/standalone/*.cpp)
 target_sources(Octet_Standalone PRIVATE ${OCTET_STANDALONE_SOURCES})
+target_link_libraries(Octet_Standalone PRIVATE octet_brand)
 # The server for the agent tool uses a private header of the agent library, as the companion app does.
 target_include_directories(Octet_Standalone PRIVATE
     ${PROJECT_SOURCE_DIR}/companion/src
@@ -99,8 +106,9 @@ function(octet_link_shell target)
 endfunction()
 
 if(OCTET_BUILD_TOOLS)
-    add_executable(octet_ui_snapshot tools/UiSnapshot.cpp)
+    add_executable(octet_ui_snapshot tools/UiSnapshot.cpp src/standalone/Splash.cpp)
     octet_link_shell(octet_ui_snapshot)
+    target_link_libraries(octet_ui_snapshot PRIVATE octet_brand)
     # The fake connection of the tests: a picture must never show the settings of the user.
     target_include_directories(octet_ui_snapshot PRIVATE tests ${PROJECT_SOURCE_DIR}/tests/support)
     target_compile_definitions(octet_ui_snapshot PRIVATE OCTET_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

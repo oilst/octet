@@ -7,6 +7,7 @@
 #include "standalone/Recorder.h"
 #include "standalone/SelfTest.h"
 #include "standalone/SessionDocument.h"
+#include "standalone/Splash.h"
 #include "ui/Theme.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #if JUCE_MAC
@@ -103,6 +104,9 @@ public:
         const bool isSelfTest = commandLine.contains(SelfTest::kOption);
         if (!isSelfTest) // a self-test must not start the tool of the user
             serveAgentTool();
+        juce::Component::SafePointer<Splash> splash;
+        if (!isSelfTest)
+            splash = new Splash("Version " + getApplicationVersion()); // JUCE deletes it
         auto* settings = properties_.getUserSettings();
         holder_ = std::make_unique<juce::StandalonePluginHolder>(settings, false);
         processor_ = dynamic_cast<PluginProcessor*>(holder_->processor.get());
@@ -130,6 +134,8 @@ public:
 #endif
         startTimerHz(kTitleUpdatesPerSecond);
         updateTitle();
+        if (splash != nullptr)
+            splash->finish();
         if (isSelfTest)
             selfTest_ = std::make_unique<SelfTest>(*processor_, [this](int exitCode) {
                 setApplicationReturnValue(exitCode);

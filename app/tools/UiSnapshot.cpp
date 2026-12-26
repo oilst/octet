@@ -10,6 +10,7 @@
 #include "FakeWindow.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
+#include "standalone/Splash.h"
 #include "ui/KnobPageText.h"
 #include "ui/PluginEditor.h"
 #include "ui/SidePanel.h"
@@ -957,6 +958,14 @@ void play(octet::PluginProcessor& processor) {
         processor.processBlock(audio, midi);
 }
 
+bool writeImage(const juce::Image& image, const juce::File& file) {
+    file.deleteFile();
+    juce::FileOutputStream stream(file);
+    const bool isWritten = stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream);
+    std::cout << (isWritten ? "Written: " : "Not written: ") << file.getFullPathName() << "\n";
+    return isWritten;
+}
+
 bool writePicture(Stage& stage, juce::Point<int> size, const juce::File& file) {
     auto& editor = stage.editor();
     editor.setSize(size.x, size.y);
@@ -964,11 +973,7 @@ bool writePicture(Stage& stage, juce::Point<int> size, const juce::File& file) {
     editor.createComponentSnapshot(editor.getLocalBounds()); // a button stays pressed until it is painted
     stage.runTimers(0.3);                                    // the timers update the views
     const auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, 2.0f);
-    file.deleteFile();
-    juce::FileOutputStream stream(file);
-    const bool isWritten = stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream);
-    std::cout << (isWritten ? "Written: " : "Not written: ") << file.getFullPathName() << "\n";
-    return isWritten;
+    return writeImage(image, file);
 }
 
 juce::String sizeName(juce::Point<int> size) {
@@ -1001,6 +1006,12 @@ bool writeScene(const juce::File& folder, const Scene& scene) {
     return isGood;
 }
 
+bool writeSplash(const juce::File& folder) {
+    octet::SplashContent splash("Version " JucePlugin_VersionString);
+    const auto image = splash.createComponentSnapshot(splash.getLocalBounds(), true, 2.0f);
+    return writeImage(image, folder.getChildFile("splash.png"));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1019,7 +1030,7 @@ int main(int argc, char** argv) {
     }
     if (session != juce::File())
         return writeSession(folder, session) ? 0 : 1;
-    bool isGood = choice.isNotEmpty() || writeSession(folder, session);
+    bool isGood = choice.isNotEmpty() || (writeSession(folder, session) && writeSplash(folder));
     bool isFound = choice.isEmpty();
     for (const auto& scene : makeScenes()) {
         if (!juce::String(scene.name).startsWith(choice))
