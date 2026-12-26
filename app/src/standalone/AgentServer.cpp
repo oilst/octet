@@ -13,7 +13,7 @@ AgentProvider::ServerStart AgentServer::ensure() {
     if (server_.snapshot().running)
         return {};
     std::string problem = server_.start();
-    if (problem == CompanionServer::kServedElsewhere)
+    if (problem == ToolServer::kServedElsewhere)
         return {};
     if (!problem.empty())
         return {false, std::move(problem)};

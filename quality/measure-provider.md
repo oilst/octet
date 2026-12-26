@@ -51,7 +51,7 @@ The run sends real requests and costs money. It needs macOS and a key for the Cl
    reload. The limit of the provider is the only safe limit for the money. `octet_generate` limits the number of requests,
    but it does not know the price.
 2. **Store the key in GrooveLM.** Open GrooveLM and click the state of the model in the header. Select "Claude API",
-   paste the key and click "Save key". The key goes into the keychain of macOS. Build the apps first, see
+   paste the key and click "Save key". The key goes into the keychain of macOS. Build the app first, see
    [Build](../README.md#build). You do not need this step if you use `--key-from-stdin` in the steps 4 and 6.
 3. **Build the program.** Run this from the root of the repository:
 
@@ -185,8 +185,8 @@ This test shows only that OpenRouter works. It is not a measurement, and it cann
 
 ## Test the agent tool
 
-Build the apps first, see [Build](../README.md#build), and open GrooveLM Companion. Its window must show that you are signed
-in. The GrooveLM app can replace it if Antigravity is selected there. The requests use the plan of your agent tool. Then run:
+Build the app first, see [Build](../README.md#build). Open the GrooveLM app and select Antigravity in the model
+settings. The state must be "connected". Keep the app open. The requests use the plan of your agent tool. Then run:
 
 ```bash
 build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv --limit 3 --output build/measure/agent-1

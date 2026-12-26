@@ -12,7 +12,7 @@
 namespace octet::agent {
 namespace {
 
-constexpr std::string_view kPrefix = "octet-companion-";
+constexpr std::string_view kPrefix = "octet-agent-";
 constexpr std::size_t kRandomLength = 6;
 
 /// The process that made the folder, or 0 if the name is not from a TemporaryFolder.

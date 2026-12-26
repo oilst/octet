@@ -1,7 +1,7 @@
 #include "acp_client.h"
 #include "child_dialogue.h"
-#include "companion_protocol.h"
 #include "octet/core/Base64.h"
+#include "tool_protocol.h"
 #include <algorithm>
 #include <array>
 #include <map>

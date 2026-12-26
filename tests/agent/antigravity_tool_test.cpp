@@ -1,9 +1,9 @@
 #include "../../providers/agent/src/CommandLineTool.h"
-#include "../../providers/agent/src/companion_protocol.h"
 #include "../../providers/agent/src/program_search.h"
 #include "../../providers/agent/src/temporary_folder.h"
+#include "../../providers/agent/src/tool_protocol.h"
 #include "AcpTestSupport.h"
-#include "octet/agent/CompanionAddress.h"
+#include "octet/agent/AgentAddress.h"
 #include "octet/core/Base64.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -444,12 +444,12 @@ TEST_CASE("The folder of a run has a clear name, and nothing of it stays") {
     const Variable parent("TMPDIR", folder / "");
     const std::string program = folder.script("pwd > $T/pwd\n" + printText("fine"));
     CHECK(runScript(program).answer.text == "fine");
-    CHECK(contains(folder.lines("pwd").at(0), "/octet-companion-" + std::to_string(::getpid()) + "-"));
+    CHECK(contains(folder.lines("pwd").at(0), "/octet-agent-" + std::to_string(::getpid()) + "-"));
     for (const auto& entry : std::filesystem::directory_iterator(folder / ""))
-        CHECK_FALSE(contains(entry.path().filename().string(), "octet-companion-"));
+        CHECK_FALSE(contains(entry.path().filename().string(), "octet-agent-"));
 }
 
-TEST_CASE("Only the folders of a companion that does not run are removed") {
+TEST_CASE("Only the folders of a program that does not run are removed") {
     const TestFolder folder;
     const auto make = [&](const std::string& name) {
         std::filesystem::create_directories(folder / (name + "/work"));
@@ -457,21 +457,21 @@ TEST_CASE("Only the folders of a companion that does not run are removed") {
         return folder / name;
     };
     // The system has no process with this number.
-    const std::string old = make("octet-companion-99999999-abcdef");
+    const std::string old = make("octet-agent-99999999-abcdef");
     const std::string elsewhere = make("elsewhere");
-    const std::string link = folder / "octet-companion-99999999-linked";
+    const std::string link = folder / "octet-agent-99999999-linked";
     std::filesystem::create_directory_symlink(elsewhere, link);
-    const std::string file = folder / "octet-companion-99999999-a-file";
+    const std::string file = folder / "octet-agent-99999999-a-file";
     std::ofstream(file) << "x";
     const std::vector<std::string> others = {
-        make("octet-companion-" + std::to_string(::getpid()) + "-abcdef"),
+        make("octet-agent-" + std::to_string(::getpid()) + "-abcdef"),
         make("octet-abcdef"),
-        make("octet-companion-99999999"),
-        make("octet-companion-99999999-abcdefg"),
-        make("octet-companion-0-abcdef"),
-        make("octet-companion--5-abcdef"),
-        make("octet-companion-99999999999999-abcdef"),
-        make("my-octet-companion-99999999-abcdef")};
+        make("octet-agent-99999999"),
+        make("octet-agent-99999999-abcdefg"),
+        make("octet-agent-0-abcdef"),
+        make("octet-agent--5-abcdef"),
+        make("octet-agent-99999999999999-abcdef"),
+        make("my-octet-agent-99999999-abcdef")};
 
     agent::removeOldFolders(folder / "");
     CHECK_FALSE(std::filesystem::exists(old));
@@ -492,12 +492,11 @@ TEST_CASE("GrooveLM finds an installed tool without a start of the tool") {
 }
 
 TEST_CASE("The default socket does not depend on HOME") {
-    const std::string normal = defaultCompanionSocket();
+    const std::string normal = defaultAgentSocket();
     const Variable home("HOME", "/tmp/sandbox");
-    CHECK(defaultCompanionSocket() == normal);
-    // An older companion uses "companion.sock". It must not answer for the server of this version.
-    CHECK(normal.ends_with("/Library/Application Support/GrooveLM/companion-" +
-                           std::to_string(agent::kProtocolVersion) + ".sock"));
+    CHECK(defaultAgentSocket() == normal);
+    // An older server uses a different name. It must not answer for the server of this version (F11).
+    CHECK(normal.ends_with("/Library/Application Support/GrooveLM/agent-2.sock"));
 }
 
 // --- a request with audio (F5) ---
@@ -514,7 +513,7 @@ std::vector<std::string> cleaned(const TestFolder& folder) {
 std::vector<std::string> foldersOfRuns(const TestFolder& parent) {
     std::vector<std::string> found;
     for (const auto& entry : std::filesystem::directory_iterator(parent / ""))
-        if (contains(entry.path().filename().string(), "octet-companion-"))
+        if (contains(entry.path().filename().string(), "octet-agent-"))
             found.push_back(entry.path().string());
     return found;
 }

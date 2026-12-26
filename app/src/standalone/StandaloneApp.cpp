@@ -1,7 +1,7 @@
 // The standalone app (requirements D3, A1 to A4). It replaces the standard JUCE app, because that app has no
 // session files and does not ask before changes are lost. The JUCE class StandalonePluginHolder still
 // connects the plugin to the audio device and supplies the audio settings dialog.
-#include "octet/agent/CompanionAddress.h"
+#include "octet/agent/AgentAddress.h"
 #include "plugin/PluginProcessor.h"
 #include "standalone/AgentServer.h"
 #include "standalone/Recorder.h"
@@ -11,7 +11,7 @@
 #include "ui/Theme.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #if JUCE_MAC
-#include "StopSignals.h"
+#include "standalone/StopSignals.h"
 #endif
 // This header needs the module headers above.
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
@@ -266,7 +266,7 @@ private:
     /// The processor uses the same connection, because it is the shared one. The server starts only when the
     /// user selects the agent tool.
     void serveAgentTool() {
-        const auto server = std::make_shared<AgentServer>(defaultCompanionSocket());
+        const auto server = std::make_shared<AgentServer>(defaultAgentSocket());
         connection_ = ModelConnection::shared([server] { return server->ensure(); });
 #if JUCE_MAC
         stopSignals_ = std::make_unique<StopSignals>([] { quit(); });

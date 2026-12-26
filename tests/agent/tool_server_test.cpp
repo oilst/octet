@@ -1,4 +1,4 @@
-#include "../../providers/agent/src/companion_protocol.h"
+#include "../../providers/agent/src/tool_protocol.h"
 #include "AcpTestSupport.h"
 #include "octet/core/Base64.h"
 #include <atomic>
@@ -11,9 +11,9 @@ using namespace octet::test;
 namespace {
 
 constexpr const char* kVersionMessage =
-    "The programs of GrooveLM have different versions. Update GrooveLM and GrooveLM Companion.";
+    "The programs of GrooveLM have different versions. Update the GrooveLM app and the plugin.";
 
-/// A plugin, a companion and a fake tool that is a script.
+/// A plugin, a server and a fake tool that is a script.
 struct Rig {
     explicit Rig(const std::string& run) : server(makeAntigravityTool(folder.script(run)), path) {
         problem = server.start();
@@ -22,21 +22,21 @@ struct Rig {
     ModelAnswer send(const std::string& prompt) { return provider.send(makeRequest(prompt), token); }
 
     TestFolder folder;
-    std::string path = folder / "s/companion.sock";
-    CompanionServer server;
+    std::string path = folder / "s/agent.sock";
+    ToolServer server;
     AgentProvider provider{path};
     CancelToken token;
     std::string problem;
 };
 
-/// A companion with a tool that has no process.
+/// A server with a tool that has no process.
 struct FakeRig {
-    explicit FakeRig(CompanionServer::Limits limits = {}) : server(tool, path, limits) {}
+    explicit FakeRig(ToolServer::Limits limits = {}) : server(tool, path, limits) {}
 
     TestFolder folder;
-    std::string path = folder / "companion.sock";
+    std::string path = folder / "agent.sock";
     std::shared_ptr<FakeTool> tool = std::make_shared<FakeTool>();
-    CompanionServer server;
+    ToolServer server;
 };
 
 int openDescriptors() {
@@ -57,19 +57,24 @@ ModelChoice defaultOf(const std::string& tool) {
     return {"", "Default of " + tool, true, false, AudioInput::unknown};
 }
 
+/// There is only one app that has the server (F11).
+bool namesOneApp(const std::string& message) {
+    return contains(message, "the GrooveLM app") && !contains(message, "ompanion");
+}
+
 const std::string kStatusLine = "{\"protocol\":2,\"request\":\"status\"}\n";
 
 } // namespace
 
 TEST_CASE("The provider has a name and one model before the first refresh") {
-    const AgentProvider provider("/tmp/octet-none/companion.sock");
+    const AgentProvider provider("/tmp/octet-none/agent.sock");
     CHECK(provider.id() == "agent");
     CHECK(provider.name() == "Antigravity");
     CHECK(provider.status() == ConnectionStatus{});
     CHECK(provider.models() == std::vector<ModelChoice>{defaultOf("Antigravity")});
 }
 
-TEST_CASE("A request goes from the provider through the companion to the tool and back") {
+TEST_CASE("A request goes from the provider through the server to the tool and back") {
     const Json result = {{"status", "SUCCESS"}, {"structured_output", {{"title", "Bass"}}}};
     Rig rig("cat > $T/input\n" + printResult(result));
     REQUIRE(rig.problem == "");
@@ -91,8 +96,6 @@ TEST_CASE("A request goes from the provider through the companion to the tool an
 
     const auto snapshot = rig.server.snapshot();
     CHECK(snapshot.running);
-    CHECK(snapshot.toolName == "Antigravity");
-    CHECK(snapshot.tool.state == ConnectionState::connected);
     CHECK(snapshot.activeRequests == 0);
     CHECK(snapshot.finishedRequests == 1);
 
@@ -113,27 +116,27 @@ TEST_CASE("The provider shows the problems of the tool") {
     CHECK(rig.provider.status().state == ConnectionState::connected);
 }
 
-TEST_CASE("Without a companion the provider gives a clear message") {
+TEST_CASE("Without a server the provider gives a clear message") {
     const TestFolder folder;
-    std::string path = folder / "companion.sock";
+    std::string path = folder / "agent.sock";
     std::string message =
-        "No program starts the agent tool now. Open the newest version of GrooveLM Companion or of the "
-        "GrooveLM app, then try again.";
+        "No program starts the agent tool now. Open the newest version of the GrooveLM app, select "
+        "Antigravity there, then try again.";
     SECTION("there is no file") {}
     SECTION("there is no folder") {
-        path = folder / "none/companion.sock";
+        path = folder / "none/agent.sock";
     }
-    SECTION("the companion crashed") {
+    SECTION("the server crashed") {
         ::close(listenAt(path));
         CHECK(std::filesystem::exists(path));
     }
     SECTION("the path is too long") {
         path = folder / std::string(200, 'x');
-        message = "The path of the companion socket is too long: " + path;
+        message = "The path of the agent socket is too long: " + path;
     }
     SECTION("there is no path") {
         path = "";
-        message = "GrooveLM does not know the path of the companion socket.";
+        message = "GrooveLM does not know the path of the agent socket.";
     }
     AgentProvider provider(path);
     CancelToken token;
@@ -146,7 +149,7 @@ TEST_CASE("Without a companion the provider gives a clear message") {
 
 TEST_CASE("A host that blocks the connection gives a clear message") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     const int listener = listenAt(path);
     ::chmod(path.c_str(), 0);
     if (::access(path.c_str(), W_OK) == 0)
@@ -157,12 +160,13 @@ TEST_CASE("A host that blocks the connection gives a clear message") {
     CHECK(provider.status().state == ConnectionState::error);
     CHECK(contains(provider.status().message, "host blocks the connection"));
     CHECK(contains(provider.status().message, "Enter an API key"));
+    CHECK(namesOneApp(provider.status().message));
     ::close(listener);
 }
 
-TEST_CASE("The provider understands bad answers of a companion") {
+TEST_CASE("The provider understands bad answers of a server") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     std::string line, message;
     SECTION("a different version") {
         line = "{\"protocol\":" + std::string(GENERATE("1", "3")) + ",\"answer\":7}\n";
@@ -174,7 +178,8 @@ TEST_CASE("The provider understands bad answers of a companion") {
     }
     SECTION("no JSON") {
         line = "hello\n";
-        message = "cannot read";
+        message = "cannot read the answer of the server for the agent tool. Update the GrooveLM app and the "
+                  "plugin.";
     }
     SECTION("wrong types") {
         line = "{\"protocol\":2,\"tool\":[],\"answer\":[1]}\n";
@@ -191,7 +196,7 @@ TEST_CASE("The provider understands bad answers of a companion") {
         line = std::string(5'000'000, ' ');
         message = "too long";
     }
-    const FakeCompanion companion(path, [&](RawConnection& client) { client.write(line); });
+    const FakeServer server(path, [&](RawConnection& client) { client.write(line); });
     AgentProvider provider(path);
     CancelToken token;
     CHECK(contains(provider.send(makeRequest("Hello"), token).error, message));
@@ -199,16 +204,18 @@ TEST_CASE("The provider understands bad answers of a companion") {
     CHECK(contains(provider.status().message, message));
 }
 
-TEST_CASE("A companion that does not answer cannot block the provider") {
+TEST_CASE("A server that does not answer cannot block the provider") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
-    const FakeCompanion companion(path, [](RawConnection& client) { client.readLine(); });
+    const std::string path = folder / "agent.sock";
+    const FakeServer server(path, [](RawConnection& client) { client.readLine(); });
     CancelToken token;
     SECTION("the time ends") {
         AgentProvider::Limits limits;
         limits.run = std::chrono::milliseconds(20);
         AgentProvider provider(path, limits);
-        CHECK(contains(provider.send(makeRequest("Hello"), token).error, "does not answer"));
+        const std::string error = provider.send(makeRequest("Hello"), token).error;
+        CHECK(contains(error, "does not answer"));
+        CHECK(namesOneApp(error));
         CHECK(provider.status().state == ConnectionState::error);
     }
     SECTION("the user cancels") {
@@ -217,7 +224,7 @@ TEST_CASE("A companion that does not answer cannot block the provider") {
         CHECK(provider.send(makeRequest("Hello"), token).error == "The request was cancelled.");
         CHECK(provider.status() == ConnectionStatus{});
         thread.join();
-        // The cancel can be earlier than the connection, and the fake companion waits for one.
+        // The cancel can be earlier than the connection, and the fake server waits for one.
         RawConnection(path).write("\n");
     }
 }
@@ -249,8 +256,33 @@ TEST_CASE("stop() during a run stops the tool and its child") {
     CHECK(alive.waitForEnd());
     thread.join();
     CHECK(contains(answer.error, "closed the connection"));
+    CHECK(namesOneApp(answer.error));
     CHECK(rig.provider.status().state == ConnectionState::error);
-    CHECK(contains(rig.send("Again").error, "No program starts the agent tool"));
+    const std::string error = rig.send("Again").error;
+    CHECK(contains(error, "No program starts the agent tool"));
+    CHECK(namesOneApp(error));
+}
+
+TEST_CASE("After the app quits during a request, the next request works when the app is open again") { // F11
+    FakeRig rig;
+    rig.tool->closeRuns();
+    REQUIRE(rig.server.start() == "");
+    AgentProvider plugin(rig.path);
+    ModelAnswer answer;
+    std::thread thread([&] {
+        CancelToken token;
+        answer = plugin.send(makeRequest("first"), token);
+    });
+    CHECK(rig.tool->waitForRuns(1));
+    rig.server.stop();
+    thread.join();
+    CHECK(answer.text == "");
+    CHECK(contains(answer.error, "closed the connection"));
+    rig.tool->openRuns();
+    REQUIRE(rig.server.start() == "");
+    CancelToken token;
+    CHECK(plugin.send(makeRequest("next"), token).text == "next");
+    CHECK(plugin.status().state == ConnectionState::connected);
 }
 
 TEST_CASE("Requests run at the same time") {
@@ -281,7 +313,7 @@ TEST_CASE("Requests run at the same time") {
     CHECK(rig.server.snapshot().finishedRequests == count);
 }
 
-TEST_CASE("The companion refuses more than 16 requests at the same time") {
+TEST_CASE("The server refuses more than 16 requests at the same time") {
     FakeRig rig;
     rig.tool->closeRuns();
     REQUIRE(rig.server.start() == "");
@@ -321,7 +353,7 @@ TEST_CASE("A closed connection cancels only its own request") {
     CHECK(second.readJson()["answer"]["text"] == "x");
 }
 
-TEST_CASE("The companion answers bad requests with a reason") {
+TEST_CASE("The server answers bad requests with a reason") {
     FakeRig rig;
     REQUIRE(rig.server.start() == "");
     const auto errorFor = [&](const std::string& bytes) {
@@ -361,7 +393,7 @@ TEST_CASE("A status request tells the tool, its state and its models") {
                                   {{"id", "hears"}, {"name", "Hears"}, {"audio", "supported"}}}}});
 }
 
-TEST_CASE("The provider uses the name that the companion tells") {
+TEST_CASE("The provider uses the name that the server tells") {
     FakeRig rig;
     REQUIRE(rig.server.start() == "");
     AgentProvider provider(rig.path);
@@ -389,8 +421,8 @@ TEST_CASE("A client that sends nothing blocks neither the other clients nor stop
     CHECK(silent.back().readLine() == "");
 }
 
-TEST_CASE("The companion closes a connection that sends no complete request in time") {
-    CompanionServer::Limits limits;
+TEST_CASE("The server closes a connection that sends no complete request in time") {
+    ToolServer::Limits limits;
     limits.transfer = std::chrono::milliseconds(20);
     FakeRig rig(limits);
     REQUIRE(rig.server.start() == "");
@@ -400,7 +432,7 @@ TEST_CASE("The companion closes a connection that sends no complete request in t
     CHECK(slow.readLine() == "");
 }
 
-TEST_CASE("The companion limits the number of connections") {
+TEST_CASE("The server limits the number of connections") {
     FakeRig rig;
     REQUIRE(rig.server.start() == "");
     std::vector<RawConnection> silent;
@@ -481,7 +513,7 @@ TEST_CASE("Only the first refresh and a check of the user start the tool") {
     CHECK(rig.tool->looks() == 3);
 }
 
-TEST_CASE("A refresh without a companion does not lose the check of the user") {
+TEST_CASE("A refresh without a server does not lose the check of the user") {
     FakeRig rig;
     AgentProvider provider(rig.path);
     CancelToken token;
@@ -492,7 +524,7 @@ TEST_CASE("A refresh without a companion does not lose the check of the user") {
     provider.refresh(token);
     CHECK(rig.tool->checks == 1);
 
-    // A new companion knows nothing about the tool, so the provider waits for a look again.
+    // A new server knows nothing about the tool, so the provider waits for a look again.
     rig.server.stop();
     provider.refresh(token);
     CHECK(provider.status().state == ConnectionState::error);
@@ -524,9 +556,9 @@ TEST_CASE("A provider that can start a server needs no other program") {
     CHECK(starts == 1);
 }
 
-TEST_CASE("A provider that takes over from a companion looks at the tool again") {
+TEST_CASE("A provider that takes over from a server looks at the tool again") {
     FakeRig rig;
-    auto other = std::make_unique<CompanionServer>(rig.tool, rig.path);
+    auto other = std::make_unique<ToolServer>(rig.tool, rig.path);
     REQUIRE(other->start() == "");
     AgentProvider provider(rig.path,
                            [&]() -> AgentProvider::ServerStart { return {rig.server.start().empty(), {}}; });
@@ -545,7 +577,7 @@ TEST_CASE("A provider that takes over from a companion looks at the tool again")
 TEST_CASE("If a program cannot start its server, the user sees the reason") {
     const TestFolder folder;
     const bool isException = GENERATE(false, true);
-    AgentProvider provider(folder / "companion.sock", [&]() -> AgentProvider::ServerStart {
+    AgentProvider provider(folder / "agent.sock", [&]() -> AgentProvider::ServerStart {
         if (isException)
             throw std::runtime_error("Some reason");
         return {false, "Some reason."};
@@ -559,9 +591,9 @@ TEST_CASE("If a program cannot start its server, the user sees the reason") {
 
 TEST_CASE("The reason of a server that cannot start is also there if a different file has the name") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     std::ofstream(path) << "a different file";
-    CompanionServer server(std::make_shared<FakeTool>(), path);
+    ToolServer server(std::make_shared<FakeTool>(), path);
     AgentProvider provider(path, [&]() -> AgentProvider::ServerStart { return {false, server.start()}; });
     CancelToken token;
     provider.refresh(token);
@@ -596,8 +628,8 @@ TEST_CASE("The limit of the tool stays in the plugin until the user wants a chec
     CHECK(rig.provider.status().state == ConnectionState::connected);
 }
 
-TEST_CASE("The companion looks at the tool again if the last look is old") {
-    CompanionServer::Limits limits;
+TEST_CASE("The server looks at the tool again if the last look is old") {
+    ToolServer::Limits limits;
     limits.lookAge = std::chrono::milliseconds(0);
     FakeRig rig(limits);
     REQUIRE(rig.server.start() == "");
@@ -615,26 +647,22 @@ TEST_CASE("The companion looks at the tool again if the last look is old") {
     CHECK(rig.tool->looks() == looks + 1);
 }
 
-TEST_CASE("The companion app can ask for a new look") {
+TEST_CASE("A status request can ask for a new look") {
     FakeRig rig;
-    rig.server.refreshTool(); // does nothing before the start
     REQUIRE(rig.server.start() == "");
     CHECK(rig.tool->waitForLooks(1));
-    rig.server.refreshTool();
-    CHECK(rig.tool->waitForLooks(2));
-    CHECK(rig.tool->checks == 2); // the button also ends a limit
     RawConnection client(rig.path);
     client.write("{\"protocol\":2,\"request\":\"status\",\"look\":true}\n");
     CHECK(client.readJson().contains("tool"));
-    CHECK(rig.tool->waitForLooks(3));
+    CHECK(rig.tool->waitForLooks(2));
 }
 
-TEST_CASE("A second companion does not disturb the first one") {
+TEST_CASE("A second server does not disturb the first one") {
     FakeRig rig;
     REQUIRE(rig.server.start() == "");
     CHECK(rig.server.start() == ""); // it already runs
     {
-        CompanionServer second(rig.tool, rig.path);
+        ToolServer second(rig.tool, rig.path);
         CHECK(contains(second.start(), "already runs"));
         CHECK_FALSE(second.snapshot().running);
     }
@@ -642,29 +670,29 @@ TEST_CASE("A second companion does not disturb the first one") {
     CancelToken token;
     CHECK(provider.send(makeRequest("Hello"), token).text == "Hello");
     rig.server.stop();
-    CompanionServer next(rig.tool, rig.path);
+    ToolServer next(rig.tool, rig.path);
     CHECK(next.start() == "");
     CHECK(provider.send(makeRequest("Hello"), token).text == "Hello");
 }
 
-TEST_CASE("A live socket without a lock is also a second companion") {
+TEST_CASE("A live socket without a lock is also a second server") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     const int listener = listenAt(path);
-    CompanionServer server(std::make_shared<FakeTool>(), path);
+    ToolServer server(std::make_shared<FakeTool>(), path);
     CHECK(contains(server.start(), "already runs"));
     CHECK(std::filesystem::exists(path));
     ::close(listener);
     CHECK(server.start() == ""); // now it is an old file
 }
 
-TEST_CASE("Only one of many companions starts") {
+TEST_CASE("Only one of many servers starts") {
     const TestFolder folder;
-    const std::string path = folder / "new/companion.sock";
+    const std::string path = folder / "new/agent.sock";
     const auto tool = std::make_shared<FakeTool>();
-    std::vector<std::unique_ptr<CompanionServer>> servers;
+    std::vector<std::unique_ptr<ToolServer>> servers;
     for (int i = 0; i < 8; ++i)
-        servers.push_back(std::make_unique<CompanionServer>(tool, path));
+        servers.push_back(std::make_unique<ToolServer>(tool, path));
     std::atomic<int> started{0};
     std::vector<std::thread> threads;
     for (const auto& server : servers)
@@ -674,26 +702,26 @@ TEST_CASE("Only one of many companions starts") {
     CHECK(started == 1);
 }
 
-TEST_CASE("The companion does not remove a file that is not a socket") {
+TEST_CASE("The server does not remove a file that is not a socket") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     std::ofstream(path) << "text of the user";
-    CompanionServer server(std::make_shared<FakeTool>(), path);
+    ToolServer server(std::make_shared<FakeTool>(), path);
     CHECK(contains(server.start(), "a different file has this name"));
     server.stop();
-    CHECK(folder.read("companion.sock") == "text of the user");
+    CHECK(folder.read("agent.sock") == "text of the user");
 }
 
-TEST_CASE("The companion tells why it cannot start") {
+TEST_CASE("The server tells why it cannot start") {
     const TestFolder folder;
-    CompanionServer longPath(std::make_shared<FakeTool>(), folder / std::string(150, 'x'));
+    ToolServer longPath(std::make_shared<FakeTool>(), folder / std::string(150, 'x'));
     CHECK(contains(longPath.start(), "too long"));
     std::ofstream(folder / "file") << "x";
-    CompanionServer noFolder(std::make_shared<FakeTool>(), folder / "file/companion.sock");
+    ToolServer noFolder(std::make_shared<FakeTool>(), folder / "file/agent.sock");
     CHECK(contains(noFolder.start(), "cannot make the folder"));
 }
 
-TEST_CASE("The companion can start again, and it keeps no descriptors") {
+TEST_CASE("The server can start again, and it keeps no descriptors") {
     const int before = openDescriptors();
     {
         Rig rig(printText("fine"));
@@ -798,7 +826,7 @@ TEST_CASE("The server refuses a clip that is too large or not a WAV file (F5)") 
 
 TEST_CASE("The server of the version 1 and a clip give the message about the versions (F5)") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
+    const std::string path = folder / "agent.sock";
     // It closes the connection in the middle of the clip, because its limit is 512 KB.
     const int listener = listenAt(path);
     std::thread server([&] {
@@ -818,8 +846,8 @@ TEST_CASE("The server of the version 1 and a clip give the message about the ver
 
 TEST_CASE("The provider reads the audio ability of the models (F5)") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
-    const FakeCompanion companion(path, [&](RawConnection& client) {
+    const std::string path = folder / "agent.sock";
+    const FakeServer server(path, [&](RawConnection& client) {
         client.write(R"({"protocol":2,"tool":{"state":"connected","models":[{"id":"a","audio":"supported"},)"
                      R"({"id":"b","audio":"unknown"},{"id":"c","audio":"none"},{"id":"d"},)"
                      R"({"id":"e","audio":"other"},{"id":"f","audio":true}]}})"
@@ -857,10 +885,10 @@ TEST_CASE("The time to read a message is linear, and its depth has a limit (F5)"
     CHECK_FALSE(agent::parseJson("[1e999]"));
 }
 
-TEST_CASE("The complete way of a clip: plugin, companion, tool and back (F5)") {
+TEST_CASE("The complete way of a clip: plugin, server, tool and back (F5)") {
     const TestFolder folder;
-    const std::string path = folder / "companion.sock";
-    CompanionServer server(makeAntigravityTool(acpTool(folder)), path);
+    const std::string path = folder / "agent.sock";
+    ToolServer server(makeAntigravityTool(acpTool(folder)), path);
     REQUIRE(server.start() == "");
     AgentProvider provider(path);
     CancelToken token;

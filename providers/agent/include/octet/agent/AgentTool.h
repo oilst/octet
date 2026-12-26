@@ -1,5 +1,5 @@
-// Runs a command line agent of the user for one request. Only the companion app and the
-// standalone app use this code, because a plugin must not start a process.
+// Runs a command line agent of the user for one request. Only the standalone app uses
+// this code, because a plugin must not start a process.
 #pragma once
 #include "octet/core/ModelProvider.h"
 #include <chrono>

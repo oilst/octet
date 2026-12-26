@@ -1,8 +1,8 @@
-// Fake tools and fake companions. The tests wait for events (lines, closed descriptors), never for a time.
+// Fake tools and fake servers. The tests wait for events (lines, closed descriptors), never for a time.
 #pragma once
 #include "octet/agent/AgentProvider.h"
 #include "octet/agent/AgentTool.h"
-#include "octet/agent/CompanionServer.h"
+#include "octet/agent/ToolServer.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -227,15 +227,15 @@ inline int listenAt(const std::string& path) {
 }
 
 /// Takes one connection and one line, and then does what the test wants.
-class FakeCompanion {
+class FakeServer {
 public:
-    FakeCompanion(const std::string& path, std::function<void(RawConnection&)> answer)
+    FakeServer(const std::string& path, std::function<void(RawConnection&)> answer)
         : listener_(listenAt(path)), thread_([this, answer = std::move(answer)] {
               RawConnection client(::accept(listener_, nullptr, nullptr));
               request = client.readLine();
               answer(client);
           }) {}
-    ~FakeCompanion() {
+    ~FakeServer() {
         thread_.join();
         ::close(listener_);
     }

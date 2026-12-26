@@ -20,7 +20,7 @@ const std::array<RouteText, 4> kRouteTexts{
      {Route::agent, "Antigravity", "experimental",
       "Uses the agent tool on this computer with your account. You need no key.",
       "GrooveLM uses the installed agent tool with your account. You need no key. A plugin cannot start the "
-      "tool. Open the GrooveLM app or the GrooveLM Companion app by hand, and keep it open.",
+      "tool. Open the GrooveLM app by hand, select Antigravity there, and keep the app open.",
       "Antigravity sends the text, and the audio if you permit it, to its provider with your account. It can "
       "keep a copy on this computer.",
       "Use Antigravity"},

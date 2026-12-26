@@ -18,7 +18,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [ ] **F8** [Sound modules as opcodes](#f8-sound-modules-as-opcodes)
 - [ ] **F9** [Teach the model to use the sound modules](#f9-teach-the-model-to-use-the-sound-modules)
 - [ ] **F10** [More sound modules](#f10-more-sound-modules)
-- [ ] **F11** [Remove the companion app](#f11-remove-the-companion-app)
+- [x] **F11** [Remove the companion app](#f11-remove-the-companion-app)
 - [ ] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
 - [ ] **F13** [Debug panel](#f13-debug-panel)
 - [ ] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
@@ -223,7 +223,7 @@ Spec: [F11](specs/F11-remove-companion.md)
 - The app GrooveLM Companion goes away. The standalone app starts the agent tool.
 - In a DAW, a plugin can use the agent tool only while the GrooveLM app is open.
 
-Nothing is built yet.
+All parts are built, and automatic tests cover them. The tests use a test tool, not the real `agy`.
 
 ## F12: Explain sound design and composition
 

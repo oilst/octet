@@ -1,8 +1,8 @@
 #include "CommandLineTool.h"
-#include "companion_protocol.h"
 #include "posix_io.h"
 #include "program_search.h"
 #include "temporary_folder.h"
+#include "tool_protocol.h"
 #include <algorithm>
 #include <cerrno>
 #include <cstdlib>

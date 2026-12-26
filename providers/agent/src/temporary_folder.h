@@ -6,7 +6,7 @@
 namespace octet::agent {
 
 /// A new folder that only this user can open. It disappears with the object. Its name has the number of this
-/// process, so that a later companion can find the folders of one that did not end normally.
+/// process, so that a later server can find the folders of one that did not end normally.
 class TemporaryFolder {
 public:
     TemporaryFolder(); // throws std::system_error

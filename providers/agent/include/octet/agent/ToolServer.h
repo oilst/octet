@@ -1,5 +1,4 @@
-// The server that starts the agent tool for each request. It runs in the companion app or in the standalone
-// app. The window of the companion shows its snapshot.
+// The server that starts the agent tool for each request. It runs in the standalone app.
 #pragma once
 #include "octet/agent/AgentTool.h"
 #include <chrono>
@@ -9,11 +8,11 @@
 
 namespace octet {
 
-class CompanionServer {
+class ToolServer {
 public:
     /// The result of start() if a different program has the socket. GrooveLM can use that server.
     static constexpr const char* kServedElsewhere =
-        "The server for the agent tool already runs, in the GrooveLM app or in GrooveLM Companion.";
+        "The server for the agent tool already runs, in a different copy of the GrooveLM app.";
 
     struct Limits {
         /// The time for a client to send its complete request, and to take the answer.
@@ -23,28 +22,22 @@ public:
         std::chrono::milliseconds lookAge{30'000};
     };
 
-    CompanionServer(std::shared_ptr<AgentTool>, std::string socketPath);
-    CompanionServer(std::shared_ptr<AgentTool>, std::string socketPath, Limits);
-    ~CompanionServer(); // calls stop()
+    ToolServer(std::shared_ptr<AgentTool>, std::string socketPath);
+    ToolServer(std::shared_ptr<AgentTool>, std::string socketPath, Limits);
+    ~ToolServer(); // calls stop()
 
-    /// Returns an empty text, or the reason why the server cannot run. See also
-    /// kServedElsewhere. A socket file that a crash left behind is not a problem. A server that runs
-    /// also looks for the tool.
+    /// Returns an empty text, or the reason why the server cannot run. See also kServedElsewhere. A
+    /// socket file that a crash left behind is not a problem. A server that runs also looks for the tool.
     std::string start();
     /// Cancels all requests and waits for them. Removes the socket file.
     void stop();
 
     struct Snapshot {
         bool running = false;
-        std::string toolName;
-        ConnectionStatus tool;
         int activeRequests = 0;
         std::uint64_t finishedRequests = 0;
     };
     Snapshot snapshot() const; // any thread, returns at once
-    /// Looks for the tool and its sign-in state again, on a thread of the server, because the user wants it.
-    /// Does nothing if the server does not run.
-    void refreshTool();
 
 private:
     struct Impl;

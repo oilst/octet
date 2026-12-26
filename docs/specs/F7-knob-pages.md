@@ -622,9 +622,9 @@ usual estimate, only the last request does not fit. With the high estimate, the 
 rare, so GrooveLM does not cut them. The lines of 16 locked knobs need 1,705 bytes at most, before F7 368 for 4. The
 values of an audio file (F5) are not in this table.
 
-No limit of GrooveLM is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
-OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair can have
-3,000.
+No limit of GrooveLM is near: a text for the server of the agent tool can have 512 KiB, and its answer 4 MiB. The Claude
+API and OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair
+can have 3,000.
 
 An answer needs about 750 bytes more for its knobs, and the first four hand-written parts have 2,770 to 3,663 bytes. The
 largest possible answer has 37,328 bytes. This is below the 40,000 bytes of `kMaxPreviousAnswerBytes`. The time that a

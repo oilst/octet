@@ -1,6 +1,5 @@
-// The agent provider: a CompanionServer starts an agent tool of the user for each request (requirement M2).
-// The server runs in the companion app or in the standalone app. This class only talks to it, and never
-// starts a process.
+// The agent provider: a ToolServer starts an agent tool of the user for each request (requirement M2).
+// The server runs in the standalone app. This class only talks to it, and never starts a process.
 #pragma once
 #include "octet/core/ModelProvider.h"
 #include <chrono>
@@ -14,8 +13,8 @@ class AgentProvider final : public ModelProvider {
 public:
     static constexpr const char* kId = "agent";
 
-    /// How long the provider waits for the companion. They are longer than the limits of the companion, so
-    /// that they only matter if the companion hangs.
+    /// How long the provider waits for the server. They are longer than the limits of the server, so that
+    /// they only matter if the server hangs.
     struct Limits {
         std::chrono::milliseconds status{40'000};
         std::chrono::milliseconds run{200'000};

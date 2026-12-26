@@ -300,8 +300,6 @@ provider gives real numbers.
 | [features.md](../features.md), F2 | The text of the checkbox is "Match harmony to existing tracks". The tick when F2 is ready |
 | `kPrivacyText` in [RouteText.cpp](../../app/src/ui/RouteText.cpp), and the [README](../../README.md) | The new sentence (Q8) |
 
-The text of GrooveLM Companion stays, because it speaks only of "the text that GrooveLM gives it".
-
 ## Tests
 
 In `tests/core`:

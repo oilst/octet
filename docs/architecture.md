@@ -10,7 +10,6 @@ providers/claude/   the Claude API as a model provider (no JUCE)
 providers/openrouter/  OpenRouter as a model provider (no JUCE)
 providers/agent/    the connection to an agent tool, the server that starts it, and the tools (no JUCE)
 providers/macos/    the keychain and the network of macOS
-companion/          the app GrooveLM Companion, which starts an agent tool for GrooveLM in a DAW
 tools/              octet_render, an offline renderer, octet_generate, which measures a model provider,
                     octet_modules_map, which measures the sound modules, and listening_page.py, which makes a page
                     to hear and rate tracks
@@ -338,7 +337,7 @@ load:  PresetStore ── menu of TrackActions ── SessionController::loadPre
 ```
 SessionController ── ModelProvider ─┬─ ClaudeProvider ── HTTPS ── Claude API
                                     ├─ OpenRouterProvider ── HTTPS ── OpenRouter ── a company with the model
-                                    └─ AgentProvider ── socket ── CompanionServer ── agent tool
+                                    └─ AgentProvider ── socket ── ToolServer ── agent tool
 ```
 
 `ModelConnection` in the app has the choice of the user, all providers and the thread that looks at their state. All
@@ -351,15 +350,16 @@ A look at the provider does not show each problem. For this reason, the provider
 that a request found, also if the next look is good. The problem ends after a fixed time or the time that the service
 gives, or earlier with the next request, a new key or "Check again".
 
-`CompanionServer` runs in the standalone app or in GrooveLM Companion, never in a plugin. The first of the two programs
-has the server, and the other one uses it. In the standalone app, the provider asks for a server before each question.
-So the server starts only if the user selects the agent tool, and the app takes over if GrooveLM Companion ends.
-GrooveLM Companion tries again each three seconds while the standalone app has the server.
+`ToolServer` runs in the standalone app, never in a plugin. `AgentServer` owns it. The provider of the app asks for a
+server before each question, so the server starts only if the user selects the agent tool. In a DAW, a plugin can use
+the agent tool only while the GrooveLM app is open. If the user opens two copies of the app, the first one has the
+server. The second one uses it, and takes over if the first one ends. A signal, for example from `kill`, also stops the
+running tools before the app ends (`StopSignals`).
 
-The socket is `companion-2.sock` in the same folder. The number is the version of the protocol, so an older companion that
-still runs does not stop a new app. One connection has one request and one answer, each as one line of
-JSON. The client closes the connection to cancel. The server accepts only programs of the same user. The protocol has the
-version 2. If the versions of the plugin and the server are different, the user reads that the programs do not fit.
+The socket is `agent-2.sock` in the same folder. The number is the version of the protocol, so an older server that
+still runs does not stop a new app. One connection has one request and one answer, each as one line of JSON. The client
+closes the connection to cancel. The server accepts only programs of the same user. The protocol has the version 2. If
+the versions of the plugin and the server are different, the user reads that the programs do not fit.
 
 A request can have an audio clip (`ModelRequest::clip`, F5):
 

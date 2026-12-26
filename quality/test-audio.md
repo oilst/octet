@@ -33,9 +33,9 @@ Run all commands from the root of the repository, in one terminal window. This s
    cmake --preset core && cmake --build --preset core --target octet_generate octet_render
    ```
 
-2. Build the apps from the same source, see [Build](../README.md#build). Quit all other copies of GrooveLM and of
-   GrooveLM Companion. Open the new GrooveLM Companion. Its window must show that you are signed in. A GrooveLM
-   Companion with an older version does not help the new programs, because it uses a different socket.
+2. Build the app from the same source, see [Build](../README.md#build). Quit all other copies of GrooveLM. Open the new
+   GrooveLM app and select Antigravity in the model settings. The state must be "connected". Keep the app open during
+   the test.
 3. Make ten clips of 14 to 27 seconds from tracks of the quality test:
 
    ```bash

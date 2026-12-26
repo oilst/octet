@@ -1,4 +1,4 @@
-// A model connection for tests. It never uses the keychain, the network, the companion app or the settings
+// A model connection for tests. It never uses the keychain, the network, an agent tool or the settings
 // of the user.
 #pragma once
 #include "FakeProvider.h"

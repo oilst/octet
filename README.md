@@ -46,7 +46,7 @@ GrooveLM asks for a provider when you open it the first time. Nothing goes to a 
 |---|---|
 | Claude API (recommended) | A key from the [Claude Console](https://platform.claude.com) |
 | OpenRouter | A key from [OpenRouter](https://openrouter.ai) |
-| Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the GrooveLM app or the app GrooveLM Companion must also be open |
+| Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the GrooveLM app must also be open, with Antigravity selected |
 
 GrooveLM sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session to the
 provider. If you add an audio file, it sends measured values of it. It sends the audio only after you permit it, and
@@ -118,12 +118,7 @@ ctest --preset dev
 | `sanitize` | As `core`, with the address and undefined behaviour sanitizers |
 | `release` | All targets as universal binaries (Apple silicon and Intel) |
 
-The preset `dev` makes these two apps:
-
-| App | Path |
-|---|---|
-| GrooveLM | `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app` |
-| GrooveLM Companion, for an agent tool in a DAW | `build/dev/companion/OctetCompanion_artefacts/RelWithDebInfo/GrooveLM Companion.app` |
+The preset `dev` makes the app `build/dev/app/Octet_artefacts/RelWithDebInfo/Standalone/GrooveLM.app`.
 
 The build does not install the plugins. To copy them to your user plug-in folders, configure with
 `-DOCTET_INSTALL_PLUGINS=ON`.

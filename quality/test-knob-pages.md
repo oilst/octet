@@ -38,8 +38,9 @@ Run all commands from the root of the repository, in one terminal window. This s
    cmake --preset core && cmake --build --preset core --target octet_generate octet_render
    ```
 
-4. For Antigravity, build the apps from the same source, see [Build](../README.md#build). Quit all other copies of
-   GrooveLM and of GrooveLM Companion. Open the new GrooveLM Companion. Its window must show that you are signed in.
+4. For Antigravity, build the app from the same source, see [Build](../README.md#build). Quit all other copies of
+   GrooveLM. Open the new GrooveLM app and select Antigravity in the model settings. The state must be "connected". Keep
+   the app open during the test.
 5. Choose ten prompts, one or two from each kind of sound:
 
    ```bash

@@ -1,4 +1,4 @@
-#include "companion_protocol.h"
+#include "tool_protocol.h"
 #include "octet/core/Base64.h"
 #include "octet/core/JsonReader.h"
 #include <algorithm>
@@ -11,7 +11,7 @@ namespace {
 
 constexpr std::size_t kMaxJsonDepth = 64;
 constexpr const char* kVersionMessage =
-    "The programs of GrooveLM have different versions. Update GrooveLM and GrooveLM Companion.";
+    "The programs of GrooveLM have different versions. Update the GrooveLM app and the plugin.";
 
 // These names are part of the protocol, so they are separate from the names for the user.
 constexpr std::array<std::pair<const char*, ConnectionState>, 5> kStates{{
@@ -193,7 +193,7 @@ std::string writeReply(const Reply& reply) {
 
 std::string readReply(std::string_view line, Reply& reply) {
     constexpr const char* unreadable = "GrooveLM cannot read the answer of the server for the agent tool. "
-                                       "Update GrooveLM and GrooveLM Companion.";
+                                       "Update the GrooveLM app and the plugin.";
     Json message;
     if (std::string problem = readMessage(line, message, unreadable); !problem.empty())
         return problem;

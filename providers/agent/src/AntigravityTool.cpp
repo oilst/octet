@@ -1,5 +1,5 @@
 #include "AntigravityTool.h"
-#include "companion_protocol.h"
+#include "tool_protocol.h"
 #include <algorithm>
 #include <cctype>
 #include <initializer_list>

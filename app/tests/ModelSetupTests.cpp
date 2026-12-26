@@ -1,6 +1,7 @@
 // The model screen (requirements U9, M4 to M6, M8, Q8, G12), with a fake connection.
 #include "EditorTestSupport.h"
 #include "FakeWindow.h"
+#include "ui/RouteText.h"
 #include <catch2/generators/catch_generators.hpp>
 
 using namespace octet;
@@ -120,7 +121,7 @@ TEST_CASE("The first run recommends the Claude API, and only the main button mak
     click(setup, kNone);
     click(setup, kAgent);
     CHECK(shownText(setup).contains(isInstalled ? "found on this computer" : "Install Antigravity"));
-    CHECK(shownText(setup).contains("the GrooveLM Companion app by hand"));
+    CHECK(shownText(setup).contains("Open the GrooveLM app by hand"));
     CHECK_FALSE(fake.connection->view().isSetUp);
     CHECK(shownText(setup).contains("State: not active"));
     click(setup, "Use Antigravity");
@@ -375,8 +376,18 @@ TEST_CASE("The text about the agent tool tells which program must be open") { //
     fake.parts.startsAgentTool = startsAgentTool;
     OpenEditor host(std::make_shared<ModelConnection>(fake.parts));
     click(host.header(), "Model: connected");
-    CHECK(shownText(host.setup()).contains("GrooveLM Companion") != startsAgentTool);
+    CHECK(shownText(host.setup()).contains("Open the GrooveLM app by hand") != startsAgentTool);
     CHECK(shownText(host.setup()).contains("GrooveLM in a DAW can also use the tool") == startsAgentTool);
+}
+
+TEST_CASE("No text about a route names a different app") { // F11
+    juce::StringArray texts{kOwnAgentDetails, kPrivacyText};
+    for (const RouteText& text : kRouteTexts)
+        texts.addArray({text.title, text.label, text.summary, text.details, text.privacy, text.mainButton});
+    for (const auto& text : texts) {
+        CAPTURE(text);
+        CHECK_FALSE(text.contains("ompanion"));
+    }
 }
 
 TEST_CASE("The models of the short list need no Show all, and they come after the tested ones") { // M6

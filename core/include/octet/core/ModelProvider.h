@@ -16,7 +16,7 @@ enum class ConnectionState {
     notSignedIn,  // the agent tool needs a sign-in, or the API refuses the key
     connected,
     rateLimited,
-    error // for example no network, or the companion app is not running
+    error // for example no network, or the app with the agent tool is not open
 };
 std::string_view name(ConnectionState); // in the core library
 

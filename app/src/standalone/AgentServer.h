@@ -1,8 +1,8 @@
-// The server for the agent tool in the standalone app (requirement M2). With it, Antigravity works without
-// the companion app. A plugin in a different program can also use it while the standalone app is open.
+// The server for the agent tool in the standalone app (requirement M2). A plugin in a different
+// program can also use it while the standalone app is open.
 #pragma once
 #include "octet/agent/AgentProvider.h"
-#include "octet/agent/CompanionServer.h"
+#include "octet/agent/ToolServer.h"
 #include <string>
 
 namespace octet {
@@ -18,7 +18,7 @@ public:
     AgentProvider::ServerStart ensure();
 
 private:
-    CompanionServer server_;
+    ToolServer server_;
 };
 
 } // namespace octet

@@ -74,13 +74,8 @@ target_link_libraries(Octet
 file(GLOB OCTET_STANDALONE_SOURCES CONFIGURE_DEPENDS src/standalone/*.cpp)
 target_sources(Octet_Standalone PRIVATE ${OCTET_STANDALONE_SOURCES})
 target_link_libraries(Octet_Standalone PRIVATE octet_brand)
-# The server for the agent tool uses a private header of the agent library, as the companion app does.
-target_include_directories(Octet_Standalone PRIVATE
-    ${PROJECT_SOURCE_DIR}/companion/src
-    ${PROJECT_SOURCE_DIR}/providers/agent/src)
-if(APPLE)
-    target_sources(Octet_Standalone PRIVATE ${PROJECT_SOURCE_DIR}/companion/src/StopSignals.cpp)
-endif()
+# The server for the agent tool uses a private header of the agent library.
+target_include_directories(Octet_Standalone PRIVATE ${PROJECT_SOURCE_DIR}/providers/agent/src)
 
 # Only the entry points of a plugin are visible. If not, macOS connects symbols of the plugin with those of a host or of
 # a different plugin that also uses JUCE. The two then share objects, and the host can stop.
@@ -149,6 +144,7 @@ if(OCTET_BUILD_TESTS)
         src/standalone/Recorder.cpp
         src/standalone/RecordingWriter.cpp
         src/standalone/SessionDocument.cpp
+        src/standalone/StopSignals.cpp
         ${PROJECT_SOURCE_DIR}/tests/csound/LockWatch.cpp)
     octet_link_shell(octet_app_tests)
     target_include_directories(octet_app_tests PRIVATE

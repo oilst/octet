@@ -1,17 +1,17 @@
-#include "octet/agent/CompanionAddress.h"
+#include "octet/agent/AgentAddress.h"
 #include "AntigravityTool.h"
-#include "companion_protocol.h"
 #include "program_search.h"
+#include "tool_protocol.h"
 
 namespace octet {
 
-std::string defaultCompanionSocket() {
+std::string defaultAgentSocket() {
     // homeFolder() has the reason why this is not HOME.
     try {
         const std::string home = agent::homeFolder();
         if (home.empty())
             return home;
-        return home + "/Library/Application Support/GrooveLM/companion-" +
+        return home + "/Library/Application Support/GrooveLM/agent-" +
                std::to_string(agent::kProtocolVersion) + ".sock";
     } catch (...) {
         return {};

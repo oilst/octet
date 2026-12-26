@@ -32,11 +32,12 @@ hosts run plugins in a sandbox.
    goes only into the version list.
 7. **A local server starts the agent tool.** It listens on a Unix domain socket in the user folder, with permissions for
    this user only. A TCP port would be open for each web page and each other user of the computer. The server starts the
-   agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this server,
-   so it needs no second app. A plugin must not start a process. In a DAW, the user opens the standalone app or the
-   small app GrooveLM Companion by hand. A request with audio uses the Agent Client Protocol of the same tool, because
-   the headless mode accepts only text. A custom agent without tools and a hook that denies each tool keep the tools
-   off. If a tool runs, the server stops the request.
+   agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this server.
+   A plugin must not start a process. In a DAW, the user opens the standalone app by hand, and the plugin uses its
+   server. An earlier version also had a small companion app with the same server. It is gone (F11), because the
+   standalone app already does its work, and one app is easier for the user. A request with audio uses the Agent Client
+   Protocol of the same tool, because the headless mode accepts only text. A custom agent without tools and a hook that
+   denies each tool keep the tools off. If a tool runs, the server stops the request.
 8. **The keys are in the keychain of macOS.** The settings file has the choice of the provider and of the model, and a
    random text that tells other programs with GrooveLM about a new key. It never has a key, and a session also never has one
    (M5).
@@ -49,7 +50,7 @@ hosts run plugins in a sandbox.
 
 ## Consequences
 
-- One more app, GrooveLM Companion, belongs to the release. Only a user of an agent tool in a DAW needs it.
+- The release has only one app. A user of an agent tool in a DAW must keep the standalone app open.
 - macOS connects a keychain item with the program that wrote it. If a different host reads the key, macOS asks the user
   for permission.
 - In a host with a sandbox, the socket or the network can be blocked. The user gets a message. The settings and the

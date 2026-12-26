@@ -1,6 +1,6 @@
 #include "model/ModelConnection.h"
+#include "octet/agent/AgentAddress.h"
 #include "octet/agent/AgentProvider.h"
-#include "octet/agent/CompanionAddress.h"
 #include "octet/claude/ClaudeProvider.h"
 #include "octet/macos/Keychain.h"
 #include "octet/macos/UrlSessionTransport.h"
@@ -62,7 +62,7 @@ ModelConnection::Parts makeRealParts(AgentProvider::ServerStarter startServer) {
     const auto transport = std::make_shared<UrlSessionTransport>();
     ModelConnection::Parts parts;
     parts.startsAgentTool = startServer != nullptr;
-    const auto agent = std::make_shared<AgentProvider>(defaultCompanionSocket(), std::move(startServer));
+    const auto agent = std::make_shared<AgentProvider>(defaultAgentSocket(), std::move(startServer));
     parts.agent = agent;
     parts.lookAgainAtAgent = [agent] { agent->lookAgain(); };
     parts.apis[Route::claudeApi] =

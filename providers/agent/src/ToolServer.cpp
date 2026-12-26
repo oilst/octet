@@ -1,6 +1,6 @@
-#include "octet/agent/CompanionServer.h"
-#include "companion_protocol.h"
+#include "octet/agent/ToolServer.h"
 #include "posix_io.h"
+#include "tool_protocol.h"
 #include <array>
 #include <atomic>
 #include <cerrno>
@@ -49,7 +49,7 @@ std::string makeFolder(const std::string& socketPath) {
     if (::mkdir(folder.c_str(), S_IRWXU) == 0)
         return {};
     std::string problem = systemMessage("GrooveLM cannot make the folder " + folder.string());
-    // A different companion can make it at the same time.
+    // A different server can make it at the same time.
     return std::filesystem::is_directory(folder, error) ? std::string() : problem;
 }
 
@@ -62,7 +62,7 @@ std::string lockSocket(const std::string& socketPath, Descriptor& lock) {
         return systemMessage("GrooveLM cannot open " + path);
     if (::flock(lock.get(), LOCK_EX | LOCK_NB) == 0)
         return {};
-    return errno == EWOULDBLOCK ? CompanionServer::kServedElsewhere
+    return errno == EWOULDBLOCK ? ToolServer::kServedElsewhere
                                 : systemMessage("GrooveLM cannot lock " + path);
 }
 
@@ -71,7 +71,7 @@ bool isSocketFile(const std::string& path) {
     return ::lstat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode);
 }
 
-/// Removes the socket file of a companion that crashed.
+/// Removes the socket file of a server that crashed.
 std::string removeOldSocket(const std::string& path, const sockaddr_un& address, int wake,
                             Deadline deadline) {
     struct stat info{};
@@ -82,7 +82,7 @@ std::string removeOldSocket(const std::string& path, const sockaddr_un& address,
     const Descriptor probe = makeSocket();
     errno = connectTo(probe.get(), address, wake, deadline);
     if (errno == 0)
-        return CompanionServer::kServedElsewhere;
+        return ToolServer::kServedElsewhere;
     if (errno != ECONNREFUSED)
         return systemMessage("GrooveLM cannot use " + path);
     if (::unlink(path.c_str()) != 0)
@@ -111,14 +111,13 @@ bool isSameUser(int client) {
 
 } // namespace
 
-struct CompanionServer::Impl {
+struct ToolServer::Impl {
     Impl(std::shared_ptr<AgentTool> agentTool, std::string socketPath, Limits serverLimits)
         : tool(std::move(agentTool)), path(std::move(socketPath)), limits(serverLimits) {}
 
     std::string start();
     void stop();
     Snapshot snapshot() const;
-    void refreshTool();
 
 private:
     std::string open();
@@ -159,7 +158,7 @@ private:
     CancelToken* currentLook = nullptr;
 };
 
-std::string CompanionServer::Impl::start() {
+std::string ToolServer::Impl::start() {
     const std::lock_guard lifecycleLock(lifecycle);
     if (stopSignal)
         return {};
@@ -185,7 +184,7 @@ std::string CompanionServer::Impl::start() {
 }
 
 /// Makes the socket. If there is a problem, close() removes what is there already.
-std::string CompanionServer::Impl::open() {
+std::string ToolServer::Impl::open() {
     sockaddr_un address{};
     if (std::string problem = makeAddress(path, address); !problem.empty())
         return problem;
@@ -205,13 +204,13 @@ std::string CompanionServer::Impl::open() {
     return {};
 }
 
-void CompanionServer::Impl::stop() {
+void ToolServer::Impl::stop() {
     const std::lock_guard lifecycleLock(lifecycle);
     if (stopSignal)
         close();
 }
 
-void CompanionServer::Impl::close() {
+void ToolServer::Impl::close() {
     stopSignal->signal();
     {
         const std::lock_guard stateLock(mutex);
@@ -230,14 +229,12 @@ void CompanionServer::Impl::close() {
     if (listener.isOpen() && isSocketFile(path))
         ::unlink(path.c_str());
     listener.close();
-    lock.close(); // last, because a different companion can start now
+    lock.close(); // last, because a different server can start now
     stopSignal.reset();
 }
 
-CompanionServer::Snapshot CompanionServer::Impl::snapshot() const {
+ToolServer::Snapshot ToolServer::Impl::snapshot() const {
     Snapshot result;
-    result.toolName = tool->name();
-    result.tool = tool->status();
     const std::lock_guard stateLock(mutex);
     result.running = isRunning;
     result.activeRequests = activeRequests;
@@ -245,21 +242,10 @@ CompanionServer::Snapshot CompanionServer::Impl::snapshot() const {
     return result;
 }
 
-void CompanionServer::Impl::refreshTool() {
-    tool->forgetLimit();
-    {
-        const std::lock_guard stateLock(mutex);
-        if (!isRunning)
-            return;
-        ++wantedLooks;
-    }
-    changed.notify_all();
-}
-
 // --- the thread that looks for the tool ---
 
 /// One look answers all requests that arrived before it started.
-void CompanionServer::Impl::lookForTool() {
+void ToolServer::Impl::lookForTool() {
     std::unique_lock stateLock(mutex);
     for (;;) {
         changed.wait(stateLock, [&] { return !isRunning || wantedLooks > finishedLooks; });
@@ -285,7 +271,7 @@ void CompanionServer::Impl::lookForTool() {
 
 /// Waits for a look that starts after this call, because an older one can miss a new sign-in. Only the first
 /// look of a new server is good enough, because it just started.
-void CompanionServer::Impl::waitForLook(CancelToken& token) {
+void ToolServer::Impl::waitForLook(CancelToken& token) {
     bool isCancelled = false; // the token has its own mutex, so the wait below cannot ask it
     const CancelToken::Scope scope(token, [&] {
         {
@@ -301,7 +287,7 @@ void CompanionServer::Impl::waitForLook(CancelToken& token) {
 }
 
 /// So the server sees a sign-in or a sign-out of the user also if nobody asks for a new look.
-void CompanionServer::Impl::lookIfOld() {
+void ToolServer::Impl::lookIfOld() {
     {
         const std::lock_guard stateLock(mutex);
         const bool isLooking = wantedLooks > finishedLooks;
@@ -314,7 +300,7 @@ void CompanionServer::Impl::lookIfOld() {
 
 // --- the thread that accepts clients ---
 
-void CompanionServer::Impl::acceptClients() {
+void ToolServer::Impl::acceptClients() {
     const int stop = stopSignal->descriptor();
     while (waitFor(listener.get(), POLLIN, stop, after(std::chrono::hours(1))) != IoEnd::cancelled) {
         Descriptor client(::accept(listener.get(), nullptr, nullptr));
@@ -335,7 +321,7 @@ void CompanionServer::Impl::acceptClients() {
     }
 }
 
-void CompanionServer::Impl::addConnection(Descriptor client) {
+void ToolServer::Impl::addConnection(Descriptor client) {
     try {
         if (connections.size() >= kMaxConnections) {
             Reply reply;
@@ -361,7 +347,7 @@ void CompanionServer::Impl::addConnection(Descriptor client) {
 
 // --- the threads of the connections ---
 
-void CompanionServer::Impl::serve(int client) {
+void ToolServer::Impl::serve(int client) {
     std::string line;
     switch (readLine(client, line, kMaxRequestBytes, stopSignal->descriptor(), after(limits.transfer))) {
     case IoEnd::done:
@@ -380,7 +366,7 @@ void CompanionServer::Impl::serve(int client) {
 }
 
 /// Empty if nobody waits for the answer.
-std::optional<Reply> CompanionServer::Impl::answerLine(int client, const std::string& line) {
+std::optional<Reply> ToolServer::Impl::answerLine(int client, const std::string& line) {
     Request request;
     Reply reply;
     reply.error = readRequest(line, request);
@@ -402,7 +388,7 @@ std::optional<Reply> CompanionServer::Impl::answerLine(int client, const std::st
     return reply;
 }
 
-ModelAnswer CompanionServer::Impl::runTool(const ModelRequest& request, CancelToken& token) {
+ModelAnswer ToolServer::Impl::runTool(const ModelRequest& request, CancelToken& token) {
     {
         const std::lock_guard stateLock(mutex);
         if (activeRequests >= kMaxActiveRequests)
@@ -428,7 +414,7 @@ ModelAnswer CompanionServer::Impl::runTool(const ModelRequest& request, CancelTo
 
 /// Runs `work` on a second thread, while this thread watches the client. If the client closes the connection
 /// or the server stops, it cancels the work and returns false. Always waits for the end of the work.
-bool CompanionServer::Impl::runWatched(int client, const std::function<void(CancelToken&)>& work) {
+bool ToolServer::Impl::runWatched(int client, const std::function<void(CancelToken&)>& work) {
     CancelToken token;
     const WakePipe finished;
     std::thread worker([&] {
@@ -446,7 +432,7 @@ bool CompanionServer::Impl::runWatched(int client, const std::function<void(Canc
 }
 
 /// Returns true when the work is finished, and false when nobody needs it.
-bool CompanionServer::Impl::isStillWanted(int client, int finished) const {
+bool ToolServer::Impl::isStillWanted(int client, int finished) const {
     for (;;) {
         std::array<pollfd, 3> entries{
             {{finished, POLLIN, 0}, {stopSignal->descriptor(), POLLIN, 0}, {client, POLLIN, 0}}};
@@ -467,7 +453,7 @@ bool CompanionServer::Impl::isStillWanted(int client, int finished) const {
     }
 }
 
-void CompanionServer::Impl::send(int client, const Reply& reply) const {
+void ToolServer::Impl::send(int client, const Reply& reply) const {
     std::string line = writeReply(reply);
     if (line.size() > kMaxReplyBytes) {
         Reply shorter = reply;
@@ -478,36 +464,32 @@ void CompanionServer::Impl::send(int client, const Reply& reply) const {
     writeAll(client, line, stopSignal->descriptor(), after(limits.transfer));
 }
 
-ToolReport CompanionServer::Impl::report() const {
+ToolReport ToolServer::Impl::report() const {
     return {tool->name(), tool->isInstalled(), tool->status(), tool->models()};
 }
 
 // --- the public functions ---
 
-CompanionServer::CompanionServer(std::shared_ptr<AgentTool> tool, std::string socketPath)
-    : CompanionServer(std::move(tool), std::move(socketPath), Limits()) {}
+ToolServer::ToolServer(std::shared_ptr<AgentTool> tool, std::string socketPath)
+    : ToolServer(std::move(tool), std::move(socketPath), Limits()) {}
 
-CompanionServer::CompanionServer(std::shared_ptr<AgentTool> tool, std::string socketPath, Limits limits)
+ToolServer::ToolServer(std::shared_ptr<AgentTool> tool, std::string socketPath, Limits limits)
     : impl_(std::make_unique<Impl>(std::move(tool), std::move(socketPath), limits)) {}
 
-CompanionServer::~CompanionServer() {
+ToolServer::~ToolServer() {
     stop();
 }
 
-std::string CompanionServer::start() {
+std::string ToolServer::start() {
     return impl_->start();
 }
 
-void CompanionServer::stop() {
+void ToolServer::stop() {
     impl_->stop();
 }
 
-CompanionServer::Snapshot CompanionServer::snapshot() const {
+ToolServer::Snapshot ToolServer::snapshot() const {
     return impl_->snapshot();
-}
-
-void CompanionServer::refreshTool() {
-    impl_->refreshTool();
 }
 
 } // namespace octet

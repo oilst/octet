@@ -7,7 +7,7 @@
 namespace octet::agent {
 
 /// The home folder from the user database, or an empty text. It is not HOME or NSHomeDirectory: a host in a
-/// sandbox has a different home folder there, and the plugin would not find the companion or the tool.
+/// sandbox has a different home folder there, and the plugin would not find the server or the tool.
 std::string homeFolder();
 /// The path of an executable file, or an empty text. An app that starts from the Finder has a short PATH, so
 /// the function also looks in the usual folders for tools.

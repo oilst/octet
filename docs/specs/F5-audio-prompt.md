@@ -468,12 +468,12 @@ two files, because `agy acp` has no argument for permissions:
   cancel comes while the command runs, GrooveLM starts it one more time with this limit. Only an id with letters, digits
   and `-` that does not start with `-` is permitted. A failure has no effect.
 
-### Companion protocol
+### Protocol of the server for the agent tool
 
-- `kProtocolVersion` is 2, and the socket is `companion-2.sock`. Each version of the protocol has its own socket,
-  because the standalone app must not use an older companion that still runs. It starts its own server (M2). If a
+- `kProtocolVersion` is 2, and the socket is `agent-2.sock`. Each version of the protocol has its own socket,
+  because the standalone app must not use an older server that still runs. It starts its own server (M2). If a
   different version uses the socket nevertheless, the message is the one of today ("The programs of GrooveLM have
-  different versions. Update GrooveLM and GrooveLM Companion.").
+  different versions. Update the GrooveLM app and the plugin.").
 - The request has the optional member `clip` (base64 of the WAV). A model has the member `audio` with "none", "unknown"
   or "supported". The answer has `usedAudio`.
 - `kMaxRequestBytes` is 5 MB. The text without the clip has 512 KB at most, as before. The server refuses a decoded clip
@@ -526,7 +526,6 @@ Texts that change. F2 changes the first text also, so replace only the named sen
 | `kPrivacyText` in [RouteText.cpp](../../app/src/ui/RouteText.cpp) | "GrooveLM never sends audio." | "If you add an audio file, GrooveLM sends measured values of it, for example the key, the tempo and the notes. It sends the audio only after you permit it, and only to a model that accepts audio. GrooveLM never sends other audio or the name of the file." |
 | OpenRouter privacy, same file | "OpenRouter sends the text to a company that offers the model. [...] do not store the text to train models. A company can still keep the text for some time" | "OpenRouter sends the text, and the audio if you permit it, to a company that offers the model. [...] do not store the data to train models. A company can still keep the data for some time" |
 | Antigravity privacy, same file (empty today) | "" | "Antigravity sends the text, and the audio if you permit it, to its provider with your account. It can keep a copy on this computer." |
-| Privacy in [CompanionView.cpp](../../companion/src/CompanionView.cpp) | "GrooveLM Companion sends the text that GrooveLM gives it to the installed tool. The tool sends the text to its provider with your account. GrooveLM Companion never sends audio." | "GrooveLM Companion sends the text that GrooveLM gives it to the installed tool. If you add an audio file in GrooveLM and permit the upload, it also sends this audio. The tool sends both to its provider with your account, and it can keep a copy on this computer." |
 | [README.md](../../README.md), Models | "It never sends audio." | "If you add an audio file, it sends measured values of it. It sends the audio only after you permit it, and only to a model that accepts audio." |
 
 ## Tests
@@ -543,7 +542,7 @@ No test uses a real provider or a real `agy`. The test signals come from code.
 | `tests/openrouter/request_test.cpp`, `error_test.cpp`, `model_list_test.cpp` | Content list with the clip, plain text without it. No repeat with a clip. 400 and 413. `audio` from the list |
 | `tests/agent/acp_client_test.cpp` (new) | A script as `agy`: good run, no audio ability, unknown model, model with effort, permission request, tool call that starts, a change of an option before and during the answer, -32000, -32602, end in the middle, cancel, 5 MB of input, output without an end, no output |
 | `tests/agent/antigravity_tool_test.cpp` | Arguments, both files in the folder, fallback to the headless way, delete command, a wrong session id, nothing stays on the disk after success, error, crash and cancel |
-| `tests/agent/companion_test.cpp` | Version 2, a clip of 30 s goes through, a clip that is too large, a damaged base64 text |
+| `tests/agent/tool_server_test.cpp` | Version 2, a clip of 30 s goes through, a clip that is too large, a damaged base64 text |
 | `tests/integration/provider_measurement_test.cpp` | The options of `octet_generate`: the formats of the clip, the values and the audio in the requests |
 | `app/tests/AudioFileTests.cpp` (new) | WAV, AIFF, FLAC and Ogg with 8 to 192 kHz, M4A and CAF, 1 to 8 channels. Opposite channels. A WAV and an AIFF file that end too early. A file with the same length but new content. Each error of the table. A pipe, a damaged header, a file that changes during the read, a cancel at each step. The editor closes during a job. A processor stops during a job. Duplicate, undo and a different session during a job. The audio thread has no lock |
 | `app/tests/ModelConnectionTests.cpp` | The permission: for all routes and programs, old files, damaged files, a choice that a different program stored |
@@ -551,8 +550,7 @@ No test uses a real provider or a real `agy`. The test signals come from code.
 | `app/tests/AudioViewTests.cpp` (new) | Each destination line. The question with its three answers, only one time, stored in the settings. A different provider at the answer. An early press. The mouse wheel on the strip. The texts for the screen reader. The track, the session or the editor is gone at the answer. Keys and names of all controls. Generate from the pad also asks. The strip: one measurement for each movement, a new view during a drag, and paint only after a change. The host hears nothing. The layout at the three sizes |
 | `app/tests/ModelSetupTests.cpp` | The new privacy texts, for each route. The test of today has the old sentence |
 
-The text of `CompanionView` has no test today, so read it in the snapshot of the companion or by eye. New test folders
-and files must go into `tests/CMakeLists.txt` and `app/CMakeLists.txt`.
+New test folders and files must go into `tests/CMakeLists.txt` and `app/CMakeLists.txt`.
 
 `octet_ui_snapshot` shows the audio rows in each state and the question, at the three sizes.
 
@@ -568,7 +566,7 @@ The owner decided to build the steps 2 to 10 without waiting for step 1.
 3. The data in `core`, `describeAudio`, the controller functions and their tests. Nothing sets a file yet.
 4. OpenRouter: the clip and the list of the models.
 5. `ChildDialogue` and `runAcp` with the test script.
-6. The companion protocol 2, `AgentProvider`, `audioRun`, the fallback and the delete command.
+6. The version 2 of the protocol, `AgentProvider`, `audioRun`, the fallback and the delete command.
 7. `AudioFileReader` and `AudioLoader`.
 8. The permission in `ModelConnection`, and `PluginProcessor::generate`.
 9. The interface, the question and all privacy texts in one merge. Before this merge, no user can load a file, so the

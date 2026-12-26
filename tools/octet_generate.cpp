@@ -2,8 +2,8 @@
 // example for the gate of phase 2. See quality/measure-provider.md.
 #include "ClipFile.h"
 #include "ProviderMeasurement.h"
+#include "octet/agent/AgentAddress.h"
 #include "octet/agent/AgentProvider.h"
-#include "octet/agent/CompanionAddress.h"
 #include "octet/claude/ClaudeProvider.h"
 #include "octet/csound/CsoundBackend.h"
 #include "octet/macos/Keychain.h"
@@ -44,7 +44,7 @@ constexpr const char* kHelp =
     costs 2 or 3 requests.
     --provider claude      the Claude API with the key that GrooveLM saved in the keychain
     --provider openrouter  OpenRouter with the key that GrooveLM saved in the keychain
-    --provider agent       the agent tool. GrooveLM Companion must run, or the GrooveLM app with Antigravity
+    --provider agent       the agent tool. The GrooveLM app must be open, and Antigravity selected there
     --prompts FILE         the format of quality/prompts.tsv: number, group, tempo, root, mode, prompt. You
                            can give this option more than one time
     --output FOLDER        a new folder, or a folder without results
@@ -215,7 +215,7 @@ std::string readKeyFromStdin() {
 std::shared_ptr<ModelProvider> makeProvider(const Arguments& arguments, std::shared_ptr<RequestMeter> meter) {
     if (arguments.provider == "agent")
         return meterProvider(std::make_shared<AgentProvider>(
-                                 arguments.socket.empty() ? defaultCompanionSocket() : arguments.socket),
+                                 arguments.socket.empty() ? defaultAgentSocket() : arguments.socket),
                              std::move(meter));
     const bool isClaude = arguments.provider == "claude";
     std::function<ApiKey()> readKey = [isClaude] {

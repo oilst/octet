@@ -101,7 +101,7 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | M1 | Tested | Three providers use the same contract. A request can have an audio clip (F5) |
-| M2 | Partial | The server in the standalone app and in the companion app is tested with a test tool, also with audio through the Agent Client Protocol (F5). The real `agy` got requests, but no track came from it yet |
+| M2 | Partial | The server in the standalone app is tested with a test tool, also with audio through the Agent Client Protocol (F5). In a DAW, a plugin can use the tool only while the GrooveLM app is open. No plugin in a real DAW used this server yet. The real `agy` got requests, but no track came from it yet |
 | M3 | Partial | The Claude API and OpenRouter are tested with a test transport and a local server, OpenRouter also with an audio clip (F5). No request went to the real services |
 | M4 | Tested | The first run recommends the Claude API, not the installed agent tool. This is a decision of the owner |
 | M5 | Built | The keychain code has no test, because a test would change the keychain of the user |
@@ -125,7 +125,7 @@ meanings:
 | Q1 | Partial | Before F7, eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. With 16 knobs, one example track needs 0.2 to 1.8 percent. Not measured on an M1 |
 | Q2 | Partial | The checks of the six examples took 0.14 to 1.1 seconds on an Apple M5 Max. Dropouts were not measured with a device |
 | Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
-| Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). The text of GrooveLM Companion has no test |
+| Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). |
 | Q5 | Built | Checks run on a worker thread |
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
@@ -273,8 +273,10 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
   each time that the user selects it.
 - The overload protection measures time. The track that it stops can thus depend on the computer.
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
-- If GrooveLM Companion or the standalone app stops without its normal quit, for example after Force Quit, a running
-  agent tool continues until its own end. This should take 150 seconds at most and uses the plan of the user.
+- If the standalone app stops without its normal quit, for example after Force Quit, a running agent tool continues
+  until its own end. This should take 150 seconds at most and uses the plan of the user.
+- If the user quits the standalone app during a request of a plugin with the agent tool, the request fails. The next one
+  works when the app is open again.
 - If the user locks a knob of a pasted track or of a preset and generates this track again, the label of the knob goes
   to the model. GrooveLM does not look for names of artists in it (G2).
 - If the user adapts a pasted track or a preset, the labels of its knobs and the names of the variables in its code go

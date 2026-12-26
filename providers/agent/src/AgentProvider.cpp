@@ -1,6 +1,6 @@
 #include "octet/agent/AgentProvider.h"
-#include "companion_protocol.h"
 #include "posix_io.h"
+#include "tool_protocol.h"
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -20,15 +20,12 @@ std::string connectMessage(int error) {
     switch (error) {
     case ENOENT:
     case ECONNREFUSED:
-        return "No program starts the agent tool now. Open the newest version of GrooveLM Companion or of "
-               "the "
-               "GrooveLM app, then try again.";
+        return "No program starts the agent tool now. Open the newest version of the GrooveLM app, select "
+               "Antigravity there, then try again.";
     case EPERM:
     case EACCES:
-        return "This host blocks the connection to GrooveLM Companion and to the GrooveLM app. Enter an API "
-               "key in "
-               "the model "
-               "settings, or use a different host.";
+        return "This host blocks the connection to the GrooveLM app. Enter an API key in the model settings, "
+               "or use a different host.";
     default:
         return std::string("GrooveLM cannot connect to the server for the agent tool: ") +
                std::strerror(error) + ".";
@@ -38,15 +35,11 @@ std::string connectMessage(int error) {
 std::string transferMessage(IoEnd end) {
     switch (end) {
     case IoEnd::closed:
-        return "The server for the agent tool closed the connection. Make sure that GrooveLM Companion or "
-               "the "
-               "GrooveLM "
-               "app still runs, then try again.";
+        return "The server for the agent tool closed the connection. Make sure that the GrooveLM app is "
+               "open, then try again.";
     case IoEnd::timedOut:
-        return "The server for the agent tool does not answer. Quit GrooveLM Companion and the GrooveLM app, "
-               "open "
-               "one of "
-               "them again, then try again.";
+        return "The server for the agent tool does not answer. Quit the GrooveLM app, open it again, "
+               "then try again.";
     case IoEnd::tooLong:
         return "The answer of the agent tool is too long. Try again.";
     default:
@@ -74,7 +67,7 @@ Exchange exchangeLines(const std::string& path, std::string_view request, Deadli
 
     Exchange result;
     result.end = writeAll(socket.get(), request, wake, deadline);
-    // A companion that refuses the request closes the connection early, but its answer has the reason.
+    // A server that refuses the request closes the connection early, but its answer has the reason.
     if (result.end == IoEnd::done || result.end == IoEnd::closed)
         result.end = readLine(socket.get(), result.answer, kMaxReplyBytes, wake, deadline);
     if (result.end != IoEnd::done)

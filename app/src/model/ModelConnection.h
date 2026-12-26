@@ -1,7 +1,7 @@
 // The connection to the model: the choice of the user, the providers and their state (M1 to M8).
 //
 // All instances of the plugin in one program share one object. Slow work (the keychain, the network, the
-// companion app) runs on one thread of this object, or on the request threads of the controllers.
+// agent tool) runs on one thread of this object, or on the request threads of the controllers.
 #pragma once
 #include "octet/agent/AgentProvider.h"
 #include "octet/core/ModelProvider.h"
@@ -28,7 +28,7 @@ class ModelConnection {
 public:
     enum class Route {
         none,      // the user works without a model (G12)
-        agent,     // M2: an agent tool, which the companion app or the standalone app starts
+        agent,     // M2: an agent tool, which the standalone app starts
         claudeApi, // M3: the Claude API with a key
         openRouter // M3: OpenRouter with a key
     };
