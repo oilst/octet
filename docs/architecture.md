@@ -353,7 +353,8 @@ the server, and the other one uses it. In the standalone app, the provider asks 
 server starts only if the user selects the agent tool, and the app takes over if Octet Companion ends. Octet Companion
 tries again each three seconds while the standalone app has the server.
 
-The socket is `companion.sock` in the same folder. One connection has one request and one answer, each as one line of
+The socket is `companion-2.sock` in the same folder. The number is the version of the protocol, so an older companion that
+still runs does not stop a new app. One connection has one request and one answer, each as one line of
 JSON. The client closes the connection to cancel. The server accepts only programs of the same user. The protocol has the
 version 2. If the versions of the plugin and the server are different, the user reads that the programs do not fit.
 

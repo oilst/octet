@@ -117,7 +117,8 @@ TEST_CASE("Without a companion the provider gives a clear message") {
     const TestFolder folder;
     std::string path = folder / "companion.sock";
     std::string message =
-        "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
+        "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
+        "Octet app, then try again.";
     SECTION("there is no file") {}
     SECTION("there is no folder") {
         path = folder / "none/companion.sock";

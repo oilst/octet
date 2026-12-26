@@ -495,7 +495,8 @@ const std::vector<juce::Point<int>> kHeaderSizes{kSmallest,   {878, 512},  {880,
 const std::vector<juce::Point<int>> kAllSizes{kSmallest, kDefault, kLargest};
 
 const std::string kLongError =
-    "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
+    "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
+    "Octet app, then try again.";
 
 std::vector<Scene> makeScenes() {
     return {

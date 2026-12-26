@@ -471,7 +471,9 @@ two files, because `agy acp` has no argument for permissions:
 
 ### Companion protocol
 
-- `kProtocolVersion` is 2. Different versions give the message of today ("The programs of Octet have different versions.
+- `kProtocolVersion` is 2, and the socket is `companion-2.sock`. Each version of the protocol has its own socket, because
+  the standalone app must not use an older companion that still runs. It starts its own server (M2). If a different
+  version uses the socket nevertheless, the message is the one of today ("The programs of Octet have different versions.
   Update Octet and Octet Companion.").
 - The request has the optional member `clip` (base64 of the WAV). A model has the member `audio` with "none", "unknown"
   or "supported". The answer has `usedAudio`.

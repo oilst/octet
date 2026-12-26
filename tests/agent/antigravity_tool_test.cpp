@@ -1,4 +1,5 @@
 #include "../../providers/agent/src/CommandLineTool.h"
+#include "../../providers/agent/src/companion_protocol.h"
 #include "../../providers/agent/src/program_search.h"
 #include "../../providers/agent/src/temporary_folder.h"
 #include "AcpTestSupport.h"
@@ -494,7 +495,9 @@ TEST_CASE("The default socket does not depend on HOME") {
     const std::string normal = defaultCompanionSocket();
     const Variable home("HOME", "/tmp/sandbox");
     CHECK(defaultCompanionSocket() == normal);
-    CHECK(normal.ends_with("/Library/Application Support/Octet/companion.sock"));
+    // An older companion uses "companion.sock". It must not answer for the server of this version.
+    CHECK(normal.ends_with("/Library/Application Support/Octet/companion-" +
+                           std::to_string(agent::kProtocolVersion) + ".sock"));
 }
 
 // --- a request with audio (F5) ---

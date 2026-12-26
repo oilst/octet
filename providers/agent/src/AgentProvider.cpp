@@ -20,7 +20,8 @@ std::string connectMessage(int error) {
     switch (error) {
     case ENOENT:
     case ECONNREFUSED:
-        return "No program starts the agent tool now. Open Octet Companion or the Octet app, then try again.";
+        return "No program starts the agent tool now. Open the newest version of Octet Companion or of the "
+               "Octet app, then try again.";
     case EPERM:
     case EACCES:
         return "This host blocks the connection to Octet Companion and to the Octet app. Enter an API key in "

@@ -34,8 +34,8 @@ Run all commands from the root of the repository, in one terminal window. This s
    ```
 
 2. Build the apps from the same source, see [Build](../README.md#build). Quit all other copies of Octet and of Octet
-   Companion. Open the new Octet Companion. Its window must show that you are signed in. A copy with an older version
-   gives the message "The programs of Octet have different versions."
+   Companion. Open the new Octet Companion. Its window must show that you are signed in. An Octet
+   Companion with an older version does not help the new programs, because it uses a different socket.
 3. Make ten clips of 14 to 27 seconds from tracks of the quality test:
 
    ```bash
