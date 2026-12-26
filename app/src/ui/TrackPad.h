@@ -9,7 +9,7 @@
 
 namespace octet {
 
-class TrackPad final : public juce::Component, public juce::SettableTooltipClient {
+class TrackPad final : public juce::Component, public juce::TooltipClient {
 public:
     TrackPad(TrackActions&, const TrackView&);
 
@@ -24,6 +24,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    juce::String getTooltip() override; // the prompt shows only at the title (F14)
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     bool keyPressed(const juce::KeyPress&) override;
@@ -64,7 +65,6 @@ private:
     void showTitle();
     void showKnobs();
     void showKnobPages();
-    void layoutPrompt();
     void showGenerate(const juce::String& trackName);
     void layoutState();
     void showSteps();
@@ -93,8 +93,6 @@ private:
 
     juce::Rectangle<int> numberArea_;
     juce::Rectangle<int> titleArea_;
-    juce::Rectangle<int> textArea_; // above the knobs: the prompt, and the strip of the knob pages
-    juce::Rectangle<int> promptArea_;
     juce::Rectangle<int> bottomArea_;
     juce::Rectangle<int> stateArea_;
 };

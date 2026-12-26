@@ -5,6 +5,7 @@
 #include "FakeWindow.h"
 #include "ModelAnswer.h"
 #include "octet/core/PartJson.h"
+#include "ui/OctetLookAndFeel.h"
 #include <catch2/generators/catch_generators.hpp>
 
 using namespace octet;
@@ -711,6 +712,106 @@ TEST_CASE("The button on a pad without a prompt shows a message") { // U2
     click(rig.pad(4), "Generate track 5");
     CHECK(rig.panelShows("The prompt is empty"));
     CHECK(rig.model.requests().empty());
+}
+
+// --- the tooltip at the title (F14) ---
+
+namespace {
+
+/// The tooltip at the title of the first pad, and at its state in the last row.
+juce::String tooltipAtTitle(Rig& rig) {
+    auto& pad = rig.pad();
+    const int bottomOfButtons = findButton(pad, "Solo track 1")->getBottom();
+    return tooltipAt(rig.editor, pad, {pad.getWidth() / 3, bottomOfButtons + 14});
+}
+juce::String tooltipAtState(Rig& rig) {
+    auto& pad = rig.pad();
+    return tooltipAt(rig.editor, pad, {pad.getWidth() / 3, pad.getHeight() - 12});
+}
+/// The tooltip of the part of the side panel that scrolls.
+juce::String tooltipInPanel(Rig& rig, juce::Point<int> place) {
+    auto& viewport = *findAll<juce::Viewport>(rig.sidePanel()).front();
+    return tooltipAt(rig.editor, *viewport.getViewedComponent(), place);
+}
+constexpr juce::Point<int> kTitleOfPanel{60, 14};
+constexpr juce::Point<int> kNumberOfPanel{10, 14};
+
+} // namespace
+
+TEST_CASE("The prompt of a track shows in the tooltip at the title") { // F14, U2, U4
+    Rig rig;
+    const auto [width, height] = GENERATE(std::pair(800, 512), std::pair(1180, 756), std::pair(1600, 1024));
+    CAPTURE(width);
+    rig.editor.setSize(width, height);
+    const juce::String prompt(rig.track().prompt);
+    REQUIRE(prompt.isNotEmpty());
+    CHECK(tooltipAtTitle(rig) == prompt);
+    CHECK(tooltipAtState(rig).isEmpty());
+    CHECK(tooltipInPanel(rig, kTitleOfPanel) == prompt);
+    CHECK(tooltipInPanel(rig, kNumberOfPanel).isEmpty());
+
+    rig.typePrompt({});
+    CHECK(tooltipAtTitle(rig).isEmpty());
+    CHECK(tooltipInPanel(rig, kTitleOfPanel).isEmpty());
+}
+
+TEST_CASE("The tooltip at the title has the prompt and then the message") { // F14, G7
+    Rig rig;
+    const juce::String prompt(rig.track().prompt);
+    rig.startRepair();
+    const auto message = tooltipAtState(rig);
+    CHECK(message.contains("GrooveLM repairs the part while version 2 plays."));
+    CHECK_FALSE(message.contains(prompt));
+    CHECK(tooltipAtTitle(rig) == prompt + "\n\n" + message);
+    CHECK(tooltipInPanel(rig, kTitleOfPanel) == prompt + "\n\n" + message);
+
+    // Without a prompt, the message stays.
+    rig.processor->editSession([id = rig.track().id](SessionController& c) { c.setPrompt(id, ""); });
+    rig.update();
+    CHECK(tooltipAtTitle(rig) == message);
+}
+
+TEST_CASE("A long prompt is cut in the tooltip") { // F14
+    TrackView view;
+    const auto length = GENERATE(599, 600, 601, 2000);
+    const auto letter = GENERATE(0x57, 0xe9, 0x6f22, 0x1f3b9); // one to four bytes in UTF-8
+    CAPTURE(length, letter);
+    view.prompt = juce::String::repeatedString(
+        juce::String::charToString(static_cast<juce::juce_wchar>(letter)), length);
+    const auto tooltip = titleTooltip(view);
+    CHECK(tooltip.length() == juce::jmin(length, 601));
+    const bool isCut = length > 600;
+    CHECK((tooltip == view.prompt) == !isCut);
+    CHECK(tooltip.endsWith(juce::String::charToString(0x2026)) == isCut);
+    CHECK(tooltip.substring(0, 599) == view.prompt.substring(0, 599));
+    const auto bytes = tooltip.toStdString();
+    CHECK(juce::CharPointer_UTF8::isValidString(bytes.data(), static_cast<int>(bytes.size())));
+    // The smallest window has space for the complete tooltip.
+    OctetLookAndFeel look;
+    const auto area = look.getTooltipBounds(tooltip, {}, {0, 0, 10000, 10000});
+    CHECK(area.getWidth() < 800);
+    CHECK(area.getHeight() < 512);
+}
+
+TEST_CASE("The description of a pad starts with the prompt") { // F14, U6
+    Rig rig;
+    const juce::String prompt(rig.track().prompt);
+    const auto description = [&] { return rig.pad().createAccessibilityHandler()->getDescription(); };
+    CHECK(description().startsWith("Prompt: " + prompt + "\nReturn selects the track."));
+    rig.typePrompt({});
+    CHECK(description().startsWith("Return selects the track."));
+}
+
+TEST_CASE("A new prompt does not need a new picture of the pads") { // F14
+    Rig rig;
+    FakeWindow window(rig.editor);
+    rig.typePrompt("a first text");
+    window.repainted.clear();
+    rig.typePrompt("a second text");
+    CHECK(rig.pad().getDescription().startsWith("Prompt: a second text\n"));
+    CHECK_FALSE(window.repainted.isEmpty()); // the prompt field
+    CHECK_FALSE(window.repainted.intersectsRectangle(
+        window.getLocalArea(&rig.pad(), rig.pad().getLocalBounds())));
 }
 
 TEST_CASE("The buttons of a pad do not overlap at each window size") { // U2, U8

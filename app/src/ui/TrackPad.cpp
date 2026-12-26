@@ -16,6 +16,8 @@ constexpr int kRoomyHeight = 230; // from this height, the pad has larger distan
 constexpr int kKnobPagesHeight = 13;
 constexpr int kRoomyKnobPagesHeight = 16;
 constexpr int kSmallGap = 3;
+constexpr int kSmallestKnobHeight = 32;
+constexpr int kLargestKnobHeight = 72;
 constexpr int kDragDistance = 6;
 constexpr int kMinimumMeterWidth = 14;
 constexpr float kIconRadius = 4.5f;
@@ -66,9 +68,8 @@ void drawCancelIcon(juce::Graphics& g, juce::Point<float> centre) {
 
 /// True if paint() of the pad itself draws the same picture. The controls repaint themselves.
 bool looksEqual(const TrackView& a, const TrackView& b) {
-    return a.slot == b.slot && a.hasPart == b.hasPart && a.title == b.title && a.prompt == b.prompt &&
-           a.state == b.state && a.failed == b.failed && a.working == b.working &&
-           a.hasKnobPages() == b.hasKnobPages();
+    return a.slot == b.slot && a.hasPart == b.hasPart && a.title == b.title && a.state == b.state &&
+           a.failed == b.failed && a.working == b.working;
 }
 
 juce::Font stateFont() {
@@ -227,8 +228,9 @@ void TrackPad::showView() {
     const auto colour = theme::slotColour(view_.slot);
     const auto context = "track " + juce::String(view_.number());
     showTitle();
-    setTooltip(view_.message); // the side panel has it also, but only for the selected track
-    setDescription("Return selects the track. Command and an arrow key move it. Delete removes it.");
+    const auto prompt = view_.prompt.trim();
+    setDescription((prompt.isEmpty() ? juce::String() : "Prompt: " + prompt + "\n") +
+                   "Return selects the track. Command and an arrow key move it. Delete removes it.");
     solo_.setToggleState(view_.solo, juce::dontSendNotification);
     mute_.setToggleState(view_.mute, juce::dontSendNotification);
     solo_.setTitle("Solo " + context);
@@ -291,7 +293,6 @@ void TrackPad::showKnobPages() {
     if (!isVisible && knobPages_.hasKeyboardFocus(false))
         (view_.hasPart ? static_cast<juce::Component&>(*knobs_.front()) : *this).grabKeyboardFocus();
     knobPages_.setVisible(isVisible);
-    layoutPrompt();
 }
 
 void TrackPad::showGenerate(const juce::String& trackName) {
@@ -357,7 +358,7 @@ void TrackPad::resized() {
     area.removeFromBottom(gap / 2);
     pages_.setBounds(area.removeFromBottom(kPagesHeight));
     area.removeFromBottom(gap / 2);
-    steps_.setBounds(area.removeFromBottom(roomy ? juce::jmin(72, getHeight() / 6) : 28));
+    const auto stepArea = area.removeFromBottom(roomy ? juce::jmin(72, getHeight() / 6) : 28);
     area.removeFromBottom(gap);
 
     auto top = area.removeFromTop(theme::smallControlHeight);
@@ -373,32 +374,34 @@ void TrackPad::resized() {
     top.removeFromRight(theme::spaceXs);
     generate_.setBounds(top.removeFromRight(cell));
 
+    // The strip has its place also on a pad without knob pages, so the knobs are at the same place on all
+    // pads (F7). The step bars get the height that the largest knobs do not need (F14).
+    const int titleHeight = roomy ? 20 : 15;
+    const int stripHeight = roomy ? kRoomyKnobPagesHeight : kKnobPagesHeight;
+    const int aboveKnobs = gap + titleHeight + theme::spaceS + stripHeight + theme::spaceXs;
+    const int freeHeight = area.getHeight() - aboveKnobs - theme::spaceXs;
+    const int knobHeight = juce::jlimit(kSmallestKnobHeight, kLargestKnobHeight, freeHeight / 2);
+    const int moreForSteps = juce::jmax(0, freeHeight - 2 * kLargestKnobHeight);
+    steps_.setBounds(stepArea.withTop(stepArea.getY() - moreForSteps));
+    area.removeFromBottom(moreForSteps);
+
     area.removeFromTop(gap);
     volume_.setBounds(area.removeFromRight(kFaderWidth));
     area.removeFromRight(theme::spaceS);
-    titleArea_ = area.removeFromTop(roomy ? 20 : 15);
-    const int knobRow = juce::jlimit(32, 72, (getHeight() - 160) / 3);
-    auto knobArea = area.removeFromBottom(juce::jmin(2 * knobRow + theme::spaceXs, area.getHeight() - 12));
-    textArea_ = area;
-    layoutPrompt();
-
+    titleArea_ = area.removeFromTop(titleHeight);
+    const auto knobArea = area.removeFromBottom(2 * knobHeight + theme::spaceXs);
+    area.removeFromBottom(theme::spaceXs);
+    knobPages_.setBounds(area.removeFromBottom(stripHeight));
     const int width = (knobArea.getWidth() - theme::spaceS) / 2;
-    const int height = (knobArea.getHeight() - theme::spaceXs) / 2;
     for (int i = 0; i < kKnobsPerPage; ++i)
-        knobs_[static_cast<std::size_t>(i)]->setBounds(knobArea.getX() + (i % 2) * (width + theme::spaceS),
-                                                       knobArea.getY() + (i / 2) * (height + theme::spaceXs),
-                                                       width, height);
+        knobs_[static_cast<std::size_t>(i)]->setBounds(
+            knobArea.getX() + (i % 2) * (width + theme::spaceS),
+            knobArea.getY() + (i / 2) * (knobHeight + theme::spaceXs), width, knobHeight);
 }
 
-/// The strip takes its height from the prompt, so the knobs have the same place on all pads (F7).
-void TrackPad::layoutPrompt() {
-    const bool roomy = getHeight() >= kRoomyHeight;
-    auto area = textArea_;
-    if (knobPages_.isVisible()) {
-        area.removeFromBottom(theme::spaceXs);
-        knobPages_.setBounds(area.removeFromBottom(roomy ? kRoomyKnobPagesHeight : kKnobPagesHeight));
-    }
-    promptArea_ = area.withTrimmedBottom((roomy ? theme::spaceM : kSmallGap) / 2);
+/// The side panel shows the message also, but only for the selected track.
+juce::String TrackPad::getTooltip() {
+    return titleArea_.contains(getMouseXYRelative()) ? titleTooltip(view_) : view_.message;
 }
 
 void TrackPad::paint(juce::Graphics& g) {
@@ -424,15 +427,6 @@ void TrackPad::paint(juce::Graphics& g) {
     g.setColour(view_.hasPart ? theme::text : theme::dim);
     g.setFont(theme::font(titleArea_.getHeight() >= 18 ? theme::typeTitle : theme::typeBody, true));
     g.drawText(view_.title, titleArea_, juce::Justification::centredLeft, true);
-
-    g.setColour(theme::dim);
-    const auto promptFont = theme::font(getHeight() >= kRoomyHeight ? theme::typeSmall : theme::typeTiny);
-    g.setFont(promptFont);
-    // With the strip of the knob pages, a small pad has no line for the prompt. The side panel shows it.
-    const int lines = static_cast<int>(static_cast<float>(promptArea_.getHeight()) / promptFont.getHeight());
-    if (lines > 0)
-        g.drawFittedText(view_.prompt.isEmpty() ? juce::String("No prompt") : view_.prompt, promptArea_,
-                         juce::Justification::topLeft, lines, 1.0f);
 
     g.setColour(view_.failed ? theme::bad : view_.working ? theme::busy : theme::dim);
     g.setFont(stateFont());

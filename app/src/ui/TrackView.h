@@ -98,6 +98,9 @@ struct TrackView {
     int number() const { return slot + 1; } // the same number as the host output and the parameters
 };
 
+/// The tooltip at the title of a track: its prompt, and then its message (F14).
+juce::String titleTooltip(const TrackView&);
+
 struct VersionView {
     int number = 1; // of TrackVersion
     juce::String origin;

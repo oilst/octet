@@ -113,8 +113,8 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), the audio file (F5), Cancel, the state of the model and the page "Step" (F6) |
-| U6 | Partial | Tests cover the keys of the pads, the knobs, the step sequencer, the page "Step", the audio file, the transport and the record button. It was not tested with a screen reader |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), the audio file (F5), Cancel, the state of the model, the page "Step" (F6) and the prompt in the tooltip at the title (F14). Nobody looked at this tooltip in a real window yet |
+| U6 | Partial | Tests cover the keys of the pads, their description with the prompt (F14), the knobs, the step sequencer, the page "Step", the audio file, the transport and the record button. It was not tested with a screen reader |
 | U7 | Tested | Also the wheel: one movement is one gesture for the host and one change for undo |
 | U9 | Partial | The first run, the model settings, the view for a missing backend, the question before the first upload, the errors of an audio file (F5) and the standalone transport exist. The other screens are open |
 

@@ -9,6 +9,8 @@
 namespace octet {
 namespace {
 
+constexpr int kMaxTooltipPrompt = 600; // characters, so that the tooltip fits on the screen (F14)
+
 juce::String toText(std::string_view text) {
     return juce::String::fromUTF8(text.data(), static_cast<int>(text.size()));
 }
@@ -299,6 +301,15 @@ juce::String name(GenerateAction action) {
         return "Adapt again";
     }
     return {};
+}
+
+juce::String titleTooltip(const TrackView& view) {
+    auto text = view.prompt.trim();
+    if (text.length() > kMaxTooltipPrompt)
+        text = text.substring(0, kMaxTooltipPrompt) + juce::String::charToString(0x2026); // an ellipsis
+    if (text.isNotEmpty() && view.message.isNotEmpty())
+        text << "\n\n";
+    return text + view.message;
 }
 
 const TrackView* SessionView::find(std::uint64_t id) const {

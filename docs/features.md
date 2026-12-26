@@ -21,7 +21,7 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [x] **F11** [Remove the companion app](#f11-remove-the-companion-app)
 - [ ] **F12** [Explain sound design and composition](#f12-explain-sound-design-and-composition)
 - [ ] **F13** [Debug panel](#f13-debug-panel)
-- [ ] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
+- [x] **F14** [Track description only on hover](#f14-track-description-only-on-hover)
 
 ## F1: Record to a WAV file
 
@@ -251,4 +251,4 @@ Spec: [F14](specs/F14-description-on-hover.md)
 
 - The pads do not show the prompt. A tooltip at the title shows it.
 
-Nothing is built yet.
+All parts are built, and automatic tests cover them.

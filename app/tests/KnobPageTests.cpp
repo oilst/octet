@@ -696,7 +696,7 @@ TEST_CASE("The parts of a pad and of the side panel do not overlap, and the knob
             CHECK_FALSE(parts[i]->getBounds().intersects(parts[k]->getBounds()));
     }
     CHECK(strip.getHeight() == (rig.pad().getHeight() >= 230 ? 16 : 13));
-    CHECK(strip.getBottom() + 2 <= rig.padKnob(0).getY());
+    CHECK(strip.getBottom() + 2 == rig.padKnob(0).getY());
     if (numTracks > 1) { // the pad of an old sound has the same places
         CHECK_FALSE(rig.pageStrip(1).isVisible());
         for (std::size_t i = 0; i < 4; ++i)
@@ -735,6 +735,38 @@ TEST_CASE("The parts of a pad and of the side panel do not overlap, and the knob
                                                                   nameOf(page));
         CHECK(text + 2.0f * 8.0f <= static_cast<float>(rig.button(page).getWidth()));
     }
+}
+
+TEST_CASE("The height of the prompt goes to the knobs and then to the step bars") { // F14, U8
+    Rig rig;
+    auto& pad = rig.pad();
+    const auto& knob = rig.padKnob(0);
+    const auto& strip = rig.pageStrip();
+    const auto& steps = *findAll<StepStrip>(pad).front();
+    for (int height = 192; height <= 400; ++height) { // from the smallest to the largest pad
+        CAPTURE(height);
+        pad.setSize(196, height);
+        const bool isRoomy = height >= 230;
+        const int knobBefore = juce::jlimit(32, 72, (height - 160) / 3); // before F14
+        const int stepsBefore = isRoomy ? juce::jmin(72, height / 6) : 28;
+        CHECK(knob.getHeight() >= knobBefore);
+        CHECK(knob.getHeight() <= 72);
+        if (knob.getHeight() < 72)
+            CHECK(steps.getHeight() == stepsBefore);
+        else
+            CHECK(steps.getHeight() >= stepsBefore);
+        const int endOfTitle = findButton(pad, "Solo track 1")->getBottom() + (isRoomy ? 8 + 20 : 3 + 15);
+        CHECK(strip.getY() > endOfTitle);
+        CHECK(strip.getBottom() + 2 == knob.getY());
+        CHECK(rig.padKnob(2).getBottom() < steps.getY());
+    }
+    CHECK(steps.getHeight() > 100);
+    pad.setSize(196, 270); // in the window with the default size
+    CHECK(knob.getHeight() == 47);
+    pad.setSize(114, 192); // in the smallest window, nothing changed
+    CHECK(knob.getHeight() == 32);
+    CHECK(steps.getHeight() == 28);
+    CHECK(findAll<Fader>(pad).front()->getHeight() == 101);
 }
 
 TEST_CASE("The names on the buttons Lock are visible in the smallest window") { // F7, U8

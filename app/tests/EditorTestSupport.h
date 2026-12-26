@@ -48,6 +48,22 @@ inline void click(juce::Component& root, const juce::String& name) {
     runMessages(0.1);
 }
 
+/// The tooltip while the pointer is at this place of the component. A test cannot move the pointer of the
+/// user, so it moves the editor below the pointer.
+inline juce::String tooltipAt(juce::Component& editor, juce::Component& part, juce::Point<int> place) {
+    juce::String tooltip;
+    const bool isRead = runUntil([&] {
+        const auto pointer = juce::Desktop::getMousePosition();
+        const auto start = editor.getPosition();
+        editor.setTopLeftPosition(start + pointer - part.localPointToGlobal(place));
+        tooltip = dynamic_cast<juce::TooltipClient&>(part).getTooltip();
+        editor.setTopLeftPosition(start);
+        return pointer == juce::Desktop::getMousePosition(); // the user did not move it
+    });
+    REQUIRE(isRead);
+    return tooltip;
+}
+
 struct OpenEditor : Host {
     explicit OpenEditor(std::shared_ptr<ModelConnection> connection = nullptr, const juce::File& presets = {})
         : Host(juce::AudioProcessor::wrapperType_VST3, std::move(connection), presets), editor(openEditor()) {

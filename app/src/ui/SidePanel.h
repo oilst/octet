@@ -39,7 +39,7 @@ private:
 
     /// The scrolling content: the page "Track" or, while a step is selected, the page "Step". The message and
     /// the places of the large knobs are the same on both.
-    class Content final : public juce::Component {
+    class Content final : public juce::Component, public juce::TooltipClient {
     public:
         explicit Content(TrackActions&);
         ~Content() override;
@@ -52,6 +52,7 @@ private:
         void layout(int width, int availableHeight);
         void addPeak(float peak);
         void paint(juce::Graphics&) override;
+        juce::String getTooltip() override; // only at the title (F14)
         std::function<void()> onHeightChange; // without a new view
 
     private:

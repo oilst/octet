@@ -61,7 +61,7 @@ For one, the texts are `1 knob is locked.`, `1 step has its own value.` and `1 k
 
 - An old sound shows its four knobs on one page. The row of the side panel shows the text `Sound` at the left and
   `4 knobs` at the right, with the tooltip `This sound has 4 knobs. A new or an adapted sound has 16.` The pad has no
-  strip, and its prompt gets this space.
+  strip, and the space of the strip stays empty (F14).
 - There is no button that converts a sound. Generate and Adapt write a new version with 16 knobs.
 - The button `Reset all` of an old sound keeps its tooltip of today: `Removes the values of all knobs from this step.`
 - An empty track shows `Sound` without a text at the right, and four disabled knobs. Its pad has no strip.
@@ -207,7 +207,7 @@ After a change of the knob page, the pad, the strip or the knob that has the foc
 | One repair at most, also for one silent knob. Reason: each knob of a knob page must be useful | spec |
 | The selected knob page belongs to the open window. Reason: it is not a part of the music | spec |
 | The word is always "knob page". Reason: "page" alone means 16 steps | spec |
-| At 800 x 512, a pad with a strip shows no prompt and only short names. Reason: the knobs and the steps keep their size, and the side panel shows both in full | spec |
+| At 800 x 512, a pad with a strip shows only short names. Reason: the knobs and the steps keep their size, and the side panel shows the full names | spec |
 | At 800 x 512 with "Keep composition", the height of the prompt field is 8 pixels smaller. Reason: the Lock buttons are then cut by 6 pixels, as today, and not by 14 | spec |
 | A synthesizer in "fx" has its 16 knobs in "fx". Reason: a glide between notes is possible only there, and `iK` values do not change there | spec |
 | Locks and step values of an old sound do not go into a new sound | owner |
@@ -702,7 +702,7 @@ parameter "Bypass" of JUCE always is the last one in the VST3, so its index move
 | `KnobPageButtons.h`, `.cpp` (new) | The row of the side panel: four buttons as a radio group, or the text of an old sound. Both pages use it. If the buttons go away with the focus, it calls `onFocusLost`, and the panel moves the focus |
 | `CellStrip` | `KnobPageStrip` with four cells |
 | `SidePanel`, `StepPage` | Four `KnobControl` for the selected knob page: knob = page * 4 + place. `SidePanel::keyPressed` takes the keys 1 to 4 only if a large knob or a knob page button has the focus. `showPage` also moves the focus between the buttons |
-| `TrackPad` | The strip, its place, and no prompt if the area is lower than one line. `handleKey` has the keys 1 to 4, also for the controls of the pad. The knob page in the name of the pad |
+| `TrackPad` | The strip and its place. `handleKey` has the keys 1 to 4, also for the controls of the pad. The knob page in the name of the pad |
 | `KnobControl` | The knob page in its name |
 
 A change of the knob page calls `cancelInteraction` before the controls get their new knobs, as a change of the track
@@ -744,7 +744,8 @@ page is 492 pixels high.
 - In the sequencer, the diamond of a step shows a value of any knob page.
 
 **Pad.** The strip is above the knobs, with a gap of 2 pixels. It is 13 pixels high, or 16 on a pad with 230 pixels or
-more. It takes its height from the prompt. The knobs, the steps and the fader keep their size.
+more. It took its height from the prompt, so the knobs, the steps and the fader kept their size. Since
+[F14](F14-description-on-hover.md), the pad has no prompt, and the last column of the table is only a record.
 
 | Window | Pad with the sequencer | Strip | Cell | Text | Height for the prompt, before and after |
 |---|---|---|---|---|---|

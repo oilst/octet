@@ -478,6 +478,10 @@ void SidePanel::Content::paint(juce::Graphics& g) {
     g.drawFittedText(view_.state, stateArea_, juce::Justification::centredRight, 1, 0.85f);
 }
 
+juce::String SidePanel::Content::getTooltip() {
+    return titleArea_.contains(getMouseXYRelative()) ? titleTooltip(view_) : juce::String();
+}
+
 // --- panel ---
 
 SidePanel::SidePanel(TrackActions& actions) : content_(actions) {
