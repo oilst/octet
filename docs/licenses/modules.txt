@@ -2,12 +2,14 @@ GrooveLM contains sound code from these projects:
 
     https://github.com/pichenettes/eurorack (the folders plaits, elements, rings, clouds and beads)
     https://github.com/pichenettes/stmlib
+    https://github.com/airwindows/airwindows (the effects ToTape8, Mackity, Galactic and Verbity2)
 
-GrooveLM changes the source of the random numbers, corrects some faults, and removes the FM patches, the
-spoken words and the table with LPC sounds. The wave tables are those of the original.
-GrooveLM has no connection with the author of this code or with Mutable Instruments.
+GrooveLM changes the source of the random numbers. In eurorack and stmlib, it corrects some faults, and it
+removes the FM patches, the spoken words and the table with LPC sounds. The wave tables are those of the
+original. GrooveLM has no connection with the authors of this code, with Mutable Instruments or with Airwindows.
 
-Copyright 2011-2021 Emilie Gillet.
+eurorack and stmlib: Copyright 2011-2021 Emilie Gillet.
+airwindows: Copyright (c) 2018 Chris Johnson.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

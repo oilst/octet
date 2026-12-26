@@ -1,10 +1,12 @@
 // The sound modules (F8, F10): they must give the sound of the original code, at each sample rate.
 #include "../../backends/csound/src/OpcodeTable.h"
+#include "../../backends/csound/src/RandomScope.h"
 #include "../../backends/csound/src/RateConverter.h"
 #include "../../backends/csound/src/ReferenceText.h"
 #include "AllocationWatch.h"
 #include "CsoundTestSupport.h"
 #include "ModuleParts.h"
+#include "airwindows.h"
 #include "plaits/dsp/engine/chord_engine.h"
 #include "rings/dsp/fx/reverb.h"
 #include <catch2/catch_test_macros.hpp>
@@ -262,7 +264,7 @@ TEST_CASE("The reverb module has the same length at each sample rate", "[csound]
 
 TEST_CASE("Each module makes a sound, and a reset is equal to a new load", "[csound][modules]") { // H2, H3
     const auto usages = moduleUsages();
-    REQUIRE(usages.size() == 38);
+    REQUIRE(usages.size() == 42);
     for (const csound::OpcodeUsage& usage : usages) {
         INFO(usage.name);
         const Part part = modulePart(usage);
@@ -394,6 +396,10 @@ TEST_CASE("The wet signal of each effect has the level of its input", "[csound][
         {"fx_space", "0.5, 0.8, 0.5"},
         {"fx_texture", "12, 0.6, 0.46, 0.35, 0, 0, 0.45, 0"},
         {"fx_echo", "0.375, 0.6, 0.45, 0"},
+        {"fx_tape", "0.4, 0.6, 0.6"},
+        {"fx_drive", "0.25"},
+        {"fx_drift", "11, 0.35, 0.4"},
+        {"fx_hall", "4, 0.55"},
     };
     for (const auto& [name, arguments] : calls) {
         const Part part = makeTestPart("aL vco2 0.2, iFreq\naR = aL",
@@ -776,9 +782,10 @@ namespace {
 std::vector<csound::OpcodeUsage> newEffects() {
     std::vector<csound::OpcodeUsage> result;
     for (const csound::OpcodeUsage& usage : moduleUsages())
-        if (std::set<std::string_view>{"fx_texture", "fx_echo"}.contains(usage.name))
+        if (std::set<std::string_view>{"fx_texture", "fx_echo", "fx_tape", "fx_drive", "fx_drift", "fx_hall"}
+                .contains(usage.name))
             result.push_back(usage);
-    REQUIRE(result.size() == 2);
+    REQUIRE(result.size() == 6);
     return result;
 }
 
@@ -805,6 +812,26 @@ double echoTime(const Stereo& audio) {
         return std::ranges::max_element(channel, {}, [](float x) { return std::abs(x); }) - channel.begin();
     };
     return static_cast<double>(peakAt(audio.right) - peakAt(audio.left));
+}
+
+/// True if the first part gives the same samples while a second part plays (H3).
+bool playsAloneAndTogether(const Part& first, const Part& second) {
+    constexpr int kLength = 48000;
+    const std::vector<NoteEvent> notes = {{0, 60, 0.8F, 1.0}};
+    const Stereo alone = render(*load(first), notes, kLength, {512}, kKnobs);
+    const auto a = load(first);
+    const auto b = load(second);
+    REQUIRE((a && b));
+    Stereo together;
+    for (int position = 0; position < kLength; position += 480) {
+        const auto now = position == 0 ? notes : std::vector<NoteEvent>{};
+        const Stereo part = render(*a, now, 480, {480}, kKnobs);
+        render(*b, now, 480, {480}, kKnobs);
+        together.left.insert(together.left.end(), part.left.begin(), part.left.end());
+        together.right.insert(together.right.end(), part.right.begin(), part.right.end());
+    }
+    CHECK(peakOf(alone.left) > 0.05);
+    return alone == together;
 }
 
 } // namespace
@@ -853,22 +880,7 @@ TEST_CASE("Two tracks with random grains do not change each other", "[csound][mo
     const Part first = makeTestPart("aL, aR syn_grains 0.3, iFreq, 20, 0.2, 0.3, 0.5, 3",
                                     "aL, aR fx_texture aL, aR, 20, 0.1, 0.2, 0.5, 0, 0, 0, 0");
     const Part second = makeTestPart("aL, aR syn_grains 0.3, iFreq, 50, 0.1, 0.8, 0.5, 5");
-    constexpr int kLength = 48000;
-    const std::vector<NoteEvent> notes = {{0, 60, 0.8F, 1.0}};
-    const Stereo alone = render(*load(first), notes, kLength, {512}, kKnobs);
-    const auto a = load(first);
-    const auto b = load(second);
-    REQUIRE((a && b));
-    Stereo together;
-    for (int position = 0; position < kLength; position += 480) {
-        const auto now = position == 0 ? notes : std::vector<NoteEvent>{};
-        const Stereo part = render(*a, now, 480, {480}, kKnobs);
-        render(*b, now, 480, {480}, kKnobs);
-        together.left.insert(together.left.end(), part.left.begin(), part.left.end());
-        together.right.insert(together.right.end(), part.right.begin(), part.right.end());
-    }
-    CHECK(peakOf(alone.left) > 0.05);
-    CHECK(alone == together);
+    CHECK(playsAloneAndTogether(first, second));
 }
 
 TEST_CASE("The grain synth is in tune, and each bank and rate has the same peak",
@@ -978,4 +990,203 @@ TEST_CASE("The echo becomes quieter for each feedback", "[csound][modules]") { /
             INFO("feedback " << feedback << ", tape " << tape << ": " << measured << " dB");
             CHECK(std::abs(measured - fall) < 0.8);
         }
+}
+
+namespace {
+
+const std::string kDrums = "kenv expseg 1, 0.2, 0.01, 1, 0.001\nanoise noise 0.5, 0\nakick oscili 0.5, 55\n"
+                           "aL = (iNote > 60 ? anoise : akick) * kenv\naR = aL";
+
+/// A kick and a noise that alternate, eight notes in each two seconds.
+std::vector<NoteEvent> drumEvents(int seconds) {
+    std::vector<NoteEvent> events;
+    for (int i = 0; i < 4 * seconds; ++i)
+        events.push_back({i * 12000, i % 2 == 0 ? 36 : 84, 1.0F, 0.2});
+    return events;
+}
+
+/// The level of an effect against its input, in dB. The first second is not in it.
+double levelChange(const std::string& voice, const std::string& effect,
+                   const std::vector<NoteEvent>& events) {
+    constexpr int kLength = 4 * 48000;
+    const auto levelOf = [&](const std::string& fx) {
+        const auto instrument = load(makeTestPart(voice, fx));
+        REQUIRE(instrument);
+        return rms(render(*instrument, events, kLength, {512}, kKnobs).left, 48000, kLength - 48000);
+    };
+    return decibels(levelOf("aL, aR " + effect) / levelOf(""));
+}
+
+/// The correlation of two sounds with the best delay from 0 to 100 samples. It is 1 if only the level is not
+/// equal.
+double likeness(const std::vector<float>& late, const std::vector<float>& early, std::size_t begin,
+                std::size_t length) {
+    double best = 0.0;
+    for (std::size_t delay = 0; delay < 100; ++delay) {
+        double both = 0.0;
+        double first = 0.0;
+        double second = 0.0;
+        for (std::size_t i = begin; i < begin + length; ++i) {
+            const double a = late[i + delay];
+            const double b = early[i];
+            both += a * b;
+            first += a * a;
+            second += b * b;
+        }
+        best = std::max(best, both / std::sqrt(first * second));
+    }
+    return best;
+}
+
+/// Plays the audio through an original with the given settings.
+template <typename Original>
+Stereo playOriginal(const Stereo& input, const std::vector<float>& settings, float gain) {
+    std::uint32_t random = 1;
+    const csound::RandomScope scope(random);
+    const auto original = std::make_unique<Original>(nullptr);
+    for (std::size_t i = 0; i < settings.size(); ++i)
+        original->setParameter(static_cast<int>(i), settings[i]);
+    Stereo audio = input;
+    for (std::vector<float>* channel : {&audio.left, &audio.right})
+        for (float& sample : *channel)
+            sample *= gain;
+    std::array<float*, 2> channels = {audio.left.data(), audio.right.data()};
+    original->processReplacing(channels.data(), channels.data(), static_cast<int>(input.left.size()));
+    return audio;
+}
+
+} // namespace
+
+TEST_CASE("The four effects of Airwindows have the sound of the originals", "[csound][modules]") { // F10
+    const std::string voice = "aenv linsegr 0, 0.01, 1, 0.4, 0.05, 0.1, 0\naL vco2 0.4, iFreq\n"
+                              "aR vco2 0.4, iFreq * 1.5\naL = aL * aenv\naR = aR * aenv";
+    const auto playPart = [&](const std::string& fx) {
+        const auto instrument = load(makeTestPart(voice, fx));
+        REQUIRE(instrument);
+        return render(*instrument, {{100, 45, 1.0F, 0.5}, {48000, 52, 1.0F, 0.5}}, 96000, {512}, kKnobs);
+    };
+    const Stereo dry = playPart("");
+    const auto check = [&](const std::string& fx, const Stereo& original) {
+        const Stereo audio = playPart("aL, aR " + fx);
+        INFO(fx);
+        // The level moves slowly, so compare short pieces.
+        for (const std::size_t begin : {2000U, 10000U, 50000U, 60000U}) {
+            CHECK(likeness(audio.left, original.left, begin, 4800) > 0.99);
+            CHECK(likeness(audio.right, original.right, begin, 4800) > 0.99);
+        }
+    };
+    check("fx_tape aL, aR, 0.4, 0, 0.6",
+          playOriginal<airwindows::tape::ToTape8>(dry, {0.7F, 0.5F, 0.5F, 0, 0.4F, 0.5F, 0.6F}, 1.0F));
+    check("fx_drive aL, aR, 0.25", playOriginal<airwindows::mixer::Mackity>(dry, {0.2F}, 1.0F));
+    check("fx_drift aL, aR, 11, 0.35, 0",
+          playOriginal<airwindows::drift::Galactic>(dry, {0.386F, 0.4475F, 0}, 1.0F));
+    check("fx_hall aL, aR, 4.9, 0.55",
+          playOriginal<airwindows::hall::Verbity2>(dry, {0.6F, 0.5F, 0.45F}, 0.05F));
+}
+
+TEST_CASE("Tape and drive have the level of their input for all arguments", "[csound][modules]") { // F10
+    // Without a correction, the drive is up to 28 dB louder, so its knob is only a volume knob.
+    std::vector<std::string> effects;
+    for (const char* drive : {"0", "0.25", "0.6", "1"}) {
+        effects.push_back(std::string("fx_drive aL, aR, ") + drive);
+        for (const char* others : {", 0, 0", ", 0.6, 0.6", ", 1, 1"})
+            effects.push_back(std::string("fx_tape aL, aR, ") + drive + others);
+    }
+    for (const std::string& effect : effects)
+        for (const std::string amplitude : {"0.05", "0.3", "0.8"}) {
+            INFO(effect << ", amplitude " << amplitude);
+            const std::string saw = "aL vco2 " + amplitude + ", iFreq\naR = aL";
+            CHECK(std::abs(levelChange(saw, effect, {{0, 57, 1.0F, 8.0}})) < 1.0);
+            const std::string drums = kDrums + "\naL = aL * 2 * " + amplitude + "\naR = aL";
+            CHECK(std::abs(levelChange(drums, effect, drumEvents(4))) < 3.0);
+        }
+}
+
+TEST_CASE("The first hit and a jump of the drive are not too loud", "[csound][modules]") { // F10
+    const std::string jump = "kdrive = (timeinsts() < 1 ? 0 : 1)\n";
+    for (const std::string effect : {"fx_drive aL, aR, kdrive", "fx_tape aL, aR, kdrive, 0.6, 0.6"}) {
+        const std::vector<float> audio =
+            play("aL vco2 0.3, iFreq\naR = aL", 57, 4.0, 3.0, jump + "aL, aR " + effect);
+        const double before = rms(audio, 24000, 20000);
+        INFO(effect);
+        for (int begin = 48000; begin < 72000; begin += 1200)
+            CHECK(std::abs(decibels(rms(audio, begin, 1200) / before)) < 6.0);
+    }
+    for (const std::string effect : {"fx_drive aL, aR, 1", "fx_tape aL, aR, 1, 0.6, 0.6"}) {
+        const std::vector<float> audio =
+            play("kenv expseg 1, 0.3, 0.01, 1, 0.001\naL oscili 0.8 * kenv, iFreq\naR = aL", 45, 1.0, 1.0,
+                 "aL, aR " + effect);
+        INFO(effect);
+        CHECK(peakOf(audio) > 0.25);
+        CHECK(peakOf(audio) < 1.0);
+    }
+}
+
+TEST_CASE("The long reverbs have about the level of their input", "[csound][modules]") { // F10
+    // The originals differ by 23 dB and by 16 dB. Fast drums in a dark hall stay quieter.
+    for (const char* effect : {"fx_drift aL, aR, 4, 0, 0.4", "fx_drift aL, aR, 11, 0.35, 0.4",
+                               "fx_drift aL, aR, 30, 0, 1", "fx_drift aL, aR, 30, 1, 0",
+                               "fx_hall aL, aR, 0.3, 0", "fx_hall aL, aR, 0.3, 1", "fx_hall aL, aR, 4, 0.55",
+                               "fx_hall aL, aR, 20, 0", "fx_hall aL, aR, 20, 1"}) {
+        const double saw = levelChange("aL vco2 0.2, iFreq\naR = aL", effect, {{0, 57, 1.0F, 8.0}});
+        const double drums = levelChange(kDrums, effect, drumEvents(4));
+        INFO(effect << ": saw " << saw << " dB, drums " << drums << " dB");
+        CHECK(std::abs(saw) < 6.0);
+        CHECK(drums > -9.0);
+        CHECK(drums < 5.0);
+    }
+}
+
+TEST_CASE("The long reverbs have the time of their argument at each sample rate",
+          "[csound][modules]") { // F10
+    for (const double sampleRate : {22050.0, 44100.0, 48000.0, 96000.0})
+        for (const auto& [effect, seconds] : {std::pair("fx_drift aL, aR, 6, 0.35, 0.4", 6.0),
+                                              {"fx_drift aL, aR, 11, 1, 0.4", 11.0},
+                                              {"fx_drift aL, aR, 30, 0.35, 1", 30.0},
+                                              {"fx_hall aL, aR, 1, 0.5", 1.0},
+                                              {"fx_hall aL, aR, 4, 0", 4.0},
+                                              {"fx_hall aL, aR, 4, 1", 4.0},
+                                              {"fx_hall aL, aR, 13, 0.55", 13.0},
+                                              {"fx_hall aL, aR, 20, 0.5", 20.0}}) {
+            const std::vector<float> audio =
+                play("aL noise 0.5, 0\naR noise 0.5, 0", 57, 0.5, 0.8 + 0.6 * seconds,
+                     std::string("aL, aR ") + effect, sampleRate);
+            const auto levelAtTime = [&](double time) {
+                return rms(audio, static_cast<int>(time * sampleRate), static_cast<int>(0.1 * sampleRate));
+            };
+            const double fall = decibels(levelAtTime(0.65) / levelAtTime(0.65 + 0.5 * seconds));
+            INFO(sampleRate << " Hz, " << effect << ": " << 30.0 * seconds / fall << " s");
+            CHECK(std::abs(30.0 / fall - 1.0) < 0.25);
+        }
+}
+
+TEST_CASE("The hall is stable with a loud tone", "[csound][modules]") { // F10
+    // The original became louder for ever if a tone had a peak of 0.5 or more.
+    for (const int note : {24, 45, 57, 69, 81, 100, 120})
+        for (const char* tone : {"0", "1"}) {
+            const std::vector<float> audio =
+                play("aL oscili 4, iFreq\naR = aL", note, 3.0, 9.0,
+                     std::string("aL, aR fx_hall aL, aR, 20, ") + tone);
+            INFO("note " << note << ", tone " << tone);
+            CHECK(peakOf(audio) <= 1.0);
+            CHECK(rms(audio, 8 * 48000, 48000) < 0.6 * rms(audio, 3 * 48000, 48000));
+        }
+}
+
+TEST_CASE("The four effects of Airwindows are silent without a sound", "[csound][modules]") { // F10
+    for (const char* effect : {"fx_tape aL, aR, 1, 1, 1", "fx_drive aL, aR, 1", "fx_drift aL, aR, 30, 0, 1",
+                               "fx_hall aL, aR, 20, 1"}) {
+        const std::vector<float> audio =
+            play("aL = 0\naR = 0", 57, 1.0, 5.0, std::string("aL, aR ") + effect);
+        INFO(effect);
+        CHECK(peakOf(audio) < 1.0e-5);
+    }
+}
+
+TEST_CASE("Two tracks with random reverbs do not change each other", "[csound][modules]") { // F10, H3
+    const Part first = makeTestPart("aL vco2 0.3, iFreq\naR = aL",
+                                    "aL, aR fx_drift aL, aR, 5, 0.8, 1\naL, aR fx_tape aL, aR, 0.5, 1, 0.5");
+    const Part second = makeTestPart("aL vco2 0.3, iFreq\naR = aL",
+                                     "aL, aR fx_hall aL, aR, 5, 0\naL, aR fx_tape aL, aR, 0.5, 1, 0.5");
+    CHECK(playsAloneAndTogether(first, second));
 }

@@ -187,6 +187,24 @@ constexpr std::array kUsages = {
                 "ktime in s, 0.02 to 3.8: 0.75 * kBeat is the dub echo. kfeedback 0.6 is long, 0.9 almost "
                 "endless. itape 1 is dark tape that wobbles, 0 is clean",
                 "aL, aR"},
+    OpcodeUsage{"fx_tape", moduleEffect, "aL, aR, kdrive, kwobble, kbass",
+                "a tape machine: rounds hits, joins the layers, warm and dusty. kdrive 0.4 is warm, 1 is "
+                "saturated. kwobble 0 stable, 0.6 old, 0.9 seasick. kbass 0.6 adds weight. It replaces the "
+                "sound and delays it a little, so do not mix it with the dry sound",
+                "aL, aR"},
+    OpcodeUsage{"fx_drive", moduleEffect, "aL, aR, kdrive",
+                "an overdriven mixer: punch and grit for drums, bass and techno. It replaces the sound. "
+                "kdrive 0.1 warm, 0.25 clear grit, 0.6 or more crushed. For drums it is better than tanh",
+                "aL, aR"},
+    OpcodeUsage{"fx_drift", moduleEffect, "aL, aR, ktime, ktone, kdetune",
+                "a huge reverb that moves in pitch: ambient, drone, slow pads. ktime in s, 4 to 30. ktone 0 "
+                "dark, 1 bright. kdetune 0.4 is wide, 0.8 is seasick. It hides fast notes and drums. Mix 0.3 "
+                "to 0.5",
+                "aL, aR"},
+    OpcodeUsage{"fx_hall", moduleEffect, "aL, aR, ktime, ktone",
+                "a dense, dark hall for drums, stabs and strikes. ktime in s, 0.3 to 20: 1 to 2 for drums, 4 "
+                "to 8 for chords. ktone 0 dark, 1 bright. Mix 0.2 to 0.4",
+                "aL, aR"},
 
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",
                 "imode 0 saw, 10 square, 12 triangle, 2 pulse, 4 saw to triangle. 2 and 4 need kpw 0.01 to "

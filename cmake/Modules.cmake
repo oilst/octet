@@ -1,7 +1,8 @@
 # Builds the sound modules (F8, F10) as a static library and defines octet::modules.
 #
 # The sources are the open source sound code of Plaits, Elements, Rings, Clouds and Beads by Emilie Gillet (MIT).
-# Their hardware interface and their tests are not in the library. docs/licenses/modules.txt has the licence.
+# Their hardware interface and their tests are not in the library. Four effects of Airwindows by Chris Johnson (MIT)
+# are in third_party/airwindows. docs/licenses/modules.txt has the licences.
 #
 # cmake/PatchModules.cmake makes the random numbers repeatable (H3) and removes data with unclear rights.
 include(FetchContent)
@@ -47,11 +48,13 @@ add_library(octet_modules STATIC ${_mod_sources}
     "${eurorack_SOURCE_DIR}/rings/resources.cc"
     "${eurorack_SOURCE_DIR}/clouds/resources.cc"
     "${eurorack_SOURCE_DIR}/beads/resources.cc"
+    "${PROJECT_SOURCE_DIR}/third_party/airwindows/airwindows.cpp"
     "${stmlib_SOURCE_DIR}/dsp/atan.cc"
     "${stmlib_SOURCE_DIR}/dsp/units.cc")
 add_library(octet::modules ALIAS octet_modules)
 cmake_path(GET stmlib_SOURCE_DIR PARENT_PATH _mod_include)
-target_include_directories(octet_modules SYSTEM PUBLIC "${_mod_include}" "${eurorack_SOURCE_DIR}")
+target_include_directories(octet_modules SYSTEM PUBLIC "${_mod_include}" "${eurorack_SOURCE_DIR}"
+    "${PROJECT_SOURCE_DIR}/third_party/airwindows")
 # TEST selects the C++ code in place of the assembler code for the processor of the hardware.
 target_compile_definitions(octet_modules PUBLIC TEST)
 target_compile_options(octet_modules PRIVATE -w)

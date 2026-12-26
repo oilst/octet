@@ -27,6 +27,7 @@ constexpr std::array kRanges = {
     ArgumentRange{'G', 1.0, 200.0},        // overlapping grains
     ArgumentRange{'g', 0.4, 50.0},         // grains per second of a module
     ArgumentRange{'H', 1.0, 500.0},        // harmonics or particles
+    ArgumentRange{'h', 0.3, 20.0},         // time of a hall in seconds
     ArgumentRange{'K', 0.0, 10.0},         // number of a chord
     ArgumentRange{'L', 0.01, 2000.0},      // grains per second
     ArgumentRange{'M', 0.05, 10000.0},     // delay in milliseconds
@@ -37,6 +38,7 @@ constexpr std::array kRanges = {
     ArgumentRange{'R', 0.0005, 2.0},       // grain length in seconds
     ArgumentRange{'r', 0.01, 3.0},         // grain length of a module in seconds
     ArgumentRange{'S', -1.0, 1.0},         ArgumentRange{'T', 0.001, 60.0}, // seconds
+    ArgumentRange{'t', 4.0, 30.0},         // time of a very long reverb in seconds
     ArgumentRange{'U', 0.0, 1.0},          ArgumentRange{'V', 0.0, 100.0},  // vibrato frequency
     ArgumentRange{'X', 0.001, 100.0},                                       // transposition
     ArgumentRange{'Z', -1.0, 0.0}, // an option that must keep its default value
@@ -345,6 +347,10 @@ constexpr std::array kRules = {
     OpcodeRule{"fx_space", moduleEffect, "..UUU", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_texture", moduleEffect, "..grmU.UU.", {}, {}, CodeSections::fx},
     OpcodeRule{"fx_echo", moduleEffect, "..eUU.", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_tape", moduleEffect, "..UUU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_drive", moduleEffect, "..U", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_drift", moduleEffect, "..tUU", {}, {}, CodeSections::fx},
+    OpcodeRule{"fx_hall", moduleEffect, "..hU", {}, {}, CodeSections::fx},
 };
 
 std::unordered_set<std::string> readCsoundOpcodes() {

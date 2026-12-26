@@ -33,7 +33,7 @@ struct ModuleLimit {
     std::string_view names; // with ", " between them
 };
 constexpr std::array kModuleLimits = {
-    ModuleLimit{3, "fx_space"},
+    ModuleLimit{3, "fx_space, fx_drift, fx_hall"},
     ModuleLimit{3, "fx_grains, fx_stretch, fx_looper, fx_spectral, fx_texture, fx_echo"},
 };
 

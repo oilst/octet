@@ -16,6 +16,7 @@
 //     static constexpr double kGainHalfTime; // optional: seconds. The original smooths its arguments slowly
 #pragma once
 #include "ModuleLevels.h"
+#include "RandomScope.h"
 #include "RateConverter.h"
 #include "csdl.h"
 #include <algorithm>
@@ -69,16 +70,6 @@ struct ModuleRates {
     RatePair equal{48000, 48000};
 };
 
-/// While this object exists, the originals on this thread take their random numbers from the given state.
-/// Without it, two tracks would change one common state (H3).
-class RandomScope {
-public:
-    explicit RandomScope(std::uint32_t& state);
-    ~RandomScope();
-    RandomScope(const RandomScope&) = delete;
-    RandomScope& operator=(const RandomScope&) = delete;
-};
-
 const ModuleRates& moduleRatesOf(CSOUND* csound);
 
 /// A start value from the numbers that the opcode seed sets.
@@ -128,6 +119,64 @@ public:
 
 private:
     int heard_ = 0; // blocks
+};
+
+/// A gain for stereo audio that moves to its new value in one block.
+class SmoothGain {
+public:
+    void start(double gain) { gain_ = gain; }
+
+    void apply(float* const* audio, int blockSize, double gain) {
+        const double step = (gain - gain_) / blockSize;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < blockSize; ++i)
+                audio[c][i] *= static_cast<float>(gain_ + step * (i + 1));
+        gain_ = gain;
+    }
+
+private:
+    double gain_ = 1.0;
+};
+
+/// Keeps a sample in the range of -1 to 1 without a hard edge. Below 0.7 it changes nothing.
+inline float softLimit(float sample) {
+    constexpr float kStart = 0.7F;
+    const float over = std::abs(sample) - kStart;
+    if (over <= 0.0F)
+        return sample;
+    return std::copysign(kStart + (1.0F - kStart) * std::tanh(over / (1.0F - kStart)), sample);
+}
+
+/// Gives a stereo effect with distortion the level of its input. The distortion lifts a quiet input much more
+/// than a loud one, so no constant gain is correct for both. The time constant is 0.3 s: the effect keeps its
+/// punch.
+class LevelMatch {
+public:
+    /// Before the effect changes the block.
+    void measureInput(const float* const* audio, int blockSize, double sampleRate) {
+        follow(input_, audio, blockSize, sampleRate, 1.0);
+    }
+
+    /// The factor for `gain`, the constant gain for a usual input. After a jump of an argument, `gain`
+    /// changes at once.
+    double correction(const float* const* audio, int blockSize, double sampleRate, double gain) {
+        follow(output_, audio, blockSize, sampleRate, gain);
+        constexpr double kSilence = 1.0e-6;
+        return std::clamp(std::sqrt((input_ + kSilence) / (output_ + kSilence)), 0.1, 4.0);
+    }
+
+private:
+    static void follow(double& power, const float* const* audio, int blockSize, double sampleRate,
+                       double gain) {
+        double sum = 0.0;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < blockSize; ++i)
+                sum += static_cast<double>(audio[c][i]) * audio[c][i];
+        power += (sum * gain * gain / (2.0 * blockSize) - power) * blockSize / (0.3 * sampleRate);
+    }
+
+    double input_ = 0.0; // the mean of the squares
+    double output_ = 0.0;
 };
 
 template <typename Module>
@@ -301,8 +350,10 @@ struct EffectOpcode {
 
 template <typename Module>
 int32_t initEffect(CSOUND* csound, EffectOpcode<Module>* op) {
+    std::uint32_t random = firstRandom(csound);
+    const RandomScope scope(random); // some originals take random numbers in their constructor
     auto* state = makeState<EffectState<Module>>(csound, op->memory);
-    state->random = firstRandom(csound);
+    state->random = random;
     if constexpr (Module::kRate == kInstrumentRate)
         state->module.setSampleRate(op->h.insdshead->esr);
     const RatePair& rates = moduleRatesOf(csound).of(Module::kRate);
@@ -423,10 +474,11 @@ constexpr ModuleEntry moduleEntry(const char* name, const char* inputs) {
         return {name, inputs, appendModule<Module>, nullptr};
 }
 
-std::span<const ModuleEntry> synthModules();  // oscillators, chords and noise
-std::span<const ModuleEntry> drumModules();   // sources with an own envelope, and the low-pass gate
-std::span<const ModuleEntry> objectModules(); // struck, blown and bowed objects, and resonators
-std::span<const ModuleEntry> cloudModules();  // effects
-std::span<const ModuleEntry> beadModules();   // grains and an echo (F10)
+std::span<const ModuleEntry> synthModules();      // oscillators, chords and noise
+std::span<const ModuleEntry> drumModules();       // sources with an own envelope, and the low-pass gate
+std::span<const ModuleEntry> objectModules();     // struck, blown and bowed objects, and resonators
+std::span<const ModuleEntry> cloudModules();      // effects
+std::span<const ModuleEntry> beadModules();       // grains and an echo (F10)
+std::span<const ModuleEntry> airwindowsModules(); // tape, drive and reverbs (F10)
 
 } // namespace octet::csound

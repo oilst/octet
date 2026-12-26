@@ -52,8 +52,12 @@ inline std::string usualValue(const std::string& name) {
 inline Part modulePart(const csound::OpcodeUsage& usage,
                        const std::function<std::string(const std::string&)>& valueOf = usualValue) {
     std::string arguments;
-    for (const std::string& name : argumentNames(usage.arguments))
-        arguments += (arguments.empty() ? "" : ", ") + valueOf(name);
+    for (const std::string& name : argumentNames(usage.arguments)) {
+        std::string value = valueOf(name);
+        if (usage.name == "fx_drift" && name == "ktime" && value == "0.5")
+            value = "8"; // the shortest time of this reverb is 4 s
+        arguments += (arguments.empty() ? "" : ", ") + value;
+    }
     const bool isStereo = !usage.outputs.empty();
     const std::string call = (isStereo ? "aL, aR " : "aL ") + std::string(usage.name) + " " + arguments;
     const std::string saw = "aenv linsegr 0, 0.01, iVel, 0.05, 0\n";

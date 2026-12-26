@@ -310,7 +310,7 @@ TEST_CASE("The guard permits a sound module only in its section", "[csound][guar
     CHECK_THAT(fxError("aL syn_chord 0.5, 220, 5, 0.4, 0.3"),
                ContainsSubstring("'syn_chord' works only in voice"));
     CHECK_THAT(voiceError(space), ContainsSubstring("'fx_space' works only in fx"));
-    CHECK_THAT(fxError(lines(4)), ContainsSubstring("fx line 4: use 'fx_space' at most 3 times"));
+    CHECK_THAT(fxError(lines(4)), ContainsSubstring("fx line 4: use at most 3 of these together: fx_space"));
     CHECK_THAT(voiceError("aL syn_chord 0.5, iFreq, 11, 0.4, 0.3"),
                ContainsSubstring("must be from 0 to 10"));
     CHECK_THAT(fxError("aL, aR syn_struck 0.5, 220, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5"),
@@ -330,6 +330,16 @@ TEST_CASE("The guard permits a sound module only in its section", "[csound][guar
     CHECK_THAT(fxError("aL, aR syn_grains 0.5, 220, 4, 0.5, 0.3, 0.3, 3"),
                ContainsSubstring("'syn_grains' works only in voice"));
     CHECK_THAT(fxError("aL, aR fx_echo aL, aR, 4, 0.6, 0.4, 1"), ContainsSubstring("from 0.02 to 3.8"));
+    const std::string drift = "aL, aR fx_drift aL, aR, 11, 0.35, 0.4\n";
+    const std::string hall = "aL, aR fx_hall aL, aR, 4, 0.55\n";
+    const std::string tape = "aL, aR fx_tape aL, aR, 0.4, 0.6, 0.6\n";
+    const std::string drive = "aL, aR fx_drive aL, aR, 0.25\n";
+    CHECK(fxError(drive + space + "\n" + drift + hall + tape).empty());
+    CHECK_THAT(fxError(drift + hall + hall + space), ContainsSubstring("fx line 4: use at most 3 of these"));
+    for (const std::string& effect : {drift, hall, tape, drive})
+        CHECK_THAT(voiceError(effect), ContainsSubstring("works only in fx"));
+    CHECK_THAT(fxError("aL, aR fx_drift aL, aR, 3, 0.5, 0.4"), ContainsSubstring("from 4 to 30"));
+    CHECK_THAT(fxError("aL, aR fx_hall aL, aR, 21, 0.5"), ContainsSubstring("from 0.3 to 20"));
 }
 
 TEST_CASE("The guard limits memory and tables", "[csound][guard]") {
