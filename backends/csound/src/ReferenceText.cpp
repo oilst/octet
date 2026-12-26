@@ -60,7 +60,7 @@ GEN 11, 13, 14, 16, 19 and 21 are also permitted.
 /// How to select a sound module (F8, F9).
 constexpr const char* kSoundSource = R"text(
 SOUND SOURCE. Choose the source first. The modules (syn_, res_, fx_ and lpgate) are complete instruments and effects with a rich, natural sound. Use one if the request matches a line below. Use the other opcodes if they fit better.
-- Dub, house or techno chord, stab: syn_chord with a short filter envelope, then an echo and fx_space
+- Dub, house or techno chord, stab: syn_chord with a short filter envelope, then fx_echo and fx_hall
 - String machine, 70s or dusty pad: syn_strings. Drone, wall of sound: syn_swarm, syn_terrain or syn_wave
 - Mallet, marimba, bell, gong, glass, metal or wood that somebody strikes: syn_struck, or syn_bar for many short notes
 - Bowed metal, bowed glass, dark strings: syn_bowed. Singing bowl: syn_bowed for the rubbed bowl, syn_struck for a strike. Breath, flute, reed, pipe, duct: syn_blown
@@ -79,14 +79,14 @@ SOUND SOURCE. Choose the source first. The modules (syn_, res_, fx_ and lpgate) 
 - Slow, wide movement: fx_shift. Talking or pulsing chord: fx_vocoder. Bright, moving overtones: fx_fold. Metal, robot: fx_ring
 - A pure sine or sub bass, a simple saw, an acid line with glide, noise that you filter yourself: the other opcodes
 RULES FOR THE MODULES:
-- One or two sources are enough. Do not use a module only because it exists. One note of a module needs 0.1 to 0.3 percent of a processor core, and an effect 0.1 to 2 percent.
+- One or two sources are enough. Do not use a module only because it exists. One note of a module needs 0.1 to 0.3 percent of a processor core, a dense syn_grains 0.8, and an effect 0.1 to 2 percent.
 - kamp is the peak level, and kfreq is in Hz. The other arguments go from 0 to 1 if the list gives no other range. All k arguments, also kfreq, can move while the note sounds.
 - syn_kick, syn_snare, syn_hat, syn_pluck, syn_bar, syn_struck and syn_sixfm start with the note and decay. Set p3 to the ring time for single hits. In a melody keep p3 and use linsegr with a release of 0.1 to 0.3, or the notes ring together. All other modules sound all the time: multiply them by your envelope.
 - A sound that never changes is dull. Move one or two arguments slowly with lfo or jspline, or with an envelope in each note, and let iVel change the brightness.
 - A module that plays a chord needs one note for each chord: do not write the chord as notes also. Select a chord that has only notes of the scale. In A minor, m9 fits on A and D, but not on E. You can choose the chord for each note: ich = (iNote % 12 == 9 ? 5 : 4). ichord 0 gives single notes and octaves. If no chord fits, use a different source and write the notes one by one.
 - fx_drive, fx_tape, fx_fold, fx_ring and fx_vocoder replace the sound. All other effect modules and the resonators give only the wet signal: add the dry signal. Their level is about the level of the input.
 - Order in fx: fx_fold or fx_drive, then fx_shift or fx_texture, then fx_echo, then one reverb, then fx_tape. Use two or three of them, not all. One reverb is enough: with a high kreverb you need no other.
-- kfreeze is a knob or a slow change from 0 to 1. A constant 1 holds the first second that the effect hears, and nothing later.
+- kfreeze is a knob or a slow change from 0 to 1. A constant 1 holds the first second that the effect hears (fx_texture: 4 seconds), and nothing later.
 )text";
 
 /// Some paragraphs are different with the sound modules, because the modules are the better tool there.

@@ -224,9 +224,9 @@ constexpr std::array kUsages = {
                 "sound",
                 "aL, aR"},
     OpcodeUsage{"fx_ring", moduleEffect, "aL, aR, kfreq, kcolor, kdrive",
-                "multiplies the sound with a tone of kfreq: metal drums, robot, broken bells. Drums 100 to "
-                "400 Hz. For a melody it is out of tune: mix only 0.2 to 0.4 of it. kcolor 0 to 1 is "
-                "harder. kdrive 0.7",
+                "adds copies of each partial, 2 * kfreq higher and lower, and keeps a part of the sound: "
+                "metal drums, robot, broken bells. Drums 100 to 400 Hz. For a melody it is out of tune: mix "
+                "only 0.2 to 0.4 of it. kcolor 0 to 1 is harder. kdrive 0.7",
                 "aL, aR"},
     OpcodeUsage{"fx_vocoder", moduleEffect, "aModL, aModR, aCarL, aCarR, kformant, krelease, kdrive",
                 "the rhythm and the vowels of the first pair shape the second pair: talking or pulsing "

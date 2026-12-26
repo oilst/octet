@@ -651,11 +651,15 @@ TEST_CASE("A constant freeze holds the first sound, and the tone control keeps t
                              "fx_stretch aL, aR, 0.3, 0.5, 0, 0, 0, 0, 1",
                              "fx_looper aL, aR, 0.3, 0.5, 0, 0, 0, 0, 1",
                              "fx_spectral aL, aR, 0, 0, 0, 0.3, 0, 1",
-                             "fx_texture aL, aR, 12, 0.5, 0.4, 0.05, 0, 0, 0, 1"}) {
+                             "fx_texture aL, aR, 12, 0.5, 0.4, 0.05, 0, 0, 0, 1",
+                             "fx_texture aL, aR, 12, 0.5, 2, 0.05, 0, 0, 0, 1",
+                             "fx_texture aL, aR, 12, 0.5, 3.8, 0, 0, 0, 0, 1"}) {
+        // The memory of fx_texture has 4 s, and the other memories have less than 1 s.
+        const int length = std::string_view(call).starts_with("fx_texture") ? 5 : 2;
         const std::vector<float> audio =
-            play(voice, 57, 2.0, 5.0, std::string("aX, aY ") + call + "\naL = aX\naR = aY");
+            play(voice, 57, length, length + 3, std::string("aX, aY ") + call + "\naL = aX\naR = aY");
         INFO(call);
-        CHECK(rms(audio, 4 * 48000, 40000) > 0.02); // the note has ended two seconds before
+        CHECK(rms(audio, (length + 2) * 48000, 40000) > 0.02); // the note has ended two seconds before
     }
     for (const char* name : {"fx_stretch", "fx_looper"})
         for (const int note : {45, 57, 69}) {
@@ -849,7 +853,8 @@ bool playsAloneAndTogether(const Part& first, const Part& second) {
 TEST_CASE("The new effects stay below 1 with their arguments at both ends", "[csound][modules]") { // F10
     for (const csound::OpcodeUsage& usage : newEffects()) {
         const auto ends = endsOf(usage);
-        for (int mask = 0; mask < 1 << ends.size(); mask += 3) { // each argument has both ends
+        const int step = ends.size() == 1 ? 1 : 3;
+        for (int mask = 0; mask < 1 << ends.size(); mask += step) { // each argument has both ends
             const Part part = modulePart(usage, [&](const std::string& name) {
                 const auto found = ends.find(name);
                 if (found == ends.end())
@@ -865,6 +870,26 @@ TEST_CASE("The new effects stay below 1 with their arguments at both ends", "[cs
             CHECK(extremesOf(audio).peak <= 1.0); // also false for a value that is not a number
         }
     }
+}
+
+TEST_CASE("The new effects stay below 1 with a loud noise at each sample rate", "[csound][modules]") { // F10
+    // The filter for the sample rate lifts the peaks: without the last limit, the vocoder has 1.4 at 192 kHz.
+    for (const double sampleRate : {44100.0, 88200.0, 192000.0})
+        for (const std::string effect :
+             {"fx_texture aL, aR, 50, 0.01, 0, 1, 12, 1, 0.2, 0", "fx_echo aL, aR, 0.1, 0.8, 1, 0",
+              "fx_echo aL, aR, 0.1, 0.8, 1, 1", "fx_tape aL, aR, 1, 1, 1", "fx_drive aL, aR, 1",
+              "fx_drift aL, aR, 4, 1, 1", "fx_hall aL, aR, 1, 1", "fx_plate aL, aR, 1, 1",
+              "fx_fold aL, aR, 0.8, 0", "fx_ring aL, aR, 20, 0, 0.9",
+              "fx_vocoder aL, aR, aR, aL, 0.3, 0, 0.9", "fx_shift aL, aR, 1383, 1881, 0"}) {
+            const auto instrument =
+                load(makeTestPart("aL noise 0.9, 0\naR = aL", "aL, aR " + effect), sampleRate);
+            REQUIRE(instrument);
+            const Stereo audio = render(*instrument, {{0, 60, 1.0F, 1.0}}, static_cast<int>(1.5 * sampleRate),
+                                        {512}, kKnobs);
+            INFO(sampleRate << " Hz, " << effect);
+            CHECK(extremesOf(audio).peak > 0.3);
+            CHECK(extremesOf(audio).peak <= 1.0);
+        }
 }
 
 TEST_CASE("A fast change of an argument gives no click in the new effects", "[csound][modules]") { // F10
@@ -995,7 +1020,7 @@ TEST_CASE("The echo becomes quieter for each feedback", "[csound][modules]") { /
     // With the feedback of the original, the echoes become louder from 0.82 on.
     for (const char* tape : {"0", "1"})
         for (const auto& [feedback, fall] :
-             {std::pair("0.3", 13.0), {"0.6", 6.0}, {"0.9", 2.0}, {"1", 0.8}}) {
+             {std::pair("0.3", 13.0), {"0.6", 6.0}, {"0.9", 2.0}, {"1", 1.5}}) {
             const std::vector<float> audio =
                 play("aenv linseg 0, 0.005, 1, 0.15, 1, 0.02, 0\naL vco2 0.3, iFreq\naL = aL * aenv\naR = aL",
                      45, 0.3, 3.0, std::string("aL, aR fx_echo aL, aR, 0.4, ") + feedback + ", 0, " + tape);
@@ -1003,6 +1028,21 @@ TEST_CASE("The echo becomes quieter for each feedback", "[csound][modules]") { /
             INFO("feedback " << feedback << ", tape " << tape << ": " << measured << " dB");
             CHECK(std::abs(measured - fall) < 0.8);
         }
+}
+
+TEST_CASE("The echo of each tone ends with the highest feedback", "[csound][modules]") { // F10
+    // The filters of the loop make a saw quieter, but not a sine of 2 kHz. With a loop gain of 1, it never
+    // ends.
+    for (const std::string reverb : {"0", "1"})
+        for (const std::string tape : {"0", "1"})
+            for (const int note : {69, 96, 104}) {
+                const std::vector<float> audio =
+                    play("aenv linsegr 0, 0.02, 1, 0.02, 0\naL oscili 0.3 * aenv, iFreq\naR = aL", note, 0.2,
+                         20.0, "aL, aR fx_echo aL, aR, 0.375, 1, " + reverb + ", " + tape);
+                const double fall = decibels(rms(audio, 2 * 48000, 96000) / rms(audio, 18 * 48000, 96000));
+                INFO("note " << note << ", reverb " << reverb << ", tape " << tape << ": " << fall << " dB");
+                CHECK(fall > 20.0);
+            }
 }
 
 namespace {
@@ -1152,6 +1192,22 @@ TEST_CASE("The long reverbs have about the level of their input", "[csound][modu
     }
 }
 
+TEST_CASE("A held chord is not much louder in the long reverbs", "[csound][modules]") { // F10
+    // With 5 dB more than its input, a loud chord in a hall meets the soft limit and has a distortion.
+    std::string chord = "aL = 0";
+    for (const char* frequency : {"196", "247", "294", "392"})
+        chord += std::string("\naTone oscili 0.05, ") + frequency + "\naL = aL + aTone";
+    for (const char* effect :
+         {"fx_hall aL, aR, 0.3, 0", "fx_hall aL, aR, 4, 0.55", "fx_hall aL, aR, 7, 0",
+          "fx_hall aL, aR, 7, 0.55", "fx_hall aL, aR, 20, 1", "fx_plate aL, aR, 6, 1",
+          "fx_drift aL, aR, 11, 0.35, 0"}) {
+        const double level = levelChange(chord + "\naR = aL", effect, {{0, 57, 1.0F, 8.0}});
+        INFO(effect << ": " << level << " dB");
+        CHECK(level > -6.0);
+        CHECK(level < 4.5);
+    }
+}
+
 TEST_CASE("The long reverbs have the time of their argument at each sample rate",
           "[csound][modules]") { // F10
     for (const double sampleRate : {22050.0, 44100.0, 48000.0, 96000.0})
@@ -1274,6 +1330,21 @@ TEST_CASE("The four effects of Warps have the sound of the original", "[csound][
     const auto knob = static_cast<float>(0.5 + 0.5 * std::cbrt(2.0 / 62.5));
     check("aL, aR fx_shift aL, aR, 2, -2, 0.45",
           playWarps(dry.left, {}, {{0.45F, 1.0F}, 0, 1.0F, knob, 0, 0, 0, 1}, 1.0F, true));
+}
+
+TEST_CASE("The ring modulator moves the partials by two times its frequency", "[csound][modules]") { // F10
+    // The diodes of the original do not change if the tone changes its sign, so the frequency doubles.
+    for (const double frequency : {100.0, 200.0, 400.0}) {
+        const std::vector<float> audio =
+            play("aL oscili 0.4, 1000\naR = aL", 57, 2.0, 1.5,
+                 "aL, aR fx_ring aL, aR, " + std::to_string(frequency) + ", 0.55, 0.7");
+        const auto levelOf = [&](double wanted) { return levelAt(audio, wanted, 48000.0); };
+        INFO(frequency << " Hz");
+        for (const double side : {-1.0, 1.0}) {
+            CHECK(levelOf(1000.0 + 2.0 * side * frequency) > 2.0 * levelOf(1000.0 + side * frequency));
+            CHECK(levelOf(1000.0 + 2.0 * side * frequency) < levelOf(1000.0));
+        }
+    }
 }
 
 TEST_CASE("The shifter moves each partial by its arguments at each sample rate", "[csound][modules]") { // F10

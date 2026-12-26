@@ -34,7 +34,7 @@ new prompts.
 ### 1. The choice
 
 A new section "SOUND SOURCE" comes directly before the list of the opcodes. It has one line for each kind of sound, for
-example "Dub, house or techno chord, stab: syn_chord with a short filter envelope, then an echo and fx_space". The last
+example "Dub, house or techno chord, stab: syn_chord with a short filter envelope, then fx_echo and fx_hall". The last
 line names the sounds for which the other opcodes are better. The rules for the modules come after these lines. The text
 is in [ReferenceText.cpp](../../backends/csound/src/ReferenceText.cpp).
 
@@ -79,7 +79,7 @@ Before F7 and F9, the reference text had 32,269 bytes. A model in the list of Op
 tokens, so a request can have 48,000. The largest requests are near this limit, see
 [F7](F7-knob-pages.md#the-size-of-a-request). For this reason:
 
-- The text with the modules is about 22,200 bytes longer than the text without them. The examples must be short.
+- The text with the modules is about 22,300 bytes longer than the text without them. The examples must be short.
 - The text with the modules does not have the five examples that a module replaces, for example "Granular pad" and
   "Bowed". The text without the modules has them.
 - A test fails if the reference text has more than 62,500 bytes. Before [F10](F10-more-modules.md), the limit was

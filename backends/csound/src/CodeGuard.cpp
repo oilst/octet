@@ -449,7 +449,8 @@ private:
                 ++moduleCounts_[i] <= most)
                 continue;
             if (names == name)
-                reject("use '" + name + "' at most " + std::to_string(most) + (most == 1 ? " time" : " times"));
+                reject("use '" + name + "' at most " + std::to_string(most) +
+                       (most == 1 ? " time" : " times"));
             reject("use at most " + std::to_string(most) + " of these together: " + std::string(names));
         }
     }

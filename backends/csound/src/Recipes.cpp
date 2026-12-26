@@ -398,7 +398,8 @@ aR = (a2 * kmove + aring * 0.7) * aenv * iVel)",
 
 Recipe dubChord() {
     return moduleTechnique("Dub techno chord: syn_chord with one detuned chord for each side, a filter with "
-                           "a short envelope, a dark echo that changes sides, and fx_space.",
+                           "a short envelope, a dark echo that changes sides (fx_echo does not), and "
+                           "fx_space.",
                            "Dub chord", R"(p3 = 1.25
 kenv expseg 0.001, 0.004, 1, 1.2, 0.001, 1, 0.001
 kopen expseg 1, 0.3, 0.05, 1, 0.05

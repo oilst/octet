@@ -14,6 +14,7 @@
 //     void setSampleRate(double);       // necessary for kInstrumentRate
 //     static const LevelMap& levels();  // optional: a source with a level that changes with its arguments
 //     static constexpr double kGainHalfTime; // optional: seconds. The original smooths its arguments slowly
+//     static constexpr bool kStopsAtOne; // optional: true for an effect with an output that is never above 1
 #pragma once
 #include "ModuleLevels.h"
 #include "RandomScope.h"
@@ -103,18 +104,17 @@ void smoothArguments(std::array<double, count>& smooth, const std::array<double,
         smooth[i] += (arguments[i] - smooth[i]) * step;
 }
 
-/// A freeze of an empty memory is silent for ever, so the freeze waits until there was a sound for one
-/// second.
+/// A freeze of an empty memory is silent for ever. So the freeze waits until the sound fills the memory.
 class FreezeGate {
 public:
-    /// Call it one time for each block of a stereo input.
-    bool permits(const float* const* audio, int blockSize, int sampleRate) {
-        const int second = sampleRate / blockSize;
+    /// Call it one time for each block of a stereo input. The memory has a length of `seconds`.
+    bool permits(const float* const* audio, int blockSize, int sampleRate, int seconds) {
+        const int full = seconds * sampleRate / blockSize;
         const auto isSound = [](float sample) { return std::abs(sample) > 0.001F; };
         if (heard_ > 0 || std::any_of(audio[0], audio[0] + blockSize, isSound) ||
             std::any_of(audio[1], audio[1] + blockSize, isSound))
-            heard_ = std::min(heard_ + 1, second);
-        return heard_ == second;
+            heard_ = std::min(heard_ + 1, full);
+        return heard_ == full;
     }
 
 private:
@@ -384,6 +384,17 @@ void feed(EffectState<Module>& state, const typename Module::Arguments& argument
     }
 }
 
+/// One sample of an effect for the instrument. A filter for the sample rate can lift the peak of a loud
+/// sound, so the limit is after the filter.
+template <typename Module>
+float takeOutput(RateConverter& output) {
+    const float sample = output.take();
+    if constexpr (requires { Module::kStopsAtOne; })
+        return std::clamp(sample, -1.0F, 1.0F);
+    else
+        return sample;
+}
+
 /// The output is late by one block and by the length of the two filters, always by the same time.
 template <typename Module>
 int32_t performEffect(CSOUND*, EffectOpcode<Module>* op) {
@@ -409,7 +420,7 @@ int32_t performEffect(CSOUND*, EffectOpcode<Module>* op) {
             for (std::size_t c = 0; c < state.outputs.size(); ++c)
                 state.outputs[c].push(state.ready[c][state.read % kReadySize]);
         for (std::size_t c = 0; c < state.outputs.size(); ++c)
-            op->out[c][i] = state.outputs[c].take();
+            op->out[c][i] = takeOutput<Module>(state.outputs[c]);
     }
     return OK;
 }

@@ -75,8 +75,7 @@ private:
     Reverb reverb_;
 };
 
-/// The wet signal of the original is this much louder than its input. Its output has a limiter at 0.9, but
-/// the first samples of a loud sound can be higher.
+/// The wet signal of the original is this much louder than its input.
 constexpr float kWetGain = 1.5F;
 
 /// The knobs of the original for one block.
@@ -97,6 +96,7 @@ public:
     static constexpr int kRate = kBeadsRate;
     static constexpr int kInputs = 2;
     static constexpr int kOutputs = 2;
+    static constexpr bool kStopsAtOne = true; // the limiter of the original is too slow for the first samples
     using Arguments = std::array<double, kArguments>;
 
     void start(const Arguments& arguments) {
@@ -112,7 +112,7 @@ public:
         Mode::smooth(smooth_, arguments);
         const EffectSettings settings = Mode::settings(arguments, smooth_);
         std::array<bool, kBlockSize> freeze{};
-        freeze.fill(freeze_.permits(audio, kBlockSize, kRate) && settings.freeze);
+        freeze.fill(freeze_.permits(audio, kBlockSize, kRate, 4) && settings.freeze);
         std::array<beads::FloatFrame, kBlockSize> input;
         std::array<beads::FloatFrame, kBlockSize> output;
         for (std::size_t i = 0; i < input.size(); ++i)
@@ -121,8 +121,8 @@ public:
         processor_.Process(beads::SEED_BUTTON_STATE_LOCKED, nullptr, freeze.data(), settings.density,
                            settings.parameters, mix, input.data(), output.data(), output.size());
         for (std::size_t i = 0; i < output.size(); ++i) {
-            audio[0][i] = std::clamp(output[i].l * settings.gain, -1.0F, 1.0F);
-            audio[1][i] = std::clamp(output[i].r * settings.gain, -1.0F, 1.0F);
+            audio[0][i] = output[i].l * settings.gain;
+            audio[1][i] = output[i].r * settings.gain;
         }
     }
 
@@ -208,9 +208,10 @@ private:
     static bool isTape(const Arguments& arguments) { return arguments[3] > 0.5; }
 
     /// Each echo has the level of the echo before it, multiplied by 1.5 * knob * knob. Without this function,
-    /// the echoes become louder and louder from 0.82 on. The value 0.6 stays 0.6.
+    /// the echoes become louder and louder from 0.82 on. The value 0.6 stays 0.6. The highest value is 0.93,
+    /// because at 1 some tones never end.
     static float feedbackKnob(double value) {
-        return static_cast<float>(std::sqrt(std::pow(limited(value, 0.0, 1.0), 1.2) / 1.5));
+        return static_cast<float>(std::sqrt(std::pow(limited(value, 0.0, 0.93), 1.2) / 1.5));
     }
 };
 

@@ -189,10 +189,12 @@ struct Hall : Reverb<2, 0.3, 20.0> {
         hall.setParameter(airwindows::hall::kParamC, 1.0F - unit(arguments[1]));
     }
 
-    /// The original is louder if it is long or bright (measured).
+    /// The original is louder if it is long or bright (measured). In a very short or a long hall, a held
+    /// chord becomes louder than drums do, and the soft limit then distorts it. So these halls are quieter.
     static double inputGain(const Arguments& arguments) {
-        return kInputGain *
-               fromDecibels(-11.5 * sustain(arguments[0]) - 3.7 * limited(arguments[1], 0.0, 1.0));
+        const double amount = sustain(arguments[0]);
+        const double level = 11.5 * std::max(amount, 0.2) + 6.0 * std::max(amount - 0.3, 0.0);
+        return kInputGain * fromDecibels(-level - 3.7 * limited(arguments[1], 0.0, 1.0));
     }
 
     static double outputGain(const Arguments&) { return fromDecibels(-2.2) / kInputGain; }

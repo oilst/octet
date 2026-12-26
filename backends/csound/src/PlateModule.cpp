@@ -28,6 +28,7 @@ public:
     static constexpr int kRate = 48000;                       // the delay lines have the size for this rate
     static constexpr int kInputs = 2;
     static constexpr int kOutputs = 2;
+    static constexpr bool kStopsAtOne = true;
     using Arguments = std::array<double, kArguments>;
 
     void start(const Arguments& arguments) {

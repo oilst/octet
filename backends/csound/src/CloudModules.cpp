@@ -26,7 +26,7 @@ public:
     void render(const Arguments& arguments, float* const* audio) {
         processor_.Prepare();
         setParameters(arguments); // after Prepare, which turns the freeze off at the first call
-        if (!freeze_.permits(audio, kBlockSize, kRate))
+        if (!freeze_.permits(audio, kBlockSize, kRate, 1))
             processor_.mutable_parameters()->freeze = false;
         std::array<clouds::ShortFrame, kBlockSize> input{};
         std::array<clouds::ShortFrame, kBlockSize> output{};

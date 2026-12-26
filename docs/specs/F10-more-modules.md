@@ -22,7 +22,7 @@ shifter, ring modulator, vocoder, tape, mixer drive and three long reverbs. The 
 | One opcode for each musical task, with seconds and Hz. The numbers of the originals stay inside | spec |
 | No opcode for Dubly3. `ToTape8` contains the same stage. `fx_tape` with `kwobble` 0 replaces it | spec |
 | All present opcodes stay. Old sounds need them | spec |
-| The limit of the reference text goes from 56,000 to 62,500 bytes. The text now has 61,588 | spec |
+| The limit of the reference text goes from 56,000 to 62,500 bytes. The text now has 61,699 | spec |
 | No name of an original in any text for the model (G2) | F9 |
 
 ## Sources
@@ -78,6 +78,8 @@ Frequency shift: with x = 2 |pot - 0.5|, the shift is 62.5 x³ Hz up to x = 0.4,
 1. **Sample rates.** `ModuleRates` has only 48 and 32 kHz. Warps needs 96 kHz with blocks of 60 samples: add that rate.
    Remove `#define ENABLE_HARDWARE_24K` from `beads/dsp/processor.h`. The tape then runs at 48 kHz, and its spectrum
    changes by less than 0.5 dB below 4 kHz. The four Airwindows effects use `kInstrumentRate`.
+   The filter for the sample rate lifts the peak of a loud noise by up to 40 percent. So the last limit is after this
+   filter.
 2. **Start of the echo.** Beads needs 1.5 s to change to the delay mode. Set `delay_mode_transition_` to its end in
    `start()`. Do not calculate 1.5 s of silence on the audio thread.
 3. **Random numbers (H3).** Airwindows and CloudSeed call `rand()` in their constructors. Use `octet_random_state()`.
@@ -91,11 +93,19 @@ Frequency shift: with x = 2 |pot - 0.5|, the shift is 62.5 x³ Hz up to x = 0.4,
 7. **Build of the originals.** Airwindows needs a small `audioeffectx.h` with `getSampleRate()`, and a different name for
    each `createEffectInstance`. CloudSeed needs `BUFFER_SIZE`, `MAX_STR_SIZE` and a replacement for `strcpy_s`.
 8. **Silence.** The folder gives a constant 0.005 without input: remove the DC. It also lifts quiet sounds: an input of
-   0.03 has the output 0.49. An internal carrier of the folder never stops, so do not use it.
+   0.03 has the output 0.49. An internal carrier of the folder never stops, so do not use it. An echo with a feedback of
+   exactly 1 also never stops, so `kfeedback` stops at 0.93 inside. A frozen memory that is empty stays silent for ever,
+   so `fx_texture` freezes only after 4 s of sound.
 9. **Level.** Drive, tape, folder and ring must be about as loud as their input for all arguments. If not, a drive knob
-   is only a volume knob. Without a correction, `Mackity` is 10 to 18 dB louder. `Galactic` is very quiet.
+   is only a volume knob. Without a correction, `Mackity` is 10 to 18 dB louder. `Galactic` is very quiet. In an
+   `fx_hall` of 0.3 s or of 4 s and more, a held chord got 5 dB louder than its input, but drums got quieter. So these
+   halls have a quieter input. A held chord of four tones then has 1 to 4 dB more, and drums have 2 to 9 dB less.
 10. **Clicks.** Smooth each `k` argument with 10 ms, as `fx_space` does. The room size of `Verbity2` makes noise when it
-    moves, so it is fixed.
+    moves, so it is fixed. These arguments are different, because 10 ms gives a click or has no use:
+    - `kwobble` of `fx_tape` has 100 ms. It is a delay that moves, so a fast change bends the pitch.
+    - `ktime` of `fx_plate` has 50 ms. A fast change of the feedback gives a click.
+    - `ktime` of `fx_echo` also moves by one second in each second at most. The pitch then bends by one octave at most.
+    - The first five arguments of `fx_texture` have none. A grain takes them at its start and keeps them.
 
 ## Limits in the guard
 
@@ -162,14 +172,16 @@ All steps are built, but step 6 also needs the owner.
 
 Extend the present tests for modules in `tests/csound`. For each new opcode:
 
-- The level is correct, and no output is NaN or above 1 with the arguments at both ends.
+- The level is correct, and no output is NaN or above 1 with the arguments at both ends, or with a loud noise at 44.1,
+  88.2 and 192 kHz.
 - `reset()` gives the same samples as a new load (H2). Two tracks do not change each other (H3).
 - Playback does not allocate and does not lock (H7).
 - A fast change of each argument gives no click.
 - The sound works at 44.1, 48 and 96 kHz. The memory of a track with `fx_plate` stays below 64 MB at 48 kHz.
 - The guard rejects one module more than the limit, and a module in the wrong section.
 
-For single opcodes: the echo is correct to 10 ms at 0.1, 0.369 and 1.5 s. `fx_shift` moves 1000 Hz by the given Hz.
+For single opcodes: the echo is correct to 10 ms at 0.1, 0.369 and 1.5 s, and it ends with `kfeedback` 1. `fx_shift`
+moves 1000 Hz by the given Hz. `fx_ring` moves it by two times `kfreq`. `fx_texture` holds a sound at each `kposition`.
 `syn_grains` is in tune at 32.7, 130.8 and 2093 Hz. The decay times are correct to 25 percent.
 
 For the text: `opcode_guide_test.cpp` expects 47 modules, 62,500 bytes at most, and none of the names "Beads", "Warps",

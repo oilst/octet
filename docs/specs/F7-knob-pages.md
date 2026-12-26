@@ -601,21 +601,21 @@ A saved session has its own copy of an example, so an old session keeps the exam
 ### The size of a request
 
 These sizes are measured with the code of GrooveLM and the rules of [F2](F2-match-harmony.md#the-size-of-a-request), and
-not with a provider. The reference text has 61,588 bytes with the sound modules of F9 and F10, and 39,410 bytes without
+not with a provider. The reference text has 61,699 bytes with the sound modules of F9 and F10, and 39,410 bytes without
 them. Before F10 it had 55,971, and before F7 and F9 32,269. KNOBS and STARTING VALUES need 3,486 of them, before F7
 823.
 
 The bytes with F7 are measured, before the merge with F9. At that time, the reference text had 39,023 bytes. The columns
-after them are calculated: the reference text adds 16,948 bytes with F9, and 5,617 more with F10. The high estimate uses
+after them are calculated: the reference text adds 16,948 bytes with F9, and 5,728 more with F10. The high estimate uses
 the same rule for this text as F2, so F10 adds 2,200 tokens. The tokens are for the requests with F10.
 
 | Request | Bytes before F7 | Bytes with F7 | Bytes with F7 and F9 | Bytes with F10 | Tokens, usual estimate | High estimate |
 |---|---|---|---|---|---|---|
-| First request | 54,700 | 61,600 | 78,600 | 84,200 | 28,100 | 37,500 |
-| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 98,100 | 103,700 | 34,600 | 47,800 |
-| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 120,200 | 125,800 | 41,900 | 63,000 |
-| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 119,900 | 125,500 | 41,800 | 64,700 |
-| Repair of this adaptation | not calculated | 142,800 | 159,800 | 165,400 | 55,100 | 89,300 |
+| First request | 54,700 | 61,600 | 78,600 | 84,300 | 28,100 | 37,500 |
+| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 98,100 | 103,800 | 34,600 | 47,800 |
+| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 120,200 | 125,900 | 42,000 | 63,000 |
+| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 119,900 | 125,600 | 41,900 | 64,700 |
+| Repair of this adaptation | not calculated | 142,800 | 159,800 | 165,500 | 55,200 | 89,300 |
 
 A model in the list of OpenRouter has a context of at least 80,000 tokens. This has space for 48,000 tokens. With the
 usual estimate, only the last request does not fit. With the high estimate, the first two fit, the second one with only
@@ -799,10 +799,10 @@ keep the text below it:
 
 | Part of the reference text (measured) | Bytes |
 |---|---|
-| The introduction, the choice of a module, the opcodes and all rules | 46,934 |
+| The introduction, the choice of a module, the opcodes and all rules | 47,026 |
 | Five complete recipes with 16 knobs | 8,601 |
-| Twelve examples of a technique: the hand drum and eleven with modules | 6,053 |
-| Sum | 61,588 |
+| Twelve examples of a technique: the hand drum and eleven with modules | 6,072 |
+| Sum | 61,699 |
 
 If the text gets above the limit, remove one more example. Nobody examined if a model uses the modules as well with the
 short examples as with the complete recipes.

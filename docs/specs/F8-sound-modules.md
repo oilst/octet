@@ -160,7 +160,8 @@ commit below.
   5. The table with LPC sounds is zero. See [Data that GrooveLM does not use](#data-that-groovelm-does-not-use).
   6. The path of `syn_terrain` cannot go outside its tables, also after a jump of the pitch.
   7. The echo of `fx_looper` has its correct time from the first note. The original moves slowly to this time.
-- [F10](F10-more-modules.md) added the changes 8 to 16. The start of the script has the complete list.
+- [F10](F10-more-modules.md) added the changes 7 to 16 of the script. The start of the script has the complete list. The
+  numbers there are different from the numbers on this page.
 - The code is under the MIT licence. The licence text and the copyright lines go into `docs/licenses/`, and the README
   names the author. The MIT licence permits the use in a program under the AGPL.
 
@@ -252,7 +253,7 @@ rights first.
 | A note of 1 ms | No error. A drum plays to its end if the code sets `p3` |
 | 64 notes at the same time | At most 64 x 110 KB for Elements, which fits in the 64 MB of an instance |
 | The instance has no memory | The present way: the instrument stops and shows the reason (Q9) |
-| `kfreeze` is on before there was a sound | The effect first records about one second of sound. Then it holds this sound |
+| `kfreeze` is on before there was a sound | The effect first records sound until its memory is full: about one second, and 4 seconds for `fx_texture` of [F10](F10-more-modules.md). Then it holds this sound |
 | An older GrooveLM opens a session with a module | The track does not load. The message names the opcode. The other tracks play |
 | Intel Mac | The code must compile and pass the tests. Samples can differ from the samples of an Apple silicon Mac in the last bits |
 

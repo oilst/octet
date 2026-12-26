@@ -13,7 +13,7 @@ For [OpcodeGuide.cpp](../../backends/csound/src/OpcodeGuide.cpp). The text after
 - fx_texture (aL, aR, krate, ksize, kposition, kspread, kpitch, kfeedback, kreverb, kfreeze) -> aL, aR: clear grains from the last 4 seconds: scattered chords, broken drums, shimmer. krate 0.5 to 40 grains each second. ksize in s: 0.05 dust, 0.3 pieces, 0.6 or more smooth. kposition 0 to 3.8 s ago. kspread 0 to 1 scatters it: 0.35 is good. kpitch -24 to 24 semitones, 12 is shimmer, -12 heavy. Do not use kfeedback with kspread 0. kreverb 0.45 joins the grains. kfreeze 1 holds the memory
 - fx_echo (aL, aR, ktime, kfeedback, kreverb, itape) -> aL, aR: a warm echo in one line, for dub and ambient. ktime in s, 0.02 to 3.8: 0.75 * kBeat is the dub echo. kfeedback 0.6 is long, 0.9 almost endless. itape 1 is dark tape that wobbles, 0 is clean. Do not write a delay line if this echo is enough
 - fx_fold (aL, aR, kfold, kdrive) -> aL, aR: a wave folder: bright, moving overtones for a simple tone, bass or chord. Move kfold slowly from 0.2 to 0.8. kdrive 0.6. It lifts quiet tails and noise, so give it a clean sound
-- fx_ring (aL, aR, kfreq, kcolor, kdrive) -> aL, aR: multiplies the sound with a tone of kfreq: metal drums, robot, broken bells. Drums 100 to 400 Hz. For a melody it is out of tune: mix only 0.2 to 0.4 of it. kcolor 0 to 1 is harder. kdrive 0.7
+- fx_ring (aL, aR, kfreq, kcolor, kdrive) -> aL, aR: adds copies of each partial, 2 * kfreq higher and lower, and keeps a part of the sound: metal drums, robot, broken bells. Drums 100 to 400 Hz. For a melody it is out of tune: mix only 0.2 to 0.4 of it. kcolor 0 to 1 is harder. kdrive 0.7
 - fx_vocoder (aModL, aModR, aCarL, aCarR, kformant, krelease, kdrive) -> aL, aR: the rhythm and the vowels of the first pair shape the second pair: talking or pulsing chords. The first pair needs a wide spectrum that changes: drums, or noise with a gate. The second pair needs a bright, held sound: saw or strings, not a sine. If one pair is silent, the output is silent. kformant 0.5 is neutral, krelease 0.2 is clear, 0.9 smears. kdrive 0.8
 - fx_shift (aL, aR, kleft, kright, kfeedback) -> aL, aR: moves all partials by some Hz, a value for each side, -2000 to 2000. 0.2 to 4 with opposite signs is a wide, endless phaser for chords and pads. 20 to 300 is metal and out of tune: only for drums and noise. kfeedback 0.45. Mix 0.6 of it with 0.4 of the dry sound
 - fx_tape (aL, aR, kdrive, kwobble, kbass) -> aL, aR: a tape machine: rounds hits, joins the layers, warm and dusty. kdrive 0.4 is warm, 1 is saturated. kwobble 0 stable, 0.6 old, 0.9 seasick. kbass 0.6 adds weight. It delays the sound a little, so do not mix it with the dry sound
@@ -38,6 +38,9 @@ frozen or ambient texture" with these lines:
 - Slow, wide movement: fx_shift. Talking or pulsing chord: fx_vocoder. Bright, moving overtones: fx_fold. Metal, robot: fx_ring
 ```
 
+In the first line of the choice, "then an echo and fx_space" becomes "then fx_echo and fx_hall". The example "Dub techno
+chord" keeps its own echo, because `fx_echo` cannot change the sides. The title of the example says this.
+
 In "RULES FOR THE MODULES", replace the rule "The effect modules and the resonators give only the wet signal" with these
 two rules:
 
@@ -46,8 +49,9 @@ two rules:
 - Order in fx: fx_fold or fx_drive, then fx_shift or fx_texture, then fx_echo, then one reverb, then fx_tape. Use two or three of them, not all. One reverb is enough: with a high kreverb you need no other.
 ```
 
-In the first rule, "One or two sources and one or two effects are enough" becomes "One or two sources are enough", and
-the load of an effect becomes 0.1 to 2 percent.
+In the first rule, "One or two sources and one or two effects are enough" becomes "One or two sources are enough". The
+load of an effect becomes 0.1 to 2 percent, and the rule also gives the load of a dense `syn_grains`. The last rule says
+that a constant `kfreeze` holds the first 4 seconds in `fx_texture`.
 
 ## 3. Changed rules
 
@@ -133,9 +137,11 @@ the changes after the measurements of the opcodes:
 | `kfeedback` of `fx_texture` | no text | With `kspread` 0 and 40 long grains each second, the sound never stops from 0.4 on. With `kspread` 0.1, 20 grains and `kfeedback` 0.5 it is silent after 3 s |
 | `fx_drive` | no text about the level | With `kdrive` 0.25, a sine of 110 Hz has a distortion of -14 dB at a peak of 0.4, -18 dB at 0.3 and -56 dB at 0.1 |
 | `ktone` and `kdetune` of `fx_drift` | `kdetune` 0.4 is wide | At `ktone` 0, noise has its centre at 85 Hz, and at 0.35 at 630 Hz. The left and the right side are different for each `kdetune`. 0.4 moves the pitch by 2 cents, and 0.8 by 41 |
-| `fx_hall` | dark | With `ktone` 0.5 it is brighter than `fx_space` and `fx_plate` |
+| `fx_hall` | dark | With `ktone` 0.5, noise has its centre at 5,800 Hz with 4 s. `fx_space` has 6,100 Hz, and `fx_plate` with 4 s has 3,100 Hz |
+| `fx_ring` | multiplies the sound with a tone of `kfreq` | A sine of 1000 Hz with a peak of 0.4 and `kfreq` 200 gives 1000 Hz at -10 dB, 600 and 1400 Hz at -16 dB, and 800 and 1200 Hz at -25 dB |
 | `fx_plate` | the longest, clear, `ktone` 0.5 dark | `fx_space` and `fx_drift` are as long. Below 125 Hz, the reverb is 10 to 17 dB below its input. `ktone` 0.5 is only a little darker than 1 |
 | Load of an effect | 0.1 to 0.7 percent | 0.2 to 1.8 percent |
+| Load of a note of `syn_grains` | 0.1 to 0.3 percent | 0.8 percent with 40 grains of 1.5 s each second |
 | Vowel filter of the pulsing chord | `butterbp` | A `butter` filter clicks if its frequency moves (F6) |
 
 These facts agree with the text: single drops below `krate * ksize` 1, the distortion and the wobble of `fx_tape` (5

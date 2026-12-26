@@ -27,7 +27,7 @@ float driveKnob(double value) {
 }
 
 /// The change from 96 kHz to the rate of the instrument lifts the peak of a hard wave by up to 22 percent. So
-/// the limit is 0.8, and the output stays below 1.
+/// the limit is 0.8. Only a loud noise then gets to the last limit after this change.
 float limitPeak(float sample) {
     constexpr float kLimit = 0.8F;
     return kLimit * softLimit(sample / kLimit);
@@ -80,6 +80,7 @@ public:
     static constexpr int kRate = kWarpsRate;
     static constexpr int kInputs = Mode::kInputs;
     static constexpr int kOutputs = 2;
+    static constexpr bool kStopsAtOne = true;
     using Arguments = std::array<double, kArguments>;
 
     void start(const Arguments& arguments) {
@@ -223,7 +224,7 @@ public:
     }
 
     double outputGain(const float* const*, const Arguments& arguments) const {
-        constexpr double kMostGain = 1.0; // with a loud carrier, the peak stays below 1
+        constexpr double kMostGain = 1.0; // for a loud carrier
         return std::min(carrierPeak_ * fromDecibels(7.0 - density(arguments)), kMostGain);
     }
 
