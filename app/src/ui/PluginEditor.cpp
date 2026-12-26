@@ -64,6 +64,7 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
         component->setExplicitFocusOrder(++focusOrder);
     actions_.onSelectionChanged = [this] { selectionChanged_ = true; };
     actions_.onStepSelected = [this] { stepChanged_ = true; };
+    actions_.onKnobPageChanged = [this](std::uint64_t trackId) { showKnobPage(trackId); };
     sequencer_.setHidden(processor.isSequencerHidden());
     sequencer_.onHiddenChange = [this](bool isHidden) {
         processor_.setSequencerHidden(isHidden);
@@ -164,6 +165,17 @@ void PluginEditor::refreshView() {
     side_.setView(view);
     if (scroll)
         pads_.scrollToSelected();
+}
+
+/// JUCE does not tell a screen reader about a new name. The strip of a pad does it itself, and a button gets
+/// the focus (F7, U6).
+void PluginEditor::showKnobPage(std::uint64_t trackId) {
+    const juce::Component::SafePointer<juce::Component> focused(getCurrentlyFocusedComponent());
+    const auto before = focused != nullptr ? focused->getTitle() : juce::String();
+    pads_.showKnobPage(trackId);
+    side_.showKnobPage(trackId);
+    if (focused != nullptr && focused->hasKeyboardFocus(false) && focused->getTitle() != before)
+        actions_.onNewTitle(*focused);
 }
 
 void PluginEditor::showNotice() {

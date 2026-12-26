@@ -15,6 +15,8 @@ Each feature has a spec. The [common rules of the specs](specs/README.md) apply 
 - [ ] **F5** [Use an audio file in the prompt](#f5-use-an-audio-file-in-the-prompt)
 - [x] **F6** [Step sequencer for the active track](#f6-step-sequencer-for-the-active-track)
 - [ ] **F7** [Four pages of sound knobs](#f7-four-pages-of-sound-knobs)
+- [ ] **F8** [Sound modules as opcodes](#f8-sound-modules-as-opcodes)
+- [ ] **F9** [Teach the model to use the sound modules](#f9-teach-the-model-to-use-the-sound-modules)
 
 ## F1: Record to a WAV file
 
@@ -158,4 +160,29 @@ Spec: [F7](specs/F7-knob-pages.md)
 - The built-in examples get 16 knobs. They are rewritten by hand.
 - This feature comes at the end, after F5.
 
-Today, each sound has four knobs, and the model selects them freely.
+All parts are built, and automatic tests cover them. The checkbox has no tick, because the tests with real models are
+still open: no model wrote a sound with 16 knobs yet. Only the owner can start them, with
+[Test the knob pages](../quality/test-knob-pages.md). They must show that:
+
+- each provider accepts the new format of the answer
+- the models write 16 useful knobs, and enough tracks pass the check
+- Adapt puts the four knobs of an old sound on the correct knob pages.
+
+[Status](status.md#four-pages-of-sound-knobs-f7) has all open facts.
+
+## F8: Sound modules as opcodes
+
+Spec: [F8](specs/F8-sound-modules.md)
+
+- The code of a track can use the open source sound code of Plaits, Elements, Rings and Clouds.
+- All engines of Plaits are available, and also Elements, Rings and Clouds.
+- Each module is an opcode, so it works together with all other opcodes.
+
+Today, the model can use only the opcodes of Csound.
+
+## F9: Teach the model to use the sound modules
+
+Spec: [F9](specs/F9-module-instructions.md)
+
+- The model gets very good instructions for the modules of F8.
+- The model uses a module if it makes sense for the prompt.

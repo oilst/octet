@@ -16,11 +16,12 @@ public:
 
     explicit KnobControl(Size, Mode = Mode::track);
 
-    /// `context` is for the accessible name, for example "track 3". `stepsWithValue` is the number of steps
-    /// that have their own value of this knob (F6).
+    /// `context` is for the accessible name, for example "track 3" or "Filter, track 3" (F7).
+    /// `stepsWithValue` is the number of steps that have their own value of this knob (F6).
     void setKnob(const Knob&, const juce::String& context, int stepsWithValue = 0);
     /// For the mode "step". Without a value, the knob shows the value of the track, dimmed.
-    void setStepKnob(const Knob&, std::optional<double> value, int step);
+    /// `page` is the name of the knob page, or empty.
+    void setStepKnob(const Knob&, std::optional<double> value, int step, const juce::String& page = {});
     void setNoKnob();
 
     std::function<void(bool locked)> onLockChange;
@@ -37,7 +38,6 @@ private:
     void updateButton();
     juce::Rectangle<float> diamondArea() const;
     void paintDial(juce::Graphics&) const;
-    void paintLockMark(juce::Graphics&, juce::Rectangle<float>) const;
 
     const Size size_;
     const Mode mode_;

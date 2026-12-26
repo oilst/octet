@@ -1,0 +1,42 @@
+{
+ "title": "Pad 16",
+ "pitched": true,
+ "voice": "kdet = 0.25 * kK2\na1 vco2 0.2, iFreq * semitone(kdet)\na2 vco2 0.2, iFreq * semitone(-kdet)\na3 oscili 0.28, iFreq\nanz noise 0.8, 0.3\nanz butterbp anz, iFreq * 4, iFreq * 2\nkwob = 1 - kK4 * 0.9 * (0.5 + 0.5 * lfo(1, 0.4 + 0.3 * iVel))\nas1 = (a1 * (1 - kK1) + a3 * kK1 + anz * kK3) * kwob\nas2 = (a2 * (1 - kK1) + a3 * kK1 + anz * kK3) * (1.4 - kwob * 0.4)\naenv linsegr 0, iK5 + 0.01, 1, iK6, iK7, iK8, 0\nkopen linseg 0, 0.05 + iK5 * 1.5, 1, 1, 1\nkmove oscili 1, kK16\nitop = (sr < 45000 ? sr * 0.35 : 16000)\nkcut limit kK13 * octave(2 * kK15 * kmove) * (0.4 + 0.6 * kopen), 60, itop\nkq = 0.6 + 7 * kK14\nas1 zdf_2pole as1 * (1 - 0.5 * kK14), kcut, kq\nas2 zdf_2pole as2 * (1 - 0.5 * kK14), kcut, kq\naL = as1 * aenv * iVel\naR = as2 * aenv * iVel",
+ "fx": "amod oscili 1, 0.45\nacl vdelay3 aL, 12 + 5 * amod, 40\nacr vdelay3 aR, 12 - 5 * amod, 40\naL = aL + acl * kK9\naR = aR + acr * kK9\nadum delayr 3\natap deltapi kBeat * 0.75\ndelayw (aL + aR) * 0.5 + atap * 0.5\naWL, aWR reverbsc aL + atap * kK10, aR + atap * kK10, 0.55 + 0.38 * kK12, 8000\naL = aL + atap * kK10 + aWL * kK11\naR = aR + atap * kK10 * 0.8 + aWR * kK11",
+ "notes": [
+  {"t": 0, "dur": 3.8, "note": 57, "vel": 0.8},
+  {"t": 0, "dur": 3.8, "note": 60, "vel": 0.7},
+  {"t": 0, "dur": 3.8, "note": 64, "vel": 0.75},
+  {"t": 0, "dur": 3.8, "note": 67, "vel": 0.6},
+  {"t": 4, "dur": 3.8, "note": 53, "vel": 0.8},
+  {"t": 4, "dur": 3.8, "note": 57, "vel": 0.7},
+  {"t": 4, "dur": 3.8, "note": 60, "vel": 0.75},
+  {"t": 4, "dur": 3.8, "note": 64, "vel": 0.6},
+  {"t": 8, "dur": 3.8, "note": 55, "vel": 0.8},
+  {"t": 8, "dur": 3.8, "note": 59, "vel": 0.7},
+  {"t": 8, "dur": 3.8, "note": 62, "vel": 0.75},
+  {"t": 8, "dur": 3.8, "note": 65, "vel": 0.6},
+  {"t": 12, "dur": 3.8, "note": 52, "vel": 0.8},
+  {"t": 12, "dur": 3.8, "note": 55, "vel": 0.7},
+  {"t": 12, "dur": 3.8, "note": 59, "vel": 0.75},
+  {"t": 12, "dur": 3.8, "note": 62, "vel": 0.6}
+ ],
+ "knobs": [
+  {"label": "Wave", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+  {"label": "Detune", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+  {"label": "Air", "min": 0, "max": 1, "value": 0.15, "unit": "%"},
+  {"label": "Motion", "min": 0, "max": 1, "value": 0.25, "unit": "%"},
+  {"label": "Attack", "min": 0.01, "max": 3, "value": 0.6, "unit": "s"},
+  {"label": "Decay", "min": 0.1, "max": 4, "value": 1.5, "unit": "s"},
+  {"label": "Sustain", "min": 0.1, "max": 1, "value": 0.7, "unit": "%"},
+  {"label": "Release", "min": 0.1, "max": 4, "value": 1.2, "unit": "s"},
+  {"label": "Chorus", "min": 0, "max": 1, "value": 0.4, "unit": "%"},
+  {"label": "Echo", "min": 0, "max": 0.7, "value": 0.2, "unit": "%"},
+  {"label": "Space", "min": 0, "max": 1, "value": 0.4, "unit": "%"},
+  {"label": "Size", "min": 0, "max": 1, "value": 0.6, "unit": "%"},
+  {"label": "Cutoff", "min": 150, "max": 9000, "value": 1500, "unit": "Hz"},
+  {"label": "Reso", "min": 0, "max": 1, "value": 0.15, "unit": "%"},
+  {"label": "Sweep", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+  {"label": "Rate", "min": 0.05, "max": 6, "value": 0.3, "unit": "Hz"}
+ ]
+}

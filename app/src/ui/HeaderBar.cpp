@@ -82,6 +82,9 @@ HeaderBar::HeaderBar(PluginProcessor& processor) : processor_(processor) {
                                         &backend_, &levelLabel_, &meter_, &engineState_, &modelState_};
     for (auto* component : visible)
         addAndMakeVisible(component);
+    onQuestion = [](const juce::MessageBoxOptions& options, std::function<void(int)> onAnswer) {
+        juce::AlertWindow::showAsync(options, std::move(onAnswer));
+    };
     setModel({}, 0);
     session_.setVisible(processor_.shell() != nullptr);
     record_.setVisible(processor_.shell() != nullptr);
@@ -141,13 +144,18 @@ void HeaderBar::connectControls() {
 }
 
 template <typename Action> void HeaderBar::editShownSession(Action&& action) {
-    bool isShown = false;
+    editSession(view_.sessionNumber, std::forward<Action>(action));
+}
+
+/// Does nothing if a session with a different number is open.
+template <typename Action> void HeaderBar::editSession(std::uint64_t sessionNumber, Action&& action) {
+    bool isOpen = false;
     processor_.editParameter([&](SessionController& c) {
-        isShown = c.sessionNumber() == view_.sessionNumber;
-        if (isShown)
+        isOpen = c.sessionNumber() == sessionNumber;
+        if (isOpen)
             action(c);
     });
-    if (isShown)
+    if (isOpen)
         processor_.markProjectChanged();
 }
 
@@ -269,8 +277,9 @@ void HeaderBar::showBackendMenu() {
 }
 
 void HeaderBar::askToChangeBackend(const std::string& id, const juce::String& name) {
-    const auto change = [this, id] {
-        processor_.editSession([&](SessionController& c) { c.setBackend(id); });
+    // The host or the user can open a different session while the question is on the screen.
+    const auto change = [this, id, session = view_.sessionNumber] {
+        editSession(session, [&](SessionController& c) { c.setBackend(id); });
     };
     if (view_.tracks.empty())
         return change();
@@ -285,7 +294,7 @@ void HeaderBar::askToChangeBackend(const std::string& id, const juce::String& na
             .withButton(
                 juce::MessageBoxButtonOptions("Cancel", 0).withRole(juce::MessageBoxButtonRole::cancel))
             .withAssociatedComponent(this);
-    juce::AlertWindow::showAsync(options, [self = SafePointer<HeaderBar>(this), change](int result) {
+    onQuestion(options, [self = SafePointer<HeaderBar>(this), change](int result) {
         if (self != nullptr && result == 1)
             change();
     });

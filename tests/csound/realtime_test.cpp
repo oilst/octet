@@ -1,11 +1,12 @@
 // Proves that playback does not use the system allocator and does not lock (H7).
 #include "../../backends/csound/src/ReferenceText.h"
 #include "AllocationWatch.h"
-#include "CsoundTestSupport.h"
+#include "KnobPageParts.h"
 #include "LockWatch.h"
 #include "ModuleParts.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <cstdlib>
 #include <span>
 
@@ -50,7 +51,7 @@ void requireNoAllocation(const Part& part) {
         // The first quarter is normal playback. Then the knobs, the tempo and the notes change.
         player.block.tempo = phase < 0.25 ? 120.0 : 60.0 + 180.0 * std::abs(std::sin(phase * 30.0));
         if (phase >= 0.25)
-            for (std::size_t knob = 0; knob < kKnobCount; ++knob)
+            for (std::size_t knob = 0; knob < part.knobs.size(); ++knob)
                 player.block.knobs[knob] =
                     part.knobs[knob].fromNormalised(0.5 + 0.5 * std::sin(i * 0.05 * (knob + 1.0)));
         const double samplesPerBeat = 60.0 / player.block.tempo * 48000.0;
@@ -85,12 +86,12 @@ void requireNoAllocation(const Part& part) {
     CHECK_FALSE(instrument->failed());
 }
 
-/// The examples, and the recipes with a sound module (F8).
+/// The examples of the app, and the code examples with a sound module (F8).
 std::vector<Part> examplesAndModules() {
     std::vector<Part> parts;
     for (const TrackVersion& version : backend().examples())
         parts.push_back(version.part);
-    for (const csound::Recipe& recipe : csound::referenceRecipes())
+    for (const csound::Recipe& recipe : csound::techniqueExamples())
         if (recipe.usesModules)
             parts.push_back(recipe.part);
     REQUIRE(parts.size() > backend().examples().size());
@@ -157,7 +158,7 @@ OCTET_MODULE_PART(12)
 template <std::size_t part, std::size_t parts>
 void requireNoAllocationInRecipes() {
     std::size_t number = 0;
-    for (const csound::Recipe& recipe : csound::referenceRecipes())
+    for (const csound::Recipe& recipe : csound::techniqueExamples())
         if (recipe.usesModules && number++ % parts == part) {
             INFO(recipe.part.title);
             requireNoAllocation(recipe.part);
@@ -188,6 +189,45 @@ TEST_CASE("The first sound of a module does not allocate or lock during the play
         calls += AllocationWatch::calls();
     }
     CHECK(calls == 0);
+}
+
+TEST_CASE("Playback of a part with 16 knobs does not allocate",
+          "[csound][realtime][knob-pages]") { // H7, F7
+    requireNoAllocation(knobPageParts().at(GENERATE(range(0U, 5U))));
+}
+
+TEST_CASE("64 voices with a step value for each of 16 knobs do not allocate and do not lock a mutex",
+          "[csound][realtime][knob-pages]") { // H7, F7
+    const std::size_t index = GENERATE(range(0U, 11U)); // five recipes and six examples
+    const Part part = index < 5 ? knobPageParts().at(index) : backend().examples().at(index - 5).part;
+    INFO(part.title);
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    Player player(*instrument);
+    player.block.knobs = startValues(part);
+    std::vector<NoteEvent> chord;
+    for (int i = 0; i < 64; ++i)
+        chord.push_back({i * 4, 24 + i, 0.7F, 10.0});
+    StepValues low;
+    StepValues high;
+    low.mask = high.mask = 0xFFFF;
+    for (std::size_t i = 0; i < part.knobs.size(); ++i) {
+        low.value[i] = part.knobs[i].min;
+        high.value[i] = part.knobs[i].max;
+    }
+    int calls = 0;
+    const LockWatch watch;
+    for (int i = 0; i < 300; ++i) { // all voices sound, then dense repeats replace them
+        const std::array changes{StepValueEvent{i % 256, i % 2 == 0 ? high : low}};
+        player.block.stepValueEvents = changes;
+        const bool hasNotes = i == 0 || i >= 150;
+        player.play({chord.data(), hasNotes ? chord.size() : 0});
+        player.block.stepValues = changes[0].values;
+        calls += AllocationWatch::calls();
+    }
+    CHECK(calls == 0);
+    CHECK(LockWatch::locks() == 0); // always 0 in a build without the hook
+    CHECK_FALSE(instrument->failed());
 }
 
 TEST_CASE("A part without notes plays new notes without the system allocator", "[csound][realtime]") { // H7

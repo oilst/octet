@@ -16,6 +16,17 @@ int indexOf(const Session& session, std::uint64_t id) {
     return -1;
 }
 
+/// The current version of the track, or null if it is not the one with this number in this session. The timer
+/// of the processor changes the version, and the interface sees it only with its next update.
+const TrackVersion* findVersion(const SessionController& controller, std::uint64_t sessionNumber,
+                                std::uint64_t trackId, int number) {
+    const auto* track = controller.session().find(trackId);
+    const auto* version = track != nullptr ? track->current() : nullptr;
+    const bool isShown =
+        controller.sessionNumber() == sessionNumber && version != nullptr && version->number == number;
+    return isShown ? version : nullptr;
+}
+
 // --- presets (F3) ---
 
 constexpr PresetContent kPresetContents[] = {PresetContent::patchAndComposition, PresetContent::patch,
@@ -73,15 +84,21 @@ bool hasDrums(const Preset& preset) {
     return (preset.patch && !preset.patch->pitched) || (preset.composition && !preset.composition->pitched);
 }
 
+/// After the name of the preset: " (drums)", " (4 knobs)" for an old sound (F7), or " (drums, 4 knobs)".
+juce::String presetAddition(const Preset& preset) {
+    juce::StringArray words;
+    if (hasDrums(preset))
+        words.add("drums");
+    if (preset.patch && !preset.patch->knobs.hasPages())
+        words.add(juce::String(kOldKnobCount) + " knobs");
+    return words.isEmpty() ? juce::String() : " (" + words.joinIntoString(", ") + ")";
+}
+
 // --- the step sequencer (F6) ---
 
 /// The version that the view shows, or null if the session has a different one in the meantime.
 const TrackVersion* findVersion(const SessionController& controller, const SequencerView& view) {
-    const auto* track = controller.session().find(view.trackId);
-    const auto* version = track != nullptr ? track->current() : nullptr;
-    const bool isShown = controller.sessionNumber() == view.sessionNumber && version != nullptr &&
-                         version->number == view.version;
-    return isShown ? version : nullptr;
+    return findVersion(controller, view.sessionNumber, view.trackId, view.version);
 }
 
 /// The data can be newer than the view.
@@ -126,6 +143,10 @@ TrackActions::TrackActions(PluginProcessor& processor, juce::Component& owner)
                     onFile(chooser.getResult());
             });
     };
+    onNewTitle = [](juce::Component& focused) {
+        if (auto* handler = focused.getAccessibilityHandler())
+            handler->notifyAccessibilityEvent(juce::AccessibilityEvent::titleChanged);
+    };
     onAnnounce = [](const juce::String& text) {
         juce::AccessibilityHandler::postAnnouncement(
             text, juce::AccessibilityHandler::AnnouncementPriority::medium);
@@ -147,6 +168,16 @@ template <typename Action> void TrackActions::editValue(Action&& action) {
     });
 }
 
+template <typename Action> bool TrackActions::editKnob(const TrackView& track, Action&& action) {
+    bool isShown = false;
+    editParameter([&](SessionController& c) {
+        isShown = findVersion(c, track.sessionNumber, track.id, track.version) != nullptr;
+        if (isShown)
+            action(c);
+    });
+    return isShown;
+}
+
 template <typename Action> void TrackActions::editAudio(Action&& action) {
     processor_.gate().edit([&](SessionController& c) {
         if (c.sessionNumber() == sessionNumber_)
@@ -162,14 +193,23 @@ void TrackActions::editInGesture(const TrackView& track, Param kind, Action&& ac
 }
 
 void TrackActions::connectGesture(ValueControl& control, const TrackView& track, Param kind) {
-    // The view can change during a drag. The gesture must end on the parameter on which it started, because
-    // that parameter ignores the host until then.
-    const auto slot = std::make_shared<int>(0);
-    control.onGestureStart = [this, &track, kind, slot] {
-        *slot = track.slot;
-        processor_.beginParameterGesture(*slot, kind);
+    connectGesture(control, track, [kind] { return kind; });
+}
+
+void TrackActions::connectGesture(ValueControl& control, const TrackView& track,
+                                  std::function<Param()> kind) {
+    // The view and the knob page can change during a drag. The gesture must end on the parameter on which it
+    // started, because that parameter ignores the host until then.
+    struct Target {
+        int slot = 0;
+        Param kind = Param::volume;
     };
-    control.onGestureEnd = [this, kind, slot] { processor_.endParameterGesture(*slot, kind); };
+    const auto target = std::make_shared<Target>();
+    control.onGestureStart = [this, &track, kind = std::move(kind), target] {
+        *target = {track.slot, kind()};
+        processor_.beginParameterGesture(target->slot, target->kind);
+    };
+    control.onGestureEnd = [this, target] { processor_.endParameterGesture(target->slot, target->kind); };
 }
 
 TrackActions::Param TrackActions::knobParam(int knob) {
@@ -205,20 +245,35 @@ void TrackActions::keepSelectionValid(const SessionController& controller) {
         selectStep(-1);
 }
 
+KnobPage TrackActions::knobPage(std::uint64_t id) const {
+    const auto found = knobPages_.find(id);
+    return found != knobPages_.end() ? found->second : KnobPage::texture;
+}
+
+void TrackActions::selectKnobPage(std::uint64_t id, KnobPage page) {
+    if (knobPage(id) == page)
+        return;
+    knobPages_[id] = page;
+    if (onKnobPageChanged)
+        onKnobPageChanged(id);
+}
+
 void TrackActions::addTrack() {
     std::optional<std::uint64_t> added;
     edit([&](SessionController& c) { added = c.addTrack(); });
-    if (added)
-        select(*added);
+    if (!added)
+        return;
+    knobPages_.erase(*added); // a session from before can have used the same id
+    select(*added);
 }
 
 void TrackActions::duplicate(std::uint64_t id) {
     std::optional<std::uint64_t> added;
     edit([&](SessionController& c) { added = c.duplicateTrack(id); });
-    if (added)
-        select(*added);
-    else
-        processor_.setNotice("Octet cannot duplicate the track. A session has at most 16 tracks.");
+    if (!added)
+        return processor_.setNotice("Octet cannot duplicate the track. A session has at most 16 tracks.");
+    knobPages_[*added] = knobPage(id);
+    select(*added);
 }
 
 void TrackActions::remove(std::uint64_t id) {
@@ -599,29 +654,29 @@ void TrackActions::toggleSolo(const TrackView& track) {
     editInGesture(track, Param::solo, [&](SessionController& c) { c.setSolo(track.id, !track.solo); });
 }
 
-void TrackActions::setKnob(std::uint64_t id, int knob, double position) {
-    const auto isLocked = [&](const Session& session) {
-        const auto* track = session.find(id);
-        const auto* version = track != nullptr ? track->current() : nullptr;
-        return version != nullptr && version->part.knobs[static_cast<std::size_t>(knob)].locked;
+void TrackActions::setKnob(const TrackView& track, int knob, double position) {
+    const auto isLocked = [&](const SessionController& c) {
+        const auto& knobs = c.session().find(track.id)->current()->part.knobs;
+        return knobs[static_cast<std::size_t>(knob)].locked;
     };
     bool lockChanged = false;
-    editValue([&](SessionController& c) {
-        const bool before = isLocked(c.session());
-        c.setKnobPosition(id, knob, position, true);
-        lockChanged = isLocked(c.session()) != before;
+    editKnob(track, [&](SessionController& c) {
+        const bool before = isLocked(c);
+        c.setKnobPosition(track.id, knob, position, true);
+        lockChanged = isLocked(c) != before;
     });
     // The lock is not a parameter. At the end of the range, the host gets no other message.
     if (lockChanged)
         processor_.markProjectChanged();
 }
 
-void TrackActions::resetKnob(std::uint64_t id, int knob) {
-    editValue([&](SessionController& c) { c.resetKnob(id, knob); });
+void TrackActions::resetKnob(const TrackView& track, int knob) {
+    editKnob(track, [&](SessionController& c) { c.resetKnob(track.id, knob); });
 }
 
-void TrackActions::setKnobLocked(std::uint64_t id, int knob, bool locked) {
-    edit([&](SessionController& c) { c.setKnobLocked(id, knob, locked); });
+void TrackActions::setKnobLocked(const TrackView& track, int knob, bool locked) {
+    if (editKnob(track, [&](SessionController& c) { c.setKnobLocked(track.id, knob, locked); }))
+        processor_.markProjectChanged();
 }
 
 // --- presets (F3) ---
@@ -673,7 +728,7 @@ juce::PopupMenu TrackActions::makeLoadMenu(std::uint64_t id, const PresetTarget&
 void TrackActions::addPresetItem(juce::PopupMenu& menu, std::uint64_t id, const PresetTarget& target,
                                  const PresetStore::Entry& entry) {
     const Preset& preset = *entry.preset;
-    auto text = entry.name + (hasDrums(preset) ? " (drums)" : "");
+    auto text = entry.name + presetAddition(preset);
     const bool fits = !preset.patch || preset.patch->backendId == target.backendId;
     if (!fits)
         text << " (needs the backend \"" << juce::String::fromUTF8(preset.patch->backendId.c_str()) << "\")";

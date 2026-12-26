@@ -2,21 +2,25 @@
 # Checks and renders the tracks of one agent. Each agent is measured with this script, so the results are
 # comparable.
 #
-#     quality/measure.sh quality/results/<name> [prompt file]
+#     quality/measure.sh quality/results-16/<name> [prompt file]
 #
 # Without a prompt file, it uses prompts.tsv.
+#
+# A track in quality/results-16 must have 16 knobs. The folder quality/results has the older tracks with 4 knobs.
 # It reads first/NN.json and repair/NN.json, and writes results.tsv, messages/ and wav/. You can run it again.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 render=$here/../build/core/tools/octet_render
 [ -x "$render" ] || { echo "Build octet_render first. See quality/README.md." >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] && [ -d "$1/first" ] ||
-    { echo "Use: quality/measure.sh quality/results/<name> [prompt file]" >&2; exit 2; }
+    { echo "Use: quality/measure.sh quality/results-16/<name> [prompt file]" >&2; exit 2; }
 prompts=${2:-prompts.tsv}
 [ -f "$prompts" ] || prompts=$here/$prompts # a name without a folder is a file of this folder
 [ -f "$prompts" ] || { echo "There is no file $prompts." >&2; exit 2; }
 prompts=$(cd "$(dirname "$prompts")" && pwd)/$(basename "$prompts")
 cd "$1" || exit 2
+# The app refuses an answer with 4 knobs, so such a track must not count as good.
+case $(pwd -P)/ in */quality/results-16/*) knobs="--knobs 16" ;; *) knobs= ;; esac
 
 # The first measurement of an attempt saves its checksums. A later change is then visible. This finds mistakes. It
 # cannot find an agent that removes the checksums.
@@ -47,7 +51,7 @@ check() { # attempt number tempo group scale
         echo missing
         return
     fi
-    if ! "$render" --check "$1/$2.json" --tempo "$3" > "$message" 2>&1; then
+    if ! "$render" --check "$1/$2.json" --tempo "$3" $knobs > "$message" 2>&1; then
         echo fail
         return
     fi

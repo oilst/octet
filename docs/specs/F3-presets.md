@@ -30,7 +30,8 @@ One menu has all commands. It opens from three places:
 | Show presets in Finder | Opens the folder, and makes it first if it does not exist | Never |
 
 - An item shows the file name without the extension. The order is alphabetical, with "Bass 2" before "Bass 10".
-- If a preset has drum notes or a patch for drums, its item has the addition "(drums)".
+- If a preset has drum notes or a patch for drums, its item has the addition "(drums)". With F7, a preset with an old
+  sound also shows "(4 knobs)" or "(drums, 4 knobs)".
 - A patch of a different backend is disabled: `Fat bass (needs the backend "other")`.
 - An empty submenu has the disabled item "No presets".
 - Octet reads the folder each time the menu opens, so the presets of a different program with Octet are also there.
@@ -122,7 +123,8 @@ open.
 - Folder: `~/Library/Application Support/Octet/Presets`, next to `model.json`. Subfolders and hidden files do not count.
   The temporary files of a save are hidden and have the same extension.
 - Name: `<name>.octetpreset`. Content: one JSON object in UTF-8, 2,000,000 bytes at most.
-- `format` is `"octet-preset"`, and `version` is 1. It is independent of the version of the session.
+- `format` is `"octet-preset"`, and `version` is 1. It is independent of the version of the session. With F7, a preset
+  with 16 knobs has the version 2, and all others keep the version 1. See [F7](F7-knob-pages.md#file-formats).
 - The members `patch` and `composition` give the kind. One of them must exist. Unknown members are ignored. A change
   that an older Octet would read incorrectly needs a new version.
 
@@ -176,7 +178,7 @@ the same reason, a root that is not a whole number from 0 to 11 refuses the pres
 | `backend` | `TrackVersion::backendId` | Refused |
 | `provider`, `model` | The writer of the sound (M6). Empty for an example or a pasted part | Empty |
 | `prompt` | `TrackVersion::prompt`, not the text in the prompt field. For an adapted version (F4), it is the last request | Empty |
-| `knobs` | Four knobs with the limits of `readKnob`. A member `locked` has no effect | Refused |
+| `knobs` | Four knobs (4 or 16 in the version 2, F7) with the limits of `readKnob`. A member `locked` has no effect | Refused |
 | `code` | The list of sections, as in a session. One section must have text | Refused |
 
 ### The core
@@ -186,7 +188,7 @@ New files `core/include/octet/core/Preset.h` and `core/src/Preset.cpp`, without 
 ```cpp
 inline constexpr std::size_t kMaxPresetBytes = 2'000'000; // parsePreset and PresetStore::list use it
 struct Patch { std::string title, backendId, provider, model, prompt; bool pitched; TrackCode code;
-               std::array<Knob, kKnobCount> knobs; };
+               KnobList knobs; }; // 4 or 16 knobs (F7)
 struct Composition { bool pitched; Scale scale; int bars; int steps; std::vector<Note> notes;
                      std::vector<int> mutedSteps; std::vector<StepSettings> stepSettings; }; // StepSettings: F6
 struct Preset { std::optional<Patch> patch; std::optional<Composition> composition; };
@@ -366,7 +368,7 @@ The menu shows these texts after the file name, for example "Fat bass: This is n
 | A fault during the read, for example no memory | "The preset could not be read." |
 | No JSON | The text of `parseJson`: "The JSON text has an error near line 3." |
 | `format` is different, or `version` is not a number | "This is not an Octet preset." |
-| `version` is higher than 1 | "A newer version of Octet made this preset. Update Octet to load it." |
+| `version` is higher than 1 (2 with F7) | "A newer version of Octet made this preset. Update Octet to load it." |
 | `version` is lower than 1 or not a whole number | "This preset has an unknown format version." |
 | No half | "The preset has no patch and no composition." |
 | Bad patch | "The patch has no code.", "The patch has no backend.", or the texts of the pasted part for `pitched` and the knobs |

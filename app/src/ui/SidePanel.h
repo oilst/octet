@@ -3,6 +3,7 @@
 #pragma once
 #include "ui/Fader.h"
 #include "ui/KnobControl.h"
+#include "ui/KnobPageButtons.h"
 #include "ui/LevelMeter.h"
 #include "ui/PromptSection.h"
 #include "ui/StepPage.h"
@@ -17,6 +18,8 @@ public:
     explicit SidePanel(TrackActions&);
 
     void setView(const SessionView&);
+    /// The knob page of this track changed (F7).
+    void showKnobPage(std::uint64_t trackId);
     void addPeak(float peak);
 
     void paint(juce::Graphics&) override;
@@ -41,6 +44,10 @@ private:
         explicit Content(TrackActions&);
         ~Content() override;
         void setView(const SessionView&);
+        void showKnobPage(std::uint64_t trackId);
+        /// Shows a knob page if a large knob or the button of a knob page has the keyboard focus. False: the
+        /// key is not for the knob pages.
+        bool useKnobPageKey(KnobPage);
         /// Sets the bounds of all parts. On the page "Track", the code view takes the height that remains.
         void layout(int width, int availableHeight);
         void addPeak(float peak);
@@ -56,6 +63,12 @@ private:
         void showGenerate();
         void generate();
         void connectKnob(int index);
+        void showKnobs();
+        void showKnobPages();
+        KnobControl& knobOf(bool isStep, std::size_t index) {
+            return isStep ? stepPage_.knob(index) : *knobs_[index];
+        }
+        KnobPageButtons& knobPagesOf(bool isStep) { return isStep ? stepPage_.knobPages() : knobPages_; }
         void connectMixFader(Fader&, SessionController::Param);
 
         TrackActions& actions_;
@@ -74,8 +87,9 @@ private:
         juce::TextButton paste_{"Paste track"};
         juce::TextButton copy_{"Copy track"};
         juce::TextButton presets_{"Presets"}; // F3
-        juce::Label soundLabel_;
-        std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
+        KnobPageButtons knobPages_; // F7
+        std::array<std::unique_ptr<KnobControl>, kKnobsPerPage> knobs_;
+        int firstKnob_ = 0; // of the part, on the knob page that shows
         juce::Label volumeLabel_;
         Fader volume_{Fader::Style::horizontal};
         juce::Label panLabel_;

@@ -13,6 +13,8 @@ namespace octet {
 
 /// Longer prompts are cut before they go to the model.
 inline constexpr std::size_t kMaxPromptBytes = 2000;
+/// The number of knobs in an answer (F7).
+inline constexpr int kAnswerKnobCount = kKnobCount;
 /// For the notes of all other tracks together (F2). The 400 notes of one track always fit.
 inline constexpr std::size_t kMaxHarmonyBytes = 12'000;
 
@@ -72,7 +74,8 @@ std::string describeAudio(const ClipMeasurements&, const Session&, double length
 std::string_view emptyPromptFor(AudioMode, AudioTask);
 // A provider that attaches the audio adds attachedClipNote() after the prompt (ModelProvider.h).
 
-/// The text to add for the locked knobs of the part, or an empty text (K4).
+/// The text to add for the locked knobs of the part, or an empty text (K4). The knobs of a sound with 4 knobs
+/// have a different meaning than the ones of an answer, so their locks do not go to the model (F7).
 std::string describeLockedKnobs(const Part&);
 std::string partSchema();
 /// False for a unit that partSchema() does not permit, for example "dB". Only a pasted part or a session file

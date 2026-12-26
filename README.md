@@ -1,6 +1,6 @@
 # Octet
 
-Octet is an instrument rack for macOS. An AI model writes each track from a text prompt: the notes, the sound, and four
+Octet is an instrument rack for macOS. An AI model writes each track from a text prompt: the notes, the sound, and 16
 knobs that change the sound. Octet is a VST3 plugin, an Audio Unit plugin and a standalone app. Csound is the first
 sound backend. "Octet" is a working title.
 
@@ -29,6 +29,12 @@ With "Add audio", you load an audio file for the prompt of a track. "Match" writ
 "Imitate" comes as near to the file as the model can. Octet uses 30 seconds of the file at most. Drag on the waveform to
 select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
 the right to use.
+
+## Knob pages
+
+Each new sound has 16 knobs on four pages: Texture, Shape, Effects and Filter. Select a page on the pad or in the side
+panel, or press the keys 1 to 4. Sounds from an older version of Octet keep their four knobs and sound the same. If you
+generate or adapt such a sound, the new version has the four pages.
 
 ## Step sequencer
 
@@ -94,7 +100,8 @@ The build does not install the plugins. To copy them to your user plug-in folder
 build/dev/tools/octet_render examples/default.octet -o loop.wav --stems
 ```
 
-`octet_render --check part.json` checks one track in the JSON format and prints the result.
+`octet_render --check part.json` checks one track in the JSON format and prints the result. With `--knobs 16`, it refuses
+a track with four knobs, as the app does for the answer of a model.
 `octet_render --part part.json -o part.wav` renders it. `octet_render --reference` prints the text that teaches a model to
 write a track.
 

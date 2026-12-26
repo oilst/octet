@@ -1,5 +1,6 @@
 #include "ui/KnobControl.h"
 #include "plugin/KnobText.h"
+#include "ui/KnobPageText.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
 
@@ -11,10 +12,16 @@ constexpr float kEndAngle = 0.75f * juce::MathConstants<float>::pi;
 constexpr int kLargeDial = 54;
 constexpr int kSideBySideWidth = 84; // from this width, the text of a small knob is beside the dial
 constexpr int kThreeLineHeight = 54; // from this height, a small knob shows its value below the label
-constexpr int kLockMarkWidth = 9;
+constexpr int kLockMarkWidth = 9; // the sign with its gaps
+constexpr float kLockWidth = 6.0f;
 constexpr float kLargeDiamond = 8.0f;
 constexpr float kSmallDiamond = 6.0f;
 constexpr float kDimmedAlpha = 0.45f;
+
+/// Everything that the control draws, except the value. Two knob pages can have equal labels.
+bool looksEqual(const Knob& a, const Knob& b) {
+    return a.hasSameMeaning(b) && a.def == b.def && a.locked == b.locked;
+}
 
 float angleAt(double position) {
     return kStartAngle + static_cast<float>(position) * (kEndAngle - kStartAngle);
@@ -39,16 +46,13 @@ KnobControl::KnobControl(Size size, Mode mode) : size_(size), mode_(mode) {
 }
 
 void KnobControl::setKnob(const Knob& knob, const juce::String& context, int stepsWithValue) {
-    const bool sameText = knob.label == knob_.label && knob.locked == knob_.locked && knob.unit == knob_.unit;
+    const bool sameText = looksEqual(knob, knob_);
     const bool sameSteps = std::exchange(stepsWithValue_, stepsWithValue) == stepsWithValue;
     knob_ = knob;
     setEnabled(true);
     setPosition(knob.toNormalised(knob.value));
     const auto label = juce::String::fromUTF8(knob.label.c_str());
-    const auto steps = stepsWithValue == 1 ? juce::String("1 step has its own value.")
-                       : stepsWithValue > 1
-                           ? juce::String(stepsWithValue) + " steps have their own value."
-                           : juce::String();
+    const auto steps = stepsWithValueText(stepsWithValue);
     setTitle(label + ", " + context + (knob.locked ? ", locked" : ""));
     setDescription(steps);
     setTooltip((label + ": " + valueText() + (knob.locked ? " (locked)" : "") +
@@ -59,8 +63,9 @@ void KnobControl::setKnob(const Knob& knob, const juce::String& context, int ste
         repaint();
 }
 
-void KnobControl::setStepKnob(const Knob& knob, std::optional<double> value, int step) {
-    const bool sameText = knob.label == knob_.label && knob.unit == knob_.unit;
+void KnobControl::setStepKnob(const Knob& knob, std::optional<double> value, int step,
+                              const juce::String& page) {
+    const bool sameText = looksEqual(knob, knob_);
     const bool sameState = std::exchange(isDimmed_, !value) == !value;
     knob_ = knob;
     knob_.value = value.value_or(knob.value);
@@ -69,7 +74,7 @@ void KnobControl::setStepKnob(const Knob& knob, std::optional<double> value, int
     const auto label = juce::String::fromUTF8(knob.label.c_str());
     const auto stepName = "step " + juce::String(step + 1);
     const auto state = value ? "The value of " + stepName + "." : juce::String("The value of the track.");
-    setTitle(label + " of " + stepName);
+    setTitle(label + " of " + stepName + (page.isEmpty() ? juce::String() : ", " + page));
     setDescription(state);
     setTooltip(label + ": " + valueText() + ". " + state + " Drag up or down to change it only for " +
                stepName + ". Hold Shift for small steps. Double-click to remove the value of the step.");
@@ -210,16 +215,6 @@ void KnobControl::paintDial(juce::Graphics& g) const {
     g.fillEllipse(juce::Rectangle<float>(2.5f, 2.5f).withCentre(start));
 }
 
-void KnobControl::paintLockMark(juce::Graphics& g, juce::Rectangle<float> area) const {
-    const auto body = area.withSizeKeepingCentre(6.0f, 4.5f).translated(0.0f, 1.5f);
-    juce::Path shackle;
-    shackle.addCentredArc(body.getCentreX(), body.getY(), 2.0f, 2.8f, 0.0f,
-                          -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
-    g.setColour(accentColour());
-    g.fillRect(body);
-    g.strokePath(shackle, juce::PathStrokeType(1.0f));
-}
-
 /// At the top right of the dial, where the arc leaves a gap.
 juce::Rectangle<float> KnobControl::diamondArea() const {
     const float size = size_ == Size::large ? kLargeDiamond : kSmallDiamond;
@@ -240,16 +235,18 @@ void KnobControl::paint(juce::Graphics& g) {
     const auto labelFont = theme::font(large ? theme::typeSmall : theme::typeTiny, true);
     auto label = labelArea_;
     if (!large && knob_.locked) {
+        g.setColour(accentColour());
         const auto text = juce::String::fromUTF8(knob_.label.c_str());
         const int textWidth = juce::GlyphArrangement::getStringWidthInt(labelFont, text) + 2;
         const int width = textWidth + kLockMarkWidth;
         if (width <= label.getWidth()) {
             label =
                 sideBySide_ ? label.withWidth(width) : label.withSizeKeepingCentre(width, label.getHeight());
-            paintLockMark(g, label.removeFromRight(kLockMarkWidth).toFloat());
+            drawLock(g, label.removeFromRight(kLockMarkWidth).toFloat().getCentre(), kLockWidth);
         } else {
             // A long name needs the full width, so the mark goes into the gap at the bottom of the dial.
-            paintLockMark(g, dialArea_.toFloat().removeFromBottom(static_cast<float>(kLockMarkWidth)));
+            const auto gap = dialArea_.toFloat().removeFromBottom(static_cast<float>(kLockMarkWidth));
+            drawLock(g, gap.getCentre(), kLockWidth);
         }
     }
     g.setColour(theme::text);
@@ -276,8 +273,8 @@ void KnobControl::paint(juce::Graphics& g) {
 }
 
 juce::Rectangle<int> knobArea(juce::Rectangle<int> row, int index) {
-    const int width = row.getWidth() / kKnobCount;
-    return {row.getX() + index * row.getWidth() / kKnobCount, row.getY(), width, row.getHeight()};
+    const int width = row.getWidth() / kKnobsPerPage;
+    return {row.getX() + index * row.getWidth() / kKnobsPerPage, row.getY(), width, row.getHeight()};
 }
 
 } // namespace octet

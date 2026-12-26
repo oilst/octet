@@ -54,7 +54,7 @@ public:
         std::shared_ptr<Instrument> instrument;
         Pattern pattern;
         double gain = 1.0;
-        std::array<Knob, kKnobCount> knobs; // ranges, to change a knob position into a native value
+        KnobList knobs; // ranges, to change a knob position into a native value
         /// Only for a new version, together with calls of setKnob() for its positions. The audio thread can
         /// write an old position again just before it takes the program. In the first block, a knob that has
         /// its position `from` then uses `to`. All other values of setKnob() are newer and win.

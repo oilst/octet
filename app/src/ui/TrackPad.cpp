@@ -1,5 +1,6 @@
 #include "ui/TrackPad.h"
 #include "plugin/KnobText.h"
+#include "ui/KnobPageText.h"
 #include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
 
@@ -12,6 +13,9 @@ constexpr int kFaderWidth = 14;
 constexpr int kPagesHeight = 10;
 constexpr int kStateHeight = 13;
 constexpr int kRoomyHeight = 230; // from this height, the pad has larger distances
+constexpr int kKnobPagesHeight = 13;
+constexpr int kRoomyKnobPagesHeight = 16;
+constexpr int kSmallGap = 3;
 constexpr int kDragDistance = 6;
 constexpr int kMinimumMeterWidth = 14;
 constexpr float kIconRadius = 4.5f;
@@ -60,6 +64,13 @@ void drawCancelIcon(juce::Graphics& g, juce::Point<float> centre) {
     g.drawLine({area.getTopRight(), area.getBottomLeft()}, kIconStroke);
 }
 
+/// True if paint() of the pad itself draws the same picture. The controls repaint themselves.
+bool looksEqual(const TrackView& a, const TrackView& b) {
+    return a.slot == b.slot && a.hasPart == b.hasPart && a.title == b.title && a.prompt == b.prompt &&
+           a.state == b.state && a.failed == b.failed && a.working == b.working &&
+           a.hasKnobPages() == b.hasKnobPages();
+}
+
 juce::Font stateFont() {
     return theme::mono(theme::typeTiny, true);
 }
@@ -98,6 +109,7 @@ TrackPad::TrackPad(TrackActions& actions, const TrackView& view) : actions_(acti
     juce::Component* const buttons[] = {&solo_, &mute_, &generate_, &presets_, &menu_};
     for (auto* button : buttons)
         addAndMakeVisible(button);
+    addChildComponent(knobPages_);
     for (auto& knob : knobs_) {
         knob = std::make_unique<KnobControl>(KnobControl::Size::small);
         addAndMakeVisible(*knob);
@@ -128,10 +140,10 @@ void TrackPad::connectControls() {
         actions_.showPresetMenu(view_.id, presets_);
     };
     menu_.onClick = [this] { actions_.showTrackMenu(view_.id, menu_); };
-    for (int i = 0; i < kKnobCount; ++i)
+    for (int i = 0; i < kKnobsPerPage; ++i)
         connectKnob(i);
 
-    connectGesture(volume_, Param::volume);
+    connectGesture(volume_, [] { return Param::volume; });
     volume_.onChange = [this](double value) { actions_.setVolume(view_.id, value); };
     volume_.onReset = [this] { actions_.setVolume(view_.id, Track{}.volume); };
     volume_.positionForText = [](const juce::String& text) -> std::optional<double> {
@@ -144,10 +156,14 @@ void TrackPad::connectControls() {
         actions_.toggleStep(view_, shownPage_ * kStepsPerBar + step);
     };
     pages_.onCell = [this](int page) { choosePage(page); };
+    knobPages_.onCell = [this](int page) {
+        actions_.select(view_.id);
+        actions_.selectKnobPage(view_.id, kKnobPages[static_cast<std::size_t>(page)]);
+    };
 }
 
-void TrackPad::connectGesture(ValueControl& control, Param kind) {
-    actions_.connectGesture(control, view_, kind);
+void TrackPad::connectGesture(ValueControl& control, std::function<Param()> kind) {
+    actions_.connectGesture(control, view_, std::move(kind));
     control.onGestureStart = [this, start = std::move(control.onGestureStart)] {
         actions_.select(view_.id);
         start();
@@ -156,10 +172,14 @@ void TrackPad::connectGesture(ValueControl& control, Param kind) {
 
 void TrackPad::connectKnob(int index) {
     auto& knob = *knobs_[static_cast<std::size_t>(index)];
-    connectGesture(knob, TrackActions::knobParam(index));
-    knob.onChange = [this, index](double position) { actions_.setKnob(view_.id, index, position); };
-    knob.onReset = [this, index] { actions_.resetKnob(view_.id, index); };
-    knob.onLockChange = [this, index](bool locked) { actions_.setKnobLocked(view_.id, index, locked); };
+    connectGesture(knob, [this, index] { return TrackActions::knobParam(firstKnob_ + index); });
+    knob.onChange = [this, index](double position) {
+        actions_.setKnob(view_, firstKnob_ + index, position);
+    };
+    knob.onReset = [this, index] { actions_.resetKnob(view_, firstKnob_ + index); };
+    knob.onLockChange = [this, index](bool locked) {
+        actions_.setKnobLocked(view_, firstKnob_ + index, locked);
+    };
 }
 
 int TrackPad::playStep() const {
@@ -175,14 +195,25 @@ void TrackPad::choosePage(int page) {
 void TrackPad::setView(const TrackView& view, bool isSelected) {
     if (view == view_ && isSelected == selected_)
         return;
-    if (!view.isSameTrack(view_)) {
+    if (!view.isSameTrack(view_))
         volume_.cancelInteraction();
+    if (!view.isSameVersion(view_))
         for (auto& knob : knobs_)
             knob->cancelInteraction();
-    }
+    // The host can move a knob many times each second. The rest of the pad does not need a new picture then.
+    if (!looksEqual(view, view_) || isSelected != selected_)
+        repaint();
     view_ = view;
     selected_ = isSelected;
     showView();
+}
+
+void TrackPad::showKnobPage() {
+    for (auto& knob : knobs_)
+        knob->cancelInteraction(); // with the old knob
+    showKnobs();
+    showKnobPages();
+    showTitle();
 }
 
 void TrackPad::setPlayBeat(double beat) {
@@ -195,8 +226,7 @@ void TrackPad::setPlayBeat(double beat) {
 void TrackPad::showView() {
     const auto colour = theme::slotColour(view_.slot);
     const auto context = "track " + juce::String(view_.number());
-    setTitle("Track " + juce::String(view_.number()) + ", " + view_.title + ", " + view_.state +
-             (selected_ ? ", selected" : ""));
+    showTitle();
     setTooltip(view_.message); // the side panel has it also, but only for the selected track
     setDescription("Return selects the track. Command and an arrow key move it. Delete removes it.");
     solo_.setToggleState(view_.solo, juce::dontSendNotification);
@@ -210,13 +240,8 @@ void TrackPad::showView() {
     presets_.setTooltip("Save or load a preset");
     menu_.setTooltip("Duplicate, remove, move, copy or paste this track, or use its presets");
     showGenerate(context);
-    for (std::size_t i = 0; i < knobs_.size(); ++i) {
-        knobs_[i]->setAccentColour(colour);
-        if (view_.hasPart)
-            knobs_[i]->setKnob(view_.knobs[i], context, view_.stepsWithValue[i]);
-        else
-            knobs_[i]->setNoKnob();
-    }
+    showKnobs();
+    showKnobPages();
     volume_.setAccentColour(colour);
     volume_.setPosition(view_.volume);
     volume_.setTitle("Volume, " + context);
@@ -229,7 +254,44 @@ void TrackPad::showView() {
     meter_.setTitle("Level, " + context);
     showSteps();
     layoutState();
-    repaint();
+}
+
+void TrackPad::showTitle() {
+    juce::StringArray words{"Track " + juce::String(view_.number()), view_.title, view_.state};
+    if (view_.hasKnobPages())
+        words.add(nameOf(actions_.knobPage(view_.id)) + " knobs");
+    if (selected_)
+        words.add("selected");
+    setTitle(words.joinIntoString(", "));
+}
+
+void TrackPad::showKnobs() {
+    const auto page = actions_.knobPage(view_.id);
+    const auto trackName = "track " + juce::String(view_.number());
+    const auto context = view_.hasKnobPages() ? nameOf(page) + ", " + trackName : trackName;
+    firstKnob_ = firstKnobOf(view_.knobs, page);
+    for (std::size_t i = 0; i < knobs_.size(); ++i) {
+        const auto knob = static_cast<std::size_t>(firstKnob_) + i;
+        knobs_[i]->setAccentColour(theme::slotColour(view_.slot));
+        if (view_.hasPart)
+            knobs_[i]->setKnob(view_.knobs[knob], context, view_.stepsWithValue[knob]);
+        else
+            knobs_[i]->setNoKnob();
+    }
+}
+
+/// The strip can go away while it has the keyboard focus, for example after a paste (U6).
+void TrackPad::showKnobPages() {
+    knobPages_.setAccentColour(theme::slotColour(view_.slot));
+    knobPages_.setTitle("Knob pages, track " + juce::String(view_.number()));
+    knobPages_.setPages(actions_.knobPage(view_.id), view_.knobPages);
+    const bool isVisible = view_.hasKnobPages();
+    if (isVisible == knobPages_.isVisible())
+        return;
+    if (!isVisible && knobPages_.hasKeyboardFocus(false))
+        (view_.hasPart ? static_cast<juce::Component&>(*knobs_.front()) : *this).grabKeyboardFocus();
+    knobPages_.setVisible(isVisible);
+    layoutPrompt();
 }
 
 void TrackPad::showGenerate(const juce::String& trackName) {
@@ -287,7 +349,7 @@ void TrackPad::showSteps() {
 
 void TrackPad::resized() {
     const bool roomy = getHeight() >= kRoomyHeight;
-    const int gap = roomy ? theme::spaceM : 3;
+    const int gap = roomy ? theme::spaceM : kSmallGap;
     auto area = getLocalBounds().reduced(roomy ? theme::spaceM + 2 : 6);
 
     bottomArea_ = area.removeFromBottom(kStateHeight);
@@ -317,14 +379,26 @@ void TrackPad::resized() {
     titleArea_ = area.removeFromTop(roomy ? 20 : 15);
     const int knobRow = juce::jlimit(32, 72, (getHeight() - 160) / 3);
     auto knobArea = area.removeFromBottom(juce::jmin(2 * knobRow + theme::spaceXs, area.getHeight() - 12));
-    promptArea_ = area.withTrimmedBottom(gap / 2);
+    textArea_ = area;
+    layoutPrompt();
 
     const int width = (knobArea.getWidth() - theme::spaceS) / 2;
     const int height = (knobArea.getHeight() - theme::spaceXs) / 2;
-    for (int i = 0; i < kKnobCount; ++i)
+    for (int i = 0; i < kKnobsPerPage; ++i)
         knobs_[static_cast<std::size_t>(i)]->setBounds(knobArea.getX() + (i % 2) * (width + theme::spaceS),
                                                        knobArea.getY() + (i / 2) * (height + theme::spaceXs),
                                                        width, height);
+}
+
+/// The strip takes its height from the prompt, so the knobs have the same place on all pads (F7).
+void TrackPad::layoutPrompt() {
+    const bool roomy = getHeight() >= kRoomyHeight;
+    auto area = textArea_;
+    if (knobPages_.isVisible()) {
+        area.removeFromBottom(theme::spaceXs);
+        knobPages_.setBounds(area.removeFromBottom(roomy ? kRoomyKnobPagesHeight : kKnobPagesHeight));
+    }
+    promptArea_ = area.withTrimmedBottom((roomy ? theme::spaceM : kSmallGap) / 2);
 }
 
 void TrackPad::paint(juce::Graphics& g) {
@@ -354,10 +428,11 @@ void TrackPad::paint(juce::Graphics& g) {
     g.setColour(theme::dim);
     const auto promptFont = theme::font(getHeight() >= kRoomyHeight ? theme::typeSmall : theme::typeTiny);
     g.setFont(promptFont);
-    const int lines =
-        juce::jmax(1, static_cast<int>(static_cast<float>(promptArea_.getHeight()) / promptFont.getHeight()));
-    g.drawFittedText(view_.prompt.isEmpty() ? juce::String("No prompt") : view_.prompt, promptArea_,
-                     juce::Justification::topLeft, lines, 1.0f);
+    // With the strip of the knob pages, a small pad has no line for the prompt. The side panel shows it.
+    const int lines = static_cast<int>(static_cast<float>(promptArea_.getHeight()) / promptFont.getHeight());
+    if (lines > 0)
+        g.drawFittedText(view_.prompt.isEmpty() ? juce::String("No prompt") : view_.prompt, promptArea_,
+                         juce::Justification::topLeft, lines, 1.0f);
 
     g.setColour(view_.failed ? theme::bad : view_.working ? theme::busy : theme::dim);
     g.setFont(stateFont());
@@ -383,6 +458,11 @@ bool TrackPad::keyPressed(const juce::KeyPress& key) {
 
 bool TrackPad::handleKey(const juce::KeyPress& key, bool padHasFocus) {
     const auto id = view_.id;
+    if (const auto page = knobPageOfKey(key)) {
+        if (view_.hasKnobPages())
+            actions_.selectKnobPage(id, *page);
+        return true; // also without knob pages, so that the key never goes to the host
+    }
     const bool command = key.getModifiers().isCommandDown();
     if (key.isKeyCode(juce::KeyPress::returnKey))
         actions_.select(id);

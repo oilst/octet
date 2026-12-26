@@ -1,5 +1,6 @@
 // Loads the built VST3 bundle in a JUCE host, as a DAW does (requirements H1 to H4, H6 to H8).
 #include "AllocationWatch.h"
+#include "OldParameters.h"
 #include "PrivateHome.h"
 #include "octet/core/SessionController.h"
 #include "octet/csound/CsoundBackend.h"
@@ -17,7 +18,7 @@ namespace {
 constexpr double kSampleRate = 48000.0;
 constexpr int kMaxBlockSize = 512;
 constexpr int kBuses = 17;
-constexpr int kParameters = 128;
+constexpr int kParameters = 320;
 
 /// Runs the timers and the messages of the plugin.
 void runMessages(double seconds) {
@@ -211,7 +212,7 @@ juce::AudioProcessorParameter* findParameter(juce::AudioPluginInstance& plugin, 
 
 } // namespace
 
-TEST_CASE("The plugin has 17 stereo outputs and 128 parameters") {
+TEST_CASE("The plugin has 17 stereo outputs and 320 parameters") {
     LoadedPlugin plugin;
     auto& instance = *plugin.instance;
     CHECK(instance.getBusCount(true) == 0);
@@ -228,6 +229,23 @@ TEST_CASE("The plugin has 17 stereo outputs and 128 parameters") {
     for (int i = 0; i < kParameters; ++i)
         CHECK(instance.getParameters()[i]->isAutomatable());
     CHECK(instance.getLatencySamples() == 32);
+}
+
+TEST_CASE("The old parameters of the VST3 keep their ids, their places and their groups") { // K5
+    LoadedPlugin plugin;
+    for (std::size_t i = 0; i < octet::test::kOldParameters.size(); ++i) {
+        const auto& old = octet::test::kOldParameters[i];
+        INFO(old.id);
+        auto* parameter = plugin.instance->getHostedParameter(static_cast<int>(i));
+        REQUIRE(parameter != nullptr);
+        CHECK(parameter->getParameterID() == juce::String(static_cast<juce::int64>(old.number)));
+        const auto groups = plugin.instance->getParameterTree().getGroupsForParameter(parameter);
+        REQUIRE(groups.size() == 1);
+        const auto slot = static_cast<int>(i / octet::test::kOldParametersPerTrack);
+        CHECK(groups[0]->getName() == "Track " + juce::String(slot + 1));
+        if (!octet::test::hasLabelOfExample(i))
+            CHECK(parameter->getName(100) == old.name);
+    }
 }
 
 TEST_CASE("The plugin plays with each block size and gives the same samples") {

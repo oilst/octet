@@ -4,10 +4,16 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <compare>
 #include <ctime>
 #include <exception>
+#include <iterator>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace octet::csound {
@@ -28,12 +34,14 @@ constexpr double kMaxPeakLoad = 1.0;
 constexpr std::size_t kSlowBlocks = 3;
 constexpr int kMaxThreads = 4;
 
-// A knob is audible if the renders at its two ends differ by 10 percent in at least one window of 50 ms. This
-// is a level change of about 1 dB, the smallest change that most listeners notice.
+// A knob is audible if two renders with different values of it differ by 10 percent in at least one window of
+// 50 ms. This is a level change of about 1 dB, the smallest change that most listeners notice.
 constexpr double kWindowSeconds = 0.05;
 constexpr double kAudibleDifference = 0.1;
 // Differences in windows that are 40 dB below the loudest window do not count.
 constexpr double kQuietWindow = 0.01;
+
+using KnobValues = std::array<double, kKnobCount>;
 
 /// Processor time of this thread. Other programs and other threads do not change it.
 double threadSeconds() {
@@ -213,8 +221,8 @@ CpuLoad play(Instrument& instrument, const Excerpt& excerpt, RenderBlock block, 
     return {load, slowest.front() * sampleRate / kBlockSize};
 }
 
-std::array<double, kKnobCount> startKnobs(const Part& part) {
-    std::array<double, kKnobCount> knobs{};
+KnobValues startKnobs(const Part& part) {
+    KnobValues knobs{};
     for (std::size_t i = 0; i < kKnobCount; ++i)
         knobs[i] = part.knobs[i].value;
     return knobs;
@@ -225,19 +233,110 @@ struct Rendering {
     std::vector<float> right;
     CpuLoad cpuLoad;
     std::string error;
-    bool cancelled = false;
+    bool isStopped = false;   // by the user or by the time limit
+    bool isDifferent = false; // from the reference, in an audible way
 };
 
-/// Renders excerpts of a part. Each render uses a new instrument.
+struct Level {
+    double rms = 0.0;
+    double peak = 0.0;
+};
+
+Level measure(const Rendering& rendering) {
+    double sum = 0.0;
+    double peak = 0.0;
+    for (std::size_t i = 0; i < rendering.left.size(); ++i) {
+        const double left = rendering.left[i];
+        const double right = rendering.right[i];
+        sum += left * left + right * right;
+        peak = std::max({peak, std::abs(left), std::abs(right)});
+    }
+    const auto count = static_cast<double>(std::max<std::size_t>(1, rendering.left.size() * 2));
+    return {std::sqrt(sum / count), peak};
+}
+
+/// Compares a render with a reference, window by window, while the render grows. The reference stays in
+/// memory during the comparison.
+class Comparison {
+public:
+    struct Reference {
+        Reference(Rendering rendering, double sampleRate)
+            : audio(std::move(rendering)), window(static_cast<std::size_t>(sampleRate * kWindowSeconds)) {
+            for (std::size_t start = 0; start < audio.left.size(); start += window) {
+                double energy = 0.0;
+                for (std::size_t i = start; i < std::min(start + window, audio.left.size()); ++i)
+                    energy += energyOf(audio.left[i], audio.right[i]);
+                energies.push_back(energy);
+                loudest = std::max(loudest, energy);
+            }
+        }
+        Rendering audio;
+        std::size_t window;
+        std::vector<double> energies; // of the windows; the last one can be shorter
+        double loudest = 0.0;
+    };
+
+    explicit Comparison(const Reference& reference) : reference_(reference), loudest_(reference.loudest) {}
+
+    /// Compares the next windows that are complete in the first `numSamples` samples. At the end of the
+    /// reference, this is also the last window. Returns true at an audible difference.
+    bool isAudibleIn(const Rendering& rendering, std::size_t numSamples) {
+        const std::size_t length = reference_.audio.left.size();
+        for (; next_ < reference_.energies.size(); ++next_) {
+            const std::size_t start = next_ * reference_.window;
+            const std::size_t end = std::min(start + reference_.window, length);
+            if (end > numSamples)
+                return false;
+            double energy = 0.0;
+            double difference = 0.0;
+            for (std::size_t i = start; i < end; ++i) {
+                energy += energyOf(rendering.left[i], rendering.right[i]);
+                difference += energyOf(static_cast<double>(rendering.left[i]) - reference_.audio.left[i],
+                                       static_cast<double>(rendering.right[i]) - reference_.audio.right[i]);
+            }
+            loudest_ = std::max(loudest_, energy);
+            const double level = std::max(energy, reference_.energies[next_]);
+            if (level > loudest_ * kQuietWindow * kQuietWindow &&
+                std::sqrt(difference / level) >= kAudibleDifference)
+                return true;
+        }
+        return false;
+    }
+
+private:
+    static double energyOf(double left, double right) { return left * left + right * right; }
+
+    const Reference& reference_;
+    double loudest_;
+    std::size_t next_ = 0;
+};
+
+/// Renders excerpts of a part, also on some threads at the same time. An instrument is used again after a
+/// reset, because it takes a long time to compile the code.
 class Renderer {
 public:
-    explicit Renderer(const CheckRequest& request) : request_(request) {}
+    Renderer(const CheckRequest& request, double maxSeconds)
+        : request_(request), maxSeconds_(maxSeconds), start_(std::chrono::steady_clock::now()) {}
 
-    Rendering run(const Excerpt& excerpt, const std::array<double, kKnobCount>& knobs) const {
+    /// What to do with the reference of a render. A short render finds only a difference. A complete one also
+    /// finds the errors that come later, and the load.
+    enum class Length { complete, untilDifferent };
+
+    Rendering run(const Excerpt& excerpt, const KnobValues& knobs,
+                  const Comparison::Reference* reference = nullptr, Length length = Length::complete) {
         Rendering result;
-        if (isCancelled()) {
-            result.cancelled = true;
+        result.isStopped = mustStop();
+        if (result.isStopped)
             return result;
+        if (std::unique_ptr<CsoundInstrument> used = takeInstrument()) {
+            render(*used, excerpt, knobs, reference, length, result);
+            if (result.error.empty()) {
+                keep(std::move(used));
+                return result;
+            }
+            // The renders before can use memory of the instrument. Only a new instrument tells for sure if
+            // the knob values are the reason, so the result does not depend on the order of the renders (H3).
+            result = {};
         }
         auto [instrument, error] =
             CsoundInstrument::create(request_.part, request_.tempo, request_.sampleRate);
@@ -246,52 +345,116 @@ public:
             return result;
         }
         instrument->keepErrorText();
-        renderAll(*instrument, excerpt, knobs, result);
-        if (!result.cancelled && !instrument->failed() && result.cpuLoad.peak > kMaxPeakLoad) {
-            const double peak = result.cpuLoad.peak;
-            instrument->reset();
-            renderAll(*instrument, excerpt, knobs, result);
-            result.cpuLoad.peak = std::min(result.cpuLoad.peak, peak);
-        }
-        if (!result.cancelled && instrument->failed())
-            result.error = instrument->failureText();
-        else if (result.cpuLoad.average > kMaxCpuLoad)
-            result.error = "the instrument needs too much processor time (" +
-                           std::to_string(std::lround(result.cpuLoad.average * 100.0)) +
-                           "% of real time, the limit is " +
-                           std::to_string(std::lround(kMaxCpuLoad * 100.0)) +
-                           "%): use fewer oscillators, filters or grains, or shorter releases";
-        else if (result.cpuLoad.peak > kMaxPeakLoad)
-            result.error =
-                "the instrument needs too much processor time in some short moments (" +
-                std::to_string(std::lround(result.cpuLoad.peak * 100.0)) +
-                "% of real time in several blocks of " + std::to_string(kBlockSize) +
-                " samples): do the same work in each control period, and do less work at the start "
-                "of a note";
+        render(*instrument, excerpt, knobs, reference, length, result);
+        if (result.error.empty())
+            keep(std::move(instrument));
         return result;
+    }
+
+    /// Why the renders stopped before their end.
+    std::string stopReason() const {
+        if (isCancelled())
+            return "The check was cancelled.";
+        return "the check did not end in " + std::to_string(std::lround(maxSeconds_)) +
+               " seconds: use fewer notes or simpler code";
     }
 
 private:
     bool isCancelled() const { return request_.cancelled != nullptr && request_.cancelled->load(); }
+    bool mustStop() const {
+        const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start_;
+        return isCancelled() || time.count() > maxSeconds_;
+    }
 
-    void renderAll(CsoundInstrument& instrument, const Excerpt& excerpt,
-                   const std::array<double, kKnobCount>& knobs, Rendering& result) const {
+    std::unique_ptr<CsoundInstrument> takeInstrument() {
+        const std::lock_guard lock(mutex_);
+        if (instruments_.empty())
+            return nullptr;
+        auto instrument = std::move(instruments_.back());
+        instruments_.pop_back();
+        return instrument;
+    }
+
+    /// Only for an instrument without an error. A reset cannot repair an instance after an error exit.
+    void keep(std::unique_ptr<CsoundInstrument> instrument) {
+        instrument->reset();
+        if (instrument->failed())
+            return;
+        const std::lock_guard lock(mutex_);
+        instruments_.push_back(std::move(instrument));
+    }
+
+    void render(CsoundInstrument& instrument, const Excerpt& excerpt, const KnobValues& knobs,
+                const Comparison::Reference* reference, Length length, Rendering& result) const {
+        renderAll(instrument, excerpt, knobs, reference, length, result);
+        const auto isComplete = [&] { return !result.isStopped && !endsEarly(result, length); };
+        if (isComplete() && !instrument.failed() && result.cpuLoad.peak > kMaxPeakLoad) {
+            const double peak = result.cpuLoad.peak;
+            instrument.reset();
+            renderAll(instrument, excerpt, knobs, reference, length, result);
+            result.cpuLoad.peak = std::min(result.cpuLoad.peak, peak);
+        }
+        if (!result.isStopped && instrument.failed())
+            result.error = instrument.failureText();
+        else if (isComplete()) // a part of the excerpt does not show the load
+            result.error = describeLoad(result.cpuLoad);
+    }
+
+    static bool endsEarly(const Rendering& rendering, Length length) {
+        return rendering.isDifferent && length == Length::untilDifferent;
+    }
+
+    /// Returns the problem, or an empty text.
+    static std::string describeLoad(const CpuLoad& load) {
+        if (load.average > kMaxCpuLoad)
+            return "the instrument needs too much processor time (" +
+                   std::to_string(std::lround(load.average * 100.0)) + "% of real time, the limit is " +
+                   std::to_string(std::lround(kMaxCpuLoad * 100.0)) +
+                   "%): use fewer oscillators, filters or grains, or shorter releases";
+        if (load.peak > kMaxPeakLoad)
+            return "the instrument needs too much processor time in some short moments (" +
+                   std::to_string(std::lround(load.peak * 100.0)) + "% of real time in several blocks of " +
+                   std::to_string(kBlockSize) +
+                   " samples): do the same work in each control period, and do less work at the start "
+                   "of a note";
+        return {};
+    }
+
+    void renderAll(CsoundInstrument& instrument, const Excerpt& excerpt, const KnobValues& knobs,
+                   const Comparison::Reference* reference, Length length, Rendering& result) const {
         constexpr double kStopSeconds = 0.4;
         result.left.resize(static_cast<std::size_t>(excerpt.numSamples));
         result.right.resize(static_cast<std::size_t>(excerpt.numSamples));
         RenderBlock block;
         block.knobs = knobs;
         block.tempo = request_.tempo;
+        std::optional<Comparison> comparison;
+        if (reference != nullptr)
+            comparison.emplace(*reference);
+        result.isDifferent = false;
+        const auto compare = [&](int numSamples) {
+            if (comparison && !result.isDifferent)
+                result.isDifferent = comparison->isAudibleIn(result, static_cast<std::size_t>(numSamples));
+        };
         result.cpuLoad = play(instrument, excerpt, block, request_.sampleRate, kStopSeconds,
                               [&](RenderBlock& next, int position) {
                                   next.left = result.left.data() + position;
                                   next.right = result.right.data() + position;
-                                  result.cancelled = isCancelled();
-                                  return !result.cancelled;
+                                  result.isStopped = mustStop();
+                                  if (!result.isStopped)
+                                      compare(position);
+                                  return !result.isStopped && !endsEarly(result, length);
                               });
+        const bool isTooSlow = result.cpuLoad.average > kMaxCpuLoad; // the end of the audio is then missing
+        if (!result.isStopped && !instrument.failed() && !isTooSlow)
+            compare(excerpt.numSamples);
     }
 
     const CheckRequest& request_;
+    const double maxSeconds_;
+    const std::chrono::steady_clock::time_point start_;
+    std::mutex mutex_;
+    std::vector<std::unique_ptr<CsoundInstrument>> instruments_; // after a reset, ready for a render
 };
 
 /// Runs tasks on some threads. The destructor waits for them, also after an exception.
@@ -340,92 +503,171 @@ private:
     std::vector<std::thread> threads_;
 };
 
-struct Level {
-    double rms = 0.0;
-    double peak = 0.0;
+/// For the tests of the knobs, a note that sounds beyond the two bars ends with them. If not, its release
+/// would be after the audio, and a knob for the release would seem to do nothing. Returns true if there is
+/// such a note.
+bool endLongNotes(Excerpt& excerpt, double sampleRate) {
+    const double end = excerpt.numSamples / sampleRate - kTailSeconds;
+    bool found = false;
+    for (NoteEvent& note : excerpt.notes) {
+        const double longest = end - note.sampleOffset / sampleRate;
+        if (longest <= 0.0 || note.durationSeconds <= longest + 0.001)
+            continue;
+        note.durationSeconds = longest;
+        found = true;
+    }
+    return found;
+}
+
+/// Two bars of the part, and their audio at the starting values.
+struct Base {
+    const Excerpt& excerpt;
+    const Comparison::Reference& audio;
 };
 
-Level measure(const Rendering& rendering) {
-    double sum = 0.0;
-    double peak = 0.0;
-    for (std::size_t i = 0; i < rendering.left.size(); ++i) {
-        const double left = rendering.left[i];
-        const double right = rendering.right[i];
-        sum += left * left + right * right;
-        peak = std::max({peak, std::abs(left), std::abs(right)});
+/// Finds the knobs that do not change the sound (K7), and the errors at the ends of their ranges (G5).
+class KnobCheck {
+public:
+    /// `played` has the notes as they play. `ended` has the notes after endLongNotes(). Without a long note,
+    /// it is null.
+    KnobCheck(const Part& part, double sampleRate, Renderer& renderer, const Base& played, const Base* ended)
+        : part_(part), sampleRate_(sampleRate), renderer_(renderer), played_(played), ended_(ended) {}
+
+    void run(CheckResult& result) {
+        std::vector<char> isSilent(part_.knobs.size(), 0); // char: some threads write
+        TaskRunner().run(static_cast<int>(isSilent.size()), [&](int task) {
+            const auto index = static_cast<std::size_t>(task);
+            isSilent[index] = seemsSilent(index);
+        });
+        if (!isStopped_ && failures_.empty())
+            examineSilentKnobs(isSilent, result);
+        if (isStopped_)
+            result.error = renderer_.stopReason();
+        else if (!failures_.empty()) // the first knob, not the first render that ended (H3)
+            result.error = failures_.begin()->second;
     }
-    const auto count = static_cast<double>(std::max<std::size_t>(1, rendering.left.size() * 2));
-    return {std::sqrt(sum / count), peak};
-}
 
-struct WindowEnergy {
-    double first = 0.0;
-    double second = 0.0;
-    double difference = 0.0;
-};
-
-/// The largest difference of two renders in one window: 0 for equal audio, 1 or more for different audio.
-double largestDifference(const Rendering& a, const Rendering& b, double sampleRate) {
-    const auto window = static_cast<std::size_t>(sampleRate * kWindowSeconds);
-    std::vector<WindowEnergy> windows(a.left.size() / window + 1);
-    double loudest = 0.0;
-    for (std::size_t i = 0; i < a.left.size(); ++i) {
-        WindowEnergy& energy = windows[i / window];
-        for (const auto channel : {&Rendering::left, &Rendering::right}) {
-            const double x = (a.*channel)[i];
-            const double y = (b.*channel)[i];
-            energy.first += x * x;
-            energy.second += y * y;
-            energy.difference += (x - y) * (x - y);
-        }
-        loudest = std::max({loudest, energy.first, energy.second});
-    }
-    double largest = 0.0;
-    for (const WindowEnergy& energy : windows) {
-        const double reference = std::max(energy.first, energy.second);
-        if (reference > loudest * kQuietWindow * kQuietWindow)
-            largest = std::max(largest, std::sqrt(energy.difference / reference));
-    }
-    return largest;
-}
-
-std::string knobName(const Part& part, std::size_t knob) {
-    return "knob " + std::to_string(knob + 1) + " (kK" + std::to_string(knob + 1) + ", \"" +
-           part.knobs[knob].label + "\")";
-}
-
-void checkKnobs(const CheckRequest& request, const Renderer& renderer, const Excerpt& excerpt,
-                CheckResult& result) {
-    std::array<Rendering, 2 * kKnobCount> renderings;
-    const auto render = [&](int task) {
-        const auto index = static_cast<std::size_t>(task);
-        const Knob& knob = request.part.knobs[index / 2];
-        auto knobs = startKnobs(request.part);
-        knobs[index / 2] = index % 2 == 0 ? knob.min : knob.max;
-        renderings[index] = renderer.run(excerpt, knobs);
+private:
+    using Length = Renderer::Length;
+    enum class End { minimum, maximum };
+    struct KnobEnd {
+        std::size_t knob = 0;
+        End end = End::minimum;
+        auto operator<=>(const KnobEnd&) const = default;
     };
-    TaskRunner().run(static_cast<int>(renderings.size()), render);
 
-    for (std::size_t i = 0; i < kKnobCount; ++i) {
-        const Rendering& low = renderings[2 * i];
-        const Rendering& high = renderings[2 * i + 1];
-        if (low.cancelled || high.cancelled) {
-            result.error = "The check was cancelled.";
-            return;
-        }
-        for (const Rendering* rendering : {&low, &high})
-            if (!rendering->error.empty()) {
-                result.error = "with " + knobName(request.part, i) + " at its " +
-                               (rendering == &low ? "minimum: " : "maximum: ") + rendering->error;
-                return;
-            }
-        result.knobAudible[i] = largestDifference(low, high, request.sampleRate) >= kAudibleDifference;
+    /// The other knobs keep their starting values.
+    KnobValues valuesAt(const KnobEnd& place) const {
+        KnobValues values = startKnobs(part_);
+        const Knob& knob = part_.knobs[place.knob];
+        values[place.knob] = place.end == End::minimum ? knob.min : knob.max;
+        return values;
     }
-}
+
+    Rendering render(const Excerpt& excerpt, const KnobValues& values,
+                     const Comparison::Reference* reference = nullptr, Length length = Length::complete) {
+        Rendering rendering = renderer_.run(excerpt, values, reference, length);
+        if (rendering.isStopped)
+            isStopped_ = true;
+        return rendering;
+    }
+
+    void addFailure(const KnobEnd& place, const std::string& error) {
+        const std::string number = std::to_string(place.knob + 1);
+        const bool hasPages = part_.knobs.hasPages();
+        const std::string name = hasPages ? displayPlace(place.knob, true) : "knob " + number;
+        const std::lock_guard lock(mutex_);
+        failures_.emplace(place, "with " + name + " (kK" + number + ", \"" + part_.knobs[place.knob].label +
+                                     "\") at its " + (place.end == End::minimum ? "minimum: " : "maximum: ") +
+                                     error);
+    }
+
+    /// Two complete renders, because an error can come later than the first audible difference. Each knob
+    /// moves alone: a different knob at its end can hide the error (G5).
+    bool seemsSilent(std::size_t index) {
+        if (!hasEqualEnds(index, played_, Length::complete))
+            return false;
+        return ended_ == nullptr || hasEqualEnds(index, *ended_, Length::untilDifferent);
+    }
+
+    /// True if nobody can hear the knob between its minimum, its starting value and its maximum. False also
+    /// after an error or a stop.
+    bool hasEqualEnds(std::size_t index, const Base& base, Length length) {
+        std::array<Rendering, 2> renderings;
+        bool isEqual = true;
+        for (const End end : {End::minimum, End::maximum}) {
+            const KnobEnd place{index, end};
+            Rendering& rendering = renderings[static_cast<std::size_t>(end)];
+            rendering = render(base.excerpt, valuesAt(place), &base.audio, length);
+            if (!rendering.error.empty())
+                addFailure(place, rendering.error);
+            isEqual = isEqual && rendering.error.empty() && !rendering.isStopped && !rendering.isDifferent;
+            if (!isEqual && length == Length::untilDifferent)
+                return false;
+        }
+        if (!isEqual)
+            return false;
+        // Two small differences from the base can be an audible difference together.
+        const Comparison::Reference first(std::move(renderings[0]), sampleRate_);
+        return !Comparison(first).isAudibleIn(renderings[1], renderings[1].left.size());
+    }
+
+    /// A different knob can hide a knob. For example, the size of a room has no effect if the level of the
+    /// room starts at 0.
+    void examineSilentKnobs(const std::vector<char>& isSilent, CheckResult& result) {
+        std::vector<std::size_t> silent;
+        for (std::size_t i = 0; i < isSilent.size(); ++i)
+            if (isSilent[i])
+                silent.push_back(i);
+        TaskRunner().run(static_cast<int>(silent.size()), [&](int task) {
+            const std::size_t index = silent[static_cast<std::size_t>(task)];
+            result.knobEffects[index] = effectWithOthersInMiddle(index);
+        });
+    }
+
+    KnobEffect effectWithOthersInMiddle(std::size_t index) {
+        KnobValues values = startKnobs(part_);
+        bool hasOtherLock = false;
+        for (std::size_t i = 0; i < part_.knobs.size(); ++i) {
+            const Knob& other = part_.knobs[i];
+            if (!other.locked)
+                values[i] = other.fromNormalised(0.5);
+            hasOtherLock = hasOtherLock || (other.locked && i != index);
+        }
+        if (areEndsDifferent(index, values))
+            return KnobEffect::audible;
+        if (!hasOtherLock) // the next test would have the same values
+            return KnobEffect::silent;
+        for (std::size_t i = 0; i < part_.knobs.size(); ++i)
+            values[i] = part_.knobs[i].fromNormalised(0.5);
+        return areEndsDifferent(index, values) ? KnobEffect::hiddenByLock : KnobEffect::silent;
+    }
+
+    /// The other knobs are not at their starting values here. An error thus proves nothing about the part.
+    bool areEndsDifferent(std::size_t index, KnobValues values) {
+        values[index] = part_.knobs[index].min;
+        const Excerpt& excerpt = (ended_ != nullptr ? *ended_ : played_).excerpt;
+        Rendering low = render(excerpt, values);
+        if (low.isStopped || !low.error.empty())
+            return false;
+        const Comparison::Reference reference(std::move(low), sampleRate_);
+        values[index] = part_.knobs[index].max;
+        return render(excerpt, values, &reference, Length::untilDifferent).isDifferent;
+    }
+
+    const Part& part_;
+    const double sampleRate_;
+    Renderer& renderer_;
+    const Base& played_;
+    const Base* const ended_;
+    std::atomic<bool> isStopped_{false};
+    std::mutex mutex_;
+    std::map<KnobEnd, std::string> failures_;
+};
 
 } // namespace
 
-CheckResult checkPart(const CheckRequest& request) {
+CheckResult checkPart(const CheckRequest& request, double maxSeconds) {
     CheckResult result;
     if (request.part.notes.empty()) {
         result.error = "the part has no notes";
@@ -436,17 +678,20 @@ CheckResult checkPart(const CheckRequest& request) {
         return result;
     }
     const Timeline timeline(request.part, request.tempo, request.sampleRate, Timeline::Knobs::normal);
-    const Renderer renderer(request);
+    Renderer renderer(request, maxSeconds);
     // Returns false if the check must stop.
-    const auto accept = [&result](const Rendering& rendering) {
-        result.cpuLoad = std::max(result.cpuLoad, rendering.cpuLoad.average);
-        result.error = rendering.cancelled ? "The check was cancelled." : rendering.error;
+    const auto accept = [&](const Rendering& rendering) {
+        result.error = rendering.isStopped ? renderer.stopReason() : rendering.error;
         return result.error.empty();
+    };
+    const auto measureLoad = [&](const Rendering& rendering) {
+        result.cpuLoad = std::max(result.cpuLoad, rendering.cpuLoad.average);
+        return accept(rendering);
     };
     const int firstBar = timeline.firstBar();
     const Excerpt firstBars = timeline.excerptFrom(firstBar);
-    const Rendering base = renderer.run(firstBars, startKnobs(request.part));
-    if (!accept(base))
+    Rendering base = renderer.run(firstBars, startKnobs(request.part));
+    if (!measureLoad(base))
         return result;
     const Level level = measure(base);
     result.rms = level.rms;
@@ -465,9 +710,20 @@ CheckResult checkPart(const CheckRequest& request) {
     result.gain = std::max(gain, kMinPartGain);
     // The level and the knobs use the first bars. A later bar can need more processor time.
     if (const int densest = timeline.densestBar(); densest != firstBar)
-        if (!accept(renderer.run(timeline.excerptFrom(densest), startKnobs(request.part))))
+        if (!measureLoad(renderer.run(timeline.excerptFrom(densest), startKnobs(request.part))))
             return result;
-    checkKnobs(request, renderer, firstBars, result);
+    const Comparison::Reference playedAudio(std::move(base), request.sampleRate);
+    const Base played{firstBars, playedAudio};
+    std::optional<Comparison::Reference> endedAudio;
+    std::optional<Base> ended;
+    Excerpt endedBars = firstBars;
+    if (endLongNotes(endedBars, request.sampleRate)) {
+        Rendering rendering = renderer.run(endedBars, startKnobs(request.part));
+        if (!accept(rendering))
+            return result;
+        ended.emplace(endedBars, endedAudio.emplace(std::move(rendering), request.sampleRate));
+    }
+    KnobCheck(request.part, request.sampleRate, renderer, played, ended ? &*ended : nullptr).run(result);
     result.ok = result.error.empty();
     return result;
 }

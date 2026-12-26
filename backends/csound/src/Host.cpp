@@ -111,23 +111,25 @@ int32_t startInstance(CSOUND* csound, StartOpcode* op) {
     return OK;
 }
 
-struct KnobOpcode {
+/// Csound sets one pointer for each letter of the type text, so an opcode for a part with 4 knobs must not
+/// have 16 outputs.
+template <int numKnobs> struct KnobOpcode {
     OPDS h;
-    cs_float* values[kKnobCount];
+    cs_float* values[numKnobs];
     cs_float* beat;
 };
 
-int32_t readKnobTargets(CSOUND* csound, KnobOpcode* op) {
+template <int numKnobs> int32_t readKnobTargets(CSOUND* csound, KnobOpcode<numKnobs>* op) {
     const Host& host = hostOf(csound);
-    for (std::size_t i = 0; i < kKnobCount; ++i)
+    for (std::size_t i = 0; i < numKnobs; ++i)
         *op->values[i] = host.knobTargets[i];
     *op->beat = host.beatSeconds;
     return OK;
 }
 
-int32_t readKnobs(CSOUND* csound, KnobOpcode* op) {
+template <int numKnobs> int32_t readKnobs(CSOUND* csound, KnobOpcode<numKnobs>* op) {
     const Host& host = hostOf(csound);
-    for (std::size_t i = 0; i < kKnobCount; ++i)
+    for (std::size_t i = 0; i < numKnobs; ++i)
         *op->values[i] = host.knobs[i];
     *op->beat = host.beatSeconds;
     return OK;
@@ -260,6 +262,17 @@ bool append(CSOUND* csound, const char* name, const char* outputs, const char* i
                                 reinterpret_cast<SUBR>(init), reinterpret_cast<SUBR>(perform), nullptr) == 0;
 }
 
+/// The two opcodes that give the knobs and the length of a beat to the code. One letter is one output. Csound
+/// keeps the pointers to the names and the types, so all arguments are literals.
+template <int numKnobs, std::size_t numLetters>
+bool appendKnobs(CSOUND* csound, const char* initName, const char (&initTypes)[numLetters],
+                 const char* controlName, const char (&controlTypes)[numLetters]) {
+    static_assert(numLetters - 1 == numKnobs + 1); // without the end of the text; with the beat
+    using Opcode = KnobOpcode<numKnobs>;
+    return append<Opcode>(csound, initName, initTypes, "", readKnobTargets<numKnobs>, nullptr) &&
+           append<Opcode>(csound, controlName, controlTypes, "", readKnobs<numKnobs>, readKnobs<numKnobs>);
+}
+
 } // namespace
 
 const ModuleRates& moduleRatesOf(CSOUND* csound) {
@@ -269,8 +282,9 @@ const ModuleRates& moduleRatesOf(CSOUND* csound) {
 bool registerHostOpcodes(CSOUND_* csound) {
     // Csound keeps the pointer to each name, so the names are literals.
     return append<StartOpcode>(csound, "octstart", "", "", startInstance, nullptr) &&
-           append<KnobOpcode>(csound, "octknobsi", "iiiii", "", readKnobTargets, nullptr) &&
-           append<KnobOpcode>(csound, "octknobsk", "kkkkk", "", readKnobs, readKnobs) &&
+           appendKnobs<kOldKnobCount>(csound, "octknobsi", "iiiii", "octknobsk", "kkkkk") &&
+           appendKnobs<kKnobCount>(csound, "octknobsi16", "iiiiiiiiiiiiiiiii", //
+                                   "octknobsk16", "kkkkkkkkkkkkkkkkk") &&
            append<LimitOpcode>(csound, "octlimit.a", "a", "aii", nullptr, limitSignal) &&
            append<LimitOpcode>(csound, "octlimit.i", "i", "iii", limitValue, nullptr) &&
            append<LimitOpcode>(csound, "octlimit.k", "k", "kii", limitValue, limitValue) &&

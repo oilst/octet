@@ -93,7 +93,11 @@ public:
     void setPeakLoad(double load) { set(peakLoad_, load); }
     /// Each new instrument moves the FakeClock by this part of the time that it renders.
     void setRenderLoad(double load) { set(renderLoad_, load); }
-    void setKnobAudible(std::array<bool, kKnobCount> audible) { set(knobAudible_, audible); }
+    /// The other knobs of the part are audible.
+    void setSilentKnobs(const std::vector<std::size_t>& knobs) { setKnobEffects(KnobEffect::silent, knobs); }
+    void setHiddenKnobs(const std::vector<std::size_t>& knobs) {
+        setKnobEffects(KnobEffect::hiddenByLock, knobs);
+    }
     void setThrows(bool throws) { set(throws_, throws); }
 
     // --- what the controller did ---
@@ -162,7 +166,7 @@ public:
         result.ok = result.error.empty();
         result.gain = get(gain_);
         result.cpuLoad = get(cpuLoad_);
-        result.knobAudible = get(knobAudible_);
+        result.knobEffects = get(knobEffects_);
         return result;
     }
 
@@ -192,9 +196,11 @@ public:
                 settings.measureLoad ? peakLoad_ : 0.0};
     }
 
-    /// Four notes in one bar. Knob 1 has a range from 0 to 1 and starts at 0.5.
-    static Part makePart(std::string title) {
+    /// Four notes in one bar. Each knob has a range from 0 to 1 and starts at 0.5. The first four knobs have
+    /// the same meaning in a part with 4 and in a part with 16 knobs (F7).
+    static Part makePart(std::string title, int numKnobs = kKnobCount) {
         Part part;
+        part.knobs = KnobList(numKnobs);
         part.title = std::move(title);
         part.code = {{"voice", "a voice"}, {"fx", "an effect"}};
         part.bars = 1;
@@ -207,6 +213,12 @@ public:
     }
 
 private:
+    void setKnobEffects(KnobEffect effect, const std::vector<std::size_t>& knobs) {
+        const std::lock_guard lock(mutex_);
+        std::replace(knobEffects_.begin(), knobEffects_.end(), effect, KnobEffect::audible);
+        for (const std::size_t knob : knobs)
+            knobEffects_.at(knob) = effect;
+    }
     template <typename T> T get(const T& value) const {
         const std::lock_guard lock(mutex_);
         return value;
@@ -234,7 +246,7 @@ private:
     double cpuLoad_ = 0.0;
     double peakLoad_ = 0.0;
     double renderLoad_ = 0.0;
-    std::array<bool, kKnobCount> knobAudible_{true, true, true, true};
+    std::array<KnobEffect, kKnobCount> knobEffects_{};
     bool throws_ = false;
     int checks_ = 0;
     int cancelledChecks_ = 0;

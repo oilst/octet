@@ -15,6 +15,8 @@ public:
     /// peak. `beat` is the position of the song, below 0 if the transport is stopped.
     float showPlayback(Engine&, double beat);
     void scrollToSelected();
+    /// The knob page of this track changed (F7).
+    void showKnobPage(std::uint64_t trackId);
 
     void resized() override;
 

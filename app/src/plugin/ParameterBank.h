@@ -1,4 +1,4 @@
-// All 128 host parameters, and the exchange of values between them and the session (requirements H5, K4, K5).
+// All 320 host parameters, and the exchange of values between them and the session (requirements H5, K4, K5).
 #pragma once
 #include "plugin/TrackParameter.h"
 #include <array>
@@ -12,7 +12,11 @@ namespace octet {
 /// -> notifyHost().
 class ParameterBank {
 public:
-    /// Adds one parameter group for each slot. The processor owns the parameters.
+    /// Adds two parameter groups for each slot: the first 8 parameters of all slots, and after them the knobs
+    /// 5 to 16. The processor owns the parameters.
+    ///
+    /// Rule for K5: never remove a parameter, never change an id, and never insert a parameter before an old
+    /// one. Each new set gets the next version hint and its own groups at the end.
     explicit ParameterBank(juce::AudioProcessor&);
 
     TrackParameter& at(int slot, TrackParameter::Param) const;
@@ -34,8 +38,11 @@ public:
     bool takeDescriptionChange() noexcept { return descriptionChanged_.exchange(false); }
 
 private:
-    static constexpr std::size_t kPerSlot = 8;
+    static constexpr std::size_t kPerSlot = static_cast<std::size_t>(TrackParameter::Param::knob16) + 1;
     using SlotParameters = std::array<TrackParameter*, kPerSlot>;
+
+    void addGroup(juce::AudioProcessor&, int slot, const juce::String& id, const juce::String& name,
+                  TrackParameter::Param first, TrackParameter::Param last);
 
     std::array<SlotParameters, kMaxTracks> slots_{};
     std::atomic<std::uint32_t> usedSlots_{0};

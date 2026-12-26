@@ -325,7 +325,7 @@ TEST_CASE("The settings of a step have limits and go away with their last value"
     CHECK(setStepValue(data, 2, 3, 440.0).changed);
     CHECK(setStepValue(data, 2, 0, 1.5).changed);
     CHECK_FALSE(setStepValue(data, 2, 0, kNan).changed);
-    CHECK_FALSE(setStepValue(data, 2, 4, 1.0).changed);
+    CHECK_FALSE(setStepValue(data, 2, kKnobCount, 1.0).changed);
     CHECK_FALSE(setStepValue(data, 2, -1, 1.0).changed);
     CHECK(setStepValue(data, 2, 0, std::nullopt).changed);
     CHECK(data.stepSettings[0].values ==
@@ -584,6 +584,27 @@ TEST_CASE("A step value goes with the copy only if its knob has the same meaning
     CHECK(result.edit.changed);
     CHECK(result.edit.problem == problem);
     CHECK(data.stepSettings == std::vector<StepSettings>{fullSettings(0), expected});
+}
+
+TEST_CASE("A step value does not go between a track with 4 knobs and a track with 16 knobs") { // F6, F7
+    KnobList few, many(kKnobCount); // each knob has the same meaning
+    PatternData data = makeData(1, {note(0.0)});
+    data.stepSettings = {fullSettings(0)};
+    StepSettings expected = fullSettings(4);
+    expected.values = {};
+    for (const auto& [from, to] : {std::pair(few, many), std::pair(many, few)}) {
+        PatternData target = makeData(1, {note(0.0)});
+        const PasteResult result = pasteStep(target, 4, *copyStep(data, 0, from), to, kCMinor);
+        CHECK(result.edit.changed);
+        CHECK(result.edit.problem ==
+              "The step is pasted without its knob values, because this track has different knobs.");
+        CHECK(target.stepSettings == std::vector<StepSettings>{expected});
+        CHECK(target.notes.size() == 2);
+    }
+    data.stepSettings[0].values[15] = 0.25;
+    PatternData target = makeData(1, {note(0.0)});
+    CHECK(pasteStep(target, 4, *copyStep(data, 0, many), many, kCMinor).edit.problem.empty());
+    CHECK(target.stepSettings.at(0).values[15] == 0.25);
 }
 
 TEST_CASE("Different knobs give no message if the step has no value") { // F6

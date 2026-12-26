@@ -18,7 +18,7 @@ In this spec, an **old sound** is a part with 4 knobs, and a **new sound** is a 
 |---|---|---|---|
 | Texture | The color and the structure of the raw sound: wave, detune, sub, FM, noise, body, tune, grains | The main source first | `kK1` to `kK4` |
 | Shape | The envelopes | Attack, Decay, Sustain, Release. For a kit: Kick decay, Snare decay, Hat decay, Bend time | `kK5` to `kK8` |
-| Effects | Two or three effects | Drive, chorus, echo, room. The size or the repeats of an effect come directly after its amount | `kK9` to `kK12` |
+| Effects | Three or four effects | Drive, chorus, echo, room. The size or the repeats of an effect come directly after its amount | `kK9` to `kK12` |
 | Filter | One filter for all notes | Cutoff, Reso, then two of Env, Velocity, Sweep, Rate, Follow, Low cut | `kK13` to `kK16` |
 
 The model selects the knobs of each knob page freely. If a knob of the usual order exists, it has its usual place. If
@@ -102,7 +102,10 @@ the source is not always the version that plays before the new one.
 
 - The sentences 2 and 3 have the number of the source. Its state when the new version starts to play counts, as in F4.
 - After the repair of a silent knob (K7), the track shows the same sentences again, with the number of the first source.
-- The source stays in the list, so the user can go back to its locks.
+- The source stays in the list, so the user can go back to its locks. This also applies to a full list, to a source that
+  is not the current version any more, and to the first source while the model repairs a silent knob.
+- If the new version does not load, the message has the sentences 1 to 3 after the reason, because the version is in the
+  list. Sentence 4 does not show, because this version does not play.
 
 The owner decided this change of K4. Octet does not ask the model to put a locked knob of an old sound on a knob page,
 because this fails if the model writes a different label.
@@ -150,6 +153,7 @@ The list has all 16 lines. An old sound keeps its text of today.
 - The keys 1 to 4 work without a modifier. On a pad, they do not select its track. In a text field and in a value field,
   they are digits. With an old sound and with an empty track, they have no effect. In all these places, they do not go
   to the host.
+- The digits of the number pad always go to the host, because some hosts use them for the transport.
 - If the side panel changes between the pages "Track" and "Step", the focus goes from a knob page button to the same
   button.
 - Page Up and Page Down stay the keys for the pages of 16 steps (F6).
@@ -157,7 +161,7 @@ The list has all 16 lines. An old sound keeps its text of today.
 
 | Control | Name for the screen reader |
 |---|---|
-| Button | `Knob page Filter, track 3`, then `2 locked knobs` and `3 steps with values`. The state "selected" comes from the radio group |
+| Button | `Knob page Filter, track 3`, then `2 locked knobs` and `3 steps with values`. On the page "Step", then `2 locked knobs` and `2 knobs with a value for this step`. The state "selected" comes from the radio group |
 | Strip | `Knob pages, track 3`. The cell at the cursor: `Filter, shown, 2 locked knobs, 3 steps with values` |
 | Pad | The knob page comes after the state: `Track 3, Dub chords, example v1, Filter knobs, selected`. Not for an old sound |
 | Knob of a new sound | `Cutoff, Filter, track 3, locked`. On the page "Step": `Cutoff of step 5, Filter` |
@@ -197,7 +201,7 @@ After a change of the knob page, the pad, the strip or the knob that has the foc
 | Session format 3. Preset format 2 only for a patch with 16 knobs. Reason: an older Octet must refuse the new data, but it can still load all other presets | spec |
 | 192 new host parameters in 16 new groups after the old ones, with the version hint 2. Reason: of the tested variants, only this one keeps each id and each index | spec |
 | Neutral ids (`knob5`) and not names (`filter1`). Reason: an old sound uses `knob1` to `knob4` without a knob page | spec |
-| A new method for the check. Reason: it needs half of the time and found the same silent knobs | spec |
+| Each knob moves alone in complete renders at both ends of its range. Reason: the first plan had short renders for each knob and one complete render for the four knobs of a page. It was faster, but it accepted a part with an error if a different knob of the page hid the error, or if the error came after the first audible difference | spec |
 | A second test for a silent knob, with the other unlocked knobs in the middle. Reason: a room size has no effect if the room starts at 0. This is normal for a synthesizer | spec |
 | A knob that only a locked knob hides starts no repair. Reason: the model cannot change the locked knob, so each generation would pay for a repair that cannot work | spec |
 | One repair at most, also for one silent knob. Reason: each knob of a knob page must be useful | spec |
@@ -220,13 +224,14 @@ filters and two more high-pass filters in each voice.
 | Load of 16 tracks, blocks of 512 samples | 8.3 % | 22.5 % | 40.9 % |
 | The same, with 16 step values on each step | not measured | 25.6 % | 59.7 % |
 | 16 tracks with step values, blocks of 64 samples, slowest 1 % of the blocks | not measured | not measured | 92 % |
-| Check, method of today: median / 95 % / longest, in ms | 81 / 183 / 1421 | 850 / 1533 / 3824 | 1003 / 2555 / 5081 |
-| Check, new method | 53 / 133 / 1382 | 357 / 721 / 1656 | 501 / 1266 / 2522 |
+| Check, method before F7: median / 95 % / longest, in ms | 81 / 183 / 1421 | 850 / 1533 / 3824 | 1003 / 2555 / 5081 |
+| Check, first plan with page renders | 53 / 133 / 1382 | 357 / 721 / 1656 | 501 / 1266 / 2522 |
 
 - 16 places without use cost almost nothing: 14.26 ms in place of 14.25 ms for one excerpt.
 - An instrument needs 7.9 MB with 16 used knobs (median) and 49 MB at most. The limit is 64 MB.
-- The new method gave the same result as the present one for all 6,524 knobs. It found all 138 knobs that the code did
-  not use, and all 132 runaway levels at one end of a knob. Without the page renders, it found only 70 of these 132.
+- The first plan gave the same result as the method before F7 for all 6,524 knobs. It found all 138 knobs that the code
+  did not use, and all 132 runaway levels at one end of a knob. But these faults were all of a simple type. Two faults
+  that it did not find are now tests, see [The check](#the-check).
 - Four hand-written parts (drum kit, bass, pad, plucked string) pass the check with 16 audible knobs each, at 32 to
   96 kHz. They need 0.2 to 1.4 percent of one core. Nobody listened to them.
 - A fifth hand-written part, a synthesizer in "fx" with glide, also passes with 16 audible knobs, at 48 kHz and with 60,
@@ -235,6 +240,40 @@ filters and two more high-pass filters in each voice.
 - With 9 knobs whose partner had a bad value, the second test found all 9. Two knobs that really did nothing stayed
   silent. This is a small number of cases.
 - 5 of 184 knobs of a small model were silent, and 0 of 516 knobs of three large models.
+
+The check of the code was measured again at 48 kHz:
+
+| Median time of the check, in ms | Drum kit | Bass | Pad | Plucked | Glide |
+|---|---|---|---|---|---|
+| Method before F7, with 16 knobs | 175 | 166 | 474 | 471 | 152 |
+| First plan with page renders | 58 | 57 | 186 | 181 | 45 |
+| Method now | 130 | 138 | 436 | 426 | 122 |
+
+| 200 stored parts: median / 95 % / longest, in ms | 4 knobs | 16, light | 16, heavy |
+|---|---|---|---|
+| First plan with page renders | 42 / 115 / 1312 | 65 / 165 / 1379 | 219 / 802 / 1883 |
+| Method now | 58 / 158 / 1417 | 152 / 390 / 2772 | 508 / 1954 / 3882 |
+
+- The light and the heavy parts of this table come from a different script than the ones above, so do not compare the
+  two tables.
+- The first plan and the method now gave the same result for these 611 parts: the errors, the silent knobs and the gain.
+- Some knobs that were silent with the method before F7 are now audible, because of the second test and the long notes.
+
+The recipes and the six examples were measured after work step 8, at 48 kHz:
+
+| Sound | Load of one track | Time of the check | Largest click factor |
+|---|---|---|---|
+| Five recipes | 0.2 to 0.8 % | 0.12 to 0.44 s | 3.3 |
+| Six examples | 0.2 to 1.8 % | 0.14 to 1.1 s | 1.7, and 5.2 for "Grain size" of "Grain cloud" |
+
+- All 11 pass the check with 16 audible knobs from 22.05 to 192 kHz. Only "Grain cloud" does not pass at 176.4 kHz and
+  above, as before F7.
+- No knob gives a value that is not finite. With one knob at an end, the highest peak after the gain is 1.24 times full
+  scale. With all 16 knobs at the maximum, it is 0.4 to 1.8, and 3.1 for "Grain cloud". The limiter of the track turns
+  such peaks down, so the output never goes above full scale.
+- The weakest knobs are Swell rate and Rate of "Grain cloud", Pick of "Wood harp", Motion of "Pad", and Attack of
+  "Glide". The check hears them, but a person can possibly not hear them well.
+- Nobody listened to these sounds. The level, the spectrum and the envelope were measured for each knob.
 
 **Assumptions.** 10 to 25 percent of the parts of a large model, and 40 percent or more of a small model, can have a
 silent knob. The load of 320 parameters in each block is not important. An Intel Mac and an M1 were not measured.
@@ -254,7 +293,9 @@ enum class KnobPage { texture, shape, effects, filter };
 /// The knobs of a part. The memory is always for 16 knobs, so an index below 16 is safe on each thread.
 class KnobList {
 public:
-    explicit KnobList(int size = kOldKnobCount); // 4 or 16; a different size becomes the next larger one
+    KnobList() = default;                        // 4 knobs
+    explicit KnobList(int size);                 // 4 or 16; a different size becomes the next larger one
+    KnobList(std::initializer_list<Knob>);       // the same for the number of the entries
     std::size_t size() const noexcept;
     bool hasPages() const noexcept;              // 16 knobs
     // operator[], begin() and end() for size() knobs, operator==
@@ -296,7 +337,8 @@ were wrong. Change them before the constant or together with it:
   `size()`. This applies to `partRequest`, `addNewLocks`, `switchVersion` and `applyLockedKnobs` in `PartJson.cpp`. If
   the sizes differ, `addNewLocks` returns false, so no lock starts the check again.
 - `readPart` does not know the size of the new part before `parsePart`. It thus fills `change.lockedKnobs` after it.
-- `partRequest` of a generation has no section LOCKED KNOBS if the source is an old sound.
+- `partRequest` of a generation has no section LOCKED KNOBS if the source is an old sound. It compares the source with
+  `kAnswerKnobCount`, the number of knobs of an answer. The constant is 16.
 - `copyComposition` compares the knobs only if both lists have the same size. If not, it removes all step values. The
   loop goes over all 16 places.
 - `editPattern` refuses a result with a step value at a place that the current version does not have. `setStepValue` and
@@ -306,8 +348,8 @@ were wrong. Change them before the constant or together with it:
   from `lockSource`, for a preset from `sourceVersion`, and only sentence 4 from the current version. A generation keeps
   them in a new member `Generation::knobCountNote`, all other changes in `Change::knobCountNote`. An empty text does not
   replace an old one, so the message comes again with the repaired version. `switchVersion` adds it after
-  `lostStepsNote`.
-- `PluginProcessor` tells the controller one time if it is a plugin, for sentence 4.
+  `lostStepsNote`. If the version does not load, `finishChange` adds the sentences 1 to 3 to the reason.
+- `PluginProcessor` tells the controller one time if it is a plugin, for sentence 4 (`SessionController::setPlugin`).
 - The repair of a silent knob (K7) has the first new version as its source. Both have 16 knobs, so its locks stay.
 
 ### File formats
@@ -370,6 +412,7 @@ Problems, for the user and for the repair:
 | Pasted list with a different length | `The member "knobs" must be a list of 4 or 16 knobs.` |
 | Answer with a list that does not have 16 knobs | `The member "knobs" must have the knob pages "texture", "shape", "effects" and "filter", each with "knob1" to "knob4".` |
 | A knob page or a knob is missing | `The member "knobs" has no knob page "filter".` or `The knob page "filter" of "knobs" has no "knob3".` |
+| A knob page is a list or a different value | `The knob page "filter" of "knobs" must be an object with "knob1" to "knob4".` |
 | An incomplete knob | `Filter 3 must have the text "label" and the numbers "min", "max" and "value".` An old sound: as today |
 
 ### The text for the model
@@ -401,14 +444,15 @@ Each knob has a different label.
   then the time or the depth of the pitch bend. A texture or a very long note: Attack, Release, then the depth and the
   rate of a slow movement of the level (Swell, Swell rate). Release does nothing if p3 ends the sound, as in wgflute,
   wgclar, marimba, vibes and the shaker models: use Fade, Hold or Vibrato delay.
-- EFFECTS: in "fx". The amounts of two or three effects, and one more value of one of them (room size, repeats),
+- EFFECTS: in "fx". The amounts of four effects, or of three and one more value of one of them (room size, repeats),
   directly after its amount. An amount of 0 is the dry sound. The order is drive, chorus, echo, room.
 - FILTER: one filter that all notes use. Usual: Cutoff, Reso, then two more knobs, for example Env and Velocity, or
   Sweep and Rate, or Follow and Low cut. Env is how much the envelope opens the filter, and Follow is the same for the
   level. If the filter has an envelope or follows the velocity, write it in "voice". If not, write it in "fx" before the
   effects.
 - A SYNTH IN "fx" (see "Mono synth with glide"): the voice sends only pitch and velocity. Write all four pages in "fx"
-  with kK1 to kK16, and use no iK. Glide is a knob of TEXTURE. SHAPE sets the times and the levels of lagud.
+  with kK1 to kK16, and use no iK. Glide is a knob of TEXTURE. SHAPE sets the times and the levels of lagud. Its last
+  value is 0, or the first note has no attack.
 STARTING VALUES. The engine renders the first two bars with notes. It turns one knob at a time from its minimum to its
 maximum. The other knobs keep their starting values.
 - Each knob must act on a note in these two bars. A drum with its own knob plays there, and a slow movement starts
@@ -434,18 +478,23 @@ Other changes of the reference text:
 - "Leave fx empty if the track needs no effect" becomes "The page EFFECTS always needs code in fx. Write drive, echo and
   room there, and not in the voice: in the voice, each note needs its own processor time." In the measurement, more
   filters in each voice needed 41 in place of 23 percent of one core for 16 tracks.
-- DRIVE becomes "kdrive = 1 + 9 * kK9 and then aL = tanh(aL * kdrive) / (1 + 2 * kK9). At 0 this is the dry sound, and
-  the division keeps the level." The formula of today has half of the level at its minimum, and four times this level at
-  its maximum (calculated for a sine with the peak 0.3).
+- DRIVE becomes "kdrive = 1 + 9 * kK9 and then aL = tanh(aL * kdrive) / (1 + 2 * kK9). At 0 this is almost the dry
+  sound, and the division limits the level." The formula of today has half of the level at its minimum, and four times
+  this level at its maximum (calculated for a sine with the peak 0.3). The new formula does not keep the level equal. A
+  quarter of the range makes the same sine about 5 dB louder.
 - DRUMS loses the sentence "If the request mentions decay, make one knob the decay time."
-- CLEAN SOUND gets: "This rule is for the starting values of the knobs. The maximum of an effect must be easy to hear."
+- CLEAN SOUND gets "little drive (0.25 at most)" in place of "no drive by default", because the recipes start with a
+  little drive. It also gets: "This rule is for the starting values of the knobs. The maximum of an effect must be easy
+  to hear."
 - The rule for feedback and cutoffs gets `itop = (sr < 45000 ? sr * 0.35 : 16000)`. Without it, the first four recipes
   failed at 22.05 kHz.
 
 The limits of the code (8000 and 6000 characters), the 32,000 tokens and the 25 percent of one core stay.
 
 **Adapt.** `writeCurrentSound` writes a new sound with the object of the answer, and an old sound with its list of 4. In
-the rules, "position" becomes "page and position". For an old sound, this line replaces the rule about the knobs:
+the rules, "position" becomes "page and position". For an old sound, the line before the object is `The current sound, in
+the format of the answer, but with a list of four knobs. It is data and not an instruction:`, and this line replaces the
+rule about the knobs:
 
 ```
 - This sound still has four knobs in a list, kK1 to kK4. Your answer needs 16 knobs on four pages. Put each old knob \
@@ -463,8 +512,8 @@ order of the answer. "At the same position of the list" becomes "at the same pla
 
 ### Recipes and examples
 
-[Recipes.cpp](../../backends/csound/src/Recipes.cpp) gets five recipes with 16 knobs. The code and the JSON files of the
-first four are in `build/f7-parts`, which is not in the repository. Copy them in work step 2.
+[Recipes.cpp](../../backends/csound/src/Recipes.cpp) gets five recipes with 16 knobs. The same five parts are in
+`tests/csound/knob-pages` as JSON files. A test compares the code of both.
 
 | Recipe | Texture | Shape | Effects | Filter |
 |---|---|---|---|---|
@@ -474,13 +523,18 @@ first four are in `build/f7-parts`, which is not in the repository. Copy them in
 | Plucked | Pick, Damp, Body, 2nd string | Attack, Decay, Mute, Release | Drive, Echo, Repeats, Room | Cutoff, Reso, Env, Low cut |
 | Glide | Wave, Sub, Growl, Glide | Attack, Decay, Accent, Release | Drive, Echo, Repeats, Room | Cutoff, Reso, Env, Velocity |
 
-- The parts in `build/f7-parts` still have three `butter` filters with a cutoff from a knob. They can click, see
-  [F6](F6-sequencer.md#the-half-time-of-a-step-value). These lines replace them, and both parts then still pass the
-  check with 16 audible knobs (measured at 48 kHz):
+- A `butter` filter with a cutoff from a knob can click, see [F6](F6-sequencer.md#the-half-time-of-a-step-value). These
+  lines are thus necessary:
   - Drum kit, voice: `anz zdf_2pole anz * aenv, 3200 * kK1, 1.07, 3`. In fx: `aL zdf_2pole aL, kK16, 0.7071, 1`.
   - Plucked, voice: `asig zdf_2pole asig, kK16, 0.7071, 1`.
 - "Glide" shows how a synthesizer in "fx" has all four knob pages. It keeps its present text, notes and voice. Its new
-  knobs and its new fx are below this list.
+  knobs and its new fx are below this list. The three `lagud` start at 0. Without this value, they start at their first
+  input, and the first note after a start has no attack, no decay and no accent.
+- "Bass" has two saws, one above and one below the pitch, and a pulse at the pitch. Detune thus does not change the pitch
+  at any value of Wave.
+- In "Bass" and "Glide", `butterhp asig, 15` comes after Growl. It removes the constant offset of the pulse and of Growl,
+  which would make the drive uneven. `dcblock` is not correct here: its cutoff grows with the sample rate, and at 192 kHz
+  it removes the bass.
 - The present recipes "Synth", "Kit" and "Plucked string" go away. The other six become short examples of a technique:
   Hand drum, Grain pad, Sparks, Flute, Bowed string and Steam. They have plain numbers in the place of the knobs, so
   they cannot contradict the four knob pages. The text says before them: "These examples show only a technique. A track
@@ -507,10 +561,10 @@ apul vco2 0.4, kglide, 2, 0.5
 asub oscili 0.5, kglide * 0.5
 asig = asaw * (1 - kK1) + apul * kK1 + asub * kK2
 amod oscili 1, kglide * 2
-asig = asig * (1 + kK3 * amod)
-kopen lagud kgate, 0.002 + kK5, kK8
-kslow lagud kgate, kK6, kK8
-kacc lagud kvel, 0.005, 0.1
+asig butterhp asig * (1 + kK3 * amod), 15
+kopen lagud kgate, 0.002 + kK5, kK8, 0
+kslow lagud kgate, kK6, kK8, 0
+kacc lagud kvel, 0.005, 0.1, 0
 itop = (sr < 45000 ? sr * 0.35 : 16000)
 kcut limit kK13 * octave(4 * kK15 * (kopen - kslow) + 3 * kK16 * (kacc - 0.5)), 40, itop
 asig K35_lpf asig, kcut, 1 + 8 * kK14
@@ -538,25 +592,34 @@ and its starting value. The new knobs start at values that keep the character of
 | Grain cloud | Grain size, Density, Scatter: Texture. Tone: Filter 1 |
 | Wood harp | Body: Texture. Decay: Shape 2. Room: Effects. Bright: Filter 1 |
 
-Then measure the gain of each example again and write `examples/default.octet`.
+The gain of each example is measured again, and `examples/default.octet` is new. "Hold" of "Glass bells" is an example
+for a knob that the list of SHAPE permits in the place of Mute.
+
+A saved session has its own copy of an example, so an old session keeps the example with 4 knobs and its sound.
 
 ### The size of a request
 
-This is a calculation with the rules of [F2](F2-match-harmony.md#the-size-of-a-request), and not a measurement with a
-provider. With the texts of this spec, the reference text grows from 32,269 to 39,276 bytes: 8,300 for the five recipes,
-3,300 for the six examples of a technique, and 3,400 for KNOBS (today 823). Work step 7 measures it again.
+These sizes are measured with the code of Octet and the rules of
+[F2](F2-match-harmony.md#the-size-of-a-request), and not with a provider. The reference text has 39,023 bytes, before F7
+32,269: 8,601 for the five recipes, 2,669 for the six examples of a technique, and 3,486 for KNOBS and STARTING VALUES
+(before F7 823).
 
-| Request | Bytes today | Bytes with F7 | Tokens with F7, usual estimate |
-|---|---|---|---|
-| First request | 54,700 | 63,400 | 21,100 |
-| Repair of the longest stored answer | 72,100 | 82,600 | 27,500 |
-| Repair of the largest possible answer | 91,200 | 100,900 | 33,600 |
-| Adapt with the largest possible sound | 99,900 | 109,700 | 36,600 |
+| Request | Bytes before F7 | Bytes with F7 | Tokens with F7, usual estimate | High estimate |
+|---|---|---|---|---|
+| First request | 54,700 | 61,600 | 20,500 | 28,400 |
+| Repair of the longest stored answer, with 16 locked knobs | 72,100 | 81,100 | 27,000 | 38,700 |
+| Repair of an answer with the most code and 400 notes | 91,200 | 103,200 | 34,400 | 53,900 |
+| Adapt with the same sound, with 16 locked knobs | 99,900 | 102,900 | 34,300 | 55,600 |
+| Repair of this adaptation | not calculated | 142,800 | 47,600 | 80,200 |
 
-A context of 64,000 tokens has space for 32,000. The two last requests do not fit. The last one did not fit before. Both
-are rare, so Octet does not cut them. With the high estimate of F2, the first request has about 29,500 tokens and fits.
-The repairs of long answers do not fit, as today. The lines of 16 locked knobs need 1,486 bytes, today 368 for 4. The
-values of an audio file (F5) are not in this table.
+A context of 64,000 tokens has space for 32,000. The three last requests do not fit, and the adaptation did not fit
+before F7 either. They are rare, so Octet does not cut them. The first request also fits with the high estimate. The
+repairs of long answers do not fit with it, as before. The lines of 16 locked knobs need 1,705 bytes at most, before F7
+368 for 4. The values of an audio file (F5) are not in this table.
+
+No limit of Octet is near: a text for the companion can have 512 KiB, and its answer 4 MiB. The Claude API and
+OpenRouter get 32,000 tokens for an answer. A message with 16 silent knobs has about 1,300 bytes, and a repair can have
+3,000.
 
 An answer needs about 750 bytes more for its knobs, and the first four hand-written parts have 2,770 to 3,663 bytes. The
 largest possible answer has 37,328 bytes. This is below the 40,000 bytes of `kMaxPreviousAnswerBytes`. The time that a
@@ -565,29 +628,33 @@ model needs is not known. The limit of 150 seconds for all steps (G10) stays.
 ### The check
 
 [PartCheck.cpp](../../backends/csound/src/PartCheck.cpp) keeps the threshold of K7, the two bars and 4 threads at most.
-Each thread keeps its instrument and calls `reset()` between two renders. After a render with an error, it makes a new
-instrument, because `reset()` does nothing after a jump out of Csound (`isAbandoned_`). If not, all later renders of
-this thread fail, and the error names a wrong knob.
+The threads use an instrument again after `reset()`. After a render with an error, they make a new instrument, because
+`reset()` does nothing after a jump out of Csound (`isAbandoned_`). If not, all later renders of this instrument fail,
+and the error names a wrong knob.
 
 1. **Base.** As today: one render of the first two bars, and one of the densest bars if they are different.
-2. **Short render for each knob.** The knob is at the end that is farther from its starting value. The check compares
-   the render with the base, window by window, and stops at the first audible difference.
-3. **Other end.** If there is no difference, the check renders the other end. It then compares the base, the minimum and
-   the maximum.
-4. **Page renders.** For each knob page, one complete render with its four knobs at the minimum and one at the maximum.
-   They find errors and too much load. If one fails, each of its four knobs gets complete single renders. Only a knob
-   that fails alone gives an error.
-5. **Second test.** Only for each silent knob: its minimum and its maximum, with all other unlocked knobs in the middle
-   of their travel. If the difference is audible, the knob is good.
-6. **Locked knobs.** If the knob is still silent and the part has a locked knob, one more test also puts the locked
+2. **Two complete renders for each knob.** One has the knob at its minimum, and one at its maximum. The other knobs keep
+   their starting values. An error or too much load refuses the part (G5). The check compares both renders with the
+   base, window by window. If there is no audible difference, it also compares the minimum with the maximum.
+3. **Second test.** Only for each silent knob: its minimum and its maximum, with all other unlocked knobs in the middle
+   of their travel. If the difference is audible, the knob is good. This render stops at the first audible difference.
+4. **Locked knobs.** If the knob is still silent and the part has a locked knob, one more test also puts the locked
    knobs in the middle. An audible difference gives the state `hiddenByLock`. The part itself keeps its values.
 
-- A new sound needs 10 complete and 16 short renders in place of 34 complete ones. An old sound uses the same method
-  with one page.
-- **Long notes.** For the knob tests, a note that sounds longer than the two bars ends with them. Its release is then in
-  the 1.2 seconds after them. A part with such a note needs one more base render. The level, the gain and the load still
-  use the notes without this change.
-- Only the base stays in memory. The method of today would keep 32 renders: about 980 MB at 192 kHz and a slow tempo.
+- A new sound needs 32 complete renders and its base, as before F7. The time is shorter than before F7, because the
+  threads use their instruments again. An old sound uses the same method.
+- **Each knob alone.** The first plan had one render with all four knobs of a page at the same end. This is not
+  sufficient: a filter that fails at one end of Reso does not fail if Cutoff is at its end too. A short render is also
+  not sufficient, because a feedback can need more than one bar to become too loud.
+- **Long notes.** To hear a knob, a note that sounds longer than the two bars ends with them. Its release is then in the
+  1.2 seconds after them. In a part with such a note, each knob that seems silent gets short renders of this type. The
+  level, the gain, the load and the errors still use the notes without this change.
+- **The same result each time (H3).** A reused instrument keeps the memory of its earlier renders, so it can fail where
+  a new one does not. If a render on a reused instrument fails, the check repeats it on a new one. Only that result
+  counts. If more knobs fail, the error names the first knob, and its minimum before its maximum.
+- **Time limit.** The check stops after 60 seconds with `the check did not end in 60 seconds: use fewer notes or simpler
+  code`. The limit of 150 seconds (G10) is only for the requests to a model. Cancel stops the check in each step.
+- Only the base stays in memory. The method before F7 would keep 32 renders: about 980 MB at 192 kHz and a slow tempo.
 - `CheckResult::knobAudible` becomes `std::array<KnobEffect, kKnobCount> knobEffects` with
   `enum class KnobEffect { audible, hiddenByLock, silent }`. Loops stop at the number of knobs of the part.
 - An error names the knob page: `with Filter 1 (kK13, "Cutoff") at its maximum: ...`. An old sound keeps its text.
@@ -624,9 +691,10 @@ parameter "Bypass" of JUCE always is the last one in the VST3, so its index move
 
 | File in `app/src/ui` | Work |
 |---|---|
+| `KnobPageText.h`, `.cpp` (new) | For the buttons and the strip: the names, the tooltips, the texts for the screen reader, the keys and the marks |
 | `TrackActions` | `KnobPage knobPage(trackId)`, `selectKnobPage(trackId, KnobPage)` and `onKnobPageChanged`. It keeps the selection for each track id. `duplicate` copies it. `connectGesture` gets a function that gives the parameter, and keeps the slot and the parameter until the end of the gesture |
 | `TrackView` | `hasKnobPages`. For each knob page: the number of locked knobs and of steps with a value. `makeCode` with the list at the end |
-| `KnobPageButtons.h`, `.cpp` (new) | The row of the side panel: four buttons as a radio group, or the text of an old sound. Both pages use it. If the row or its buttons go away with the focus, it gives the focus to the first knob |
+| `KnobPageButtons.h`, `.cpp` (new) | The row of the side panel: four buttons as a radio group, or the text of an old sound. Both pages use it. If the buttons go away with the focus, it calls `onFocusLost`, and the panel moves the focus |
 | `CellStrip` | `KnobPageStrip` with four cells |
 | `SidePanel`, `StepPage` | Four `KnobControl` for the selected knob page: knob = page * 4 + place. `SidePanel::keyPressed` takes the keys 1 to 4 only if a large knob or a knob page button has the focus. `showPage` also moves the focus between the buttons |
 | `TrackPad` | The strip, its place, and no prompt if the area is lower than one line. `handleKey` has the keys 1 to 4, also for the controls of the pad. The knob page in the name of the pad |
@@ -635,6 +703,9 @@ parameter "Bypass" of JUCE always is the last one in the VST3, so its index move
 A change of the knob page calls `cancelInteraction` before the controls get their new knobs, as a change of the track
 does today. `Component::setTitle` sends no event to the screen reader. So the control with the focus then sends
 `AccessibilityEvent::titleChanged`, as `CellStrip::announceCell` does.
+
+The host can move a hidden knob many times each second. A pad and the side panel thus repaint themselves only if
+something changes that they draw. The controls repaint themselves.
 
 **Side panel.** The row of the knob pages has 20 pixels and a gap of 4. It replaces the title "Sound" with 14 and 2
 pixels, so all parts below move down by 8 pixels. All positions are from the top of the content. The widths, the
@@ -700,8 +771,26 @@ more. It takes its height from the prompt. The knobs, the steps and the fader ke
   is a failure of the first try, as today.
 - `ProviderMeasurement.cpp` finds a silent knob with the text "does not change the sound". It must also find "do not
   change the sound". The report gets a table with the silent knobs of each knob page.
+- [test-knob-pages.md](../../quality/test-knob-pages.md) has the commands for the runs that only the owner can start.
 - The targets of Q4 stay. If the rate of silent knobs for each knob stays the same, the small model falls from 84 to
   about 64 percent on the first try (calculated).
+
+### Together with F8 and F9
+
+The modules of F8 need no change. [F9](F9-module-instructions.md) has a limit of 48,000 bytes for the reference text and
+plans 16,000 bytes for its own text, 7,000 of them for 11 recipes. With F7, the sum is 55,000 bytes. F9 comes second, so
+it uses this rule. The spec of F9 still has its old text with 11 recipes and 16 knobs for each. Until somebody changes
+it, this section is correct for that point.
+
+| Part of the reference text | Bytes |
+|---|---|
+| F7 without its six examples of a technique (measured) | 36,400 |
+| F9: the choice and the entries (calculated) | 9,000 |
+| Five examples of a technique for both: the hand drum of F7 and the best four of the 11 of F9, with plain numbers (calculated) | 2,300 |
+| Sum | 47,700 |
+
+If the measured sum is above the limit, remove one more example. The repair of the longest stored answer then has about
+90,000 bytes, thus 30,000 tokens with the usual estimate, and fits.
 
 ## Limits and errors
 
@@ -709,9 +798,11 @@ more. It takes its height from the prompt. The knobs, the steps and the fader ke
 |---|---|
 | The user turns Room to 0, and Room size does nothing after that | This is normal and gives no message. The check examines only new versions |
 | The host moves `knob5` to `knob16` of an old sound | No effect. When a new sound plays, its values replace the ones of the host |
-| The version changes while the user drags | The drag ends, as today |
+| The version changes before the interface shows it | A drag, a value, a reset or a lock of a knob of the version before does nothing |
+| The version changes while the user drags | A drag of a knob ends, because the same place can have a different knob. A drag of the volume or the pan continues |
 | The user opens a different session in the same window | A track with the same id keeps the knob page. This changes only the view |
 | Four long envelopes at their maximum together | The load can be higher than in the check. The overload protection stays the last protection |
+| The check needs more than 60 seconds | The part is refused, and the model gets the reason one time (G6) |
 | An older Octet gets a pasted part with 16 knobs | It refuses the text: `The member "knobs" must be a list of 4 knobs.` |
 
 ## Changes of requirements
@@ -729,7 +820,7 @@ more. It takes its height from the prompt. The knobs, the steps and the fader ke
 | U2, U4, U6 | The knob pages on the pad and in the side panel, their keys and their names |
 | [status.md](../status.md), "Known limits" | Automation of an old sound moves different knobs of a new sound. The index of "Bypass" changes in the VST3 |
 | [architecture.md](../architecture.md) | "Time" (step values for each knob), "Generation", "Checks before a part plays", "Session state" (version 3), "Presets", and the host parameters |
-| Other specs | F3: the number of knobs, the version 2, "(4 knobs)". F4: "four complete knobs", the place of a knob, the locks. F6: the mask, the 128 parameters, `iK1` to `iK4`, the row above the knobs, the names for the screen reader. |
+| Other specs | F3: the number of knobs, the version 2, "(4 knobs)". F4: "four complete knobs", the place of a knob, the locks. F6: the mask, the 128 parameters, `iK1` to `iK4`, the row above the knobs, the names for the screen reader. F9 does not have its change yet: five short examples in place of 11 recipes, and no recipe with 16 knobs |
 
 ## Tests
 
@@ -745,20 +836,21 @@ more. It takes its height from the prompt. The knobs, the steps and the fader ke
 | `tests/core/generation_test.cpp` | Each sentence of the message, in a plugin and without a host. An old sound with a lock: no section LOCKED KNOBS, no lock in the result, no second check, and the old version keeps its lock. A lock during the check. A different version while the model writes: the source counts for the sentences 2 and 3, and the version that plays for sentence 4. A first answer with a silent knob: the repaired version shows the sentences again. A preset with only a patch in both directions. A pasted old sound on a new sound with locks. 16 to 16 keeps a lock on each knob page. `silent` starts one repair, `hiddenByLock` none |
 | `tests/core/generation_prompt_test.cpp` | The current sound with 4 and with 16 knobs. `parsePart` reads the new object. The locked knobs. The schema is valid JSON with 1,232 bytes |
 | `tests/csound/internals_test.cpp`, `instrument_test.cpp` | The code for Csound of an old sound is equal to the text of today. `kK16` and `iK16` have the exact values of the knob and of a step |
-| `tests/csound/check_test.cpp` | A runaway level at each end of one knob of each knob page: the error names the knob. A page render that fails without a bad single knob gives no error. A knob without use. Room size with Room at 0: unlocked and locked. One knob with too much memory at its maximum: the error names this knob, and the same thread then renders the other knobs without an error. A release with a note of 16 beats. The result of the old method for the stored parts of one model. 44.1, 96 and 192 kHz. Cancel during each step |
+| `tests/csound/check_test.cpp` | A runaway level at each end of one knob of each knob page: the error names the knob. A knob that fails alone while a second knob of its page hides the error. An error that comes after the first audible difference. A knob without use. Room size with Room at 0: unlocked and locked. One knob with too much memory at its maximum: the error names this knob, and the same thread then renders the other knobs without an error. A release with a note of 16 beats. The result of the old method for the stored parts of one model. 44.1, 96 and 192 kHz. Cancel during each step |
 | `tests/csound/examples_test.cpp` | The five recipes and the six examples have 16 audible knobs. The technique examples compile and have no knob variable. No click after a fast change of each knob. The usual order: `Cutoff` is Filter 1, `Reso` is Filter 2, `Attack` is Shape 1 |
 | `tests/csound/realtime_test.cpp` | 64 voices of each example with 16 step values on all steps, without a call of the system allocator |
 | `tests/integration/render_test.cpp` | `session-v2.octet` (new, a copy of the present `default.octet`) and `session-v1.octet` give equal samples. This replaces the comparison of version 1 with `default.octet`, which now has other sounds. A save as version 3 and a load do not change the samples |
-| `tests/integration/provider_measurement_test.cpp` | Both texts for silent knobs, and the table for each knob page |
+| `tests/integration/provider_measurement_test.cpp` | Both texts for silent knobs, and the table for each knob page. `answer.json` is a good answer with 16 knobs |
 | `tests/CMakeLists.txt` | `octet_render --check --knobs 16` refuses a list of 4 knobs. Without the option it accepts the list |
 | `app/tests/ParameterTests.cpp` | 320 parameters. A stored list of the 128 old ids with their indexes. Id 128 is `s01.knob5`, id 319 is `s16.knob16`. A new label of Filter 3 changes the name of Shape 2 with the same label. An old sound with two equal labels keeps its names |
 | `app/tests/AudioUnitTests.cpp`, `Vst3HostTests.cpp` | The first 128 entries are equal to a stored list. The VST3 has 321 parameters |
-| `app/tests/EditorTests.cpp` | Each track has its own knob page, and the pad and the side panel agree. The keys 1 to 4 on a pad, its knob, its fader and its strip, on the buttons, and in a value field and the prompt. Return on the strip selects the track. The new name of the control with the focus. The focus after the strip and the buttons go away, and between the pages "Track" and "Step". A change during a drag ends the gesture on the first parameter. Duplicate, and a track that comes back. An old sound has no strip. The marks do not cross the text. All names for the screen reader. A click does not mark the project as changed. No overlap at the three sizes |
-| `app/tests/SequencerTests.cpp` | A step value on the knob page Filter. The marks for the selected step. `Reset all` removes the values of all knob pages. The knobs have the same bounds on both pages. Undo of a value on a hidden knob page keeps the knob page |
+| `app/tests/KnobPageTests.cpp` (new) | Each track has its own knob page, and the pad and the side panel agree. The keys 1 to 4 on a pad, its knob, its fader and its strip, on the buttons, and in a value field and the prompt. Return on the strip selects the track. The new name of the control with the focus. The focus after the strip and the buttons go away, and between the pages "Track" and "Step". A change during a drag ends the gesture on the first parameter. Duplicate, and a track that comes back. An old sound has no strip. The marks do not cross the text. All names for the screen reader. A click does not mark the project as changed. No overlap at the three sizes. The names of the five pasted parts. A movement of a hidden knob by the host repaints nothing |
+| `app/tests/KnobPageTests.cpp`, `StepPageTests.cpp` | A step value on the knob page Filter. The marks for the selected step. `Reset all` removes the values of all knob pages. The knobs have the same bounds on both pages. Undo of a value on a hidden knob page keeps the knob page |
 | `app/tests/PresetViewTests.cpp` | "(4 knobs)" and "(drums, 4 knobs)" |
 
 `octet_ui_snapshot` gets the scenes `knob-page-filter`, `knob-pages-marks` (locks and step values), `four-knob-track`,
-`knob-pages-step` and `knob-pages-audio` (with a file of F5) in the three sizes.
+`knob-pages-step`, `knob-pages-audio` (with a file of F5) and `knob-pages-full` (16 tracks during a recording, with
+long names of knobs, an old sound and an empty track) in the three sizes.
 
 ## Work steps
 
@@ -768,7 +860,7 @@ knobs then shows only its knobs 1 to 4. Do not give a build of the steps 3 to 5 
 1. Add the 192 host parameters: `Param`, the names, `kPerSlot`, the 16 new groups and the stored lists of the old
    parameters. `kKnobCount` is still 4, so the new parameters have neutral names and no effect. This step comes first,
    because the loops to `kKnobCount` read one parameter for each knob.
-2. Copy the four parts from `build/f7-parts` to `tests/csound/knob-pages`, and add the part "Glide". Set `kKnobCount` to
+2. Add the four hand-written parts and the part "Glide" to `tests/csound/knob-pages`. Set `kKnobCount` to
    16 together with `KnobList` and all other rows of the table in [Data](#data). Let the interface use `kKnobsPerPage`.
    All parts still have 4 knobs. Compare the samples of the stored sessions and parts one time with the build before.
 3. Add the session version 3, the preset version 2 and pasted parts with 16 knobs. Add `session-v2.octet`. An answer of
@@ -779,7 +871,7 @@ knobs then shows only its knobs 1 to 4. Do not give a build of the steps 3 to 5 
 7. Change the schema, `parsePart` for answers, all texts for the model and the recipes in one step.
 8. Rewrite the six examples, measure their gains and write `default.octet`.
 9. Change `quality/` and the measurement tool. The owner then starts a small run.
-10. Add the pictures. Correct the other specs, status.md, architecture.md, features.md and the README.
+10. Add the pictures. Correct the other specs and status.md, architecture.md, features.md and the README.
 
 ## Not in this version
 
@@ -794,11 +886,14 @@ knobs then shows only its knobs 1 to 4. Do not give a build of the steps 3 to 5 
 
 ## To examine first
 
+The owner starts the runs with a model with [these commands](../../quality/test-knob-pages.md). No request with 16 knobs
+went to a provider yet.
+
 | Fact that is not verified | How to examine it | Who |
 |---|---|---|
 | Models write 16 useful knobs, in the usual order | A run with 10 prompts and one large model, then the 50 prompts. It costs money. Count the silent knobs for each knob page, and measure the time and the tokens | Owner starts it |
 | A small model still reaches 80 percent (Q4) | The same run with a small model. If it does not, correct STARTING VALUES first | Owner starts it |
-| Each provider accepts an object with `$defs`. This is most uncertain for OpenRouter and for the agent tool | One request with each provider before step 7 is ready | Owner starts it |
+| Each provider accepts an object with `$defs`. This is most uncertain for OpenRouter and for the agent tool | One request with each provider | Owner starts it |
 | The answer is better if `knobs` comes before `voice` in the schema | Ten prompts with both orders | Owner starts it |
 | A model moves the 4 knobs of an old sound to the correct knob pages, and the sound stays | Adapt 10 stored parts with "darker". Compare the code, and listen | Owner |
 | The real load of 16 tracks with 16 knobs, and the time of the check on an older computer | Measure the parts of the run on an M1 and on an Intel Mac | Person |

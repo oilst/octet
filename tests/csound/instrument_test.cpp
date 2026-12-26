@@ -735,8 +735,8 @@ TEST_CASE("Step values do not depend on the block size, and a reset gives the sa
         std::vector<StepValueEvent> values;
         for (int step = 0; step < 16; ++step) {
             StepValues next;
-            next.mask = static_cast<std::uint8_t>(step % 5 == 4 ? 0 : 1 + step * 7 % 15);
-            for (std::size_t i = 0; i < kKnobCount; ++i)
+            next.mask = static_cast<std::uint16_t>(step % 5 == 4 ? 0 : 1 + step * 7 % 15);
+            for (std::size_t i = 0; i < part.knobs.size(); ++i)
                 if (next.has(i))
                     next.value[i] = step % 2 == 0 ? part.knobs[i].min : part.knobs[i].max;
             values.push_back({step * 6000 + step * 7 % 32, next});

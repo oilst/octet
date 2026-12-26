@@ -38,8 +38,18 @@ Param knobParam(int knob) {
     return static_cast<Param>(static_cast<int>(Param::knob1) + knob);
 }
 
-bool isKnob(int knob) {
-    return knob >= 0 && knob < kKnobCount;
+/// The host has 16 parameters for the knobs of each track, but an old sound has only 4 knobs (F7).
+bool hasKnob(const Part& part, int knob) {
+    return knob >= 0 && static_cast<std::size_t>(knob) < part.knobs.size();
+}
+
+/// True if a step has a value for a place without a knob.
+bool hasValueWithoutKnob(const std::vector<StepSettings>& list, const KnobList& knobs) {
+    const auto first = static_cast<std::ptrdiff_t>(knobs.size());
+    return std::any_of(list.begin(), list.end(), [first](const StepSettings& settings) {
+        return std::any_of(settings.values.begin() + first, settings.values.end(),
+                           [](const auto& value) { return value.has_value(); });
+    });
 }
 
 /// Returns true if the value changed.
@@ -92,13 +102,50 @@ std::string versionName(const TrackVersion& version) {
     return "Version " + std::to_string(version.number);
 }
 
-/// K7: a knob that does nothing does not stop the part, but the user must know it.
-std::string describeSilentKnobs(const Part& part, const std::array<bool, kKnobCount>& audible) {
+/// The places of the knobs with this effect in the check.
+std::vector<std::size_t> knobsWith(KnobEffect effect, const Part& part, const CheckResult& check) {
+    std::vector<std::size_t> knobs;
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
+        if (check.knobEffects[i] == effect)
+            knobs.push_back(i);
+    return knobs;
+}
+
+/// For the user: one sentence for all knobs. A sound without knob pages has one sentence for each knob (F7).
+std::string describeKnobs(const Part& part, const std::vector<std::size_t>& knobs, const std::string& one,
+                          const std::string& many) {
+    const auto nameOf = [&](std::size_t knob) {
+        return displayPlace(knob, part.knobs.hasPages()) + " (" + part.knobs[knob].label + ")";
+    };
     std::string text;
-    for (std::size_t i = 0; i < audible.size(); ++i)
-        if (!audible[i])
-            append(text, "Knob " + std::to_string(i + 1) + " (" + part.knobs[i].label +
-                             ") does not change the sound.");
+    if (!part.knobs.hasPages() || knobs.size() == 1) {
+        for (const std::size_t knob : knobs)
+            append(text, nameOf(knob) + " " + one);
+        return text;
+    }
+    for (const std::size_t knob : knobs)
+        text += (text.empty() ? many + ": " : ", ") + nameOf(knob);
+    return text.empty() ? text : text + ".";
+}
+
+/// K7: a knob that does nothing does not stop the part, but the user must know it.
+std::string describeKnobEffects(const Part& part, const CheckResult& check) {
+    std::string text =
+        describeKnobs(part, knobsWith(KnobEffect::silent, part, check), "does not change the sound.",
+                      "These knobs do not change the sound");
+    append(text, describeKnobs(part, knobsWith(KnobEffect::hiddenByLock, part, check),
+                               "has no effect now, because of a locked knob.",
+                               "These knobs have no effect now, because of a locked knob"));
+    return text;
+}
+
+/// The same for the model, with the variable of each knob. A knob that only a locked knob hides is not in it,
+/// because the model cannot change the locked knob.
+std::string describeSilentKnobsForModel(const Part& part, const std::vector<std::size_t>& knobs) {
+    std::string text;
+    for (const std::size_t knob : knobs)
+        append(text, displayPlace(knob, part.knobs.hasPages()) + " (kK" + std::to_string(knob + 1) + ", \"" +
+                         part.knobs[knob].label + "\") does not change the sound.");
     return text;
 }
 
@@ -121,9 +168,45 @@ std::string describeLostSteps(const TrackVersion& source) {
            std::to_string(source.number) + " are not in this version.";
 }
 
+/// F7: the places of the knobs have different meanings in the two sounds, so the new version cannot take the
+/// locks and the step values of the source.
+struct KnobLosses {
+    int source = 0; // the number of the version
+    bool locks = false;
+    bool stepValues = false;
+    bool automation = false; // the host moved the knobs of a sound without knob pages
+};
+
+std::string describeKnobLosses(const Part& part, const KnobLosses& losses) {
+    if (!losses.locks && !losses.stepValues && !losses.automation)
+        return {};
+    const std::string rest = " of version " + std::to_string(losses.source) + " are not in it.";
+    std::string text = "This version has " + std::to_string(part.knobs.size()) + " knobs.";
+    if (losses.locks)
+        append(text, "The locks" + rest);
+    if (losses.stepValues)
+        append(text, "The knob values of the steps" + rest);
+    if (losses.automation)
+        append(text, "Automation of the knobs 1 to 4 now moves the Texture knobs.");
+    return text;
+}
+
+bool hasLocks(const Part& part) {
+    return std::any_of(part.knobs.begin(), part.knobs.end(), [](const Knob& knob) { return knob.locked; });
+}
+
+bool hasStepValues(const Part& part) {
+    return std::any_of(part.stepSettings.begin(), part.stepSettings.end(), [](const StepSettings& settings) {
+        return std::any_of(settings.values.begin(), settings.values.end(),
+                           [](const auto& value) { return value.has_value(); });
+    });
+}
+
 /// F4: the answer has "none" for a unit that the model cannot write. The knob keeps the unit of the source,
 /// so that its step values also stay.
 void restoreUnits(Part& part, const Part& source) {
+    if (part.knobs.size() != source.knobs.size())
+        return;
     for (std::size_t i = 0; i < part.knobs.size(); ++i) {
         const Knob& old = source.knobs[i];
         Knob restored = part.knobs[i];
@@ -178,6 +261,7 @@ bool hasHighPeak(const LoadResult& load) {
 /// The version that plays while the model repairs its knobs (K7).
 struct FirstVersion {
     int number = 0;
+    int source = 0; // the version that gave its locks, or 0. The message can name it (F7)
     std::ptrdiff_t silentKnobs = 0;
     std::string note;        // for the user
     std::uint64_t edits = 0; // TrackState::edits when it started
@@ -210,6 +294,7 @@ struct Generation {
     std::string promptNote;    // for the user: names were replaced
     std::string harmonyNote;   // for the user: the notes of some tracks did not fit in the request (F2)
     std::string lostStepsNote; // for the user: the new notes have no mutes and no step settings (F4)
+    std::string knobCountNote; // for the user: the source has a different number of knobs (F7)
     std::string request;       // of step 2, without the locked knobs
     int bars = 4; // of the request, because the user can change the session during the generation
     Scale scale;
@@ -217,7 +302,7 @@ struct Generation {
     bool isRepair = false;             // the model already got the reason of a failure (G6)
     std::string repairReason;          // the same reason, for the model
     std::ptrdiff_t silentKnobs = 0;    // of the part that loads; more than 0: it needs a repair after that
-    std::string knobProblem;           // the same, for the model
+    std::string knobProblem;           // the same knobs, for the model
     std::optional<FirstVersion> first; // only during the repair of a version that already plays
     std::optional<Adaptation> adaptation; // empty: the model writes a new sound
     std::optional<GenerationAudio> audio; // F5
@@ -255,10 +340,23 @@ struct Change {
     int sourceVersion = 0; // F3: the number of the version that gives the other half of `preset`, or 0
     std::optional<KnownLoad> load;
     std::string importNote;             // for the user, after the change: from the text of the part
+    std::string knobCountNote;          // the same as in Generation, for a change without a model
     std::string checkNote;              // the same, from the check
     std::unique_ptr<Instrument> loaded; // in the stage `wait`
     std::int64_t waitsUntil = 0;        // the same, of the clock
 };
+
+/// Adds the numbers of the versions that this change needs.
+void addVersionsOf(const Change& change, std::vector<int>& numbers) {
+    if (change.keepsLocks)
+        numbers.push_back(change.lockVersion);
+    if (change.sourceVersion != 0)
+        numbers.push_back(change.sourceVersion);
+    if (change.model && change.model->first)
+        numbers.push_back(change.model->first->source);
+    if (!change.isNew && !change.model) // the user selected it
+        numbers.push_back(change.version.number);
+}
 
 /// Everything about a track that is not in the session file.
 struct TrackState {
@@ -390,11 +488,15 @@ struct SessionController::Impl {
     void apply(JobResult);
     void finishReload(const Track&, JobResult);
     std::vector<int> versionsInUse(const Track&) const;
+    int addNewVersion(Track&, Change&) const;
     static const TrackVersion* lockSource(const Track&, const Change&);
+    static const TrackVersion* fittingLockSource(const Track&, const Change&);
     static bool addNewLocks(const Track&, Change&);
     static bool joinAgain(const TrackVersion& source, const Scale& sessionScale, Change&);
     void copyEdits(const Track&, Change&) const;
     static void noteLostSteps(const Track&, Change&);
+    static KnobLosses knobLosses(const Track&, const Change&);
+    void noteKnobCount(const Track&, Change&) const;
     Part partForCheck(const Change&) const;
     void finishCheck(Track&, Change, const JobResult&);
     void finishChange(Track&, Change, JobResult);
@@ -418,7 +520,7 @@ struct SessionController::Impl {
                   std::string& error) const;
     static std::string useNotes(Change&, const TrackVersion& source, const PartImportResult&);
     void repairOrFail(const Track&, Change, const std::string& error, const std::string& message);
-    void startKnobRepair(const Track&, Generation);
+    void startKnobRepair(const Track&, Generation, int source);
     bool canReplaceFirst(const Track&, const Change&) const;
     void addToList(Track&, Change);
     void playRepairedParts();
@@ -453,6 +555,7 @@ struct SessionController::Impl {
     std::map<std::uint64_t, TrackState> states;
     History history;
     Backend* backend = nullptr;
+    bool isPlugin = false; // see setPlugin()
     std::string backendProblem; // why the session backend cannot play, or empty (S5, B10)
     PlaybackSettings settings;
     std::shared_ptr<ModelProvider> provider;
@@ -717,10 +820,11 @@ void SessionController::Impl::sendMix(const Track& track) {
 }
 
 void SessionController::Impl::sendKnobs(const Track& track) {
-    std::array<double, kKnobCount> positions{0.5, 0.5, 0.5, 0.5};
+    std::array<double, kKnobCount> positions;
+    positions.fill(0.5); // also for a place without a knob
     if (const TrackVersion* version = track.current())
-        for (std::size_t i = 0; i < positions.size(); ++i)
-            positions[i] = version->part.knobs[i].toNormalised(version->part.knobs[i].value);
+        std::transform(version->part.knobs.begin(), version->part.knobs.end(), positions.begin(),
+                       [](const Knob& knob) { return knob.toNormalised(knob.value); });
     for (int i = 0; i < kKnobCount; ++i) {
         const double position = positions[static_cast<std::size_t>(i)];
         engine.setKnob(track.slot, i, static_cast<float>(position));
@@ -992,17 +1096,18 @@ void SessionController::Impl::finishReload(const Track& track, JobResult result)
 std::vector<int> SessionController::Impl::versionsInUse(const Track& track) const {
     std::vector<int> numbers;
     const TrackState& state = states.at(track.id);
-    for (const std::optional<Change>* change : {&state.change, &state.modelChange}) {
-        if (!*change)
-            continue;
-        if ((*change)->keepsLocks)
-            numbers.push_back((*change)->lockVersion);
-        if ((*change)->sourceVersion != 0)
-            numbers.push_back((*change)->sourceVersion);
-        if (!(*change)->isNew && !(*change)->model) // the user selected it
-            numbers.push_back((*change)->version.number);
-    }
+    for (const std::optional<Change>* change : {&state.change, &state.modelChange})
+        if (*change)
+            addVersionsOf(**change, numbers);
     return numbers;
+}
+
+/// Puts the version of the change into the list, and returns its index. Its source also stays: the message
+/// can tell the user that the locks are only there (F7).
+int SessionController::Impl::addNewVersion(Track& track, Change& change) const {
+    std::vector<int> numbers = versionsInUse(track);
+    addVersionsOf(change, numbers);
+    return addVersion(track, std::move(change.version), numbers);
 }
 
 /// The version that was current when the change started. If the user selected a different version since then,
@@ -1012,17 +1117,25 @@ const TrackVersion* SessionController::Impl::lockSource(const Track& track, cons
     return index >= 0 ? &track.versions[static_cast<std::size_t>(index)] : nullptr;
 }
 
+/// The same, but null if the source has a different number of knobs than the new part. A place then has a
+/// different meaning, so no lock goes into the new part (F7).
+const TrackVersion* SessionController::Impl::fittingLockSource(const Track& track, const Change& change) {
+    const TrackVersion* source = lockSource(track, change);
+    const bool fits = source != nullptr && source->part.knobs.size() == change.version.part.knobs.size();
+    return fits ? source : nullptr;
+}
+
 /// K4: a knob that the user locked after the import keeps its meaning, range and value. The new code does not
 /// know this knob, so the part needs a new check with it. Returns true if there is such a knob.
 ///
 /// A knob that the user unlocks during the check stays in the new part, because the code was checked with it.
 /// The new part has the knob without a lock.
 bool SessionController::Impl::addNewLocks(const Track& track, Change& change) {
-    const TrackVersion* source = lockSource(track, change);
+    const TrackVersion* source = fittingLockSource(track, change);
     if (source == nullptr)
         return false;
     bool found = false;
-    for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i) {
+    for (std::size_t i = 0; i < source->part.knobs.size(); ++i) {
         if (change.lockedKnobs[i] || !source->part.knobs[i].locked)
             continue;
         change.lockedKnobs[i] = found = true;
@@ -1066,6 +1179,37 @@ void SessionController::Impl::noteLostSteps(const Track& track, Change& change) 
         change.model->lostStepsNote = std::move(note);
 }
 
+/// F7: what the new version does not get from its source, because the number of knobs is different. The
+/// source counts as it is at this moment.
+KnobLosses SessionController::Impl::knobLosses(const Track& track, const Change& change) {
+    const Part& part = change.version.part;
+    KnobLosses losses;
+    if (const TrackVersion* source = lockSource(track, change);
+        source != nullptr && source->part.knobs.size() != part.knobs.size())
+        losses = {source->number, hasLocks(source->part), change.keepsNotes && hasStepValues(source->part)};
+    if (const int index = indexOfVersion(track, change.sourceVersion); index >= 0) { // a preset has no locks
+        const TrackVersion& source = track.versions[static_cast<std::size_t>(index)];
+        const bool keepsNotes = !change.preset->composition && countNotes(source.part) > 0;
+        if (keepsNotes && source.part.knobs.size() != part.knobs.size())
+            losses = {source.number, false, hasStepValues(source.part)};
+    }
+    return losses;
+}
+
+/// F7: the sentences about the number of knobs. As for the lost steps, this is the moment at which the new
+/// version starts to play, and the text stays for the repaired version (K7).
+void SessionController::Impl::noteKnobCount(const Track& track, Change& change) const {
+    if (!change.isNew)
+        return;
+    const Part& part = change.version.part;
+    KnobLosses losses = knobLosses(track, change);
+    const TrackVersion* current = track.current();
+    losses.automation =
+        isPlugin && current != nullptr && !current->part.knobs.hasPages() && part.knobs.hasPages();
+    if (std::string note = describeKnobLosses(part, losses); !note.empty())
+        (change.model ? change.model->knobCountNote : change.knobCountNote) = std::move(note);
+}
+
 /// The check needs notes. If the source of an adaptation has none, a test pattern shows how the sound works.
 /// Only the check gets this pattern.
 Part SessionController::Impl::partForCheck(const Change& change) const {
@@ -1092,9 +1236,10 @@ void SessionController::Impl::finishCheck(Track& track, Change change, const Job
     if (std::isfinite(result.check.gain) && result.check.gain > 0.0)
         change.version.part.gain = result.check.gain;
     change.load = {result.settings.sampleRate, result.check.cpuLoad};
-    change.checkNote = describeSilentKnobs(change.version.part, result.check.knobAudible);
-    const auto silentKnobs =
-        std::count(result.check.knobAudible.begin(), result.check.knobAudible.end(), false);
+    const Part& part = change.version.part;
+    change.checkNote = describeKnobEffects(part, result.check);
+    const std::vector<std::size_t> silent = knobsWith(KnobEffect::silent, part, result.check);
+    const auto silentKnobs = std::ssize(silent);
     if (change.model && change.model->first && silentKnobs >= change.model->first->silentKnobs) {
         endRepair(track, *change.model, "is not better.");
         return;
@@ -1105,7 +1250,7 @@ void SessionController::Impl::finishCheck(Track& track, Change change, const Job
     }
     if (change.model && !change.model->isRepair) {
         change.model->silentKnobs = silentKnobs;
-        change.model->knobProblem = change.checkNote;
+        change.model->knobProblem = describeSilentKnobsForModel(part, silent);
     }
     copyEdits(track, change);
     change.stage = Change::Stage::load;
@@ -1127,6 +1272,7 @@ void SessionController::Impl::finishChange(Track& track, Change change, JobResul
         if (result.settings.measureLoad)
             change.load = {result.settings.sampleRate, result.load.cpuLoad};
         noteLostSteps(track, change);
+        noteKnobCount(track, change);
         if (isKnobRepair) {
             change.stage = Change::Stage::wait;
             change.loaded = std::move(result.load.instrument);
@@ -1136,24 +1282,30 @@ void SessionController::Impl::finishChange(Track& track, Change change, JobResul
             return;
         }
         std::optional<Generation> generation = change.model;
+        const int source = change.keepsLocks ? change.lockVersion : 0;
         switchVersion(track, std::move(change), std::move(result.load.instrument));
         tellLoadProblem(track, describeLoadAfterEdit(result.load)); // only for a version with edits
         if (generation && generation->silentKnobs > 0)
-            startKnobRepair(track, std::move(*generation));
+            startKnobRepair(track, std::move(*generation), source);
         return;
     }
-    // A new version passed its check, so it stays in the list and the user can try it again (G7).
+    // A new version passed its check, so it stays in the list and the user can try it again (G7). A version
+    // from the list has no message about its knobs, so the user must read it now (F7).
+    std::string knobNote;
     if (change.isNew) {
         TrackState& state = states[track.id];
         ++versionChanges;
         copyEdits(track, change);
-        const int index = addVersion(track, std::move(change.version), versionsInUse(track));
+        knobNote = describeKnobLosses(change.version.part, knobLosses(track, change));
+        const int index = addNewVersion(track, change);
         change.version = track.versions[static_cast<std::size_t>(index)];
         if (change.load)
             state.loads[change.version.number] = *change.load;
     }
-    fail(track, change,
-         versionName(change.version) + " did not load. Reason: " + asSentence(result.load.error));
+    std::string message =
+        versionName(change.version) + " did not load. Reason: " + asSentence(result.load.error);
+    append(message, knobNote);
+    fail(track, change, message);
 }
 
 /// The order of the calls to the engine is important. The engine applies the knob positions to the instrument
@@ -1176,8 +1328,8 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     stopReload(state);
     stopMeasurement(state);
     // The user can move a locked knob during the check. The new version gets the last value (K4).
-    if (const TrackVersion* source = lockSource(track, change))
-        for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i)
+    if (const TrackVersion* source = fittingLockSource(track, change))
+        for (std::size_t i = 0; i < source->part.knobs.size(); ++i)
             if (change.lockedKnobs[i])
                 replaceKnob(change.version.part, i, source->part.knobs[i]);
     copyEdits(track, change); // after the knobs, because a locked knob keeps its step values
@@ -1187,8 +1339,7 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
         change.newPrompt = change.version.prompt;
     if (change.newPrompt)
         track.prompt = *change.newPrompt;
-    track.currentVersion = change.isNew ? addVersion(track, std::move(change.version), versionsInUse(track))
-                                        : indexOfVersion(track, number);
+    track.currentVersion = change.isNew ? addNewVersion(track, change) : indexOfVersion(track, number);
     if (change.load) {
         state.loads[track.current()->number] = *change.load;
         if (change.load->isOld) // an edit during the load
@@ -1215,7 +1366,9 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
         append(note, change.model->audioNote);
         append(note, change.model->harmonyNote);
         append(note, change.model->lostStepsNote);
+        append(note, change.model->knobCountNote);
     }
+    append(note, change.knobCountNote);
     append(note, change.importNote);
     append(note, change.checkNote);
     append(note, workNote(track)); // a generation can continue after the user selected a version
@@ -1311,7 +1464,8 @@ void SessionController::Impl::sendRequest(const Track& track, Change& change) {
 }
 
 /// The locked knobs of this moment, because the user can lock a knob between the first request and the
-/// repair. readPart() then puts the same knobs into the answer (K4).
+/// repair. readPart() then puts the same knobs into the answer (K4). A sound with a different number of knobs
+/// than the answer keeps its locks for itself (F7).
 std::string SessionController::Impl::partRequest(const Track& track, const Change& change) {
     const Generation& generation = *change.model;
     std::string text = generation.request;
@@ -1440,11 +1594,8 @@ bool SessionController::Impl::readPart(const Track& track, Change& change, const
     PartImportOptions options = format;
     change.lockedKnobs = {};
     const TrackVersion* version = lockSource(track, change);
-    if (version != nullptr) {
+    if (version != nullptr)
         options.currentKnobs = version->part.knobs;
-        for (std::size_t i = 0; i < change.lockedKnobs.size(); ++i)
-            change.lockedKnobs[i] = version->part.knobs[i].locked;
-    }
     PartImportResult parsed = parsePart(json, options);
     if (!parsed.part) {
         error = asSentence(parsed.error);
@@ -1453,6 +1604,9 @@ bool SessionController::Impl::readPart(const Track& track, Change& change, const
     change.isNew = true;
     change.version.backendId = session.backendId;
     change.version.part = std::move(*parsed.part);
+    if (const TrackVersion* source = fittingLockSource(track, change)) // the size is known only now
+        for (std::size_t i = 0; i < source->part.knobs.size(); ++i)
+            change.lockedKnobs[i] = source->part.knobs[i].locked;
     if (!change.model && !parsed.prompt.empty()) // a part from the clipboard brings its prompt
         change.newPrompt = change.version.prompt = parsed.prompt;
     change.importNote.clear();
@@ -1508,17 +1662,21 @@ void SessionController::Impl::repairOrFail(const Track& track, Change change, co
     fail(track, change, isLast ? message + " The model already corrected the part one time." : message);
 }
 
-/// K7: the current version plays while the model repairs it.
-void SessionController::Impl::startKnobRepair(const Track& track, Generation generation) {
+/// K7: the current version plays while the model repairs it. `source` gave the locks of this version, or 0.
+void SessionController::Impl::startKnobRepair(const Track& track, Generation generation, int source) {
     const TrackState& state = states[track.id];
     const TrackVersion& version = *track.current();
     // The message of switchVersion() also names the silent knobs.
-    generation.first = {version.number, std::exchange(generation.silentKnobs, 0), state.message, state.edits};
+    generation.first = {version.number, source, std::exchange(generation.silentKnobs, 0), state.message,
+                        state.edits};
     generation.promptNote.clear(); // a part of the message
     generation.isRepair = true;
-    generation.repairReason = generation.knobProblem +
-                              " Octet compared the sound at the minimum and at the maximum of each knob. Use "
-                              "each knob in the code so that it clearly changes the sound.";
+    generation.repairReason =
+        generation.knobProblem +
+        " Octet compared the sound at the minimum and at the maximum of each knob, also with the other knobs "
+        "in the middle of their ranges. The usual reasons are: no code uses the knob, its layer is too "
+        "quiet, or no note of the first two bars uses it. Correct the code so that each knob clearly changes "
+        "the sound.";
     Change change;
     change.stage = Change::Stage::write;
     change.keepsLocks = true;
@@ -1539,7 +1697,7 @@ bool SessionController::Impl::canReplaceFirst(const Track& track, const Change& 
 void SessionController::Impl::addToList(Track& track, Change change) {
     ++versionChanges;
     copyEdits(track, change);
-    const int index = addVersion(track, std::move(change.version), versionsInUse(track));
+    const int index = addNewVersion(track, change);
     const TrackVersion& version = track.versions[static_cast<std::size_t>(index)];
     if (change.load)
         states[track.id].loads[version.number] = *change.load;
@@ -1770,6 +1928,10 @@ TrackStatus SessionController::status(std::uint64_t trackId) const {
     return track != nullptr ? impl_->status(*track) : TrackStatus{};
 }
 
+void SessionController::setPlugin(bool isPlugin) {
+    impl_->isPlugin = isPlugin;
+}
+
 void SessionController::newSession() {
     impl_->open(makeNewSession(impl_->usableBackendId()));
 }
@@ -1906,6 +2068,8 @@ PatternResult SessionController::editPattern(PatternTarget target, std::uint64_t
     PatternData before = patternOf(*version);
     PatternData after = before;
     PatternResult result = action(after, impl_->session.scale);
+    if (hasValueWithoutKnob(after.stepSettings, version->part.knobs))
+        return {};
     result.changed = result.changed && after != before;
     if (!result.changed)
         return result;
@@ -1982,7 +2146,7 @@ void SessionController::setSolo(std::uint64_t id, bool solo) {
 void SessionController::setKnobPosition(std::uint64_t id, int knob, double position, bool byUser) {
     Track* track = impl_->session.find(id);
     TrackVersion* version = track != nullptr ? track->current() : nullptr;
-    if (version == nullptr || !isKnob(knob) || !std::isfinite(position))
+    if (version == nullptr || !hasKnob(version->part, knob) || !std::isfinite(position))
         return;
     Knob& target = version->part.knobs[static_cast<std::size_t>(knob)];
     double current = target.toNormalised(target.value);
@@ -2001,7 +2165,7 @@ void SessionController::setKnobPosition(std::uint64_t id, int knob, double posit
 void SessionController::resetKnob(std::uint64_t id, int knob) {
     Track* track = impl_->session.find(id);
     TrackVersion* version = track != nullptr ? track->current() : nullptr;
-    if (version == nullptr || !isKnob(knob))
+    if (version == nullptr || !hasKnob(version->part, knob))
         return;
     Knob& target = version->part.knobs[static_cast<std::size_t>(knob)];
     if (!assign(target.value, target.def))
@@ -2016,7 +2180,7 @@ void SessionController::resetKnob(std::uint64_t id, int knob) {
 void SessionController::setKnobLocked(std::uint64_t id, int knob, bool locked) {
     Track* track = impl_->session.find(id);
     TrackVersion* version = track != nullptr ? track->current() : nullptr;
-    if (version == nullptr || !isKnob(knob) ||
+    if (version == nullptr || !hasKnob(version->part, knob) ||
         !assign(version->part.knobs[static_cast<std::size_t>(knob)].locked, locked))
         return;
     ++impl_->states[id].edits;

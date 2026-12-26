@@ -1,5 +1,5 @@
-// A row of cells that work with the mouse and the keyboard: the 16 steps and the pages of a track, on a pad
-// and in the sequencer (requirements U2, T8, F6).
+// A row of cells that work with the mouse and the keyboard: the 16 steps, the pages and the knob pages of a
+// track, on a pad and in the sequencer (requirements U2, T8, F6, F7).
 #pragma once
 #include "ui/TrackView.h"
 #include <functional>
@@ -44,6 +44,8 @@ protected:
 
     virtual void paintCell(juce::Graphics&, int cell, juce::Rectangle<float> area) const = 0;
     virtual juce::String describeCell(int cell) const = 0;
+    /// True if the cell has the full colour of the track behind the frame of the focus.
+    virtual bool isFilled(int) const { return false; }
 
 private:
     int numCells_ = 1;
@@ -93,6 +95,26 @@ private:
 
     int shownPage_ = 0;
     int playingPage_ = -1;
+};
+
+/// The four knob pages of a pad. A click shows the knob page of the cell (F7).
+class KnobPageStrip final : public CellStrip {
+public:
+    KnobPageStrip();
+    /// Also moves the cursor to a new knob page.
+    void setPages(KnobPage shown, const KnobPageViews&);
+    /// The full names, if each fits with 90 percent of its width. If not, all names are short.
+    bool hasFullNames() const;
+    juce::String getTooltip() override; // of the cell below the mouse
+    juce::String tooltipOf(int cell) const;
+
+private:
+    void paintCell(juce::Graphics&, int cell, juce::Rectangle<float> area) const override;
+    juce::String describeCell(int cell) const override;
+    bool isFilled(int cell) const override { return cell == static_cast<int>(shown_); }
+
+    KnobPage shown_ = KnobPage::texture;
+    KnobPageViews pages_;
 };
 
 } // namespace octet

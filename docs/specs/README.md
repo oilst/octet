@@ -26,7 +26,12 @@ This page has the rules that more than one feature uses. If a spec and this page
 5. F6, the interface.
 6. F5. It has the largest unknown parts. All parts are built, and the owner still has to start its tests with real
    models.
-7. F7. It changes the number of knobs in all parts of Octet, so it comes after the features that use four knobs.
+7. F7. It changes the number of knobs in all parts of Octet, so it comes after the features that use four knobs. All
+   parts are built, and the owner still has to start its tests with real models.
+   F7 also has the [rule](F7-knob-pages.md#together-with-f8-and-f9) for the recipes of F7 and F9 together. The spec of
+   F9 does not have this rule yet.
+
+F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.
 
 F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.
 

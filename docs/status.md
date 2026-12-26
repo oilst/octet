@@ -17,7 +17,7 @@ meanings:
 | D1 | Partial | A test host loads the VST3. No test in a DAW, and no test on an Intel Mac |
 | D2 | Partial | A test loads the Audio Unit. Validation with `auval` and a test in Logic Pro are open |
 | D3 | Built | `--self-test` starts the app and plays the session |
-| D4 | Tested | The tests give the state of the standalone processor to the plugin processor and back |
+| D4 | Tested | The tests give the state of the standalone processor to the plugin processor and back. Sessions of the versions 1 and 2 play the same samples as before (F7) |
 | D5, D6 | Open | Windows; signed and notarized releases with an installer. Builds have an ad-hoc signature |
 | D7 | Partial | The licence file is in the repository. The source is not published |
 
@@ -39,8 +39,8 @@ meanings:
 | G1 | Tested | With test providers. No request went to a real model |
 | G2 | Tested | As G1. Only the first writing request can have an audio clip, and its repair has none (F5). The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them |
 | G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4). With an audio file, it has the measured values of the clip (F5) |
-| G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason. With Adapt, an empty list of notes is correct (F4) |
-| G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
+| G4 | Tested | An answer without the pitched flag or without 16 complete knobs on four pages is refused, and the model gets the reason. A pasted part has 4 or 16 knobs (F7). With Adapt, an empty list of notes is correct (F4) |
+| G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks. It stops after 60 seconds (F7) |
 | G6 | Tested | The repair of a part has no audio clip (F5) |
 | G7, G8, G9 | Tested | The interface has no A and B switch. The user selects a version in the list |
 | G10, G11 | Tested | The upload of a clip is in the limit of 150 seconds. The question and the measurement are not in it (F5) |
@@ -50,11 +50,11 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| K1 | Tested | |
+| K1 | Tested | A new sound has 16 knobs on four knob pages. A sound from before F7 has 4 |
 | K2, K3, K6 | Tested | |
-| K4 | Tested | Also for a knob that the user touches while a new part is in its check, and for an adapted sound (F4) |
+| K4 | Tested | Also for a knob that the user touches while a new part is in its check, and for an adapted sound (F4). A lock goes into the new version only if both have the same number of knobs (F7) |
 | K5 | Partial | The parameters have fixed identities. A step value does not change them (F6). Recorded automation was not tested in a host |
-| K7 | Tested | The part plays while the model repairs the knob |
+| K7 | Tested | The part plays while the model repairs the knob. A knob that only a locked knob hides starts no repair (F7) |
 
 ## Backends
 
@@ -122,8 +122,8 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| Q1 | Partial | Eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. Not measured on an M1 |
-| Q2 | Partial | The checks of four examples took 0.04 to 0.18 seconds on an Apple M5 Max. Dropouts were not measured with a device |
+| Q1 | Partial | Before F7, eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. With 16 knobs, one example track needs 0.2 to 1.8 percent. Not measured on an M1 |
+| Q2 | Partial | The checks of the six examples took 0.14 to 1.1 seconds on an Apple M5 Max. Dropouts were not measured with a device |
 | Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
 | Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). The text of Octet Companion has no test |
 | Q5 | Built | Checks run on a worker thread |
@@ -164,7 +164,7 @@ A test costs money, so the owner starts it. These facts need a real model or a p
 |---|---|---|
 | A model gives an empty list of notes if the prompt does not ask for different notes | Open | See [To examine first](specs/F4-adapt.md#to-examine-first) |
 | A model changes only what the prompt needs, and the user hears the change | Open | |
-| A model keeps the position, the label and the range of the knobs | Open | If not, step values and host automation lose their meaning (K5) |
+| A model keeps the page, the position, the label and the range of the knobs | Open | If not, step values and host automation lose their meaning (K5) |
 | Adapted parts pass the check as often as new parts | Open | |
 | Each provider accepts an empty list of notes with the present schema | Open | |
 | A request with a very long sound fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
@@ -211,6 +211,26 @@ person, or have a limit:
 | The examples sound good with fast step values | Open | Nobody listened to them |
 | Step values together with recorded automation in a DAW | Open | Not tested in a host |
 
+## Four pages of sound knobs (F7)
+
+All parts of [F7](specs/F7-knob-pages.md) are built, and automatic tests cover them. **No model wrote a sound with 16
+knobs yet**, so F7 has no tick in [Planned features](features.md). The runs with a model use the accounts of the owner,
+so only the owner starts them. [Test the knob pages](../quality/test-knob-pages.md) has the commands.
+
+| Part | State | Note |
+|---|---|---|
+| 16 knobs on four knob pages in the data, the engine, the check, the presets and the interface | Tested | Without a window. The pictures show the three sizes |
+| Old sessions, presets and pasted tracks keep their 4 knobs and their sound | Tested | The samples of two stored sessions are equal |
+| The six examples and the five recipes for the model have 16 audible knobs | Tested | Their level, their spectrum and their clicks were measured. Nobody listened to them |
+| The answer of the model, its errors, the repair, Adapt, the locks and the audio clip with 16 knobs | Tested | With test providers |
+| Each provider accepts the schema with `$defs` | Open | If not, there is a schema without references in the spec |
+| A large model and a small model reach the targets of Q4 with 16 knobs | Open | More knobs give more places for a mistake |
+| A model puts the four knobs of an old sound on the correct knob pages | Open | |
+| Logic Pro and one VST3 host keep the automation of the old parameters and stay fast with 320 | Open | Not tested in a host |
+| Hosts give the keys 1 to 4 to the editor | Open | |
+| The load of 16 tracks and the time of the check on an older computer | Open | Measured only on an Apple M5 Max |
+| A screen reader reads the strip and the buttons of the knob pages | Open | Test with VoiceOver |
+
 ## Sound modules (F8, F9)
 
 All [sound modules](specs/F8-sound-modules.md) and their [instructions for the model](specs/F9-module-instructions.md)
@@ -234,14 +254,20 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 - A step value changes a knob in some milliseconds. If the knob sets the cutoff or the bandwidth of a `butter` filter,
   a fast step gives a loud click. The examples and the instruments of the reference text use `zdf_2pole` there, and the
   reference text gives this rule to the model. Parts that exist already, or parts that a model writes against the rule,
-  can click. A fast step of the Tone of "Grain cloud" and "Grain pad" still gives a quiet tick with low notes, about
+  can click. A fast step of the Tone of "Grain cloud" still gives a quiet tick with low notes, about
   40 to 55 dB below the peak. Nobody listened to the examples with fast steps yet. See the measurement in
   [F6](specs/F6-sequencer.md#the-half-time-of-a-step-value).
+- In the VST3, the parameter "Bypass" is always the last one. Its index changed from 128 to 320 with the parameters of
+  F7. Its id did not change.
 - A host loop that does not have full cycles of a track stops the note that a negative shift moved before the first step
   of the loop. Such a note is then very short.
-- The example part "Grain cloud" and the instrument "Grain pad" of the reference text need more than 25 percent of one
-  core at 176.4 kHz and above, so they do not pass the check there. The user can load "Grain cloud" as an example,
-  because examples do not go through the check.
+- The example part "Grain cloud" needs more than 25 percent of one core at 176.4 kHz and above if its Grain size is at
+  the maximum, so it does not pass the check there. The user can load it, because examples do not go through the check.
+- If the user turns many knobs of one track to the maximum together, the track can be much louder than at the start. The
+  limiter of the track then turns it down, and the sound can be compressed (F7).
+- Automation of a sound with 4 knobs moves different knobs after the track gets a sound with 16. A plugin tells this in
+  the message of the track (F7).
+- If the user turns an effect to 0, a second knob of this effect does nothing, for example Room size (F7).
 - At 88.2 and 96 kHz, "Grain cloud" can also fail the check if other programs use much memory at the same time.
 - A part that does not load because it needs too much memory keeps some memory until the host closes. This occurs again
   each time that the user selects it.

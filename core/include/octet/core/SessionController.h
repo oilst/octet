@@ -69,8 +69,34 @@ public:
 
     /// Called for each value that belongs to a host parameter after the controller changed it by itself
     /// (new part, version change, load, undo). The plugin copies the value to its host parameter.
-    enum class Param { volume, pan, mute, solo, knob1, knob2, knob3, knob4 };
+    /// The knobs are at the end and in their order, so `knob1` plus the index gives the parameter of a knob.
+    enum class Param {
+        volume,
+        pan,
+        mute,
+        solo,
+        knob1,
+        knob2,
+        knob3,
+        knob4,
+        knob5,
+        knob6,
+        knob7,
+        knob8,
+        knob9,
+        knob10,
+        knob11,
+        knob12,
+        knob13,
+        knob14,
+        knob15,
+        knob16
+    };
     std::function<void(int slot, Param, float value)> onParameterChanged; // knobs: position 0..1
+
+    /// In a plugin, the host can have automation of the knobs. A track then tells when it moves different
+    /// knobs (F7). The default is false.
+    void setPlugin(bool isPlugin);
 
     // --- session ---
     void newSession();

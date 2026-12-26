@@ -1,3 +1,4 @@
+#include "SixteenKnobs.h"
 #include "octet/core/PartJson.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -8,6 +9,7 @@
 #include <random>
 
 using namespace octet;
+using namespace octet::test;
 using Json = nlohmann::json;
 
 namespace {
@@ -21,6 +23,31 @@ Json makeTrack() {
                   {"label": "Reso", "min": 0, "max": 0.9, "value": 0.45, "unit": "%"},
                   {"label": "Decay", "min": 0.05, "max": 0.5, "value": 0.16, "unit": "s"},
                   {"label": "Drive", "min": 0, "max": 1, "value": 0.25, "unit": "%"}]})");
+}
+
+/// The track with 16 knobs, as the text of "Copy track" has them (F7).
+Json makeTrack16() {
+    Json track = makeTrack();
+    track["knobs"] = Json::array();
+    for (const Knob& knob : makeSixteenKnobs())
+        track["knobs"].push_back({{"label", knob.label},
+                                  {"min", knob.min},
+                                  {"max", knob.max},
+                                  {"def", knob.def},
+                                  {"value", knob.value},
+                                  {"unit", knob.unit.empty() ? "none" : knob.unit}});
+    return track;
+}
+
+/// The same knobs as an object with four knob pages.
+Json makeTrackWithPages() {
+    Json track = makeTrack16();
+    const Json list = std::exchange(track["knobs"], Json::object());
+    std::size_t index = 0;
+    for (const char* page : {"texture", "shape", "effects", "filter"})
+        for (const char* knob : {"knob1", "knob2", "knob3", "knob4"})
+            track["knobs"][page][knob] = list[index++];
+    return track;
 }
 
 Part parseValid(const Json& track, const PartImportOptions& options = {}) {
@@ -72,7 +99,7 @@ bool settingsAreSafe(const Part& part) {
     return true;
 }
 
-StepSettings randomSettings(std::mt19937_64& random, int step, const std::array<Knob, kKnobCount>& knobs) {
+StepSettings randomSettings(std::mt19937_64& random, int step, const KnobList& knobs) {
     std::uniform_real_distribution<double> unit(0.0, 1.0);
     const auto oneOf = [&](int count) { return static_cast<int>(random() % static_cast<unsigned>(count)); };
     StepSettings settings;
@@ -316,7 +343,7 @@ TEST_CASE("Missing and bad optional members get defaults") {
     CHECK(parseValid(track, options).bars == 4);
 }
 
-TEST_CASE("Text without the pitched flag or without four complete knobs is not a track (G4)") {
+TEST_CASE("Text without the pitched flag or without complete knobs is not a track (G4)") {
     const auto errorWith = [](auto change) {
         Json track = makeTrack();
         change(track);
@@ -328,16 +355,162 @@ TEST_CASE("Text without the pitched flag or without four complete knobs is not a
     CHECK(errorWith([](Json& t) { t.erase("pitched"); }).find("\"pitched\"") != std::string::npos);
     CHECK(errorWith([](Json& t) { t["pitched"] = "false"; }).find("\"pitched\"") != std::string::npos);
 
-    CHECK(errorWith([](Json& t) { t.erase("knobs"); }).find("4 knobs") != std::string::npos);
-    CHECK(errorWith([](Json& t) { t["knobs"] = "none"; }).find("4 knobs") != std::string::npos);
-    CHECK(errorWith([](Json& t) { t["knobs"].erase(3); }).find("4 knobs") != std::string::npos);
-    CHECK(errorWith([](Json& t) { t["knobs"].push_back(t["knobs"][0]); }).find("4 knobs") !=
-          std::string::npos);
+    const std::string wrongNumber = "The member \"knobs\" must be a list of 4 or 16 knobs.";
+    CHECK(errorWith([](Json& t) { t.erase("knobs"); }) == wrongNumber);
+    CHECK(errorWith([](Json& t) { t["knobs"] = "none"; }) == wrongNumber);
     CHECK(errorWith([](Json& t) { t["knobs"][1] = 7; }).find("Knob 2") != std::string::npos);
     for (const char* key : {"label", "min", "max", "value"}) {
         CHECK(errorWith([&](Json& t) { t["knobs"][2].erase(key); }).find("Knob 3") != std::string::npos);
         CHECK(errorWith([&](Json& t) { t["knobs"][2][key] = nullptr; }).find("Knob 3") != std::string::npos);
     }
+}
+
+TEST_CASE("A pasted part has 4 or 16 knobs and no other number (G4, F7)") {
+    const Json knobs = makeTrack16()["knobs"];
+    for (std::size_t count = 0; count <= 20; ++count) {
+        CAPTURE(count);
+        Json track = makeTrack();
+        track["knobs"] = Json::array();
+        for (std::size_t i = 0; i < count; ++i)
+            track["knobs"].push_back(knobs[i % knobs.size()]);
+        const auto result = parsePart(track.dump());
+        if (count == 4 || count == 16) {
+            REQUIRE(result.part);
+            CHECK(result.part->knobs.size() == count);
+        } else {
+            CHECK_FALSE(result.part);
+            CHECK(result.error == "The member \"knobs\" must be a list of 4 or 16 knobs.");
+        }
+    }
+}
+
+TEST_CASE("A part with 16 knobs loses nothing in its text (F7)") {
+    Part part = parseValid(makeTrack16());
+    CHECK(part.knobs == makeSixteenKnobs());
+    part.knobs[13].locked = true;
+    for (int step = 0; step < kKnobCount; ++step) { // each knob has a value on its own step
+        const auto knob = static_cast<std::size_t>(step);
+        part.stepSettings.push_back(makeStepValue(step, knob, part.knobs[knob].fromNormalised(0.7)));
+    }
+    const std::string text = writePart(part, "");
+    CHECK(parsePart(text).part == part);
+    const Json json = Json::parse(text);
+    CHECK(json["knobs"].size() == 16);
+    CHECK(json["stepSettings"][15]["values"].size() == 16);
+    CHECK(json["stepSettings"][15]["values"][15] == *part.stepSettings[15].values[15]);
+}
+
+TEST_CASE("The list of step values can be shorter or longer than the list of the knobs (F7)") {
+    const auto valuesOf = [](Json track, std::size_t count) {
+        Json values = Json::array();
+        for (std::size_t i = 0; i < count; ++i)
+            values.push_back(0.5);
+        track["stepSettings"] = {{{"step", 1}, {"values", values}}};
+        const Part part = parseValid(track);
+        const auto& all = part.stepSettings.at(0).values;
+        return std::count_if(all.begin(), all.end(), [](const auto& value) { return value.has_value(); });
+    };
+    CHECK(valuesOf(makeTrack(), 16) == 4);
+    CHECK(valuesOf(makeTrack16(), 4) == 4);
+    CHECK(valuesOf(makeTrack16(), 16) == 16);
+    CHECK(valuesOf(makeTrack16(), 40) == 16);
+}
+
+TEST_CASE("The knobs of a pasted part can be an object with four knob pages (F7)") {
+    const Part expected = parseValid(makeTrack16());
+    CHECK(parseValid(makeTrackWithPages()) == expected);
+    CHECK(expected.knobs[1].unit.empty()); // the text has "none"
+
+    // The names of the members count, and not their order. Unknown members do not count.
+    std::string text = makeTrackWithPages().dump();
+    const auto rename = [&](const std::string& from, const std::string& to) {
+        for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size()))
+            text.replace(at, from.size(), to);
+    };
+    const Json pages = makeTrackWithPages()["knobs"];
+    std::string reversed = "{\"other\":1";
+    for (const char* page : {"filter", "effects", "shape", "texture"}) {
+        reversed += ",\"" + std::string(page) + "\":{\"knob5\":7";
+        for (const char* knob : {"knob4", "knob3", "knob2", "knob1"})
+            reversed += ",\"" + std::string(knob) + "\":" + pages[page][knob].dump();
+        reversed += "}";
+    }
+    rename(pages.dump(), reversed + "}");
+    REQUIRE(text.find("knob5") != std::string::npos);
+    CHECK(parsePart(text).part == expected);
+}
+
+TEST_CASE("Each problem with 16 knobs has its text (G4, F7)") {
+    const auto errorWith = [](Json track, auto change) {
+        change(track["knobs"]);
+        const auto result = parsePart(track.dump());
+        CHECK_FALSE(result.part);
+        return result.error;
+    };
+    const auto withPages = [&](auto change) { return errorWith(makeTrackWithPages(), change); };
+    CHECK(withPages([](Json& k) { k.erase("filter"); }) ==
+          "The member \"knobs\" has no knob page \"filter\".");
+    CHECK(withPages([](Json& k) { k["shape"] = nullptr; }) ==
+          "The member \"knobs\" has no knob page \"shape\".");
+    // A model can write the four knobs of a page as a list. The page is not missing then.
+    const Json list = makeTrack()["knobs"];
+    CHECK(withPages([&](Json& k) { k["shape"] = list; }) ==
+          "The knob page \"shape\" of \"knobs\" must be an object with \"knob1\" to \"knob4\".");
+    CHECK(withPages([](Json& k) { k = Json::object(); }) ==
+          "The member \"knobs\" has no knob page \"texture\".");
+    CHECK(withPages([](Json& k) { k["Filter"] = k["filter"], k.erase("filter"); }) ==
+          "The member \"knobs\" has no knob page \"filter\".");
+    CHECK(withPages([](Json& k) { k["filter"].erase("knob3"); }) ==
+          "The knob page \"filter\" of \"knobs\" has no \"knob3\".");
+    CHECK(withPages([](Json& k) { k["texture"]["knob1"] = nullptr; }) ==
+          "The knob page \"texture\" of \"knobs\" has no \"knob1\".");
+    const std::string incomplete =
+        " must have the text \"label\" and the numbers \"min\", \"max\" and \"value\".";
+    CHECK(withPages([](Json& k) { k["filter"]["knob3"].erase("max"); }) == "Filter 3" + incomplete);
+    CHECK(withPages([](Json& k) { k["effects"]["knob1"] = 7; }) == "Effects 1" + incomplete);
+    const auto withList = [&](auto change) { return errorWith(makeTrack16(), change); };
+    CHECK(withList([](Json& k) { k[14]["label"] = 1; }) == "Filter 3" + incomplete);
+    CHECK(withList([](Json& k) { k[4] = nullptr; }) == "Shape 1" + incomplete);
+    CHECK(errorWith(makeTrack(), [](Json& k) { k[2].erase("min"); }) == "Knob 3" + incomplete);
+}
+
+TEST_CASE("Two knobs of a pasted part can have the same label (F7)") {
+    Json track = makeTrack16();
+    track["knobs"][13]["label"] = track["knobs"][5]["label"];
+    track["knobs"][15]["label"] = "";
+    const Part part = parseValid(track);
+    CHECK(part.knobs[5].label == "Decay");
+    CHECK(part.knobs[13].label == "Decay");
+    CHECK(part.knobs[13].max == makeSixteenKnobs()[13].max);
+    CHECK(part.knobs[15].label == "Knob 16");
+}
+
+TEST_CASE("An answer of a model has 16 knobs, as an object or as a list (G4, F7)") {
+    PartImportOptions answer;
+    answer.acceptsSteps = false;
+    CHECK(parseValid(makeTrackWithPages(), answer).knobs.size() == 16);
+    CHECK(parseValid(makeTrack16(), answer) == parseValid(makeTrackWithPages(), answer));
+
+    const auto errorOf = [&](Json track, const Json& knobs) {
+        track["knobs"] = knobs;
+        const auto result = parsePart(track.dump(), answer);
+        CHECK_FALSE(result.part);
+        return result.error;
+    };
+    Json fifteen = makeTrack16()["knobs"];
+    fifteen.erase(15);
+    for (const Json& knobs : {makeTrack()["knobs"], fifteen, Json(), Json("none")})
+        CHECK(errorOf(makeTrack(), knobs) ==
+              "The member \"knobs\" must have the knob pages \"texture\", \"shape\", \"effects\" and "
+              "\"filter\", each with \"knob1\" to \"knob4\".");
+    Json pages = makeTrackWithPages()["knobs"];
+    pages["filter"]["knob2"].erase("min");
+    CHECK(errorOf(makeTrack(), pages) ==
+          "Filter 2 must have the text \"label\" and the numbers \"min\", \"max\" and \"value\".");
+    pages["filter"].erase("knob2");
+    CHECK(errorOf(makeTrack(), pages) == "The knob page \"filter\" of \"knobs\" has no \"knob2\".");
+    pages.erase("shape");
+    CHECK(errorOf(makeTrack(), pages) == "The member \"knobs\" has no knob page \"shape\".");
 }
 
 TEST_CASE("Optional members are read") {
@@ -389,7 +562,7 @@ TEST_CASE("The track length is a part of the text (T6)") {
 }
 
 TEST_CASE("An answer of a model has no length and no step settings (G4)") {
-    Json track = makeTrack();
+    Json track = makeTrackWithPages();
     track["steps"] = 12;
     track["stepSettings"] = {{{"step", 1}, {"shift", 0.1}}};
     track["notes"].push_back({{"t", 15}, {"note", 60}});
@@ -399,8 +572,13 @@ TEST_CASE("An answer of a model has no length and no step settings (G4)") {
     CHECK(part.steps == 64);
     CHECK(part.notes.size() == 3);
     CHECK(part.stepSettings.empty());
-    CHECK(parseWith("bars", 8, options).bars == 4);
-    CHECK(parseWith("bars", 2, options).steps == 32);
+    const auto lengthOf = [&](int bars) {
+        Json other = makeTrackWithPages();
+        other["bars"] = bars;
+        return parseValid(other, options);
+    };
+    CHECK(lengthOf(8).bars == 4);
+    CHECK(lengthOf(2).steps == 32);
     CHECK(parseValid(track).stepSettings.size() == 1); // a pasted part has them
 }
 
@@ -435,7 +613,7 @@ TEST_CASE("An empty list of notes can keep the notes of the track (F4)") {
         {good, emptyKeeps, "", false},
         {good, ignored, "", true},
     }));
-    Json track = makeTrack();
+    Json track = makeTrackWithPages();
     track.erase("notes");
     if (!row.notes.is_null())
         track["notes"] = row.notes;
@@ -471,7 +649,7 @@ TEST_CASE("An answer that keeps the notes has all other rules (F4, G4)") {
 }
 
 TEST_CASE("Only the answer for an old part of 8 bars can have notes after bar 4 (F4)") {
-    Json track = makeTrack();
+    Json track = makeTrackWithPages();
     track["notes"].push_back({{"t", 20}, {"dur", 1}, {"note", 60}, {"vel", 0.5}});
     track["notes"].push_back({{"t", 32}, {"dur", 1}, {"note", 60}, {"vel", 0.5}});
     PartImportOptions options{4, {}, std::nullopt, false};
@@ -538,6 +716,7 @@ TEST_CASE("The text has only the step settings that are not the default") {
     part.stepSettings = {settings};
     CHECK(json().at("stepSettings") ==
           Json::parse(R"([{"step": 5, "shift": -0.25, "values": [null, null, null, 0.4]}])"));
+    CHECK(json().at("knobs").size() == 4); // of a sound from before F7
 }
 
 TEST_CASE("Bad knob ranges become 0 to 1") {
@@ -574,6 +753,22 @@ TEST_CASE("Locked knobs of the current version stay at their position (K4)") {
     CHECK(part.knobs[1] == locked);
     CHECK(part.knobs[2].label == "Decay");
     CHECK_FALSE(part.knobs[2].locked);
+}
+
+TEST_CASE("A locked knob stays only if both sounds have the same number of knobs (K4, F7)") {
+    PartImportOptions options;
+    options.currentKnobs = makeSixteenKnobs();
+    for (Knob& knob : *options.currentKnobs) {
+        knob.label += " old";
+        knob.locked = true;
+    }
+    CHECK(parseValid(makeTrack16(), options).knobs == *options.currentKnobs);
+    CHECK(parseValid(makeTrack(), options) == parseValid(makeTrack()));
+    options.currentKnobs = parseValid(makeTrack()).knobs;
+    for (Knob& knob : *options.currentKnobs)
+        knob.locked = true;
+    CHECK(parseValid(makeTrack16(), options) == parseValid(makeTrack16()));
+    CHECK(parseValid(makeTrackWithPages(), options) == parseValid(makeTrack16()));
 }
 
 TEST_CASE("A locked knob removes the step values of the knob that it replaces (K4)") {
@@ -621,7 +816,9 @@ TEST_CASE("Hostile text never crashes") {
 
 TEST_CASE("Random damage gives a safe part or a message") {
     std::mt19937 random(7);
-    Part original = parseValid(makeTrack());
+    const bool hasPages = GENERATE(false, true); // F7
+    CAPTURE(hasPages);
+    Part original = parseValid(hasPages ? makeTrack16() : makeTrack());
     std::mt19937_64 settings(7);
     for (const int step : {0, 6, 20})
         original.stepSettings.push_back(randomSettings(settings, step, original.knobs));

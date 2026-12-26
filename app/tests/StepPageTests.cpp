@@ -383,7 +383,7 @@ TEST_CASE("A large knob changes only the step") { // F6, K4, K5, H6
     const Part before = s.part();
     auto& knob = s.knob(1);
     const auto label = juce::String(before.knobs[1].label);
-    CHECK(knob.getTitle() == label + " of step 5");
+    CHECK(knob.getTitle() == label + " of step 5, Texture");
     CHECK(knob.position() == Approx(before.knobs[1].toNormalised(before.knobs[1].value)));
     const auto parameter = [&] { return s.parameter(0, SessionController::Param::knob2).getValue(); };
     const float normal = parameter();
@@ -963,7 +963,7 @@ TEST_CASE("The knobs have the same place on both pages, and no parts overlap") {
         return all;
     };
     const auto onTrackPage = places();
-    REQUIRE(onTrackPage.size() == static_cast<std::size_t>(kKnobCount));
+    REQUIRE(onTrackPage.size() == static_cast<std::size_t>(kKnobsPerPage));
     s.select(4);
     CHECK(places() == onTrackPage);
 
@@ -971,7 +971,7 @@ TEST_CASE("The knobs have the same place on both pages, and no parts overlap") {
     for (auto* part : s.page().getChildren())
         if (part->isVisible())
             parts.push_back(part);
-    CHECK(parts.size() == (isPitched ? 26 : 24));
+    CHECK(parts.size() == (isPitched ? 27 : 25));
     for (std::size_t i = 0; i < parts.size(); ++i) {
         CAPTURE(i, parts[i]->getTitle().toStdString(), parts[i]->getBounds().toString().toStdString());
         CHECK(s.page().getLocalBounds().contains(parts[i]->getBounds()));

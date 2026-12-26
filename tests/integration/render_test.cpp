@@ -42,9 +42,9 @@ Session editedSession() {
     session.tracks[0].volume = 0.631;
     session.tracks[0].current()->part.mutedSteps = {0, 5, 12};
     session.tracks[1].pan = -0.37;
-    session.tracks[1].current()->part.knobs[0].value = 1234.5678;
-    session.tracks[1].current()->part.knobs[0].locked = true;
-    session.tracks[2].current()->part.knobs[2].value = 0.71;
+    session.tracks[1].current()->part.knobs[12].value = 1234.5678;
+    session.tracks[1].current()->part.knobs[12].locked = true;
+    session.tracks[2].current()->part.knobs[10].value = 0.71;
     session.tracks[3].mute = true;
     std::swap(session.tracks[0], session.tracks[2]);
     return session;
@@ -136,7 +136,7 @@ TEST_CASE("Two renders with probabilities and step values are equal") { // H3, F
             settings.shift = step % 3 == 0 ? -0.25 : 0.0;
             settings.condition =
                 StepCondition{StepCondition::Kind::probability, 30 + step * 4, 1, 2, step % 5 == 0};
-            const auto knob = static_cast<std::size_t>(step) % kKnobCount;
+            const auto knob = static_cast<std::size_t>(step) % part.knobs.size();
             settings.values[knob] = part.knobs[knob].fromNormalised(step / 15.0);
             if (step % 4 == 1)
                 settings.retrig = Retrig{RetrigRate::r32t, 2, -0.5};
@@ -162,6 +162,19 @@ TEST_CASE("No output goes above full scale") { // Q7, G8
     const float peak = render(session, {512}, sampleRate).peak();
     CHECK(peak > 0.5f);
     CHECK(peak <= 1.0f);
+}
+
+TEST_CASE("The knobs of the example session cannot make an output go above full scale") { // Q7, F7
+    Session session = exampleSession();
+    const double position = GENERATE(0.0, 1.0);
+    for (Track& track : session.tracks) {
+        track.volume = 1.0;
+        for (Knob& knob : track.current()->part.knobs)
+            knob.value = knob.fromNormalised(position);
+    }
+    const Audio audio = render(session, {512});
+    CHECK(audio.peak() > 0.05f);
+    CHECK(audio.peak() <= 1.0f); // also not NaN or infinite, see peak()
 }
 
 TEST_CASE("An offline render keeps a track that is slower than real time") { // H3
@@ -203,14 +216,25 @@ TEST_CASE("The file examples/default.octet is the example session") {
     CHECK(text == saveSession(exampleSession()) + "\n");
 }
 
-TEST_CASE("A session of version 1 gives the same samples as the session of today") { // D4, H6
-    const std::string text = readFile("tests/integration/session-v1.octet");
-    REQUIRE(text.find("\"version\": 1,") != std::string::npos);
-    const auto old = loadSession(text);
-    const auto now = loadSession(readFile("examples/default.octet"));
-    REQUIRE(old.session);
-    REQUIRE(now.session);
-    CHECK(isEqual(render(*old.session, {512}), render(*now.session, {512})));
+TEST_CASE("The sessions of the versions 1 and 2 give the same samples, also after a save") { // D4, H6, F7
+    const auto open = [](const std::string& path, const std::string& version) {
+        const std::string text = readFile(path);
+        REQUIRE(text.find("\"version\": " + version + ",") != std::string::npos);
+        const auto result = loadSession(text);
+        REQUIRE(result.session);
+        for (const Track& track : result.session->tracks)
+            CHECK(track.current()->part.knobs.size() == 4);
+        return *result.session;
+    };
+    const Session first = open("tests/integration/session-v1.octet", "1");
+    const Session second = open("tests/integration/session-v2.octet", "2");
+    const Audio expected = render(second, {512});
+    CHECK(expected.peak() > 0.1f);
+    CHECK(isEqual(expected, render(first, {512})));
+    const std::string saved = saveSession(second);
+    CHECK(saved.find("\"version\": 3,") != std::string::npos);
+    CHECK(loadSession(saved).session == second);
+    CHECK(isEqual(expected, render(*loadSession(saved).session, {512})));
 }
 
 TEST_CASE("A track with large voices still loads after a dense retrig (F6)") {

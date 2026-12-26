@@ -35,6 +35,7 @@ public:
     std::function<void()> onHeightChange;
     std::function<void(const juce::String&)> onPromptChange;
     std::function<void()> onGenerate; // Command and Return
+    void focusField() { editor_.grabKeyboardFocus(); }
     /// Calls onPromptChange now if the field has text that the session does not have.
     void sendText();
     /// Calls onAudioStartChange now if a movement of the start waits for it.
@@ -43,7 +44,8 @@ public:
     void endInteraction() { audio_.endInteraction(); }
 
     void resized() override;
-    int preferredHeight(int width) const;
+    /// `isLow`: the window is low, so the field is a little smaller while "Keep composition" shows (F7).
+    int preferredHeight(int width, bool isLow = false) const;
 
 private:
     class Field final : public juce::TextEditor {

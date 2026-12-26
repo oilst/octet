@@ -8,8 +8,16 @@
 namespace octet::csound {
 namespace {
 
-constexpr std::string_view kKnobVariables = "iK1, iK2, iK3, iK4, iBeat octknobsi\n"
-                                            "kK1, kK2, kK3, kK4, kBeat octknobsk\n";
+/// For example "iK1, iK2, iK3, iK4, iBeat octknobsi" and the same with k. See registerHostOpcodes().
+std::string knobVariables(const KnobList& knobs) {
+    std::string text;
+    for (const std::string rate : {"i", "k"}) {
+        for (std::size_t number = 1; number <= knobs.size(); ++number)
+            text += rate + "K" + std::to_string(number) + ", ";
+        text += rate + "Beat octknobs" + rate + (knobs.hasPages() ? "16" : "") + "\n";
+    }
+    return text;
+}
 
 int countLines(const std::string& text) {
     return static_cast<int>(std::ranges::count(text, '\n'));
@@ -83,6 +91,7 @@ Orchestra makeOrchestra(const Part& part) {
     if (!fx.ok())
         return {{}, 0, 0, fx.error};
 
+    const std::string variables = knobVariables(part.knobs);
     Orchestra orchestra;
     std::string& text = orchestra.text;
     text = tables.definitions();
@@ -94,12 +103,12 @@ Orchestra makeOrchestra(const Part& part) {
             "iVel = p5\n"
             "iDur = p3\n"
             "iFreq = cpsmidinn(iNote)\n";
-    text += kKnobVariables;
+    text += variables;
     text += "aL = 0\naR = 0\n";
     orchestra.voiceLine = countLines(text);
     text += voice.code;
     text += "\noctvoice aL, aR\nendin\ninstr 2\noctstart\n";
-    text += kKnobVariables;
+    text += variables;
     text += "aL, aR octbus\n";
     orchestra.fxLine = countLines(text);
     text += fx.code;

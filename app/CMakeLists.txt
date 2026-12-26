@@ -103,6 +103,7 @@ if(OCTET_BUILD_TOOLS)
     octet_link_shell(octet_ui_snapshot)
     # The fake connection of the tests: a picture must never show the settings of the user.
     target_include_directories(octet_ui_snapshot PRIVATE tests ${PROJECT_SOURCE_DIR}/tests/support)
+    target_compile_definitions(octet_ui_snapshot PRIVATE OCTET_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 endif()
 
 if(OCTET_BUILD_TESTS)
@@ -120,6 +121,7 @@ if(OCTET_BUILD_TESTS)
         tests/GenerateViewTests.cpp
         tests/HostPositionTests.cpp
         tests/InternalTransportTests.cpp
+        tests/KnobPageTests.cpp
         tests/KnobTextTests.cpp
         tests/Main.cpp
         tests/ModelConnectionTests.cpp
@@ -145,7 +147,8 @@ if(OCTET_BUILD_TESTS)
         ${PROJECT_SOURCE_DIR}/providers/agent/src
         ${PROJECT_SOURCE_DIR}/tests/csound
         ${PROJECT_SOURCE_DIR}/tests/support)
-    target_link_libraries(octet_app_tests PRIVATE Catch2::Catch2)
+    target_compile_definitions(octet_app_tests PRIVATE OCTET_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_link_libraries(octet_app_tests PRIVATE Catch2::Catch2 nlohmann_json::nlohmann_json)
     include(Catch)
     catch_discover_tests(octet_app_tests TEST_PREFIX "app: " DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 180)
 

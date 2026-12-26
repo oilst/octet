@@ -806,6 +806,27 @@ TEST_CASE("A step value covers only its own knobs") {
     CHECK(stepValuesAt(pattern, 2.0) == knobOne(1.0)); // the step before does not continue
 }
 
+TEST_CASE("Each of 16 knobs can have a step value (F7)") {
+    Part part = makePart(1, {note(0.0)});
+    part.knobs = KnobList(kKnobCount);
+    for (int step = 0; step < 16; ++step) {
+        StepSettings settings;
+        settings.step = step;
+        settings.values[static_cast<std::size_t>(step)] = step + 0.5;
+        part.stepSettings.push_back(settings);
+    }
+    const auto pattern = buildPattern(part, {}, 1);
+    for (int step = 0; step < 16; ++step) {
+        const auto knob = static_cast<std::size_t>(step);
+        StepValues expected;
+        expected.value[knob] = step + 0.5;
+        expected.mask = static_cast<std::uint16_t>(1U << step);
+        CAPTURE(step);
+        CHECK(stepValuesAt(pattern, step * 0.25) == expected);
+        CHECK(expected.has(knob));
+    }
+}
+
 TEST_CASE("A shift moves the step values, also across the start of the track") {
     Part part = makePart(1, {note(0.0), note(0.2499999)});
     part.stepSettings = {withValue(0, 0.1, {}, -0.5), withValue(8, 0.2, {}, 0.5),

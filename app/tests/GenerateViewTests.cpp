@@ -3,6 +3,7 @@
 // the change of the current sound (F4). The model is a fake.
 #include "EditorTestSupport.h"
 #include "FakeWindow.h"
+#include "ModelAnswer.h"
 #include "octet/core/PartJson.h"
 #include <catch2/generators/catch_generators.hpp>
 
@@ -22,13 +23,13 @@ struct Rig : private FakeConnection, OpenEditor {
     }
 
     Track track(std::size_t index = 0) const { return session().tracks[index]; }
-    std::string part() const { return writePart(track().current()->part, ""); }
+    std::string part() const { return toAnswer(writePart(track().current()->part, "")); }
     /// The same part, but knob 4 does nothing (K7).
     std::string partWithSilentKnob() const {
         auto part = track().current()->part;
         for (auto& section : part.code)
             section.text = juce::String(section.text).replace("kK4", "0.3").toStdString();
-        return writePart(part, "");
+        return toAnswer(writePart(part, ""));
     }
     /// Generates version 2, which plays while the model repairs its knob 4.
     void startRepair() {
@@ -194,7 +195,7 @@ TEST_CASE("A version plays while the model repairs a knob, and the pad and the p
         CHECK(rig.panelShows("is not better"));
         CHECK(rig.track().versions.size() == 2);
     } else {
-        rig.model.answer(writePart(rig.track().versions[0].part, ""));
+        rig.model.answer(toAnswer(writePart(rig.track().versions[0].part, "")));
         CHECK(rig.waitForPad("repaired v3"));
         CHECK(rig.versionRow("Version 3, repaired, plays now") != nullptr);
         CHECK_FALSE(rig.panelShows("does not change the sound"));
@@ -219,7 +220,7 @@ TEST_CASE("After a change of the user, the repaired part goes only into the list
         rig.processor->editSession([&](SessionController& c) { c.toggleStep(rig.track().id, 0); });
     }
     const int current = rig.track().currentVersion;
-    rig.model.answer(writePart(rig.track().versions[0].part, ""));
+    rig.model.answer(toAnswer(writePart(rig.track().versions[0].part, "")));
     REQUIRE(runUntil([&] { return rig.track().versions.size() == 3; }));
     CHECK(rig.track().currentVersion == current);
     CHECK(runUntil([&] { return rig.panelShows("Version 3 is the repaired part. It is only in the list"); }));
@@ -270,7 +271,8 @@ TEST_CASE("The user can work with the track while a generation runs") { // G9, G
     CHECK(runUntil([&] { return rig.padShows("writing"); }));
     CHECK(findButton(rig.sidePanel(), "Cancel") != nullptr);
 
-    rig.model.answer(writePart(rig.track().versions[0].part, "")); // the new version plays when it is ready
+    // The new version plays when it is ready.
+    rig.model.answer(toAnswer(writePart(rig.track().versions[0].part, "")));
     CHECK(rig.waitForPad("generated v4"));
 }
 
@@ -681,7 +683,7 @@ TEST_CASE("All checkboxes have space in the smallest window") { // F4, U8
     REQUIRE(button != nullptr);
     CHECK(rig.sidePanel().getLocalBounds().contains(
         rig.sidePanel().getLocalArea(button->getParentComponent(), button->getBounds())));
-    CHECK(rig.promptField().getHeight() == 64);
+    CHECK(rig.promptField().getHeight() == 56); // F7: so that the names on the buttons "Lock" are visible
     rig.setAdapt(false);
     CHECK(rig.promptField().getHeight() == 64);
     CHECK(rig.adaptBox().getBottom() == rig.adaptBox().getParentComponent()->getHeight());
@@ -696,7 +698,7 @@ TEST_CASE("The button on a pad generates this track and selects it") { // U2
     REQUIRE(button != nullptr);
     CHECK(dynamic_cast<juce::SettableTooltipClient&>(*button).getTooltip().isNotEmpty());
     click(pad, "Generate track 3 again");
-    CHECK(pad.getTitle().endsWith("writing, selected"));
+    CHECK(pad.getTitle().endsWith("writing, Texture knobs, selected"));
     REQUIRE(rig.model.waitForRequests(1));
     CHECK(rig.model.lastRequest().prompt.find(rig.track(2).prompt) != std::string::npos);
     CHECK(findButton(rig.pad(1), "Generate track 2 again") != nullptr); // the other pads do not change

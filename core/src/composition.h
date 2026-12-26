@@ -22,17 +22,23 @@ inline void removeStepValues(std::vector<StepSettings>& list) {
 
 /// Puts the composition of `source` into `target`, and also the saved notes of the model for "Reset notes"
 /// (F6). Then takes the step values of each knob whose label, unit, min and max are equal, and removes all
-/// others. Returns true if the composition of `target` changed. A change of only the step values does not
-/// count.
+/// others. If one sound has 4 knobs and the other one 16, the places have different meanings, and all step
+/// values go away (F7). Returns true if the composition of `target` changed. A change of only the step values
+/// does not count.
 inline bool copyComposition(TrackVersion& target, const TrackVersion& source) {
     const auto compositionOf = [](PatternData data) {
         data.modelNotes.reset();
         removeStepValues(data.stepSettings);
         return data;
     };
+    const KnobList& to = target.part.knobs;
+    const KnobList& from = source.part.knobs;
+    const auto keepsValues = [&](std::size_t i) {
+        return from.size() == to.size() && i < to.size() && to[i].hasSameMeaning(from[i]);
+    };
     PatternData next = patternOf(source);
-    for (std::size_t i = 0; i < target.part.knobs.size(); ++i)
-        if (!target.part.knobs[i].hasSameMeaning(source.part.knobs[i]))
+    for (std::size_t i = 0; i < kKnobCount; ++i)
+        if (!keepsValues(i))
             for (StepSettings& settings : next.stepSettings)
                 settings.values[i].reset();
     std::erase_if(next.stepSettings, [](const StepSettings& settings) { return settings.isEmpty(); });

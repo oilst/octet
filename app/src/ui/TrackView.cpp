@@ -56,6 +56,24 @@ std::array<int, kKnobCount> countStepValues(const Part& part, int pages) {
     return counts;
 }
 
+/// The locks and the steps on the pages of the view that have a value for a knob of the knob page.
+KnobPageViews countMarks(const Part& part, int pages) {
+    auto views = makeKnobPageViews(part.knobs);
+    if (!part.knobs.hasPages())
+        return views;
+    for (const auto& settings : part.stepSettings) {
+        if (settings.step >= pages * kStepsPerBar)
+            continue;
+        for (std::size_t page = 0; page < views.size(); ++page) {
+            const auto* first = settings.values.data() + page * kKnobsPerPage;
+            views[page].stepsWithValue += std::any_of(first, first + kKnobsPerPage, [](const auto& value) {
+                return value.has_value();
+            });
+        }
+    }
+    return views;
+}
+
 /// Ascending, and each pitch one time.
 std::vector<int> pitchesOf(const std::vector<Note>& notes) {
     std::set<int> pitches;
@@ -103,6 +121,7 @@ SequencerView makeSequencerView(const SessionController& controller, const Track
         const Part& part = version->part;
         view.version = version->number;
         view.pitched = part.pitched;
+        view.hasKnobPages = part.knobs.hasPages();
         view.pages = std::clamp(part.bars, 1, session.bars);
         view.playedSteps = playedSteps(part, session.bars);
         view.canResetNotes = version->modelNotes.has_value();
@@ -186,10 +205,12 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
     if (const auto* version = track.current()) {
         const auto& part = version->part;
         view.hasPart = true;
+        view.version = version->number;
         view.title = toText(part.title);
         view.knobs = part.knobs;
         view.pages = std::clamp(part.bars, 1, sessionBars);
         view.stepsWithValue = countStepValues(part, view.pages);
+        view.knobPages = countMarks(part, view.pages);
         view.playedSteps = playedSteps(part, sessionBars);
         view.steps = makeSteps(part, view.pages);
     } else {
@@ -200,21 +221,31 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
     return view;
 }
 
-juce::String knobSummary(const Knob& knob, int number) {
-    return "knob " + juce::String(number) + " " + toText(knob.label) + " " + juce::String(knob.min, 3) +
-           ".." + juce::String(knob.max, 3) + (knob.unit.empty() ? juce::String() : " " + toText(knob.unit));
+/// `place` is the name of the knob in the code, for example "knob 1".
+juce::String knobSummary(const Knob& knob, const juce::String& place) {
+    return "; " + place + " " + toText(knob.label) + " " + juce::String(knob.min, 3) + ".." +
+           juce::String(knob.max, 3) + (knob.unit.empty() ? juce::String() : " " + toText(knob.unit)) + "\n";
 }
 
+/// The user sees the code of a new sound first, because its list of knobs has 16 lines (F7).
 juce::String makeCode(const TrackVersion& version) {
     const auto& part = version.part;
     juce::String text;
     text << "; " << (part.pitched ? "pitched" : "drums") << ", written in " << toText(displayName(part.scale))
          << ", " << toText(displayLength(part.steps)) << ", " << countNotes(part) << " notes\n";
-    for (int i = 0; i < kKnobCount; ++i)
-        text << "; " << knobSummary(part.knobs[static_cast<std::size_t>(i)], i + 1) << "\n";
+    const bool hasPages = part.knobs.hasPages();
+    if (!hasPages)
+        for (std::size_t i = 0; i < part.knobs.size(); ++i)
+            text << knobSummary(part.knobs[i], "knob " + juce::String(i + 1));
     for (const auto& section : part.code)
         text << "\n; --- " << toText(section.name) << " ---\n"
              << (section.text.empty() ? juce::String("; none") : toText(section.text)) << "\n";
+    if (hasPages) {
+        text << "\n; --- knobs ---\n";
+        for (std::size_t i = 0; i < part.knobs.size(); ++i)
+            text << knobSummary(part.knobs[i],
+                                "kK" + juce::String(i + 1) + " " + toText(displayPlace(i, true)));
+    }
     return text;
 }
 
@@ -234,6 +265,18 @@ VersionView makeVersionView(const TrackVersion& version, bool isCurrent, const s
 }
 
 } // namespace
+
+KnobPageViews makeKnobPageViews(const KnobList& knobs) {
+    KnobPageViews views;
+    if (knobs.hasPages())
+        for (std::size_t i = 0; i < knobs.size(); ++i)
+            views[i / kKnobsPerPage].lockedKnobs += knobs[i].locked;
+    return views;
+}
+
+int firstKnobOf(const KnobList& knobs, KnobPage page) {
+    return knobs.hasPages() ? static_cast<int>(page) * kKnobsPerPage : 0;
+}
 
 int playingStep(double beat, int playedSteps) {
     if (beat < 0.0 || playedSteps <= 0)

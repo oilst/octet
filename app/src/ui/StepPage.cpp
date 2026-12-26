@@ -79,9 +79,9 @@ const int StepPage::kSettingsHeight =
 StepPage::StepPage(TrackActions& actions) : actions_(actions) {
     juce::Component* const parts[] = {
         &back_,     &isOn_,           &removeNotes_, &afterEnd_, &lower_,       &higher_,       &keyboard_,
-        &drums_,    &listView_,       &soundTitle_,  &resetAll_, &shiftTitle_,  &shift_,        &retrigTitle_,
-        &rate_,     &retrigLength_,   &fadeTitle_,   &fade_,     &conditionTitle_, &condition_, &percent_,
-        &ratioA_,   &colon_,          &ratioB_,      &isInverted_};
+        &drums_,    &listView_,       &soundTitle_,  &resetAll_, &knobPages_,   &shiftTitle_,   &shift_,
+        &retrigTitle_, &rate_,        &retrigLength_, &fadeTitle_, &fade_,     &conditionTitle_, &condition_,
+        &percent_,  &ratioA_,         &colon_,       &ratioB_,   &isInverted_};
     for (auto* part : parts)
         addAndMakeVisible(part);
     for (auto& knob : knobs_) {
@@ -195,20 +195,24 @@ void StepPage::connectNotes() {
 /// A step value is not a parameter of the host. The knob thus sends no gesture to the host, and it does not
 /// lock (K4, K5).
 void StepPage::connectKnobs() {
-    for (int i = 0; i < kKnobCount; ++i) {
-        const auto index = static_cast<std::size_t>(i);
-        auto& knob = *knobs_[index];
-        connectGesture(knob, &StepPage::showKnobs);
-        knob.onChange = [this, i, index](double position) {
-            const double value = trackKnobs_[index].fromNormalised(position); // in the range of the knob
+    for (int i = 0; i < kKnobsPerPage; ++i) {
+        auto& control = *knobs_[static_cast<std::size_t>(i)];
+        connectGesture(control, &StepPage::showKnobs);
+        control.onChange = [this, i](double position) {
+            const int knob = firstKnob_ + i;
+            const auto& normal = trackKnobs_[static_cast<std::size_t>(knob)];
+            const double value = normal.fromNormalised(position); // in the range of the knob
             edit(gesture_,
-                 [&](PatternData& data, const Scale&) { return setStepValue(data, step_, i, value); });
+                 [&](PatternData& data, const Scale&) { return setStepValue(data, step_, knob, value); });
         };
-        knob.onReset = [this, i] {
-            edit(gesture_, [&](PatternData& data, const Scale&) { return setStepValue(data, step_, i, {}); });
+        control.onReset = [this, i] {
+            edit(gesture_, [&](PatternData& data, const Scale&) {
+                return setStepValue(data, step_, firstKnob_ + i, {});
+            });
         };
     }
-    resetAll_.setTooltip("Removes the values of all knobs from this step.");
+    knobPages_.onPage = [this](KnobPage page) { actions_.selectKnobPage(view_.trackId, page); };
+    knobPages_.onFocusLost = [this] { knobs_.front()->grabKeyboardFocus(); };
     resetAll_.onClick = [this] {
         edit(0, [this](PatternData& data, const Scale&) { return clearStepValues(data, step_); });
     };
@@ -298,15 +302,19 @@ void StepPage::cancelInteraction() {
         box->cancelChoice();
 }
 
-void StepPage::setView(const SequencerView& view, const std::array<Knob, kKnobCount>& knobs, int step) {
+void StepPage::setView(const SequencerView& view, const KnobList& knobs, int step) {
     jassert(step >= 0 && step < static_cast<int>(view.steps.size()));
     const bool isNewStep = step != step_ || !view.isSameVersion(view_);
+    // A pad can show a different knob page while this page is hidden and has the steps of a different track.
+    const bool isNewKnobPage = actions_.knobPage(view.trackId) != shownPage_;
     // After an edit and its undo, the view can be equal, but a control can still have the value of the edit.
-    if (!isNewStep && view == view_ && knobs == trackKnobs_ && !isViewOld_)
+    if (!isNewStep && !isNewKnobPage && view == view_ && knobs == trackKnobs_ && !isViewOld_)
         return;
     isViewOld_ = false;
-    if (isNewStep && step_ >= 0)
+    if ((isNewStep || isNewKnobPage) && step_ >= 0)
         cancelInteraction(); // with the old step, because the end of a drag shows its values
+    if (isNewStep || view != view_)
+        repaint(); // not if only a knob of the track moves
     view_ = view;
     trackKnobs_ = knobs;
     step_ = step;
@@ -318,8 +326,17 @@ void StepPage::setView(const SequencerView& view, const std::array<Knob, kKnobCo
         listView_.setViewPosition(0, 0);
     }
     showKnobs();
+    showKnobPages();
     showSettings();
-    repaint();
+}
+
+void StepPage::showKnobPage() {
+    if (step_ < 0)
+        return;
+    for (auto& knob : knobs_)
+        knob->cancelInteraction(); // with the old knob
+    showKnobs();
+    showKnobPages();
 }
 
 void StepPage::setTitles() {
@@ -380,11 +397,36 @@ void StepPage::showNotes() {
 
 void StepPage::showKnobs() {
     const auto& values = content().settings.values;
+    shownPage_ = actions_.knobPage(view_.trackId);
+    firstKnob_ = firstKnobOf(trackKnobs_, shownPage_);
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
+        const auto knob = static_cast<std::size_t>(firstKnob_) + i;
         knobs_[i]->setAccentColour(theme::slotColour(view_.slot));
-        knobs_[i]->setStepKnob(trackKnobs_[i], values[i], step_);
+        knobs_[i]->setStepKnob(trackKnobs_[knob], values[knob], step_,
+                               trackKnobs_.hasPages() ? nameOf(shownPage_) : juce::String());
     }
     enable(resetAll_, content().settings.hasValue(), *knobs_.front());
+}
+
+/// The locks of the track, and the values of this step.
+void StepPage::showKnobPages() {
+    const auto& values = content().settings.values;
+    const auto numValues =
+        std::count_if(values.begin(), values.end(), [](const auto& value) { return value.has_value(); });
+    knobPages_.setAccentColour(theme::slotColour(view_.slot));
+    if (!trackKnobs_.hasPages()) {
+        resetAll_.setTooltip("Removes the values of all knobs from this step.");
+        knobPages_.showNoPages(true);
+        return;
+    }
+    resetAll_.setTooltip("Removes the " +
+                         (numValues == 1 ? juce::String("1 value") : juce::String(numValues) + " values") +
+                         " of this step, on all knob pages.");
+    auto views = makeKnobPageViews(trackKnobs_);
+    for (std::size_t i = 0; i < values.size(); ++i)
+        views[i / kKnobsPerPage].valuesOfStep += values[i].has_value();
+    knobPages_.showPages(actions_.knobPage(view_.trackId), views,
+                         "track " + juce::String(view_.trackNumber()));
 }
 
 void StepPage::showSettings() {
@@ -441,10 +483,10 @@ void StepPage::setPlaces(const Places& places) {
     layoutNotes();
 
     auto sound = places.soundTitle;
-    // The button is higher than the title, so it uses the gap above it.
-    resetAll_.setBounds(sound.removeFromRight(kResetAllWidth).withTop(sound.getBottom() - kRow));
+    resetAll_.setBounds(sound.removeFromRight(kResetAllWidth));
     soundTitle_.setBounds(sound);
-    for (int i = 0; i < kKnobCount; ++i)
+    knobPages_.setBounds(places.knobPages);
+    for (int i = 0; i < kKnobsPerPage; ++i)
         knobs_[static_cast<std::size_t>(i)]->setBounds(knobArea(places.knobs, i));
 
     auto area = places.knobs.withTop(places.knobs.getBottom()).withHeight(kSettingsHeight);

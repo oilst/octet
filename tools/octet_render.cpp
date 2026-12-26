@@ -34,8 +34,9 @@ constexpr const char* kHelp = R"(octet_render [session.octet] -o out.wav [option
 octet_render --part part.json -o out.wav [options]
     Checks a part in the JSON answer format and renders it alone, in its own scale. The options are the same.
     --tempo N     beats per minute, 60 to 180 (default: 120)
-octet_render --check part.json [--tempo N]
-    Reads a part in the JSON answer format, checks it and prints the result.
+octet_render --check part.json [--tempo N] [--knobs 16]
+    Reads a part in the JSON answer format, checks it and prints the result. A part can have 4 or 16 knobs.
+    --knobs 16    refuses a part with 4 knobs, as the app does for the answer of a model
 octet_render --reference
     Prints the text that teaches a model to write a part for the sound engine.
 octet_render --make-preset part.json -o name.octetpreset [--prompt TEXT] [--tempo N]
@@ -57,6 +58,7 @@ struct Arguments {
     std::string prompt; // of a preset
     int tempo = 120; // of a part; a session has its own tempo
     bool stems = false;
+    bool isAnswer = false; // the part must have 16 knobs, as an answer of a model (F7)
 };
 
 int readNumber(std::string_view name, std::string_view text, int low, int high) {
@@ -92,6 +94,10 @@ Arguments readArguments(int argc, char** argv) {
             result.tempo =
                 readNumber(argument, next(), static_cast<int>(kMinTempo), static_cast<int>(kMaxTempo));
             hasTempo = true;
+        } else if (argument == "--knobs") {
+            if (next() != std::to_string(kKnobCount))
+                throw WrongUse("--knobs can only be 16.");
+            result.isAnswer = true;
         } else if (argument == "--reference") {
             result.mode = Arguments::Mode::reference;
         } else if (argument == "--part") {
@@ -125,6 +131,8 @@ Arguments readArguments(int argc, char** argv) {
         throw WrongUse("--tempo is only for --part, --check and --make-preset. A session has its own tempo.");
     if (!result.prompt.empty() && result.mode != Arguments::Mode::makePreset)
         throw WrongUse("--prompt is only for --make-preset.");
+    if (result.isAnswer && result.mode != Arguments::Mode::check)
+        throw WrongUse("--knobs is only for --check.");
     if ((result.mode == Arguments::Mode::render || result.mode == Arguments::Mode::renderPart ||
          result.mode == Arguments::Mode::makePreset) &&
         result.output.empty())
@@ -157,8 +165,10 @@ Session openSession(BackendRegistry& registry, const fs::path& path) {
     return std::move(*loaded.session);
 }
 
-Part readPart(const fs::path& path) {
-    PartImportResult parsed = parsePart(readFile(path));
+Part readPart(const fs::path& path, bool isAnswer = false) {
+    PartImportOptions options;
+    options.acceptsSteps = !isAnswer; // an answer of a model has other rules, see PartImportOptions
+    PartImportResult parsed = parsePart(readFile(path), options);
     if (!parsed.part)
         throw std::runtime_error("The part is not usable. " + parsed.error);
     return std::move(*parsed.part);
@@ -274,8 +284,8 @@ int render(BackendRegistry& registry, const Session& session, const Arguments& a
     return result.problems.empty() ? 0 : kFailure;
 }
 
-int check(Backend& backend, const fs::path& path, int tempo) {
-    const Part part = readPart(path);
+int check(Backend& backend, const fs::path& path, int tempo, bool isAnswer) {
+    const Part part = readPart(path, isAnswer);
     std::printf("%s: %s, %s, %d notes, %s\n", part.title.c_str(), part.pitched ? "pitched" : "drums",
                 displayLength(part.steps).c_str(), countNotes(part), displayName(part.scale).c_str());
 
@@ -286,11 +296,14 @@ int check(Backend& backend, const fs::path& path, int tempo) {
     }
     // The app plays such a part and asks the model for a repair. Here it is a failure, so that the results of
     // quality/measure.sh stay comparable.
+    const auto nameOf = [&](std::size_t knob) {
+        return "knob " + std::to_string(knob + 1) +
+               (part.knobs.hasPages() ? ", " + displayPlace(knob, true) : std::string());
+    };
     std::string silentKnobs;
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
-        if (!result.knobAudible[i])
-            silentKnobs += (silentKnobs.empty() ? "knob " : ", knob ") + std::to_string(i + 1) + " (" +
-                           part.knobs[i].label + ")";
+        if (result.knobEffects[i] == KnobEffect::silent)
+            silentKnobs += (silentKnobs.empty() ? "" : "; ") + nameOf(i) + ", " + part.knobs[i].label;
     if (!silentKnobs.empty()) {
         std::cerr << "The check failed. No audible difference between the minimum and the maximum of "
                   << silentKnobs << ". Use each knob in the code so that it clearly changes the sound.\n";
@@ -299,7 +312,9 @@ int check(Backend& backend, const fs::path& path, int tempo) {
     std::printf("The check passed.\npeak %.4f, rms %.4f, gain %.3f, processor load %.1f %%\n", result.peak,
                 result.rms, result.gain, 100.0 * result.cpuLoad);
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
-        std::printf("knob %zu, %s: changes the sound\n", i + 1, part.knobs[i].label.c_str());
+        std::printf("%s, %s: %s\n", nameOf(i).c_str(), part.knobs[i].label.c_str(),
+                    result.knobEffects[i] == KnobEffect::audible ? "changes the sound"
+                                                                 : "has no effect, because of a locked knob");
     return 0;
 }
 
@@ -313,7 +328,7 @@ int writeText(const fs::path& path, const std::string& text) {
 }
 
 int makePresetFile(Backend& backend, const Arguments& arguments) {
-    if (const int result = check(backend, arguments.input, arguments.tempo); result != 0)
+    if (const int result = check(backend, arguments.input, arguments.tempo, false); result != 0)
         return result;
     TrackVersion version;
     version.part = readPart(arguments.input);
@@ -334,7 +349,7 @@ int run(const Arguments& arguments) {
         throw std::runtime_error("The Csound backend cannot start. " + reason);
     switch (arguments.mode) {
     case Arguments::Mode::check:
-        return check(backend, arguments.input, arguments.tempo);
+        return check(backend, arguments.input, arguments.tempo, arguments.isAnswer);
     case Arguments::Mode::reference:
         std::cout << backend.referenceText();
         return 0;

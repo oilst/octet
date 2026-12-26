@@ -2,6 +2,7 @@
 #include "json_io.h"
 #include "octet/core/JsonReader.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -27,6 +28,9 @@ constexpr double kStepsPerBeat = static_cast<double>(kStepsPerBar) / kBeatsPerBa
 constexpr const char* kProbability = "probability"; // the kinds of a condition
 constexpr const char* kRatio = "ratio";
 constexpr const char* kFirst = "first";
+/// The members of the object with the knob pages, in the order of KnobPage (F7).
+constexpr std::array<const char*, kKnobCount / kKnobsPerPage> kPageMembers{"texture", "shape", "effects",
+                                                                           "filter"};
 
 /// Cuts between characters (Unicode code points), never inside one.
 std::string cutText(const std::string& text, std::size_t maxCharacters) {
@@ -201,7 +205,7 @@ std::optional<StepCondition> readCondition(const Json& value) {
     return condition;
 }
 
-StepSettings readSettingsOfStep(const Json& value, int step, const std::array<Knob, kKnobCount>& knobs) {
+StepSettings readSettingsOfStep(const Json& value, int step, const KnobList& knobs) {
     StepSettings settings;
     settings.step = step;
     settings.shift = readNumber(member(value, "shift"), 0.0, -0.5, 0.5);
@@ -234,7 +238,8 @@ enum class LengthRules {
 };
 
 /// Everything except the code and the step settings.
-Part readPartData(const Json& object, int bars, LengthRules rules, const Scale& defaultScale) {
+Part readPartData(const Json& object, KnobList knobs, int bars, LengthRules rules,
+                  const Scale& defaultScale) {
     const bool hasOwnSteps = rules == LengthRules::ownSteps;
     Part part;
     part.title = readText(member(object, "title"), kMaxTitleLength);
@@ -246,7 +251,7 @@ Part readPartData(const Json& object, int bars, LengthRules rules, const Scale& 
     const int storedSteps = hasOwnSteps ? kMaxStoredSteps : part.steps;
     part.notes = readNotes(member(object, "notes"), storedSteps / kStepsPerBeat);
     part.mutedSteps = readMutedSteps(member(object, "off"), storedSteps);
-    part.knobs = readKnobs(member(object, "knobs"));
+    part.knobs = std::move(knobs);
     return part;
 }
 
@@ -290,12 +295,13 @@ void writePartData(OrderedJson& object, const Part& part) {
     object["knobs"] = writeKnobs(part.knobs);
     object["off"] = part.mutedSteps;
     if (!part.stepSettings.empty())
-        object["stepSettings"] = writeStepSettings(part.stepSettings);
+        object["stepSettings"] = writeStepSettings(part.stepSettings, part.knobs.size());
     object["notes"] = writeNotes(part.notes);
 }
 
+/// The places have a different meaning if the numbers of the knobs are different (F7).
 void applyLockedKnobs(Part& part, const PartImportOptions& options) {
-    if (!options.currentKnobs)
+    if (!options.currentKnobs || options.currentKnobs->size() != part.knobs.size())
         return;
     for (std::size_t i = 0; i < part.knobs.size(); ++i)
         if ((*options.currentKnobs)[i].locked)
@@ -353,6 +359,33 @@ std::string findNotesProblem(const Json& notes, const Part& part, NotesRule rule
     return {};
 }
 
+/// Returns the problem, or an empty text. Members with other names do not count.
+std::string findPagesProblem(const Json& pages) {
+    for (std::size_t i = 0; i < kKnobCount; ++i) {
+        const Json& page = member(pages, pageMember(i).c_str());
+        if (page.is_null())
+            return "The member \"knobs\" has no knob page \"" + pageMember(i) + "\".";
+        if (!page.is_object())
+            return "The knob page \"" + pageMember(i) +
+                   "\" of \"knobs\" must be an object with \"knob1\" to \"knob4\".";
+        if (member(page, knobMember(i).c_str()).is_null())
+            return "The knob page \"" + pageMember(i) + "\" of \"knobs\" has no \"" + knobMember(i) + "\".";
+    }
+    return {};
+}
+
+/// The member "knobs" is a list, or an object with the four knob pages (F7). Turns the object into a list,
+/// and sets `error` if a knob is missing.
+Json listKnobs(const Json& knobs, std::string& error) {
+    if (!knobs.is_object())
+        return knobs;
+    error = findPagesProblem(knobs);
+    Json list = Json::array();
+    for (std::size_t i = 0; i < kKnobCount; ++i)
+        list.push_back(member(member(knobs, pageMember(i).c_str()), knobMember(i).c_str()));
+    return list;
+}
+
 PartImportResult parsePartText(std::string_view text, const PartImportOptions& options) {
     const auto first = text.find('{');
     const auto last = text.rfind('}');
@@ -376,9 +409,16 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
     const auto allNotes = readNotes(notes, std::numeric_limits<double>::infinity());
     const bool hasOwnSteps = options.acceptsSteps && member(*object, "steps").is_number();
     const LengthRules rules = hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars;
-    Part part =
-        readPartData(*object, readBarsOfText(*object, allNotes, options), rules, options.defaultScale);
-    if (options.acceptsSteps) { // the text comes from a track, not from a model
+    // The text comes from a track, or from a model. An answer of a model has 16 knobs. It can have a list,
+    // because an agent tool can ignore the schema.
+    const KnobCounts counts = options.acceptsSteps ? KnobCounts::fourOrSixteen : KnobCounts::sixteen;
+    std::string knobsProblem;
+    const Json knobs = listKnobs(member(*object, "knobs"), knobsProblem);
+    if (knobsProblem.empty())
+        knobsProblem = findKnobsProblem(knobs, counts);
+    Part part = readPartData(*object, readKnobs(knobs, counts), readBarsOfText(*object, allNotes, options),
+                             rules, options.defaultScale);
+    if (options.acceptsSteps) {
         part.stepSettings = readStepSettings(member(*object, "stepSettings"),
                                              hasOwnSteps ? kMaxStoredSteps : part.steps, part.knobs);
         part.mixed = member(*object, "mixed") == true;
@@ -386,7 +426,7 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
     part.code = readVoiceAndFx(*object);
     if (isBlank(codeSection(part.code, "voice")))
         return failure("The track has no voice code.");
-    for (std::string problem : {findPitchedProblem(*object), findKnobsProblem(member(*object, "knobs"))})
+    for (std::string problem : {findPitchedProblem(*object), std::move(knobsProblem)})
         if (!problem.empty())
             return failure(std::move(problem));
     PartImportResult result;
@@ -410,6 +450,14 @@ PartImportResult parsePartText(std::string_view text, const PartImportOptions& o
 } // namespace
 
 namespace jsonio {
+
+std::string pageMember(std::size_t knob) {
+    return kPageMembers[knob / kKnobsPerPage];
+}
+
+std::string knobMember(std::size_t knob) {
+    return "knob" + std::to_string(knob % kKnobsPerPage + 1);
+}
 
 std::string readTitle(const Json& value) {
     std::string title = readText(value, kMaxTitleLength);
@@ -447,8 +495,7 @@ std::vector<int> readMutedSteps(const Json& value, int numSteps) {
     return steps;
 }
 
-std::vector<StepSettings> readStepSettings(const Json& value, int numSteps,
-                                           const std::array<Knob, kKnobCount>& knobs) {
+std::vector<StepSettings> readStepSettings(const Json& value, int numSteps, const KnobList& knobs) {
     std::vector<StepSettings> list;
     if (!value.is_array())
         return list;
@@ -466,7 +513,7 @@ std::vector<StepSettings> readStepSettings(const Json& value, int numSteps,
     return list;
 }
 
-OrderedJson writeStepSettings(const std::vector<StepSettings>& list) {
+OrderedJson writeStepSettings(const std::vector<StepSettings>& list, std::size_t numKnobs) {
     auto result = OrderedJson::array();
     for (const StepSettings& settings : list) {
         OrderedJson object{{"step", settings.step}};
@@ -478,22 +525,25 @@ OrderedJson writeStepSettings(const std::vector<StepSettings>& list) {
             object["condition"] = writeCondition(*settings.condition);
         if (settings.hasValue()) {
             auto& values = object["values"] = OrderedJson::array();
-            for (const auto& value : settings.values)
-                values.push_back(value ? OrderedJson(*value) : OrderedJson());
+            for (std::size_t i = 0; i < numKnobs; ++i)
+                values.push_back(settings.values[i] ? OrderedJson(*settings.values[i]) : OrderedJson());
         }
         result.push_back(std::move(object));
     }
     return result;
 }
 
-std::array<Knob, kKnobCount> readKnobs(const Json& value) {
-    std::array<Knob, kKnobCount> knobs;
+KnobList readKnobs(const Json& value, KnobCounts counts) {
+    const std::size_t entries = value.is_array() ? value.size() : 0;
+    const bool hasPages = counts == KnobCounts::sixteen ||
+                          (counts == KnobCounts::fourOrSixteen && entries > kOldKnobCount);
+    KnobList knobs(hasPages ? kKnobCount : kOldKnobCount);
     for (std::size_t i = 0; i < knobs.size(); ++i)
-        knobs[i] = readKnob(value.is_array() && i < value.size() ? value[i] : Json());
+        knobs[i] = readKnob(i < entries ? value[i] : Json());
     return knobs;
 }
 
-OrderedJson writeKnobs(const std::array<Knob, kKnobCount>& knobs) {
+OrderedJson writeKnobs(const KnobList& knobs) {
     auto list = OrderedJson::array();
     for (const Knob& k : knobs)
         list.push_back({{"label", k.label},
@@ -528,13 +578,20 @@ std::string findPitchedProblem(const Json& object) {
     return member(object, "pitched").is_boolean() ? "" : "The member \"pitched\" must be true or false.";
 }
 
-std::string findKnobsProblem(const Json& knobs) {
-    if (!knobs.is_array() || knobs.size() != static_cast<std::size_t>(kKnobCount))
-        return "The member \"knobs\" must be a list of " + std::to_string(kKnobCount) + " knobs.";
+std::string findKnobsProblem(const Json& knobs, KnobCounts counts) {
+    const std::size_t size = knobs.is_array() ? knobs.size() : 0;
+    const bool hasPages = counts != KnobCounts::four && size == kKnobCount;
+    const bool isOld = counts != KnobCounts::sixteen && size == kOldKnobCount;
+    if (!hasPages && !isOld)
+        return counts == KnobCounts::sixteen
+                   ? "The member \"knobs\" must have the knob pages \"texture\", \"shape\", \"effects\" and "
+                     "\"filter\", each with \"knob1\" to \"knob4\"."
+                   : std::string("The member \"knobs\" must be a list of ") +
+                         (counts == KnobCounts::four ? "4" : "4 or 16") + " knobs.";
     for (std::size_t i = 0; i < knobs.size(); ++i)
         if (!member(knobs[i], "label").is_string() || !member(knobs[i], "min").is_number() ||
             !member(knobs[i], "max").is_number() || !member(knobs[i], "value").is_number())
-            return "Knob " + std::to_string(i + 1) +
+            return displayPlace(i, hasPages) +
                    " must have the text \"label\" and the numbers \"min\", \"max\" and \"value\".";
     return {};
 }
@@ -550,11 +607,11 @@ OrderedJson writeSessionPart(const Part& part) {
 Part readSessionPart(const Json& object, int formatVersion, int sessionBars, const Scale& defaultScale) {
     const int bars = readBars(member(object, "bars"), sessionBars);
     const bool hasOwnSteps = formatVersion >= 2;
-    Part part =
-        readPartData(object, bars, hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars, defaultScale);
+    const KnobCounts counts = formatVersion >= 3 ? KnobCounts::fourOrSixteen : KnobCounts::four;
+    Part part = readPartData(object, readKnobs(member(object, "knobs"), counts), bars,
+                             hasOwnSteps ? LengthRules::ownSteps : LengthRules::fullBars, defaultScale);
     if (hasOwnSteps)
-        part.stepSettings =
-            readStepSettings(member(object, "stepSettings"), kMaxStoredSteps, part.knobs);
+        part.stepSettings = readStepSettings(member(object, "stepSettings"), kMaxStoredSteps, part.knobs);
     else // the session cut a longer part (T6). Its other notes stay
         part.steps = std::min(bars, sessionBars) * kStepsPerBar;
     part.mixed = member(object, "mixed") == true;

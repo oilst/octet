@@ -1,3 +1,4 @@
+#include "SixteenKnobs.h"
 #include "octet/core/PartJson.h"
 #include "octet/core/SessionCodec.h"
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <set>
 
 using namespace octet;
+using namespace octet::test;
 using Json = nlohmann::json;
 
 namespace {
@@ -37,6 +39,12 @@ Json toVersion1(Json json) {
             version["part"].erase("steps");
             version["part"].erase("stepSettings");
         }
+    return json;
+}
+
+/// The session as Octet wrote it before F7. All parts must have 4 knobs.
+Json toVersion2(Json json) {
+    json["version"] = 2;
     return json;
 }
 
@@ -150,6 +158,65 @@ TEST_CASE("Saving and loading a session loses nothing (D4, H6)") {
     CHECK(saveSession(*result.session) == saveSession(session));
 }
 
+/// The third version of the first track has 16 knobs and a step value for each of them.
+Session makeSessionWithPages() {
+    Session session = makeSession();
+    Part& part = session.tracks[0].versions[2].part;
+    part.knobs = makeSixteenKnobs();
+    part.knobs[4].locked = part.knobs[15].locked = true;
+    part.stepSettings.clear();
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
+        part.stepSettings.push_back(
+            makeStepValue(static_cast<int>(3 * i), i, part.knobs[i].fromNormalised(1.0 / 3.0)));
+    return session;
+}
+
+TEST_CASE("A session with sounds of 4 and of 16 knobs loses nothing (D4, F7)") {
+    const Session session = makeSessionWithPages();
+    const std::string text = saveSession(session);
+    CHECK(loadSession(text).session == session);
+    const Json json = Json::parse(text);
+    CHECK(json["version"] == 3);
+    const Json& versions = json["tracks"][0]["versions"];
+    CHECK(versions[1]["part"]["knobs"].size() == 4);
+    CHECK(versions[1]["part"]["stepSettings"][0]["values"].size() == 4);
+    CHECK(versions[2]["part"]["knobs"].size() == 16);
+    CHECK(versions[2]["part"]["stepSettings"][15]["values"].size() == 16);
+}
+
+TEST_CASE("A session of version 2 opens without a loss (D4, F7)") {
+    const Session session = makeSession(); // all parts have 4 knobs
+    Json json = toVersion2(toJson(session));
+    CHECK(load(json) == session);
+    // Such a file never has more knobs. A version of today would read them as 16.
+    Json& part = json["tracks"][0]["versions"][0]["part"];
+    part["knobs"].push_back(part["knobs"][2]);
+    CHECK(load(json) == session);
+    json["version"] = 1;
+    CHECK(load(json).tracks[0].versions[0].part.knobs == session.tracks[0].versions[0].part.knobs);
+}
+
+TEST_CASE("In version 3, the length of the list gives the number of the knobs (F7)") {
+    Json json = toJson(makeSessionWithPages());
+    auto& knobs = json["tracks"][0]["versions"][2]["part"]["knobs"];
+    const Json all = knobs;
+    const KnobList expected = makeSessionWithPages().tracks[0].versions[2].part.knobs;
+    for (std::size_t count = 0; count <= 20; ++count) {
+        CAPTURE(count);
+        knobs = Json::array();
+        for (std::size_t i = 0; i < count; ++i)
+            knobs.push_back(all[i % all.size()]);
+        const KnobList loaded = load(json).tracks[0].versions[2].part.knobs;
+        CHECK(loaded.size() == (count <= 4 ? 4 : 16));
+        for (std::size_t i = 0; i < loaded.size(); ++i)
+            CHECK(loaded[i] == (i < count ? expected[i] : Knob{}));
+    }
+    for (const Json& wrong : {Json(), Json(16), Json::object(), Json("knobs")}) { // a session always opens
+        knobs = wrong;
+        CHECK(load(json).tracks[0].versions[2].part.knobs == KnobList());
+    }
+}
+
 TEST_CASE("New and empty sessions round trip") {
     CHECK(loadSession(saveSession(makeNewSession("csound"))).session == makeNewSession("csound"));
     CHECK(loadSession(saveSession(Session{})).session == Session{});
@@ -240,6 +307,7 @@ TEST_CASE("A sound that is for the other kind of notes stays in the file (F3)") 
     CHECK(parsePart(writePart(part, "")).part->mixed); // also in a copied track
     PartImportOptions answerOfModel;
     answerOfModel.acceptsSteps = false;
+    part.knobs = KnobList(kKnobCount);
     CHECK_FALSE(parsePart(writePart(part, ""), answerOfModel).part->mixed);
 }
 
@@ -257,8 +325,8 @@ TEST_CASE("The file tells if no version of the user played before (F4)") {
 
 TEST_CASE("The file starts with the format and has a stable order") {
     const std::string text = saveSession(makeSession());
-    CHECK(text.find("\"format\": \"octet-session\"") < text.find("\"version\": 2"));
-    CHECK(text.find("\"version\": 2") < text.find("\"tempo\""));
+    CHECK(text.find("\"format\": \"octet-session\"") < text.find("\"version\": 3"));
+    CHECK(text.find("\"version\": 3") < text.find("\"tempo\""));
     CHECK(text.find("\"tempo\"") < text.find("\"tracks\""));
 }
 
@@ -302,10 +370,10 @@ TEST_CASE("Text that is not an Octet session fails with a message") {
          {"", "text", "{", "[]", "null", "{}", "{\"format\":\"other\",\"version\":1}",
           "{\"format\":\"octet-session\"}", "{\"format\":\"octet-session\",\"version\":\"1\"}",
           "{\"format\":\"octet-session\",\"version\":0}", "{\"format\":\"octet-session\",\"version\":0.5}",
-          "{\"format\":\"octet-session\",\"version\":3}", "{\"format\":\"octet-session\",\"version\":1e300}"})
+          "{\"format\":\"octet-session\",\"version\":4}", "{\"format\":\"octet-session\",\"version\":1e300}"})
         requireFailure(text);
     requireFailure(std::string(500'000, '['));
-    const auto newer = loadSession("{\"format\":\"octet-session\",\"version\":3}");
+    const auto newer = loadSession("{\"format\":\"octet-session\",\"version\":4}");
     CHECK(newer.error == "A newer version of Octet made this session. Update Octet to open it.");
 }
 
@@ -516,7 +584,7 @@ TEST_CASE("A session of version 1 plays the same steps as before (T6)") {
             CHECK(stepsWith(partBars, sessionBars) == std::min(partBars, sessionBars) * 16);
 }
 
-TEST_CASE("The notes after the bars of a part stay only in version 2") {
+TEST_CASE("The notes after the bars of a part stay from version 2 on") {
     const auto partOf = [](const Json& json) { return load(json).tracks[0].versions[0].part; };
     Json json = toJson(makeSession());
     auto& part = json["tracks"][0]["versions"][0]["part"];

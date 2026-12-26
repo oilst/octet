@@ -165,6 +165,35 @@ TEST_CASE("A session that opens while the host runs gets the tempo of the host")
     CHECK(host.tempo() == std::min(hostTempo, kMaxTempo));
 }
 
+// --- sounds with 4 and with 16 knobs ---
+
+TEST_CASE("Only a plugin tells that automation moves different knobs (F7)") {
+    using Type = juce::AudioProcessor;
+    const auto type =
+        GENERATE(Type::wrapperType_VST3, Type::wrapperType_AudioUnit, Type::wrapperType_Standalone);
+    Host host(type);
+    host.prepare();
+    Session session = host.session();
+    TrackVersion old = levelVersion(1, "0.5", 0.5);
+    old.part.knobs[0].locked = true;
+    session.tracks.resize(1);
+    session.tracks[0].versions = {old};
+    session.tracks[0].currentVersion = 0;
+    host.setState(saveSession(session));
+    host.waitUntilIdle();
+    Part part = old.part;
+    part.knobs = KnobList(kKnobCount);
+    const auto id = session.tracks[0].id;
+    std::string message;
+    host.processor->editSession([&](SessionController& c) { c.importPart(id, writePart(part, "")); });
+    host.waitUntilIdle();
+    host.processor->editSession([&](SessionController& c) { message = c.status(id).message; });
+    CAPTURE(message);
+    CHECK(message.starts_with("This version has 16 knobs. The locks of version 1 are not in it."));
+    CHECK((message.find(" Automation of the knobs 1 to 4 now moves the Texture knobs.") !=
+           std::string::npos) == (type != Type::wrapperType_Standalone));
+}
+
 // --- state ---
 
 TEST_CASE("The plugin gives a state that it cannot read back to the host") { // H6

@@ -41,7 +41,8 @@ struct NoteEvent {
 /// The values that a step gives to some knobs. They replace the normal values while they act.
 struct StepValues {
     std::array<double, kKnobCount> value{}; // native units; 0 for a knob without a value
-    std::uint8_t mask = 0;                  // bit i: knob i has a value
+    std::uint16_t mask = 0;                 // bit i: knob i has a value
+    static_assert(kKnobCount <= 16);
     bool operator==(const StepValues&) const = default;
 
     bool has(std::size_t knob) const noexcept { return ((mask >> knob) & 1U) != 0; }
@@ -105,14 +106,21 @@ struct CheckRequest {
     const std::atomic<bool>* cancelled = nullptr; // optional
 };
 
+/// What a knob does to the sound (K7).
+enum class KnobEffect {
+    audible,
+    hiddenByLock, // it is audible only if a locked knob has a different value
+    silent
+};
+
 struct CheckResult { // B4
     bool ok = false;
     std::string error; // for the user and for the repair round
     double rms = 0.0;  // of the raw output, before gain
     double peak = 0.0;
-    double gain = 1.0;                          // proposed Part::gain (G8)
-    double cpuLoad = 0.0;                       // render time divided by audio time
-    std::array<bool, kKnobCount> knobAudible{}; // K7
+    double gain = 1.0;                               // proposed Part::gain (G8)
+    double cpuLoad = 0.0;                            // render time divided by audio time
+    std::array<KnobEffect, kKnobCount> knobEffects{}; // if ok, for each knob of the part
 };
 
 struct LoadResult {

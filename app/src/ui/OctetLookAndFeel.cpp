@@ -40,12 +40,20 @@ void drawDropdown(juce::Graphics& g, const juce::Component& component, juce::Col
 
 } // namespace
 
-void drawFocus(juce::Graphics& g, const juce::Component& component, float radius) {
-    if (!component.hasKeyboardFocus(false))
-        return;
-    g.setColour(theme::accent);
-    g.drawRoundedRectangle(component.getLocalBounds().toFloat().reduced(theme::strokeFocus * 0.5f), radius,
-                           theme::strokeFocus);
+void drawFocus(juce::Graphics& g, const juce::Component& component, float radius, FocusGround ground) {
+    if (component.hasKeyboardFocus(false))
+        drawFocusFrame(g, component.getLocalBounds().toFloat(), radius, theme::strokeFocus, ground);
+}
+
+void drawFocusFrame(juce::Graphics& g, juce::Rectangle<float> area, float radius, float stroke,
+                    FocusGround ground) {
+    const bool isOnFill = ground == FocusGround::lightFill;
+    if (isOnFill) {
+        g.setColour(theme::background);
+        g.drawRoundedRectangle(area.reduced(stroke + 0.5f), radius, 1.0f);
+    }
+    g.setColour(isOnFill ? theme::text : theme::accent);
+    g.drawRoundedRectangle(area.reduced(stroke * 0.5f), radius, stroke);
 }
 
 /// The other shapes can be behind the diamond, so it has an edge in the colour of the background.
@@ -61,6 +69,17 @@ void drawDiamond(juce::Graphics& g, juce::Rectangle<float> area, bool isOutline)
         g.strokePath(diamond, juce::PathStrokeType(1.0f));
     else
         g.fillPath(diamond);
+}
+
+void drawLock(juce::Graphics& g, juce::Point<float> centre, float width) {
+    const float scale = width / 6.0f;
+    const auto body =
+        juce::Rectangle<float>(width, 4.5f * scale).withCentre(centre.translated(0.0f, 1.5f * scale));
+    juce::Path shackle;
+    shackle.addCentredArc(body.getCentreX(), body.getY(), 2.0f * scale, 2.8f * scale, 0.0f,
+                          -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
+    g.fillRect(body);
+    g.strokePath(shackle, juce::PathStrokeType(1.0f));
 }
 
 void makeSectionTitle(juce::Label& label, const juce::String& text) {
@@ -123,7 +142,8 @@ void OctetLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& but
     g.fillRoundedRectangle(area, radius);
     g.setColour(theme::line.withMultipliedAlpha(enabled ? 1.0f : 0.6f));
     g.drawRoundedRectangle(area, radius, 1.0f);
-    drawFocus(g, button, radius);
+    drawFocus(g, button, radius,
+              colour.getPerceivedBrightness() > 0.5f ? FocusGround::lightFill : FocusGround::dark);
 }
 
 void OctetLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool) {

@@ -32,6 +32,7 @@ constexpr std::size_t kColumns = 6;
 constexpr std::string_view kProblemStart = "Octet reported this problem:\n";
 constexpr std::string_view kProblemEnd = "\n\nYour previous answer was:\n";
 constexpr std::string_view kSilentKnob = "does not change the sound";
+constexpr std::string_view kSilentKnobs = "These knobs do not change the sound: "; // F7
 constexpr const char* kNotUsable = "The first answer had no usable format.";
 
 // --- the prompts ---
@@ -254,6 +255,35 @@ std::string problemIn(const std::string& repairPrompt) {
     return repairPrompt.substr(from, end == std::string::npos ? end : end - from);
 }
 
+bool hasSilentKnob(std::string_view text) {
+    return text.find(kSilentKnob) != std::string_view::npos ||
+           text.find(kSilentKnobs) != std::string_view::npos;
+}
+
+/// Counts the silent knobs of each knob page in a repair request or in the message of a track. Each knob is
+/// there with its place: `Filter 2 (Reso)`, or for the model `Filter 2 (kK14, "Reso")`. An error of the
+/// check also has the second form, so only the text after the knob tells the difference. A label has 12
+/// characters, thus 48 bytes at most.
+std::array<int, kKnobPages.size()> silentKnobsIn(std::string_view text) {
+    std::array<int, kKnobPages.size()> counts{};
+    if (!hasSilentKnob(text))
+        return counts;
+    for (int knob = 0; knob < kKnobCount; ++knob) {
+        const std::string place = displayPlace(static_cast<std::size_t>(knob), true) + " (";
+        const std::string variable = "kK" + std::to_string(knob + 1) + ", \"";
+        for (std::size_t at = text.find(place); at != std::string_view::npos; at = text.find(place, at + 1)) {
+            const std::string_view rest = text.substr(at + place.size());
+            const std::size_t end = rest.find("\") does not change the sound.");
+            const bool isForModel = rest.starts_with(variable);
+            if (isForModel && (end == std::string_view::npos || end > variable.size() + 48))
+                continue;
+            ++counts[static_cast<std::size_t>(knob / kKnobsPerPage)];
+            break;
+        }
+    }
+    return counts;
+}
+
 std::optional<WaitPhase> waitPhase(TrackPhase phase) {
     switch (phase) {
     case TrackPhase::reading:
@@ -346,7 +376,7 @@ private:
             result_.answers.push_back(hasAnswer(i) ? exchanges[i].answer->text : std::string());
         result_.usedAudio = hasAnswer(1) && exchanges[1].answer->usedAudio;
         // The message is about the part that plays at the end.
-        const bool isGood = result_.plays && result_.message.find(kSilentKnob) == std::string::npos;
+        const bool isGood = result_.plays && !hasSilentKnob(result_.message);
         if (exchanges.size() >= 3) {
             result_.first = Check::fail;
             result_.firstProblem = problemIn(exchanges[2].request.prompt);
@@ -363,6 +393,9 @@ private:
             result_.firstProblem =
                 kNotUsable + (result_.firstProblem.empty() ? "" : " " + result_.firstProblem);
         }
+        result_.firstSilentKnobs = silentKnobsIn(result_.firstProblem);
+        if (result_.plays)
+            result_.lastSilentKnobs = silentKnobsIn(result_.message);
     }
 
     const std::size_t index_;
@@ -448,6 +481,29 @@ std::string reportLine(const std::string& title, std::size_t wanted,
                   rate(summary.passes, summary.count).c_str(),
                   format("%.1f s", summary.toFirst.median).c_str(),
                   format("%.1f s", summary.toEnd.median).c_str());
+}
+
+using SilentKnobs = std::array<int, kKnobPages.size()> MeasuredTrack::*;
+
+/// F7: shows which knob page is difficult for the model.
+std::string silentKnobTable(const std::vector<MeasuredTrack>& tracks) {
+    constexpr const char* kLine = "%-20s  %-9s %-9s %-9s %s\n";
+    const auto line = [&](const char* title, SilentKnobs knobs) {
+        std::array<std::string, kKnobPages.size()> sums;
+        for (std::size_t page = 0; page < sums.size(); ++page) {
+            int sum = 0;
+            for (const MeasuredTrack& track : tracks)
+                sum += (track.*knobs)[page];
+            sums[page] = std::to_string(sum);
+        }
+        return format(kLine, title, sums[0].c_str(), sums[1].c_str(), sums[2].c_str(), sums[3].c_str());
+    };
+    const auto pageName = [](std::size_t page) { return std::string(name(kKnobPages[page])); };
+    return "\n" +
+           format(kLine, "Silent knobs", pageName(0).c_str(), pageName(1).c_str(), pageName(2).c_str(),
+                  pageName(3).c_str()) +
+           line("First try", &MeasuredTrack::firstSilentKnobs) +
+           line("At the end", &MeasuredTrack::lastSilentKnobs);
 }
 
 /// A provider can give the request to a different model, for example if the first one refuses it.
@@ -703,6 +759,7 @@ std::string describe(const MeasuredRun& run) {
             "Tracks from a different model than the selected one: %d. The gate counts them as failures. "
             "See results.tsv.\n",
             others);
+    text += silentKnobTable(tracks);
     if (!run.result.isComplete())
         text += "\nTHE RUN IS NOT COMPLETE: " + std::to_string(tracks.size()) + " of " +
                 std::to_string(run.rows.size()) + " prompts. " + run.result.stopReason + "\n";

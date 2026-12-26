@@ -1,0 +1,58 @@
+{
+  "title": "Dub chords",
+  "pitched": true,
+  "voice": "kdet = semitone(0.5 * kK2)\nkshape = 0.01 + 0.49 * kK1\na1 vco2 0.25, iFreq, 4, kshape\na2 vco2 0.25, iFreq * kdet, 4, kshape\na3 vco2 0.25, iFreq / kdet, 4, kshape\nasub oscili 0.4, iFreq * 0.5\nanz noise 2.5, 0\nanz butterlp anz, 2000\naenv linsegr 0, 0.002 + iK5, 1, iK6, iK7, iK8, 0\nasig = (a1 + a2 + a3 + asub * kK3 + anz * kK4) * aenv * iVel\nkfe transeg 1, 0.25, -4, 0\nitop = (sr < 45000 ? sr * 0.35 : 16000)\nkcut limit kK13 * octave(4 * kK15 * kfe), 60, itop\nasig moogladder asig, kcut, kK14\naL = asig * (1 + kK14)\naR = aL",
+  "fx": "aL zdf_2pole aL, kK16, 0.7071, 1\naR = aL\nadly = 11 + 5 * oscili(1, 0.4)\nach vdelay3 aL, adly, 30\nach = (ach - aL * 0.3) * kK9\naL = aL / (1 + 0.5 * kK9)\naR = aL + ach\naL = aL - ach\nktime portk kBeat * 0.75, 0.05, 0.4\nadl delayr 3\natl deltapi ktime\ndelayw aL + atl * kK11\nadr delayr 3\natr deltapi ktime\ndelayw aR + atr * kK11\naL = aL + atl * kK10\naR = aR + atr * kK10\naWL, aWR reverbsc aL, aR, 0.8, 8000\naL = aL + aWL * kK12\naR = aR + aWR * kK12",
+  "notes": [
+    {"t": 1.5, "dur": 0.3, "note": 51, "vel": 0.75},
+    {"t": 1.5, "dur": 0.3, "note": 55, "vel": 0.75},
+    {"t": 1.5, "dur": 0.3, "note": 58, "vel": 0.75},
+    {"t": 1.5, "dur": 0.3, "note": 62, "vel": 0.75},
+    {"t": 3.5, "dur": 0.3, "note": 51, "vel": 0.75},
+    {"t": 3.5, "dur": 0.3, "note": 55, "vel": 0.75},
+    {"t": 3.5, "dur": 0.3, "note": 58, "vel": 0.75},
+    {"t": 3.5, "dur": 0.3, "note": 62, "vel": 0.75},
+    {"t": 5.5, "dur": 0.3, "note": 51, "vel": 0.75},
+    {"t": 5.5, "dur": 0.3, "note": 55, "vel": 0.75},
+    {"t": 5.5, "dur": 0.3, "note": 58, "vel": 0.75},
+    {"t": 5.5, "dur": 0.3, "note": 62, "vel": 0.75},
+    {"t": 9.5, "dur": 0.3, "note": 51, "vel": 0.75},
+    {"t": 9.5, "dur": 0.3, "note": 55, "vel": 0.75},
+    {"t": 9.5, "dur": 0.3, "note": 58, "vel": 0.75},
+    {"t": 9.5, "dur": 0.3, "note": 62, "vel": 0.75},
+    {"t": 11.5, "dur": 0.3, "note": 51, "vel": 0.75},
+    {"t": 11.5, "dur": 0.3, "note": 55, "vel": 0.75},
+    {"t": 11.5, "dur": 0.3, "note": 58, "vel": 0.75},
+    {"t": 11.5, "dur": 0.3, "note": 62, "vel": 0.75},
+    {"t": 13.5, "dur": 0.3, "note": 53, "vel": 0.75},
+    {"t": 13.5, "dur": 0.3, "note": 56, "vel": 0.75},
+    {"t": 13.5, "dur": 0.3, "note": 60, "vel": 0.75},
+    {"t": 13.5, "dur": 0.3, "note": 63, "vel": 0.75}
+  ],
+  "knobs": {
+    "texture": {
+      "knob1": {"label": "Wave", "min": 0, "max": 1, "value": 0, "unit": "%"},
+      "knob2": {"label": "Detune", "min": 0, "max": 1, "value": 0.28, "unit": "%"},
+      "knob3": {"label": "Sub", "min": 0, "max": 1, "value": 0, "unit": "%"},
+      "knob4": {"label": "Noise", "min": 0, "max": 1, "value": 0.02, "unit": "%"}
+    },
+    "shape": {
+      "knob1": {"label": "Attack", "min": 0, "max": 0.2, "value": 0.002, "unit": "s"},
+      "knob2": {"label": "Decay", "min": 0.05, "max": 2, "value": 0.3, "unit": "s"},
+      "knob3": {"label": "Sustain", "min": 0, "max": 1, "value": 0.15, "unit": "%"},
+      "knob4": {"label": "Release", "min": 0.05, "max": 2.5, "value": 0.5, "unit": "s"}
+    },
+    "effects": {
+      "knob1": {"label": "Chorus", "min": 0, "max": 0.8, "value": 0.1, "unit": "%"},
+      "knob2": {"label": "Dry/wet", "min": 0, "max": 0.9, "value": 0.45, "unit": "%"},
+      "knob3": {"label": "Feedback", "min": 0, "max": 0.88, "value": 0.55, "unit": "%"},
+      "knob4": {"label": "Room", "min": 0, "max": 0.8, "value": 0.25, "unit": "%"}
+    },
+    "filter": {
+      "knob1": {"label": "Cutoff", "min": 250, "max": 5000, "value": 900, "unit": "Hz"},
+      "knob2": {"label": "Reso", "min": 0, "max": 0.9, "value": 0.2, "unit": "%"},
+      "knob3": {"label": "Env", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+      "knob4": {"label": "Low cut", "min": 30, "max": 1200, "value": 30, "unit": "Hz"}
+    }
+  }
+}

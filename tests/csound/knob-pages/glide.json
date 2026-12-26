@@ -1,0 +1,32 @@
+{
+ "title": "Glide",
+ "pitched": true,
+ "voice": "aL = iFreq * iVel / 1000\naR = iVel",
+ "fx": "kvel = k(aR)\nkgate = (kvel > 0 ? 1 : 0)\nkfreq init 100\nkfreq = (kvel > 0 ? k(aL) * 1000 / kvel : kfreq)\nkglide portk kfreq, kK4, 100\nasaw vco2 0.4, kglide\napul vco2 0.4, kglide, 2, 0.5\nasub oscili 0.5, kglide * 0.5\nasig = asaw * (1 - kK1) + apul * kK1 + asub * kK2\namod oscili 1, kglide * 2\nasig butterhp asig * (1 + kK3 * amod), 15\nkopen lagud kgate, 0.002 + kK5, kK8, 0\nkslow lagud kgate, kK6, kK8, 0\nkacc lagud kvel, 0.005, 0.1, 0\nitop = (sr < 45000 ? sr * 0.35 : 16000)\nkcut limit kK13 * octave(4 * kK15 * (kopen - kslow) + 3 * kK16 * (kacc - 0.5)), 40, itop\nasig K35_lpf asig, kcut, 1 + 8 * kK14\nkamp = kopen * (1 - 0.7 * kslow) * (1 - kK7 + kK7 * kacc)\nasig = asig * a(kamp)\nkdrive = 1 + 9 * kK9\nasig = tanh(asig * kdrive) / (1 + 2 * kK9)\nadum delayr 2\natap deltapi kBeat * 0.75\ndelayw asig + atap * kK11\naWL, aWR reverbsc asig, asig, 0.75, 6000\naL = asig + atap * kK10 + aWL * kK12\naR = asig + atap * kK10 * 0.7 + aWR * kK12",
+ "notes": [
+  {"t": 0, "dur": 0.5, "note": 36, "vel": 0.8},
+  {"t": 0.5, "dur": 0.25, "note": 48, "vel": 0.6},
+  {"t": 0.75, "dur": 0.5, "note": 39, "vel": 1},
+  {"t": 1.5, "dur": 0.25, "note": 36, "vel": 0.7},
+  {"t": 2, "dur": 0.75, "note": 43, "vel": 0.8},
+  {"t": 2.75, "dur": 0.25, "note": 36, "vel": 0.5}
+ ],
+ "knobs": [
+  {"label": "Wave", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+  {"label": "Sub", "min": 0, "max": 1, "value": 0.3, "unit": "%"},
+  {"label": "Growl", "min": 0, "max": 1, "value": 0.1, "unit": "%"},
+  {"label": "Glide", "min": 0.002, "max": 0.15, "value": 0.03, "unit": "s"},
+  {"label": "Attack", "min": 0, "max": 0.1, "value": 0.002, "unit": "s"},
+  {"label": "Decay", "min": 0.03, "max": 1, "value": 0.2, "unit": "s"},
+  {"label": "Accent", "min": 0, "max": 1, "value": 0.5, "unit": "%"},
+  {"label": "Release", "min": 0.01, "max": 0.5, "value": 0.05, "unit": "s"},
+  {"label": "Drive", "min": 0, "max": 1, "value": 0.2, "unit": "%"},
+  {"label": "Echo", "min": 0, "max": 0.7, "value": 0.15, "unit": "%"},
+  {"label": "Repeats", "min": 0, "max": 0.85, "value": 0.4, "unit": "%"},
+  {"label": "Room", "min": 0, "max": 0.6, "value": 0.08, "unit": "%"},
+  {"label": "Cutoff", "min": 80, "max": 5000, "value": 500, "unit": "Hz"},
+  {"label": "Reso", "min": 0, "max": 1, "value": 0.45, "unit": "%"},
+  {"label": "Env", "min": 0, "max": 1, "value": 0.5, "unit": "%"},
+  {"label": "Velocity", "min": 0, "max": 1, "value": 0.4, "unit": "%"}
+ ]
+}

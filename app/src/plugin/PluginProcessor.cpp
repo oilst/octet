@@ -52,7 +52,10 @@ PluginProcessor::PluginProcessor(std::shared_ptr<ModelConnection> connection, ju
     : AudioProcessor(makeBuses()), registry_(makeRegistry()), parameters_(*this),
       gate_(registry_, engine_, parameters_), connection_(std::move(connection)),
       presets_(std::move(presetFolder)), usesInternalTransport_(wrapperType == wrapperType_Standalone) {
-    gate_.edit([](SessionController& controller) { controller.loadExampleSession(); });
+    gate_.edit([this](SessionController& controller) {
+        controller.setPlugin(wrapperType != wrapperType_Standalone);
+        controller.loadExampleSession();
+    });
     startTimerHz(kUpdatesPerSecond);
 }
 

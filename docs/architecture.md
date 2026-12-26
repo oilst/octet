@@ -49,6 +49,14 @@ A `TrackParameter` holds its value and the mark "the host changed it" in one ato
 of the session at the same moment thus cannot remove each other. The host change wins. Before a new program goes to the
 engine, the controller writes the knob values of the new version into the parameters.
 
+The host has 320 parameters: 20 for each track, with 16 knobs (F7). A sound can have 4 or 16 knobs. `KnobList` holds
+them and always has memory for 16, so all loops on the audio thread have a fixed size. A parameter without a knob has a
+neutral name, for example `T2 Knob 5`, and no effect.
+
+Rule for K5: never remove a parameter, never change its id, and never insert a parameter before an old one. Each new set
+gets the next version hint and its own groups at the end. An Audio Unit sorts its list by the version hint, and a VST3
+uses the order of the groups. The tests compare the first 128 parameters with a stored list.
+
 ## Recording
 
 The standalone app records its output to a WAV file with full bars (A4). [F1](specs/F1-record.md) has all rules.
@@ -91,7 +99,7 @@ beat 0. A probability is not a random generator: it is a fixed function of the t
 renders are thus equal, and a jump gives the same notes as continuous playback (H2, H3). All repeats of a step share its
 condition.
 
-A step can also have its own values for the four knobs. They act until the next step that is active. A step is active if
+A step can also have its own value for each knob. The value acts until the next step that is active. A step is active if
 it is not muted, if it has a note or a value, and if its condition is true. The engine has no history of these values.
 `stepValuesAt` finds the last active step from the position, and goes back through 8 lengths of the track at most.
 Before that, the normal values act. The backend gets the step values in `RenderBlock`, beside the normal values of the
@@ -134,7 +142,9 @@ or with a key, a click or a loss of the focus. The host hears only of an edit th
 A different session can have tracks and versions with the same numbers. For this reason,
 `SessionController::sessionNumber` is a part of the view. With a new number, the selection of the step, all open drags
 and all open value fields end. An edit of a step, a movement of a knob, a fader or the tempo, a choice in a list of the
-header, and a new text of the prompt do nothing if they come from an older view.
+header, and a new text of the prompt do nothing if they come from an older view. The same applies to the answer to the
+question about a different backend. A knob also compares the number of the version, because the same place can have a
+different knob in a new version (F7).
 
 Command+Z and Shift+Command+Z in the editor use this history. If a text field has the focus, the keys act only on its
 text.
@@ -146,6 +156,12 @@ session. A paste is one edit. It keeps a step value only if both versions have t
 (`Knob::hasSameMeaning`, the rule of F3 and F4). `TrackActions` has the copy, so it goes away with the window. The strip
 of the steps uses the keys for the step at the cursor. `PluginEditor` uses them for the selected step in all other
 places, and gives them to the host if no step is selected.
+
+A pad, the page "Track" and the page "Step" show the four knobs of one knob page (F7). `TrackActions` has the selected
+knob page of each track, so it goes away with the window. `selectKnobPage` changes the controls directly and not with
+the next update, so the next event of the mouse or a key acts on the knobs that the user sees. Before this, an open drag
+of a knob ends on its first parameter. `KnobPageButtons` in the side panel and `KnobPageStrip` on a pad are the controls
+for the selection. `KnobPageText.h` has their common texts, keys and marks.
 
 The side panel has the pages "Track" and "Step". `SidePanel` shows `StepPage` while a step is selected, and gives it the
 places of the title, the message and the large knobs, so they do not move. `StepPage` reads the same
@@ -173,8 +189,10 @@ places of the title, the message and the large knobs, so they do not move. `Step
    tracks and the locked knobs (G3, K4). If the checkbox "Match harmony to existing tracks" is on, it also has the
    exact notes of the other pitched tracks that the user hears at this moment (F2). The new part gets the length of the
    session, but 4 bars at most. The instructions have the answer format and the reference text of the backend. They are
-   the same for each track, so a provider can keep them in a cache. If "Adapt current sound" is on, the request also has
-   the code, the notes and the knobs of the version that was current at the click (F4).
+   the same for each track, so a provider can keep them in a cache. The answer has an object with the four knob pages, so
+   the schema forces 16 knobs (F7). `parsePart` refuses an answer with 4. If "Adapt current sound" is on, the request
+   also has the code, the notes and the knobs of the version that was current at the click (F4). A sound with 4 knobs
+   goes out as a list, and the request tells the model to put them on the knob pages. Its locks do not go out (F7).
 3. **Checking.** The part goes through the steps of the next section.
 4. **Repairing.** If the answer has a wrong structure or if the check fails, the model gets the reason and its last
    answer one time (G6). The new part goes through the check again.
@@ -183,15 +201,24 @@ If a generation fails, the version before continues, and the state of the track 
 limit of 150 seconds stop the request (G10). If the user selects "Work without a model", all generations stop, so no more
 text goes to a provider.
 
-If a knob of the first part does nothing, the part plays, and the model repairs it at the same time (K7). The state of
-the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the track starts again,
-so its first note is complete. If the user changed a knob, a note or a step in the meantime, or selected a different
-version, the repaired part goes only into the version list. If it is not better, Octet drops it.
+If a knob of the first part does nothing, the part plays, and the model repairs it at the same time (K7). A knob that
+has no effect only because of a locked knob starts no repair. The repaired part must have fewer silent knobs. The state
+of the track is "repairing". `update()` changes to the repaired part in the last 0.1 seconds before the track starts
+again, so its first note is complete. If the user changed a knob, a note or a step in the meantime, or selected a
+different version, the repaired part goes only into the version list. If it is not better, Octet drops it.
 
 A track has two places for changes: one for the generation, and one for the changes of the user (a version from the
 list, an example, a pasted part, a preset). They do not stop each other. The locked knobs come from the version that was
-current when the generation started (K4). The version list has 10 versions at most for each backend. If a new version
-arrives, the oldest one goes, but never the current one or one that a change still needs.
+current when the generation started (K4).
+
+A lock goes into a new version only if both sounds have the same number of knobs (F7). The same is true for the step
+values, because the places of 4 and of 16 knobs do not have the same meaning. `noteKnobCount` compares the source with
+the new version, and the track tells what is lost (`knobCountNote`). The version before keeps its locks and step values.
+In a plugin, the message also tells that the automation of an old sound now moves different knobs.
+
+The version list has 10 versions at most for each backend. If a new version arrives, the oldest one goes, but never the
+current one or one that a change still needs. The source of the new version also stays, because the message about the
+locks names it (`addNewVersion`).
 
 [GenerationPrompt.cpp](../core/src/GenerationPrompt.cpp) has all texts that go to a model. The texts of the user are in
 JSON quotes, and the instructions tell the model to read them as data. The title and the prompt of a pasted part or of a
@@ -288,6 +315,8 @@ load:  PresetStore ── menu of TrackActions ── SessionController::loadPre
 
 - `parsePreset` uses the same readers as a session and a pasted part (`json_io.h`), so the limits are the same. It
   refuses a preset without a member that changes the music, and it never guesses such a member.
+- A preset has the version 2 only if its sound has 16 knobs. All others keep the version 1, so an older Octet can load
+  them (F7).
 - `Part::pitched` is the kind of the notes. If a preset brings only one half, the sound can be for the other kind.
   `Part::mixed` tells this, so the next preset gives the correct message.
 - `joinPreset` makes a complete version. The half that is not in the preset comes from the version that the track plays.
@@ -348,6 +377,12 @@ A request can have an audio clip (`ModelRequest::clip`, F5):
    a shorter part repeats in the two bars, and the notes after its end do not count. The shifts and the retrigs
    play. The muted steps and the steps with a condition always play, because the user can switch them on at any time.
    The step values act only in the measurement of the load. In the check, they would hide a knob (K7).
+   The knobs have their own tests in [PartCheck.cpp](../backends/csound/src/PartCheck.cpp) (F7):
+   - Each knob moves alone. It gets one complete render at its minimum and one at its maximum. They also find errors and
+     too much load. A different knob at its end could hide an error.
+   - A silent knob gets a second test with the other knobs in the middle. The result for each knob is a `KnobEffect`.
+   - Four threads at most use their instruments again. If a used instrument fails, a new one repeats the render, so the
+     result is always the same (H3). The check stops after 60 seconds or after Cancel.
 5. The instrument is loaded on the worker, then switched in.
 
 If one step fails, the previous version continues (G7).
@@ -414,11 +449,16 @@ followed by a second limiter at 0.98 (Q7).
 
 A session file, the state of the plugin and the state of the Audio Unit have the same JSON text (D4, H6).
 
-The format has the version 2. Octet also reads the version 1, in which the tracks did not have their own length. Such a
-track gets the length that it had in its session, so an old session sounds the same. An older Octet refuses the version
-2 with a message, because it would remove notes. The version 2 already has the step settings and the notes of the model
-of [F6](specs/F6-sequencer.md). All step settings of a file change the sound: the shifts, the retrigs, the conditions
-and the step values.
+The format has the version 3. Octet also reads the versions 1 and 2, and an old session sounds the same. An older Octet
+refuses a newer version with a message, because it would remove notes or knobs.
+
+| Version | Difference |
+|---|---|
+| 1 | The tracks do not have their own length. A track gets the length that it had in its session |
+| 2 | Each track has its length, the step settings and the notes of the model ([F6](specs/F6-sequencer.md)) |
+| 3 | A part has 4 or 16 knobs ([F7](specs/F7-knob-pages.md)). In the versions 1 and 2, it always has 4 |
+
+All step settings of a file change the sound: the shifts, the retrigs, the conditions and the step values.
 
 If the plugin gets a state that it cannot read, it shows an empty session and keeps the bytes. It gives the same bytes
 back when the host saves the project. This stops when the user changes the session, when a new version arrives, or when

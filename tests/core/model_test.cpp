@@ -2,7 +2,9 @@
 #include "octet/core/Model.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <iterator>
 #include <limits>
+#include <utility>
 
 using namespace octet;
 using Catch::Approx;
@@ -139,6 +141,65 @@ TEST_CASE("A new knob keeps the step values only if it has the same meaning") {
     CHECK(part.knobs[1] == knob);
     more.values[1].reset();
     CHECK(part.stepSettings == std::vector{more}); // the other step has no setting any more
+}
+
+TEST_CASE("A list has 4 or 16 knobs, and the memory is always for 16 (F7)") {
+    CHECK(KnobList().size() == 4);
+    CHECK(Part().knobs.size() == 4);
+    for (const auto& [asked, size] : {std::pair{-1, 4U}, {0, 4U}, {4, 4U}, {5, 16U}, {16, 16U}, {99, 16U}}) {
+        CAPTURE(asked);
+        const KnobList knobs(asked);
+        CHECK(knobs.size() == size);
+        CHECK(knobs.hasPages() == (size == 16));
+        CHECK(std::distance(knobs.begin(), knobs.end()) == static_cast<std::ptrdiff_t>(size));
+    }
+    const Knob knob = makeKnob(1, 2, 1.5);
+    const KnobList two{knob, knob};
+    CHECK(two.size() == 4);
+    CHECK(two[1] == knob);
+    CHECK(two[2] == Knob{});
+    CHECK(KnobList{knob, knob, knob, knob, knob}.size() == 16);
+
+    // The loops change only the knobs of the part. An index of 15 is safe in a list of 4.
+    KnobList old;
+    for (Knob& entry : old)
+        entry = knob;
+    CHECK(old[3] == knob);
+    CHECK(old[4] == Knob{});
+    CHECK(old[15] == Knob{});
+}
+
+TEST_CASE("Two lists are equal if they have the same knobs and the same size (F7)") {
+    CHECK(KnobList(4) == KnobList(4));
+    CHECK(KnobList(16) == KnobList(16));
+    CHECK(KnobList(4) != KnobList(16));
+    KnobList current(16);
+    current[15].label = "Low cut";
+    CHECK(current != KnobList(16));
+    KnobList old(4);
+    old[15].label = "Low cut"; // the list does not have this place
+    CHECK(old == KnobList(4));
+}
+
+TEST_CASE("The place of a knob gives its knob page (F7)") {
+    for (int knob = 0; knob < kKnobCount; ++knob)
+        CHECK(static_cast<int>(pageOfKnob(knob)) == knob / 4);
+    CHECK(name(pageOfKnob(3)) == "Texture");
+    CHECK(name(pageOfKnob(4)) == "Shape");
+    CHECK(name(pageOfKnob(11)) == "Effects");
+    CHECK(name(pageOfKnob(15)) == "Filter");
+}
+
+TEST_CASE("A new knob at a place that the part does not have changes nothing (F7)") {
+    Part part;
+    const Part before = part;
+    replaceKnob(part, 4, makeKnob(1, 2, 1.5));
+    replaceKnob(part, 15, makeKnob(1, 2, 1.5));
+    CHECK(part == before);
+    CHECK(part.knobs[4] == Knob{});
+    part.knobs = KnobList(16);
+    replaceKnob(part, 15, makeKnob(1, 2, 1.5));
+    CHECK(part.knobs[15] == makeKnob(1, 2, 1.5));
 }
 
 TEST_CASE("A length has a text in bars or in steps") {

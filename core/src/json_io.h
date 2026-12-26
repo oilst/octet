@@ -44,6 +44,10 @@ std::string toText(const OrderedJson& value);
 
 // --- the lists of a part ---
 
+/// The members for a knob in the object with the four knob pages (F7): "filter" and "knob1" for the place 12.
+std::string pageMember(std::size_t knob);
+std::string knobMember(std::size_t knob);
+
 /// "Track" if the text is empty.
 std::string readTitle(const Json& value);
 /// Removes bad notes and looks only at the first kMaxNotes entries. The result is ascending by start.
@@ -52,12 +56,15 @@ OrderedJson writeNotes(const std::vector<Note>& notes);
 std::vector<int> readMutedSteps(const Json& value, int numSteps);
 /// Limits the step values to the ranges of the knobs. The first entry of a step counts. The result is
 /// ascending by step.
-std::vector<StepSettings> readStepSettings(const Json& value, int numSteps,
-                                           const std::array<Knob, kKnobCount>& knobs);
-OrderedJson writeStepSettings(const std::vector<StepSettings>& list);
-/// A knob that is missing or bad gets defaults. See findKnobsProblem().
-std::array<Knob, kKnobCount> readKnobs(const Json& value);
-OrderedJson writeKnobs(const std::array<Knob, kKnobCount>& knobs);
+std::vector<StepSettings> readStepSettings(const Json& value, int numSteps, const KnobList& knobs);
+/// `values` of a step has one entry for each of the `numKnobs` knobs of the part or of the patch.
+OrderedJson writeStepSettings(const std::vector<StepSettings>& list, std::size_t numKnobs);
+/// The numbers of knobs that a text can have (F7). An answer of a model has 16.
+enum class KnobCounts { four, fourOrSixteen, sixteen };
+/// Reads a list. With `fourOrSixteen`, a list with up to 4 entries gives 4 knobs, and a longer list gives 16.
+/// More entries do not count. A knob that is missing or bad gets defaults. See findKnobsProblem().
+KnobList readKnobs(const Json& value, KnobCounts counts);
+OrderedJson writeKnobs(const KnobList& knobs);
 /// A list, because a different backend can have different section names (S5).
 TrackCode readCode(const Json& value);
 OrderedJson writeCode(const TrackCode& code);
@@ -65,13 +72,13 @@ OrderedJson writeCode(const TrackCode& code);
 /// guess changes the part: without "pitched", a new scale moves the drums of a drum part (T5). A session is
 /// read without this check, because an old file must open.
 std::string findPitchedProblem(const Json& object);
-std::string findKnobsProblem(const Json& knobs);
+std::string findKnobsProblem(const Json& knobs, KnobCounts counts);
 
 // --- a part of a session ---
 
 OrderedJson writeSessionPart(const Part& part);
 /// Version 1 of the session has no length of a track. The part then plays as many steps as it did in the
-/// session of that time.
+/// session of that time. Before version 3, each part has 4 knobs (F7).
 Part readSessionPart(const Json& object, int formatVersion, int sessionBars, const Scale& defaultScale);
 OrderedJson writeNoteSet(const NoteSet& set);
 /// Members that are missing get the value of the part of the same version.

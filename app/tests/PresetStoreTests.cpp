@@ -167,7 +167,7 @@ TEST_CASE("Bad files do not stop the use of the others, and each one has a reaso
     REQUIRE(rig.store.save("Good", presetText()));
     rig.write("Bad", "This is not JSON.");
     rig.write("Empty", " ");
-    rig.write("Newer", R"({"format":"octet-preset","version":2})");
+    rig.write("Newer", R"({"format":"octet-preset","version":3})");
     rig.write("Session", R"({"format":"octet-session","version":2})");
     rig.write("Too large", presetText() + std::string(kMaxPresetBytes, ' '));
     rig.write("Locked", presetText());

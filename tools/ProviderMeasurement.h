@@ -3,6 +3,7 @@
 #pragma once
 #include "octet/core/AudioReference.h"
 #include "octet/core/Backend.h"
+#include "octet/core/Model.h"
 #include "octet/core/ModelProvider.h"
 #include "octet/core/Scale.h"
 #include "octet/http/HttpTransport.h"
@@ -107,6 +108,10 @@ struct MeasuredTrack {
     Check first = Check::none;
     Check repair = Check::none;
     std::string firstProblem; // why the first check failed
+    /// The knobs that do nothing, for each knob page (F7): of the first part, and of the part that plays at
+    /// the end. A part that fails the check does not have this result.
+    std::array<int, kKnobPages.size()> firstSilentKnobs{};
+    std::array<int, kKnobPages.size()> lastSilentKnobs{};
     bool plays = false;       // the track is ready. It can have a knob that does nothing
     std::string message;      // what the user reads on the track at the end
     std::string model;        // which wrote the part that plays at the end
@@ -184,7 +189,8 @@ struct MeasuredRun {
 std::string gateProblem(const MeasuredRun&);
 /// A track of a different model counts as a failure here, but not in the rates of the report.
 bool passesGate(const MeasuredRun&);
-/// For the user: one line for each file with prompts, one line for all, and the gate.
+/// For the user: one line for each file with prompts, one line for all, the silent knobs of each knob page,
+/// and the gate.
 std::string describe(const MeasuredRun&);
 std::string describe(const RequestMeter&); // the requests and the tokens
 

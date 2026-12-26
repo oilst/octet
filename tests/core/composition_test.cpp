@@ -1,10 +1,13 @@
 // The copy of the notes and the steps from one version to a different one, with a private header (F4).
 #include "../../core/src/composition.h"
+#include "SixteenKnobs.h"
 #include "octet/core/Sequencer.h"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <vector>
 
 using namespace octet;
+using namespace octet::test;
 
 namespace {
 
@@ -91,6 +94,45 @@ TEST_CASE("A step value stays only if its knob has the same meaning (F4)") {
     CHECK(target.part.stepSettings[0].shift == 0.25);
     CHECK(target.part.stepSettings[0].retrig == source.part.stepSettings[0].retrig);
     CHECK(target.part.stepSettings[1].step == 13);
+}
+
+TEST_CASE("A sound with 16 knobs keeps the step values of each knob page (F4, F7)") {
+    TrackVersion source = makeSource();
+    source.part.knobs = makeSixteenKnobs();
+    source.part.stepSettings.clear();
+    for (std::size_t i = 0; i < source.part.knobs.size(); ++i)
+        source.part.stepSettings.push_back(makeStepValue(static_cast<int>(i), i, source.part.knobs[i].max));
+    TrackVersion target = makeTarget();
+    target.part.knobs = makeSixteenKnobs();
+    copyComposition(target, source);
+    CHECK(target.part.stepSettings == source.part.stepSettings);
+    target.part.knobs[12].label = "Tone";
+    copyComposition(target, source);
+    auto expected = source.part.stepSettings;
+    expected.erase(expected.begin() + 12);
+    CHECK(target.part.stepSettings == expected);
+    std::swap(target.part.knobs[0], target.part.knobs[15]); // the place counts, not only the label
+    copyComposition(target, source);
+    CHECK(target.part.stepSettings.size() == 13);
+}
+
+TEST_CASE("Between 4 and 16 knobs, only the step values go away (F4, F7)") {
+    const bool toPages = GENERATE(false, true);
+    CAPTURE(toPages);
+    KnobList pages = makeSixteenKnobs();
+    std::copy_n(makeSource().part.knobs.begin(), 4, pages.begin()); // equal first places
+    TrackVersion source = makeSource();
+    TrackVersion target = makeTarget();
+    (toPages ? target : source).part.knobs = pages;
+    if (!toPages)
+        source.part.stepSettings[0].values[9] = 0.5;
+    CHECK(copyComposition(target, source));
+    PatternData expected = patternOf(source);
+    REQUIRE(expected.stepSettings.size() == 3);
+    expected.stepSettings.erase(expected.stepSettings.begin() + 1); // it had only a value
+    expected.stepSettings[0].values = {};
+    CHECK(patternOf(target) == expected);
+    CHECK_FALSE(copyComposition(target, source));
 }
 
 TEST_CASE("The copy tells only a change of the composition (F4)") {

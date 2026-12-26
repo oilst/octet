@@ -11,7 +11,10 @@ namespace {
 using namespace jsonio;
 
 constexpr const char* kFormatName = "octet-preset";
-constexpr int kFormatVersion = 1; // independent of the version of the session
+// Independent of the version of the session. A patch with 16 knobs needs version 2 (F7). All other presets
+// have version 1, so an older Octet can load them.
+constexpr int kFormatVersion = 1;
+constexpr int kVersionWithPages = 2;
 constexpr double kMaxStoredBeats = static_cast<double>(kMaxStoredSteps) * kBeatsPerBar / kStepsPerBar;
 constexpr std::size_t kMaxModeLength = 32;
 
@@ -64,7 +67,7 @@ OrderedJson writePatch(const Patch& patch) {
 }
 
 /// The members have the names of a session part with the format version 2.
-OrderedJson writeComposition(const Composition& composition) {
+OrderedJson writeComposition(const Composition& composition, std::size_t numKnobs) {
     OrderedJson object{{"pitched", composition.pitched},
                        {"key", writeScale(composition.scale)},
                        {"bars", composition.bars},
@@ -72,13 +75,13 @@ OrderedJson writeComposition(const Composition& composition) {
     if (!composition.mutedSteps.empty())
         object["off"] = composition.mutedSteps;
     if (!composition.stepSettings.empty())
-        object["stepSettings"] = writeStepSettings(composition.stepSettings);
+        object["stepSettings"] = writeStepSettings(composition.stepSettings, numKnobs);
     object["notes"] = writeNotes(composition.notes);
     return object;
 }
 
 /// Returns the problem, or an empty text.
-std::string readPatch(const Json& object, Patch& patch) {
+std::string readPatch(const Json& object, KnobCounts counts, Patch& patch) {
     patch.title = readTitle(member(object, "title"));
     patch.backendId = readText(member(object, "backend"), kMaxNameLength);
     patch.provider = readText(member(object, "provider"), kMaxNameLength);
@@ -86,7 +89,7 @@ std::string readPatch(const Json& object, Patch& patch) {
     patch.prompt = readPrompt(member(object, "prompt"));
     patch.pitched = member(object, "pitched") == true;
     patch.code = readCode(member(object, "code"));
-    patch.knobs = readKnobs(member(object, "knobs"));
+    patch.knobs = readKnobs(member(object, "knobs"), counts);
     for (Knob& knob : patch.knobs)
         knob.locked = false;
     if (std::all_of(patch.code.begin(), patch.code.end(),
@@ -96,7 +99,7 @@ std::string readPatch(const Json& object, Patch& patch) {
         return "The patch has no backend.";
     if (std::string problem = findPitchedProblem(object); !problem.empty())
         return problem;
-    return findKnobsProblem(member(object, "knobs"));
+    return findKnobsProblem(member(object, "knobs"), counts);
 }
 
 /// Unlike readScale(), this does not accept a root outside its range.
@@ -149,9 +152,10 @@ PresetLoadResult parsePresetText(std::string_view text) {
     const Json& version = member(*object, "version");
     if (member(*object, "format") != kFormatName || !version.is_number())
         return failure("This is not an Octet preset.");
-    if (version.get<double>() > kFormatVersion)
+    if (version.get<double>() > kVersionWithPages)
         return failure("A newer version of Octet made this preset. Update Octet to load it.");
-    if (!readInteger(version, kFormatVersion, kFormatVersion))
+    const auto formatVersion = readInteger(version, kFormatVersion, kVersionWithPages);
+    if (!formatVersion)
         return failure("This preset has an unknown format version.");
 
     PresetLoadResult result;
@@ -161,7 +165,9 @@ PresetLoadResult parsePresetText(std::string_view text) {
     if (patch.is_null() && composition.is_null())
         return failure("The preset has no patch and no composition.");
     if (!patch.is_null())
-        error = readPatch(patch, preset.patch.emplace());
+        error = readPatch(
+            patch, formatVersion == kVersionWithPages ? KnobCounts::fourOrSixteen : KnobCounts::four,
+            preset.patch.emplace());
     if (error.empty() && !composition.is_null())
         error = readComposition(composition, preset.patch ? &*preset.patch : nullptr,
                                 preset.composition.emplace());
@@ -191,11 +197,13 @@ Preset makePreset(const TrackVersion& version, PresetContent content) {
 }
 
 std::string writePreset(const Preset& preset) {
-    OrderedJson object{{"format", kFormatName}, {"version", kFormatVersion}};
+    const bool hasPages = preset.patch && preset.patch->knobs.hasPages();
+    OrderedJson object{{"format", kFormatName}, {"version", hasPages ? kVersionWithPages : kFormatVersion}};
     if (preset.patch)
         object["patch"] = writePatch(*preset.patch);
     if (preset.composition)
-        object["composition"] = writeComposition(*preset.composition);
+        object["composition"] = writeComposition(
+            *preset.composition, preset.patch ? preset.patch->knobs.size() : Patch{}.knobs.size());
     return toText(object);
 }
 

@@ -1,14 +1,16 @@
 // octet_ui_snapshot: writes pictures of the editor to PNG files, without a window or a host.
 //
-//     octet_ui_snapshot folder [session.octet]
+//     octet_ui_snapshot folder [session.octet | scene]
 //
-// Without a session file, the pictures show the example session. The pictures with a name show the states of
+// Without a session file, the pictures show the example session. With the start of the name of a scene, for
+// example "knob-pages", the program writes only these pictures. The pictures with a name show the states of
 // the model. The connection to the model is a fake: the program never uses the network, the keychain or the
 // settings of the user.
 #include "FakeConnection.h"
 #include "FakeWindow.h"
 #include "octet/core/SessionCodec.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/KnobPageText.h"
 #include "ui/PluginEditor.h"
 #include "ui/SidePanel.h"
 #include "ui/Theme.h"
@@ -216,7 +218,95 @@ public:
             part.stepSettings = {settings};
         });
     }
-    void selectStep(int step) { dynamic_cast<octet::PluginEditor&>(editor()).actions().selectStep(step); }
+    octet::TrackActions& actions() { return dynamic_cast<octet::PluginEditor&>(editor()).actions(); }
+    void selectStep(int step) { actions().selectStep(step); }
+    // --- the knob pages (F7) ---
+
+    static std::string readSource(const juce::String& path) {
+        return juce::File(OCTET_SOURCE_DIR).getChildFile(path).loadFileAsString().toStdString();
+    }
+    /// The first four tracks get the parts of the tests with 16 knobs, as pasted text.
+    void pasteNewSounds() {
+        constexpr std::array names{"bass", "drums", "pad", "glide"};
+        const auto tracks = session().tracks;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const auto text = readSource("tests/csound/knob-pages/" + juce::String(names[i]) + ".json");
+            processor->editSession([&, id = tracks[i].id](auto& c) { c.importPart(id, text); });
+            waitFor([&] { return session().tracks[i].versions.size() > tracks[i].versions.size(); });
+        }
+        waitUntilIdle();
+        editor();
+        runTimers(0.1);
+    }
+    void waitUntilIdle() {
+        waitFor([&] {
+            bool isBusy = true;
+            processor->gate().edit([&](auto& c) { isBusy = c.isBusy(); });
+            return !isBusy;
+        });
+    }
+    /// The step gets a value for the knob.
+    static void addStepValue(octet::Part& part, int step, std::size_t knob) {
+        auto& list = part.stepSettings;
+        const auto place =
+            std::find_if(list.begin(), list.end(), [step](const auto& s) { return s.step >= step; });
+        if (place != list.end() && place->step == step) {
+            place->values[knob] = part.knobs[knob].max;
+            return;
+        }
+        octet::StepSettings settings;
+        settings.step = step;
+        settings.values[knob] = part.knobs[knob].max;
+        list.insert(place, settings);
+    }
+    /// Locks and step values on the knob pages that the first two tracks do not show, and on the others.
+    void addMarks() {
+        auto current = session();
+        for (std::size_t track = 0; track < 2; ++track) {
+            auto& part = current.tracks[track].versions.back().part;
+            for (const std::size_t knob : {5, 6, 13})
+                part.knobs[knob].locked = true;
+            for (const int step : {0, 4, 6})
+                addStepValue(part, step, 12);
+            addStepValue(part, 4, 13);
+            addStepValue(part, 4, 9);
+        }
+        hasFailed |= !processor->loadSessionText(octet::saveSession(current));
+        waitUntilIdle();
+        runTimers(0.1);
+    }
+    void showKnobPage(std::size_t track, octet::KnobPage page) {
+        actions().selectKnobPage(session().tracks[track].id, page);
+    }
+    /// 16 tracks with all knob pages, long names of knobs, an old sound and an empty track.
+    void fillSession() {
+        auto current = session();
+        const auto oldSound = octet::loadSession(readSource("tests/integration/session-v2.octet"))
+                                  .session->tracks.front()
+                                  .versions.front();
+        const auto sources = current.tracks;
+        while (current.tracks.size() < octet::kMaxTracks) {
+            const auto number = static_cast<int>(current.tracks.size());
+            auto track = sources[current.tracks.size() % sources.size()];
+            track.id = current.tracks.back().id + 1;
+            track.slot = number;
+            if (number == 6)
+                track.versions = {oldSound};
+            if (number == 7)
+                track.versions.clear();
+            track.currentVersion = static_cast<int>(track.versions.size()) - 1;
+            if (number == 5)
+                for (auto& knob : track.versions.back().part.knobs)
+                    knob.label = "Wide " + knob.label.substr(0, 7);
+            current.tracks.push_back(std::move(track));
+        }
+        hasFailed |= !processor->loadSessionText(octet::saveSession(current));
+        waitUntilIdle();
+        runTimers(0.1);
+        for (std::size_t i = 0; i < current.tracks.size(); ++i)
+            showKnobPage(i, octet::kKnobPages[i / 4]);
+    }
+
     /// The user holds the mouse button and moves a step of the shown page to a different one.
     void startStepDrag(int from, int to) {
         auto& strip = *findPart<octet::SequencerStrip>(editor());
@@ -243,8 +333,7 @@ public:
     }
     /// Opens the window for the name of a preset (F3). `proposal` is the name in its field.
     void openPresetName(const juce::String& proposal) {
-        auto& actions = dynamic_cast<octet::PluginEditor&>(editor()).actions();
-        actions.onPresetSave(octet::makePreset(*session().tracks.front().current(),
+        actions().onPresetSave(octet::makePreset(*session().tracks.front().current(),
                                                octet::PresetContent::patchAndComposition),
                              proposal, "Patch and composition of track 1");
         focusNameField();
@@ -704,6 +793,63 @@ std::vector<Scene> makeScenes() {
              stage.askBeforeUpload();
          },
          kAllSizes},
+        {"knob-page-filter", true,
+         [](Stage& stage) {
+             stage.pasteNewSounds();
+             stage.showKnobPage(0, octet::KnobPage::filter);
+             stage.showKnobPage(1, octet::KnobPage::shape);
+             stage.showKnobPage(2, octet::KnobPage::effects);
+             stage.focus("Knob page Filter, track 1");
+         },
+         kAllSizes},
+        {"knob-pages-marks", true,
+         [](Stage& stage) {
+             stage.pasteNewSounds();
+             stage.addMarks();
+             stage.showKnobPage(1, octet::KnobPage::filter);
+             stage.focus("Hide sequencer"); // makes the window
+             stage.findPart<octet::KnobPageStrip>(stage.editor())->grabKeyboardFocus();
+         },
+         kAllSizes},
+        {"four-knob-track", true, // the first track has an old sound
+         [](Stage& stage) {
+             stage.hasFailed |= !stage.processor->loadSessionText(
+                 Stage::readSource("tests/integration/session-v2.octet"));
+             stage.pasteNewSounds();
+             const auto track = stage.session().tracks.front();
+             stage.processor->editSession([&](auto& c) { c.selectVersion(track.id, 0); });
+             stage.waitUntilIdle();
+         },
+         kAllSizes},
+        {"knob-pages-step", true,
+         [](Stage& stage) {
+             stage.pasteNewSounds();
+             stage.addMarks();
+             stage.showKnobPage(0, octet::KnobPage::filter);
+             stage.selectStep(4);
+         },
+         kAllSizes},
+        {"knob-pages-audio", true, // with all rows of the prompt
+         [](Stage& stage) {
+             stage.pasteNewSounds();
+             stage.addMarks();
+             stage.processor->editSession([id = stage.firstTrack()](auto& c) {
+                 c.setAdapt(id, true);
+                 c.setKeepComposition(id, true);
+             });
+             stage.useAgentModel("Gemini 3.1 Pro", octet::AudioInput::supported);
+             stage.startAudio();
+             stage.finishAudio();
+         },
+         kAllSizes},
+        {"knob-pages-full", true, // 16 tracks during a recording
+         [](Stage& stage) {
+             stage.pasteNewSounds();
+             stage.addMarks();
+             stage.fillSession();
+             stage.shell.view = {octet::RecordingView::State::recording, 12};
+         },
+         kAllSizes},
         {"no-track", true,
          [](Stage& stage) {
              for (const auto& track : stage.session().tracks)
@@ -858,20 +1004,29 @@ bool writeScene(const juce::File& folder, const Scene& scene) {
 
 int main(int argc, char** argv) {
     if (argc < 2 || argc > 3) {
-        std::cerr << "Use: octet_ui_snapshot folder [session.octet]\n";
+        std::cerr << "Use: octet_ui_snapshot folder [session.octet | scene]\n";
         return 2;
     }
     const juce::ScopedJuceInitialiser_GUI juceIsRunning;
     const auto current = juce::File::getCurrentWorkingDirectory();
     const auto folder = current.getChildFile(juce::String::fromUTF8(argv[1]));
-    const auto session = argc == 3 ? current.getChildFile(juce::String::fromUTF8(argv[2])) : juce::File();
+    const auto choice = juce::String::fromUTF8(argc == 3 ? argv[2] : "");
+    const auto session = choice.endsWith(".octet") ? current.getChildFile(choice) : juce::File();
     if (!folder.createDirectory()) {
         std::cerr << "Cannot make the folder.\n";
         return 1;
     }
-    bool isGood = writeSession(folder, session);
-    if (session == juce::File())
-        for (const auto& scene : makeScenes())
-            isGood &= writeScene(folder, scene);
-    return isGood ? 0 : 1;
+    if (session != juce::File())
+        return writeSession(folder, session) ? 0 : 1;
+    bool isGood = choice.isNotEmpty() || writeSession(folder, session);
+    bool isFound = choice.isEmpty();
+    for (const auto& scene : makeScenes()) {
+        if (!juce::String(scene.name).startsWith(choice))
+            continue;
+        isFound = true;
+        isGood &= writeScene(folder, scene);
+    }
+    if (!isFound)
+        std::cerr << "No scene has this name.\n";
+    return isGood && isFound ? 0 : 1;
 }

@@ -124,7 +124,7 @@ StepValues valuesOf(const StepSettings* settings) {
     for (std::size_t i = 0; settings != nullptr && i < kKnobCount; ++i)
         if (settings->values[i]) {
             result.value[i] = *settings->values[i];
-            result.mask |= static_cast<std::uint8_t>(1U << i);
+            result.mask |= static_cast<std::uint16_t>(1U << i);
         }
     return result;
 }

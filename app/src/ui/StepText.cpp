@@ -1,4 +1,5 @@
 #include "ui/StepText.h"
+#include "ui/KnobPageText.h"
 #include <algorithm>
 
 namespace octet {
@@ -14,19 +15,36 @@ juce::String countText(int count, const juce::String& word) {
 }
 
 /// "C3", "C3 and G3" or "C3, D#3 and G3".
-juce::String describeNotes(const std::vector<Note>& notes, bool pitched) {
-    juce::StringArray names;
-    for (const Note& note : notes)
-        names.add(noteText(note.pitch, pitched));
+juce::String joinNames(const juce::StringArray& names) {
     const int last = names.size() - 1;
     return last < 1 ? names[0] : names.joinIntoString(", ", 0, last) + " and " + names[last];
 }
 
-void addSettings(juce::StringArray& words, const StepSettings& settings) {
-    const auto numValues = std::count_if(settings.values.begin(), settings.values.end(),
-                                         [](const auto& value) { return value.has_value(); });
-    if (numValues > 0)
-        words.add(countText(static_cast<int>(numValues), "knob value"));
+juce::String describeNotes(const std::vector<Note>& notes, bool pitched) {
+    juce::StringArray names;
+    for (const Note& note : notes)
+        names.add(noteText(note.pitch, pitched));
+    return joinNames(names);
+}
+
+/// With the knob pages of a new sound (F7).
+void addValues(juce::StringArray& words, const StepSettings& settings, bool hasKnobPages) {
+    int numValues = 0;
+    juce::StringArray pages;
+    for (std::size_t i = 0; i < settings.values.size(); ++i)
+        if (settings.values[i]) {
+            ++numValues;
+            pages.addIfNotAlreadyThere(nameOf(pageOfKnob(static_cast<int>(i))));
+        }
+    if (numValues == 0)
+        return;
+    words.add(countText(numValues, "knob value"));
+    if (hasKnobPages)
+        words.add(joinNames(pages));
+}
+
+void addSettings(juce::StringArray& words, const StepSettings& settings, bool hasKnobPages) {
+    addValues(words, settings, hasKnobPages);
     if (settings.retrig)
         words.add("retrig " + toText(name(settings.retrig->rate)));
     if (settings.condition)
@@ -71,7 +89,7 @@ juce::String describeStep(const SequencerView& view, int step, bool isSelected) 
         }
         if (content.hasContent())
             words.add(content.muted ? "off" : "on");
-        addSettings(words, content.settings);
+        addSettings(words, content.settings, view.hasKnobPages);
     }
     if (step >= view.playedSteps)
         words.add("after the end of the track");

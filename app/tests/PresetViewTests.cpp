@@ -2,6 +2,7 @@
 // U2, U6). The tests get the menus without a window of the system, and pick their items.
 #include "EditorTestSupport.h"
 #include "FakeWindow.h"
+#include "SixteenKnobs.h"
 #include <catch2/generators/catch_generators.hpp>
 #include <optional>
 #include <sys/stat.h>
@@ -13,9 +14,10 @@ namespace {
 
 const juce::KeyPress kEscape(juce::KeyPress::escapeKey);
 
+/// The text of the item can have an addition, for example "Kit (drums)".
 juce::PopupMenu::Item* findItem(const juce::PopupMenu& menu, const juce::String& text) {
     for (juce::PopupMenu::MenuItemIterator items(menu); items.next();)
-        if (items.getItem().text == text)
+        if (items.getItem().text == text || items.getItem().text.startsWith(text + " ("))
             return &items.getItem();
     return nullptr;
 }
@@ -153,7 +155,7 @@ TEST_CASE("The menu of the presets has all commands, and opens from three places
     const auto factory = rig.subMenu("Factory library");
     CHECK(linesOf(factory) ==
           juce::StringArray{"Bass", "Chords", "Drums", "Melody", "Percussion", "Texture"});
-    CHECK(linesOf(*findItem(factory, "Drums")->subMenu) == juce::StringArray{"Attic Tape House (drums)"});
+    CHECK(linesOf(*findItem(factory, "Drums")->subMenu) == juce::StringArray{"Attic Tape House (drums, 4 knobs)"});
 
     click(rig.pad(2), "Menu of track 3");
     CHECK(rig.menuTarget == findButton(rig.pad(2), "Menu of track 3"));
@@ -196,10 +198,16 @@ TEST_CASE("A preset of the factory library loads as a new version") { // F3, P2
     CHECK(rig.fileNames().isEmpty()); // the folder of the user does not change
 }
 
-TEST_CASE("The menu shows each preset in its submenu, and tells what does not fit") { // F3, P3
+TEST_CASE("The menu shows each preset in its submenu, and tells what does not fit") { // F3, P3, F7
     Rig rig;
     auto version = *rig.track().current();
+    version.part.knobs = KnobList();
+    version.part.pitched = false;
+    rig.store("Tom kit", version, PresetContent::patch);
     version.part.pitched = true;
+    rig.store("Acid", version, PresetContent::patch);
+    rig.store("Old line", version, PresetContent::composition); // it has no knobs
+    version.part.knobs = makeSixteenKnobs();
     for (const char* name : {"Bass 10", "Bass 2"})
         rig.store(name, version, PresetContent::patchAndComposition);
     rig.store("Pluck", version, PresetContent::patch);
@@ -222,8 +230,10 @@ TEST_CASE("The menu shows each preset in its submenu, and tells what does not fi
     CHECK(linesOf(rig.subMenu("Patch and composition")) ==
           juce::StringArray{"Bass 2", "Bass 10", "[Both (needs the backend \"other\")]", "Groove (drums)"});
     CHECK(linesOf(rig.subMenu("Patches")) ==
-          juce::StringArray{"[Fat bass (needs the backend \"other\")]", "Kit (drums)", "Pluck"});
-    CHECK(linesOf(rig.subMenu("Compositions")) == juce::StringArray{"Beat (drums)", "Line", "Notes only"});
+          juce::StringArray{"Acid (4 knobs)", "[Fat bass (needs the backend \"other\")]", "Kit (drums)",
+                            "Pluck", "Tom kit (drums, 4 knobs)"});
+    CHECK(linesOf(rig.subMenu("Compositions")) ==
+          juce::StringArray{"Beat (drums)", "Line", "Notes only", "Old line"});
     CHECK(linesOf(rig.subMenu("Not usable (2)")) ==
           juce::StringArray{"[Bad: The JSON text has an error near line 1.]",
                             "[Session: This is not an Octet preset.]"});
@@ -231,7 +241,8 @@ TEST_CASE("The menu shows each preset in its submenu, and tells what does not fi
     rig.makeEmptySession();
     CHECK(linesOf(rig.openMenu())[0] == "[Save as preset]");
     CHECK(linesOf(rig.subMenu("Compositions")) ==
-          juce::StringArray{"[Load a patch first]", "[Beat (drums)]", "[Line]", "[Notes only]"});
+          juce::StringArray{"[Load a patch first]", "[Beat (drums)]", "[Line]", "[Notes only]",
+                            "[Old line]"});
     CHECK(linesOf(rig.subMenu("Patches")).contains("Pluck"));
 }
 

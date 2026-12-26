@@ -834,7 +834,7 @@ TEST_CASE("A screen reader gets the state of the step") { // F6, U6
     });
     s.clickStep(4);
     CHECK(s.title() == "Steps of track 1, step 5, page 1, 2 notes, D#3 and G3, on, 1 knob value, "
-                       "retrig 1/32, condition 50 percent, shift -25 percent, selected");
+                       "Texture, retrig 1/32, condition 50 percent, shift -25 percent, selected");
     s.key(juce::KeyPress::rightKey);
     s.key(juce::KeyPress::escapeKey);
     CHECK(s.title() == "Steps of track 1, step 6, page 1, no note");
@@ -934,7 +934,7 @@ TEST_CASE("Each form of a step has its own picture") { // F6, U6
         with([](StepSettings& settings) { settings.shift = -0.25; }),
         with([](StepSettings& settings) { settings.retrig = Retrig(); }),
         with([](StepSettings& settings) { settings.condition = StepCondition(); }),
-        with([](StepSettings& settings) { settings.values[kKnobCount - 1] = 0.5; }),
+        with([](StepSettings& settings) { settings.values[kOldKnobCount - 1] = 0.5; }),
         pictureWith([](Part& part) { // the diamond of a muted step is an outline
             part.mutedSteps = {0};
             part.stepSettings = {settingsWithValue(0)};

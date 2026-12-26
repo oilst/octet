@@ -614,6 +614,41 @@ TEST_CASE("An update of the header does not take back a choice in a list") { // 
     }
 }
 
+TEST_CASE("The question about the backend does not change a session that opens in the meantime") { // S3, H6
+    OpenEditor host;
+    std::function<void(int)> answer;
+    host.header().onQuestion = [&](const juce::MessageBoxOptions& options, auto onAnswer) {
+        CHECK(options.getTitle() == "Change the backend to Other?");
+        answer = std::move(onAnswer);
+    };
+    const auto before = host.session();
+    host.header().askToChangeBackend("other", "Other");
+    REQUIRE(answer);
+    CHECK(host.session() == before);
+    SECTION("the same session") {
+        const int button = GENERATE(0, 1); // Cancel and Change
+        host.log.projectChanges = 0;
+        answer(button);
+        runMessages(0.05);
+        CHECK(host.session().backendId == (button == 1 ? "other" : before.backendId));
+        CHECK(host.log.projectChanges == button);
+    }
+    SECTION("a different session") {
+        auto other = before; // the ids are the same
+        other.tracks[0].prompt = "Other";
+        host.setState(saveSession(other));
+        const bool isUpdated = GENERATE(true, false);
+        CAPTURE(isUpdated);
+        if (isUpdated)
+            host.update();
+        host.log.projectChanges = 0;
+        answer(1);
+        runMessages(0.05);
+        CHECK(host.session() == other);
+        CHECK(host.log.projectChanges == 0);
+    }
+}
+
 TEST_CASE("The tempo control does not change a session that opens in the meantime") { // T3, H6
     Host host(juce::AudioProcessor::wrapperType_Standalone);
     auto& tempo = tempoControl(host.openEditor());

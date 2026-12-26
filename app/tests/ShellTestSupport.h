@@ -17,6 +17,7 @@ namespace octet::test {
 
 inline constexpr double kSampleRate = 48000.0;
 inline constexpr int kBlockSize = 256;
+inline constexpr int kNewKnobs = 12; // of each slot: their parameters come after all old parameters (K5)
 
 /// Runs the timers until the condition is true. False after 20 seconds.
 template <typename Condition> bool runUntil(Condition condition) {
@@ -131,7 +132,11 @@ public:
         return {static_cast<const char*>(data.getData()), data.getSize()};
     }
     juce::AudioProcessorParameter& parameter(int slot, PluginProcessor::Param kind) const {
-        return *processor->getParameters()[8 * slot + static_cast<int>(kind)];
+        const int first = static_cast<int>(PluginProcessor::Param::knob5); // in the old group of the slot
+        const int place = static_cast<int>(kind);
+        const int index =
+            place < first ? first * slot + place : first * kMaxTracks + kNewKnobs * slot + place - first;
+        return *processor->getParameters()[index];
     }
 
     /// Runs the timers until the worker has no work.

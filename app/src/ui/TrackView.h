@@ -23,6 +23,24 @@ int playingStep(double beat, int playedSteps);
 enum class GenerateAction { connectModel, generate, generateAgain, adapt, adaptAgain };
 juce::String name(GenerateAction);
 
+/// What is on one knob page of a track (F7). Its button and its cell show it.
+struct KnobPageView {
+    int lockedKnobs = 0;
+    int stepsWithValue = 0; // of the track, with a value for a knob of this knob page
+    int valuesOfStep = 0;   // only on the page "Step": the knobs with a value for this step
+    bool operator==(const KnobPageView&) const = default;
+
+    bool hasValue() const { return stepsWithValue > 0 || valuesOfStep > 0; }
+};
+/// One entry for each entry of kKnobPages.
+using KnobPageViews = std::array<KnobPageView, kKnobPages.size()>;
+
+/// Only with the number of the locked knobs.
+KnobPageViews makeKnobPageViews(const KnobList&);
+/// The first of the four knobs that show with this knob page. A sound without knob pages always shows its
+/// knobs 1 to 4.
+int firstKnobOf(const KnobList&, KnobPage);
+
 /// The audio file in the prompt of a track (F5). The path of the file is not in it.
 struct AudioView {
     juce::String name;
@@ -53,7 +71,9 @@ struct TrackView {
     bool keepsComposition = false; // F4: the saved state, also while its checkbox is hidden
     std::optional<AudioView> audio; // F5
     bool hasPart = false;
-    std::array<Knob, kKnobCount> knobs;
+    int version = 0; // TrackVersion::number, or 0: the track is empty
+    KnobList knobs;
+    KnobPageViews knobPages; // F7
     std::array<int, kKnobCount> stepsWithValue{}; // F6: for each knob, the steps with their own value
     int pages = 1;               // of 16 steps, up to the global length
     int playedSteps = 0;         // the track repeats after this number of steps
@@ -69,6 +89,12 @@ struct TrackView {
     bool isSameTrack(const TrackView& other) const {
         return sessionNumber == other.sessionNumber && id == other.id && slot == other.slot;
     }
+    /// If not, a drag of a knob ends, because the same place can have a different knob.
+    bool isSameVersion(const TrackView& other) const {
+        return isSameTrack(other) && version == other.version;
+    }
+    /// If not, the track shows its knobs on one page: an old sound, or an empty track (F7).
+    bool hasKnobPages() const { return hasPart && knobs.hasPages(); }
     int number() const { return slot + 1; } // the same number as the host output and the parameters
 };
 
@@ -100,6 +126,7 @@ struct SequencerView {
     int slot = 0;
     int version = 0; // TrackVersion::number, or 0: the track is empty
     bool pitched = true;
+    bool hasKnobPages = false; // F7
     Scale scale; // of the session, as the pitches of the notes
     int sessionBars = 4;
     int pages = 1; // of 16 steps, up to the global length

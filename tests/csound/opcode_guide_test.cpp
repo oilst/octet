@@ -2,12 +2,15 @@
 #include "../../backends/csound/src/OpcodeGuide.h"
 #include "../../backends/csound/src/OpcodeTable.h"
 #include "../../backends/csound/src/ReferenceText.h"
-#include "CsoundTestSupport.h"
+#include "KnobPageParts.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <regex>
 #include <set>
+#include <sstream>
+#include <string>
+#include <vector>
 
 using namespace octet;
 using namespace octet::test;
@@ -201,4 +204,86 @@ TEST_CASE("The reference text can be without the sound modules", "[csound][refer
     for (const char* word : {"syn_", "res_", "fx_", "lpgate", "SOUND SOURCE", "module"})
         CHECK(text.find(word) == std::string::npos);
     CHECK(text.size() < csound::makeReferenceText().size() - 15'000);
+}
+
+namespace {
+
+/// A piece of code in the rules of the reference text, and a track that uses it.
+struct CodePiece {
+    std::string text; // as it is in the reference text
+    std::string voice;
+    std::string fx = "";
+};
+
+const std::vector<CodePiece>& codePieces() {
+    static const std::string tone = "aL oscili 0.2, iFreq\n";
+    static const std::string end = "aR = aL";
+    static const std::vector<CodePiece> pieces = {
+        {"p3 = 0.4", "p3 = 0.4\n" + tone + end},
+        {"p3 = 0.1 + iK6", "p3 = 0.1 + iK6\n" + tone + end},
+        {"oscili:k(0.01, 5)", "aL oscili 0.2, iFreq * (1 + oscili:k(0.01, 5))\n" + end},
+        {"aenv linsegr 0, 0.005, 1, 0.1, 0",
+         "aenv linsegr 0, 0.005, 1, 0.1, 0\n" + tone + "aL = aL * aenv\n" + end},
+        {"(kx > 0 ? a1 : a(0))", "kx = kK1\na1 oscili 0.2, iFreq\naL = (kx > 0 ? a1 : a(0))\n" + end},
+        {"kx init 0", "kx init 0\nkx = kx + 1\n" + tone + "aL = aL * (kx > 5 ? 1 : 0)\n" + end},
+        {"asig butterlp asig, 900", "asig vco2 0.2, iFreq\nasig butterlp asig, 900\naL = asig\n" + end},
+        {"asig = butterlp(asig, 900)", "asig vco2 0.2, iFreq\nasig = butterlp(asig, 900)\naL = asig\n" + end},
+        {"iK5 + 0.002", "aenv linsegr 0, iK5 + 0.002, 1, 0.1, 0\n" + tone + "aL = aL * aenv\n" + end},
+        {"iR = 300 + 4000 * rnd(1)",
+         "iR = 300 + 4000 * rnd(1)\nasig vco2 0.2, iFreq\naL butterlp asig, iR\n" + end},
+        {"kr1 rspline 0.3, 1, 0.2, 1 and then kr1 * 4000",
+         "kr1 rspline 0.3, 1, 0.2, 1\nasig vco2 0.2, iFreq\naL zdf_2pole asig, kr1 * 4000, 0.7\n" + end},
+        {"itop = (sr < 45000 ? sr * 0.35 : 16000) and then kcut limit kK13 * 4, 20, itop",
+         "asig vco2 0.2, iFreq\nitop = (sr < 45000 ? sr * 0.35 : 16000)\nkcut limit kK13 * 4, 20, itop\n"
+         "aL zdf_2pole asig, kcut, 0.7\n" +
+             end},
+        {"kdrive = 1 + 9 * kK9 and then aL = tanh(aL * kdrive) / (1 + 2 * kK9)", tone + end,
+         "kdrive = 1 + 9 * kK9\naL = tanh(aL * kdrive) / (1 + 2 * kK9)\naR = aL"},
+        {"kbend linseg -5, 0.1, 0 and then iFreq * semitone(kbend)",
+         "kbend linseg -5, 0.1, 0\naL oscili 0.2, iFreq * semitone(kbend)\n" + end},
+        {"phasor and loopseg with the rate 1 / kBeat", tone + end,
+         "kphase phasor 1 / kBeat\nkenv loopseg 1 / kBeat, 0, 0, 0, 0.1, 1, 0.9, 0\n"
+         "aL = aL * (kphase + kenv)\naR = aL"},
+    };
+    return pieces;
+}
+
+} // namespace
+
+TEST_CASE("Each piece of code in the rules of the reference text plays (B2, F7)", "[csound][reference]") {
+    const std::string text = backend().referenceText();
+    for (const CodePiece& piece : codePieces()) {
+        INFO(piece.text);
+        CHECK(text.find(piece.text) != std::string::npos);
+        Part part = makeTestPart16(piece.voice, piece.fx);
+        part.knobs[12] = testKnob(80, 5000, 600);
+        const LoadResult result = backend().load(part, 120.0, {});
+        CHECK(result.error == "");
+        REQUIRE(result.instrument);
+        const Stereo audio = render(*result.instrument, eventsOf(part), 48000, {512}, startValues(part));
+        CHECK_FALSE(result.instrument->failed());
+        CHECK(extremesOf(audio).peak > 0.01);
+        CHECK(extremesOf(audio).peak < 1.0);
+    }
+    // The text calls these wrong. The first line of a table has the form of its opcode.
+    CHECK(text.find("Wrong: p3 = 0.1 + kK6.") != std::string::npos);
+    CHECK(load(makeTestPart16("p3 = 0.1 + kK6\naL oscili 0.2, iFreq\naR = aL")) == nullptr);
+    CHECK(text.find("Do not write iR random 300, 4300.") != std::string::npos);
+    CHECK(load(makeTestPart16("iR random 300, 4300\naL oscili 0.2, iR\naR = aL")) == nullptr);
+}
+
+TEST_CASE("Each table in the reference text compiles", "[csound][reference]") {
+    const std::string text = backend().referenceText();
+    std::istringstream lines(text.substr(text.find("Useful lines:\n") + 14));
+    int found = 0;
+    for (std::string line; std::getline(lines, line) && line.starts_with("  0, 0, "); ++found) {
+        const std::string arguments = line.substr(2, line.find(" (") - 2);
+        INFO(arguments);
+        const LoadResult result = backend().load(
+            makeTestPart("itab ftgenonce " + arguments +
+                         "\naL = table:a(phasor(iFreq), itab, 1) * 0.1\naR = aL"),
+            120.0, {});
+        CHECK(result.error == "");
+    }
+    CHECK(found == 6);
 }

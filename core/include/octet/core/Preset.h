@@ -20,7 +20,7 @@ struct Patch {
     std::string prompt;
     bool pitched = true; // the kind of the sound. It selects the test pattern and the messages
     TrackCode code;
-    std::array<Knob, kKnobCount> knobs; // never locked: a lock belongs to the track
+    KnobList knobs; // never locked: a lock belongs to the track
     bool operator==(const Patch&) const = default;
 };
 

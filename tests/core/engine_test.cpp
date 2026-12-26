@@ -1050,6 +1050,29 @@ TEST_CASE("Knob positions go through the range of the program") { // K2, K3
     CHECK(fake->lastKnobs()[1] == 1.0);
 }
 
+TEST_CASE("Each knob starts in the middle, and each of 16 knobs has its own range (F7)") { // K2, K3
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    for (int slot = 0; slot < kMaxTracks; ++slot)
+        for (const float position : engine.knobPositions(slot))
+            CHECK(position == 0.5f);
+
+    const auto fake = makeFake(FakeSound::silent);
+    Engine::Program program = makeProgram(fake);
+    program.knobs = KnobList(kKnobCount);
+    for (std::size_t i = 0; i < program.knobs.size(); ++i)
+        program.knobs[i] = {"Knob", 0.0, 10.0 + static_cast<double>(i), 0.0, 0.0, "", false};
+    engine.setProgram(0, program);
+    Host host(engine);
+    host.run(64);
+    for (std::size_t i = 0; i < program.knobs.size(); ++i)
+        CHECK(fake->lastKnobs()[i] == 0.5 * (10.0 + static_cast<double>(i)));
+    engine.setKnob(0, 15, 1.0f);
+    host.run(64);
+    CHECK(fake->lastKnobs()[15] == 25.0);
+    CHECK(fake->lastKnobs()[14] == 12.0);
+}
+
 TEST_CASE("The first block of a new version does not use the knob positions of the old version") {
     // The audio thread can write the old position of a host parameter just before it takes the program.
     Engine engine;
@@ -1614,6 +1637,27 @@ TEST_CASE("The instrument gets each step value at its exact sample") { // H2, H3
                                                           {72000, knobOne(0.25)},
                                                           {108000, knobOne(0.75)},
                                                           {120000, {}}});
+}
+
+TEST_CASE("The step values of the knobs 9 to 16 get to the instrument (F7)") { // H2, H3
+    Part part = valuePart();
+    part.knobs = KnobList(kKnobCount);
+    part.stepSettings[0].values = {};
+    part.stepSettings[0].values[8] = 0.5;
+    part.stepSettings[0].values[15] = 0.75;
+    Engine engine;
+    engine.prepare(kRate, kMaxBlock);
+    const auto fake = makeFake(FakeSound::impulse);
+    Engine::Program program = makeProgram(fake, buildPattern(part, {}, 4));
+    program.knobs = part.knobs;
+    engine.setProgram(0, program);
+    Host host(engine);
+    host.run(48000);
+    StepValues high;
+    high.value[8] = 0.5;
+    high.value[15] = 0.75;
+    high.mask = 0x8100;
+    CHECK(fake->heardValues() == std::vector<HeardValues>{{0, high}, {36000, knobOne(0.75)}});
 }
 
 TEST_CASE("Step values are correct after a start, a jump and a host loop") { // H1, H2

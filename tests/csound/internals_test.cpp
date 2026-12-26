@@ -3,7 +3,7 @@
 #include "../../backends/csound/src/CsoundInstrument.h"
 #include "../../backends/csound/src/LargeStack.h"
 #include "../../backends/csound/src/Tokenizer.h"
-#include "CsoundTestSupport.h"
+#include "KnobPageParts.h"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <stdexcept>
@@ -182,4 +182,51 @@ TEST_CASE("The examples load without their comments (F4)", "[csound][internals]"
         CHECK(result.error.empty());
         CHECK(result.instrument);
     }
+}
+
+TEST_CASE("The code for Csound of an old sound stays the same", "[csound][internals]") { // F7
+    const csound::Orchestra old = csound::makeOrchestra(makeTestPart("aL = kK1\naR = iK4", "aL = aL * kK2"));
+    REQUIRE(old.error.empty());
+    CHECK(old.text == R"(maxalloc 1, 64, 1
+instr 1
+octstart
+iNote = p4
+iVel = p5
+iDur = p3
+iFreq = cpsmidinn(iNote)
+iK1, iK2, iK3, iK4, iBeat octknobsi
+kK1, kK2, kK3, kK4, kBeat octknobsk
+aL = 0
+aR = 0
+aL = kK1
+aR = iK4
+octvoice aL, aR
+endin
+instr 2
+octstart
+iK1, iK2, iK3, iK4, iBeat octknobsi
+kK1, kK2, kK3, kK4, kBeat octknobsk
+aL, aR octbus
+aL = aL * kK2
+octoutput aL, aR
+endin
+instr 3
+turnoff2_i 1, 0, 1
+endin
+instr 4
+turnoff2_i 1, 0, 0
+turnoff2_i 2, 0, 0
+endin
+instr 5
+seed 20011
+endin
+)");
+
+    const csound::Orchestra current =
+        csound::makeOrchestra(makeTestPart16("aL = kK1\naR = iK4", "aL = aL * kK2"));
+    REQUIRE(current.error.empty());
+    CHECK(current.text.find("iK14, iK15, iK16, iBeat octknobsi16\n") != std::string::npos);
+    CHECK(current.text.find("kK14, kK15, kK16, kBeat octknobsk16\n") != std::string::npos);
+    CHECK(current.voiceLine == old.voiceLine); // so an error has the correct line
+    CHECK(current.fxLine == old.fxLine);
 }

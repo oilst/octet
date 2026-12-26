@@ -20,6 +20,11 @@ public:
     /// `waiting` is the number of tracks that wait for the model (M8).
     void setModel(const ModelConnection::View&, int waiting);
     std::function<void()> onOpenModel;
+    /// Asks the user before a change of the backend (S3). An answer after a new session opened does nothing.
+    void askToChangeBackend(const std::string& id, const juce::String& name);
+    /// Shows a question, and calls `onAnswer` with the number of the button. The tests replace it, because
+    /// the dialog is a window of the system.
+    std::function<void(const juce::MessageBoxOptions&, std::function<void(int)> onAnswer)> onQuestion;
     /// Call it 30 times each second.
     void showPlayback(float mainPeak);
     void toggleTransport();
@@ -40,9 +45,9 @@ private:
     /// For the lists and the tempo. The session can be a different one before the header shows it, and then
     /// the edit does nothing.
     template <typename Action> void editShownSession(Action&&);
+    template <typename Action> void editSession(std::uint64_t sessionNumber, Action&&);
     void showBackend();
     void showBackendMenu();
-    void askToChangeBackend(const std::string& id, const juce::String& name);
     void layoutTransport(juce::Rectangle<int>& row);
     void layoutSessionControls(juce::Rectangle<int>& row);
     void layoutMeter(juce::Rectangle<int>& row);

@@ -31,6 +31,14 @@ public:
     /// Called after the selected step changed, also because of a different track.
     std::function<void()> onStepSelected;
 
+    /// The knob page that the pad and the side panel show for this track. It belongs to the window: the
+    /// session and the host do not know it (F7, H6).
+    KnobPage knobPage(std::uint64_t id) const;
+    void selectKnobPage(std::uint64_t id, KnobPage);
+    /// Called directly after the change, so that the next event of the mouse or a key acts on the knobs that
+    /// the user sees.
+    std::function<void(std::uint64_t id)> onKnobPageChanged;
+
     void addTrack();
     void duplicate(std::uint64_t id);
     void remove(std::uint64_t id);
@@ -61,6 +69,8 @@ public:
     bool pasteStep(const SequencerView&, int step);
     /// Tells a screen reader what occurred. The tests replace it, because it needs a running screen reader.
     std::function<void(const juce::String&)> onAnnounce;
+    /// Tells a screen reader that the component with the focus has a new name. The tests replace it also.
+    std::function<void(juce::Component&)> onNewTitle;
     void resetNotes(const SequencerView&);
     /// Adds a note with this sounding pitch, or removes all notes of the step with it.
     void togglePitch(const SequencerView&, int step, int pitch);
@@ -119,13 +129,18 @@ public:
     /// Tells the host when the user holds the control (K5). `track` is the view that the control shows. It
     /// must live longer than the control.
     void connectGesture(ValueControl&, const TrackView& track, Param kind);
+    /// The same for a control that can show different parameters. `kind` gives the one at the start of the
+    /// gesture, and the gesture ends on it.
+    void connectGesture(ValueControl&, const TrackView& track, std::function<Param()> kind);
     void setVolume(std::uint64_t id, double value);
     void setPan(std::uint64_t id, double value);
     void toggleMute(const TrackView&);
     void toggleSolo(const TrackView&);
-    void setKnob(std::uint64_t id, int knob, double position); // locks the knob (K4)
-    void resetKnob(std::uint64_t id, int knob);
-    void setKnobLocked(std::uint64_t id, int knob, bool locked);
+    // `track` is the view that the control shows. If a different version plays in the meantime, nothing
+    // occurs, because the same place can have a different knob (F7).
+    void setKnob(const TrackView& track, int knob, double position); // locks the knob (K4)
+    void resetKnob(const TrackView& track, int knob);
+    void setKnobLocked(const TrackView& track, int knob, bool locked);
 
     void showTrackMenu(std::uint64_t id, juce::Component& target);
     /// Saves and loads presets and examples (F3).
@@ -157,6 +172,8 @@ private:
     /// For the controls that the user moves, and for the prompt. The view can still show the session from
     /// before a state of the host, and then the edit does nothing.
     template <typename Action> void editValue(Action&&);
+    /// For a knob of the version that the view shows. False: a different version plays, and nothing changed.
+    template <typename Action> bool editKnob(const TrackView&, Action&&);
     /// For the audio file. It is not in the session, so the host hears nothing (H6).
     template <typename Action> void editAudio(Action&&);
     bool mustAskBeforeUpload(std::uint64_t id, const ModelConnection::View&);
@@ -182,6 +199,7 @@ private:
     juce::Component& owner_;
     std::uint64_t selected_ = 0;
     int selectedStep_ = -1;
+    std::map<std::uint64_t, KnobPage> knobPages_; // for each track id. Without an entry: Texture
     std::uint64_t sessionNumber_ = 0; // of the session that the interface shows
     std::map<std::uint64_t, SetPitch> lastPitches_; // for each track of this session
     std::optional<StepCopy> copiedStep_;

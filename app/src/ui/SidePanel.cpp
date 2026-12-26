@@ -9,6 +9,9 @@ namespace {
 using Param = SessionController::Param;
 
 constexpr int kKnobHeight = 112;
+constexpr int kKnobPagesHeight = 20;
+/// From this height of the visible part, all buttons "Lock" are visible with the usual rows of the prompt.
+constexpr int kUsualHeight = 416;
 constexpr int kMinimumCodeHeight = 110;
 constexpr int kMeterWidth = 12;
 constexpr int kMixLabelWidth = 52;
@@ -30,6 +33,12 @@ std::optional<double> panFromText(const juce::String& text) {
 std::optional<double> percentFromText(const juce::String& text) {
     const auto number = parseNumber(text.toStdString());
     return number ? std::optional(*number / 100.0) : std::nullopt;
+}
+
+/// True if paint() of the content draws the same picture. The controls repaint themselves.
+bool looksEqual(const TrackView& a, const TrackView& b) {
+    return a.slot == b.slot && a.title == b.title && a.state == b.state && a.failed == b.failed &&
+           a.working == b.working;
 }
 
 const char* generateTooltip(GenerateAction action) {
@@ -73,7 +82,14 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     trackPage_.addAndMakeVisible(prompt_);
     for (auto* button : {&generate_, &cancel_, &paste_, &copy_, &presets_, &copyCode_})
         trackPage_.addAndMakeVisible(button);
-    addSection(soundLabel_, "Sound");
+    trackPage_.addAndMakeVisible(knobPages_);
+    knobPages_.onPage = [this](KnobPage page) { actions_.selectKnobPage(view_.id, page); };
+    knobPages_.onFocusLost = [this] {
+        if (view_.hasPart)
+            knobs_.front()->grabKeyboardFocus();
+        else
+            prompt_.focusField(); // the knobs are disabled
+    };
     for (auto& knob : knobs_) {
         knob = std::make_unique<KnobControl>(KnobControl::Size::large);
         trackPage_.addAndMakeVisible(*knob);
@@ -107,7 +123,7 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     cancel_.setTooltip("Stops the work. The version that plays does not change.");
     connectPrompt();
     connectButtons();
-    for (int i = 0; i < kKnobCount; ++i)
+    for (int i = 0; i < kKnobsPerPage; ++i)
         connectKnob(i);
     connectMixFader(volume_, Param::volume);
     connectMixFader(pan_, Param::pan);
@@ -189,10 +205,65 @@ void SidePanel::Content::showGenerate() {
 
 void SidePanel::Content::connectKnob(int index) {
     auto& knob = *knobs_[static_cast<std::size_t>(index)];
-    actions_.connectGesture(knob, view_, TrackActions::knobParam(index));
-    knob.onChange = [this, index](double position) { actions_.setKnob(view_.id, index, position); };
-    knob.onReset = [this, index] { actions_.resetKnob(view_.id, index); };
-    knob.onLockChange = [this, index](bool locked) { actions_.setKnobLocked(view_.id, index, locked); };
+    actions_.connectGesture(knob, view_,
+                            [this, index] { return TrackActions::knobParam(firstKnob_ + index); });
+    knob.onChange = [this, index](double position) {
+        actions_.setKnob(view_, firstKnob_ + index, position);
+    };
+    knob.onReset = [this, index] { actions_.resetKnob(view_, firstKnob_ + index); };
+    knob.onLockChange = [this, index](bool locked) {
+        actions_.setKnobLocked(view_, firstKnob_ + index, locked);
+    };
+}
+
+void SidePanel::Content::showKnobs() {
+    const auto page = actions_.knobPage(view_.id);
+    const auto trackName = "track " + juce::String(view_.number());
+    const auto context = view_.hasKnobPages() ? nameOf(page) + ", " + trackName : trackName;
+    firstKnob_ = firstKnobOf(view_.knobs, page);
+    for (std::size_t i = 0; i < knobs_.size(); ++i) {
+        const auto knob = static_cast<std::size_t>(firstKnob_) + i;
+        knobs_[i]->setAccentColour(theme::slotColour(view_.slot));
+        if (view_.hasPart)
+            knobs_[i]->setKnob(view_.knobs[knob], context, view_.stepsWithValue[knob]);
+        else
+            knobs_[i]->setNoKnob();
+    }
+}
+
+void SidePanel::Content::showKnobPages() {
+    knobPages_.setAccentColour(theme::slotColour(view_.slot));
+    if (view_.hasKnobPages())
+        knobPages_.showPages(actions_.knobPage(view_.id), view_.knobPages,
+                             "track " + juce::String(view_.number()));
+    else
+        knobPages_.showNoPages(view_.hasPart);
+}
+
+void SidePanel::Content::showKnobPage(std::uint64_t trackId) {
+    if (!hasTrack_ || trackId != view_.id)
+        return;
+    for (auto& knob : knobs_)
+        knob->cancelInteraction(); // with the old knob
+    showKnobs();
+    showKnobPages();
+    stepPage_.showKnobPage();
+}
+
+bool SidePanel::Content::useKnobPageKey(KnobPage page) {
+    const bool isStep = stepPage_.isVisible();
+    auto& buttons = knobPagesOf(isStep);
+    const bool isOnButton = buttons.focusedPage().has_value();
+    bool isOnKnob = false;
+    for (std::size_t i = 0; i < knobs_.size(); ++i)
+        isOnKnob |= knobOf(isStep, i).hasKeyboardFocus(true);
+    if (!isOnButton && !isOnKnob)
+        return false;
+    if (view_.hasKnobPages())
+        actions_.selectKnobPage(view_.id, page);
+    if (isOnButton)
+        buttons.focusPage(page);
+    return true;
 }
 
 void SidePanel::Content::connectMixFader(Fader& fader, Param kind) {
@@ -220,7 +291,7 @@ void SidePanel::Content::cancelInteraction() {
     prompt_.endInteraction();
 }
 
-/// The keyboard focus goes to the knob at the same place, or else to the first knob.
+/// The keyboard focus goes to the same knob or the same button of a knob page, or else to the first knob.
 void SidePanel::Content::showPage(bool showsStep) {
     if (stepPage_.isVisible() == showsStep)
         return;
@@ -230,14 +301,15 @@ void SidePanel::Content::showPage(bool showsStep) {
     juce::Component& hidden = showsStep ? trackPage_ : static_cast<juce::Component&>(stepPage_);
     shown.setVisible(true);
     if (hidden.hasKeyboardFocus(true)) {
-        const auto knobOf = [&](bool isStep, std::size_t i) -> KnobControl& {
-            return isStep ? stepPage_.knob(i) : *knobs_[i];
-        };
         std::size_t next = 0;
         for (std::size_t i = 0; i < knobs_.size(); ++i)
             if (knobOf(!showsStep, i).hasKeyboardFocus(true))
                 next = i;
-        knobOf(showsStep, next).grabKeyboardFocus();
+        const auto page = knobPagesOf(!showsStep).focusedPage();
+        if (page && view_.hasKnobPages())
+            knobPagesOf(showsStep).focusPage(*page);
+        else
+            knobOf(showsStep, next).grabKeyboardFocus();
     }
     hidden.setVisible(false);
     repaint();
@@ -248,10 +320,15 @@ void SidePanel::Content::setView(const SessionView& session) {
     const auto next = track != nullptr ? *track : TrackView{};
     if (!next.isSameTrack(view_))
         cancelInteraction();
-    hasTrack_ = track != nullptr;
-    view_ = next;
+    if (!next.isSameVersion(view_))
+        for (auto& knob : knobs_)
+            knob->cancelInteraction();
+    const auto before = std::exchange(view_, next);
+    const bool hadTrack = std::exchange(hasTrack_, track != nullptr);
     if (!hasTrack_)
         view_.title = "No track";
+    if (hadTrack != hasTrack_ || !looksEqual(before, view_))
+        repaint();
     const auto colour = theme::slotColour(view_.slot);
     const auto trackName = "track " + juce::String(view_.number());
 
@@ -267,13 +344,8 @@ void SidePanel::Content::setView(const SessionView& session) {
     presets_.setEnabled(hasTrack_);
     copy_.setEnabled(view_.hasPart);
     copyCode_.setEnabled(view_.hasPart);
-    for (std::size_t i = 0; i < knobs_.size(); ++i) {
-        knobs_[i]->setAccentColour(colour);
-        if (view_.hasPart)
-            knobs_[i]->setKnob(view_.knobs[i], trackName, view_.stepsWithValue[i]);
-        else
-            knobs_[i]->setNoKnob();
-    }
+    showKnobs();
+    showKnobPages();
     for (auto* fader : {&volume_, &pan_}) {
         fader->setEnabled(hasTrack_);
         fader->setAccentColour(colour);
@@ -295,7 +367,6 @@ void SidePanel::Content::setView(const SessionView& session) {
     if (showsStep)
         stepPage_.setView(session.sequencer, view_.knobs, step);
     showPage(showsStep);
-    repaint();
 }
 
 void SidePanel::Content::addPeak(float peak) {
@@ -305,12 +376,12 @@ void SidePanel::Content::addPeak(float peak) {
 
 void SidePanel::Content::layout(int width, int availableHeight) {
     const int bannerHeight = banner_.heightFor(width);
-    const int promptHeight = prompt_.preferredHeight(width);
+    const int promptHeight = prompt_.preferredHeight(width, availableHeight < kUsualHeight);
     const int versionHeight = versions_.preferredHeight();
     const int knobsBottom =
         theme::controlHeight + theme::spaceM + (bannerHeight > 0 ? bannerHeight + theme::spaceM : 0) +
         promptHeight + theme::spaceM + 2 * (theme::controlHeight + theme::spaceS) +
-        theme::spaceS + theme::labelHeight + theme::spaceXs + kKnobHeight;
+        theme::spaceS + kKnobPagesHeight + theme::spaceS + kKnobHeight;
     const int fixedHeight =
         knobsBottom + theme::spaceM +
         2 * (theme::smallControlHeight + theme::spaceS) + theme::spaceM + theme::smallControlHeight +
@@ -351,12 +422,14 @@ void SidePanel::Content::layout(int width, int availableHeight) {
     presets_.setBounds(row);
     area.removeFromTop(2 * theme::spaceS);
 
-    step.notes.setBottom(area.getY() - theme::spaceM);
-    step.soundTitle = area.removeFromTop(theme::labelHeight);
-    soundLabel_.setBounds(step.soundTitle);
-    area.removeFromTop(theme::spaceXs);
+    step.knobPages = area.removeFromTop(kKnobPagesHeight);
+    knobPages_.setBounds(step.knobPages);
+    step.soundTitle = step.knobPages.withHeight(theme::smallControlHeight)
+                          .withBottomY(step.knobPages.getY() - theme::spaceS);
+    step.notes.setBottom(step.soundTitle.getY() - theme::spaceM);
+    area.removeFromTop(theme::spaceS);
     step.knobs = area.removeFromTop(kKnobHeight);
-    for (int i = 0; i < kKnobCount; ++i)
+    for (int i = 0; i < kKnobsPerPage; ++i)
         knobs_[static_cast<std::size_t>(i)]->setBounds(knobArea(step.knobs, i));
     stepPage_.setPlaces(step);
     area.removeFromTop(theme::spaceM);
@@ -415,6 +488,10 @@ SidePanel::SidePanel(TrackActions& actions) : content_(actions) {
     content_.onHeightChange = [this] { resized(); };
 }
 
+void SidePanel::showKnobPage(std::uint64_t trackId) {
+    content_.showKnobPage(trackId);
+}
+
 void SidePanel::setView(const SessionView& view) {
     content_.setView(view);
     resized();
@@ -426,8 +503,10 @@ void SidePanel::focusOfChildComponentChanged(FocusChangeType cause) {
         scrollToFocus();
 }
 
-/// JUCE does not tell the panel when the focus moves between two of its controls, so the panel moves it.
 bool SidePanel::keyPressed(const juce::KeyPress& key) {
+    if (const auto page = knobPageOfKey(key))
+        return content_.useKnobPageKey(*page);
+    // JUCE does not tell the panel when the focus moves between two of its controls, so the panel moves it.
     auto* focused = getCurrentlyFocusedComponent();
     if (!key.isKeyCode(juce::KeyPress::tabKey) || focused == nullptr)
         return false;

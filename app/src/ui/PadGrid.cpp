@@ -99,6 +99,12 @@ float PadGrid::showPlayback(Engine& engine, double beat) {
     return selectedPeak;
 }
 
+void PadGrid::showKnobPage(std::uint64_t trackId) {
+    for (auto& pad : pads_)
+        if (pad->trackId() == trackId)
+            pad->showKnobPage();
+}
+
 void PadGrid::scrollToSelected() {
     for (const auto& pad : pads_) {
         if (pad->trackId() != actions_.selected())

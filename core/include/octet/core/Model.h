@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <string>
@@ -13,7 +14,9 @@
 namespace octet {
 
 inline constexpr int kMaxTracks = 16;
-inline constexpr int kKnobCount = 4;
+inline constexpr int kKnobCount = 16;   // the most knobs of a part
+inline constexpr int kKnobsPerPage = 4; // on a knob page (F7), and in the interface
+inline constexpr int kOldKnobCount = 4; // a part from before F7 has one page
 inline constexpr int kStepsPerBar = 16;
 inline constexpr int kBeatsPerBar = 4;
 inline constexpr int kMaxVersions = 10; // for each backend of a track (G9, S3)
@@ -66,6 +69,40 @@ struct Knob {
     std::string displayValue() const;
 };
 
+/// The four knob pages of a new sound (F7). The place of a knob gives its page.
+enum class KnobPage { texture, shape, effects, filter };
+inline constexpr std::array kKnobPages{KnobPage::texture, KnobPage::shape, KnobPage::effects,
+                                       KnobPage::filter};
+/// "Texture", "Shape", "Effects" or "Filter".
+std::string_view name(KnobPage);
+/// Of a knob from 0 to kKnobCount - 1.
+KnobPage pageOfKnob(int knob) noexcept;
+/// The place of a knob in the texts for the user: "Filter 3", or "Knob 3" in a sound without knob pages.
+std::string displayPlace(std::size_t knob, bool hasPages);
+
+/// The knobs of a part: 4 in a sound from before F7, 16 in a new one. The memory is always for 16 knobs, so
+/// an index below 16 is safe on each thread. A place without a knob has the default values.
+class KnobList {
+public:
+    KnobList() = default;                  // 4 knobs
+    explicit KnobList(int size);           // a size that is not 4 or 16 becomes the next larger one
+    KnobList(std::initializer_list<Knob>); // the same for the number of the entries
+
+    std::size_t size() const noexcept { return size_; }
+    bool hasPages() const noexcept { return size_ == kKnobCount; }
+    Knob& operator[](std::size_t index) noexcept { return knobs_[index]; }
+    const Knob& operator[](std::size_t index) const noexcept { return knobs_[index]; }
+    Knob* begin() noexcept { return knobs_.data(); }
+    Knob* end() noexcept { return knobs_.data() + size_; }
+    const Knob* begin() const noexcept { return knobs_.data(); }
+    const Knob* end() const noexcept { return knobs_.data() + size_; }
+    bool operator==(const KnobList&) const;
+
+private:
+    std::array<Knob, kKnobCount> knobs_;
+    std::size_t size_ = kOldKnobCount;
+};
+
 /// One named piece of generated code. Csound uses "voice" and "fx".
 struct CodeSection {
     std::string name;
@@ -115,7 +152,8 @@ struct StepSettings {
     double shift = 0.0; // -0.5..0.5 steps. The notes keep their start
     std::optional<Retrig> retrig;
     std::optional<StepCondition> condition;
-    std::array<std::optional<double>, kKnobCount> values; // step values, in the unit of the knob
+    /// The step values, in the unit of the knob. A place without a knob has no value.
+    std::array<std::optional<double>, kKnobCount> values;
     bool operator==(const StepSettings&) const = default;
 
     bool hasValue() const;
@@ -143,7 +181,7 @@ struct Part {
     bool mixed = false;
     TrackCode code;
     std::vector<Note> notes; // ascending by start; also the notes after the end, which do not play
-    std::array<Knob, kKnobCount> knobs;
+    KnobList knobs;
     int bars = 4;                // the pages of 16 steps: 1 to 4, or 8 in an old session
     int steps = 64;              // the track length: the part repeats after them; 1 to bars * kStepsPerBar
     Scale scale;                 // the scale in which the notes were written
@@ -166,7 +204,7 @@ int stepOf(int bars, const Note&);
 /// The number of notes before the end of the track, also on muted steps.
 int countNotes(const Part&);
 /// Puts a different knob at this position. The step values of the old knob go away, except if the label, the
-/// unit and the range are the same.
+/// unit and the range are the same. Does nothing for a place that the part does not have.
 void replaceKnob(Part&, std::size_t index, const Knob&);
 /// "1 bar" or "4 bars" for full bars, or else the number of steps, for example "12 steps".
 std::string displayLength(int steps);

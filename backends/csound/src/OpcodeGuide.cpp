@@ -176,7 +176,7 @@ constexpr std::array kUsages = {
 
     OpcodeUsage{"vco2", oscillator, "kamp, kcps [, imode] [, kpw] [, iphase]",
                 "imode 0 saw, 10 square, 12 triangle, 2 pulse, 4 saw to triangle. 2 and 4 need kpw 0.01 to "
-                "0.99, and 2 needs dcblock after it. Use no other imode"},
+                "0.99, and 2 needs butterhp asig, 15 after it. Use no other imode"},
     OpcodeUsage{"oscili", oscillator, "xamp, xcps [, ifn] [, iphase]",
                 "without ifn, or with -1, it is a sine. Use it for audio-rate FM", "a or k"},
     OpcodeUsage{"oscil3", oscillator, "xamp, xcps [, ifn] [, iphase]", {}, "a or k"},
@@ -265,7 +265,8 @@ constexpr std::array kUsages = {
                 "istart is necessary: without it, the value starts at 0", "k"},
     OpcodeUsage{"portk", control, "ksig, khalftime, istart", {}, "k"},
     OpcodeUsage{"lag", control, "ksig, ktime", "starts at the input value", "k"},
-    OpcodeUsage{"lagud", control, "ksig, kuptime, kdowntime", {}, "k"},
+    OpcodeUsage{"lagud", control, "ksig, kuptime, kdowntime [, istart]",
+                "without istart, it starts at the first input value", "k"},
     OpcodeUsage{"limit", control, "xsig, klow, khigh", {}, "the rate of xsig"},
     OpcodeUsage{"mirror", control, "xsig, klow, khigh", "wavefolder: mirror asig * kdrive, -0.3, 0.3",
                 "the rate of xsig"},

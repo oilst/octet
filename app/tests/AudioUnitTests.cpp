@@ -1,5 +1,6 @@
 // Loads the built Audio Unit without an installation, and uses it as a host does (requirement H1). This does
 // not replace Apple's auval, which needs an installed component.
+#include "OldParameters.h"
 #include "PrivateHome.h"
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
@@ -7,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <string>
 #include <vector>
 
 namespace {
@@ -16,7 +18,7 @@ const octet::test::PrivateHome home(octet::test::kSettingsWithOneKey);
 constexpr UInt32 kFrames = 512;
 constexpr double kSampleRate = 48000.0;
 constexpr UInt32 kOutputs = 17;
-constexpr UInt32 kParameters = 128;
+constexpr UInt32 kParameters = 320;
 
 constexpr OSType code(const char (&text)[5]) {
     return static_cast<OSType>(text[0]) << 24 | static_cast<OSType>(text[1]) << 16 |
@@ -138,9 +140,17 @@ float peakOf(const std::vector<float>& samples) {
     return peak;
 }
 
+/// Takes the text and releases it, as a host does for the name of a parameter.
+std::string toText(CFStringRef text) {
+    std::array<char, 100> buffer{};
+    CFStringGetCString(text, buffer.data(), buffer.size(), kCFStringEncodingUTF8);
+    CFRelease(text);
+    return buffer.data();
+}
+
 } // namespace
 
-TEST_CASE("The Audio Unit has 17 stereo outputs and 128 parameters, and plays") {
+TEST_CASE("The Audio Unit has 17 stereo outputs and 320 parameters, and plays") {
     LoadedUnit loaded;
     const AudioUnit unit = loaded.unit;
     UInt32 outputs = 0;
@@ -167,6 +177,28 @@ TEST_CASE("The Audio Unit has 17 stereo outputs and 128 parameters, and plays") 
     CHECK(AudioUnitSetProperty(unit, kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0, &state,
                                sizeof(state)) == noErr);
     CFRelease(state);
+}
+
+TEST_CASE("The old parameters of the Audio Unit keep their ids and their places") { // K5
+    LoadedUnit loaded;
+    std::vector<AudioUnitParameterID> list(kParameters);
+    UInt32 size = kParameters * sizeof(AudioUnitParameterID);
+    REQUIRE(AudioUnitGetProperty(loaded.unit, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0,
+                                 list.data(), &size) == noErr);
+    REQUIRE(size == kParameters * sizeof(AudioUnitParameterID));
+    for (std::size_t i = 0; i < octet::test::kOldParameters.size(); ++i) {
+        const auto& old = octet::test::kOldParameters[i];
+        INFO(old.id);
+        CHECK(list[static_cast<std::size_t>(old.audioUnitPlace)] == old.number);
+        AudioUnitParameterInfo info{};
+        size = sizeof(info);
+        REQUIRE(AudioUnitGetProperty(loaded.unit, kAudioUnitProperty_ParameterInfo, kAudioUnitScope_Global,
+                                     old.number, &info, &size) == noErr);
+        const std::size_t slot = i / octet::test::kOldParametersPerTrack;
+        CHECK(info.clumpID == slot + 1);
+        if (!octet::test::hasLabelOfExample(i))
+            CHECK(toText(info.cfNameString) == old.name);
+    }
 }
 
 TEST_CASE("AudioUnitReset stops the sound, and the next pass is the same") { // H3

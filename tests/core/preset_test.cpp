@@ -1,4 +1,5 @@
 // The text of a preset, and the join of a preset with the version of a track (F3).
+#include "SixteenKnobs.h"
 #include "octet/core/PatternEdit.h"
 #include "octet/core/Preset.h"
 #include <array>
@@ -11,6 +12,7 @@
 #include <vector>
 
 using namespace octet;
+using namespace octet::test;
 using Json = nlohmann::json;
 
 namespace {
@@ -115,7 +117,7 @@ TrackVersion makeSource() {
     return version;
 }
 
-std::array<Knob, kKnobCount> withoutLocks(std::array<Knob, kKnobCount> knobs) {
+KnobList withoutLocks(KnobList knobs) {
     for (Knob& knob : knobs)
         knob.locked = false;
     return knobs;
@@ -218,6 +220,75 @@ TEST_CASE("The examples of the specification can be read (F3)") {
     CHECK(complete.composition->stepSettings[0].values[0] == 2500.0);
 }
 
+TEST_CASE("A preset of a sound with 4 knobs has 4 step values for each step (F3, F7)") {
+    const Json json = Json::parse(writePreset(makePreset(makeStored(), PresetContent::patchAndComposition)));
+    CHECK(json.at("patch").at("knobs").size() == 4);
+    CHECK(json.at("composition").at("stepSettings").at(0).at("values").size() == 4);
+}
+
+namespace {
+
+/// The stored version with 16 knobs and a step value on each knob page.
+TrackVersion makeStored16() {
+    TrackVersion version = makeStored();
+    Part& part = version.part;
+    part.knobs = makeSixteenKnobs();
+    part.knobs[8].locked = true;
+    part.stepSettings = {makeStepValue(0, 0, 0.25), makeStepValue(3, 6, 0.5), makeStepValue(5, 11, 0.125),
+                         makeStepValue(6, 15, 2.0)};
+    part.stepSettings[1].shift = 0.25;
+    return version;
+}
+
+} // namespace
+
+TEST_CASE("Only a patch with 16 knobs needs version 2 of the format (F3, F7)") {
+    using enum PresetContent;
+    const auto versionOf = [](const Json& json) { return json.at("version").get<int>(); };
+    const auto jsonOf = [](const TrackVersion& version, PresetContent content) {
+        const Preset preset = makePreset(version, content);
+        const std::string text = writePreset(preset);
+        CHECK(parseValid(text) == preset);
+        return Json::parse(text);
+    };
+    CHECK(versionOf(jsonOf(makeStored(), patch)) == 1);
+    CHECK(versionOf(jsonOf(makeStored(), patchAndComposition)) == 1);
+    CHECK(versionOf(jsonOf(makeStored16(), composition)) == 1); // an older Octet can load it
+    CHECK(versionOf(jsonOf(makeStored16(), patch)) == 2);
+    const Json both = jsonOf(makeStored16(), patchAndComposition);
+    CHECK(versionOf(both) == 2);
+    CHECK(both["patch"]["knobs"].size() == 16);
+    CHECK(both["composition"]["stepSettings"].size() == 4);
+    CHECK(both["composition"]["stepSettings"][3]["values"].size() == 16);
+    CHECK(both["composition"]["stepSettings"][3]["values"][15] == 2.0);
+}
+
+TEST_CASE("The version of a preset gives the permitted numbers of knobs (F3, F7)") {
+    const auto errorWith = [](int version, std::size_t count) {
+        Json json = Json::parse(writePreset(makePreset(makeStored16(), PresetContent::patchAndComposition)));
+        json["version"] = version;
+        const Json all = std::exchange(json["patch"]["knobs"], Json::array());
+        for (std::size_t i = 0; i < count; ++i)
+            json["patch"]["knobs"].push_back(all[i % all.size()]);
+        const PresetLoadResult result = parsePreset(json.dump());
+        CHECK((!result.preset || result.preset->patch->knobs.size() == count));
+        return result.error;
+    };
+    for (const std::size_t count : {0U, 3U, 4U, 5U, 15U, 16U, 17U}) {
+        CAPTURE(count);
+        CHECK(errorWith(1, count) ==
+              (count == 4 ? "" : "The member \"knobs\" must be a list of 4 knobs."));
+        CHECK(errorWith(2, count) == (count == 4 || count == 16
+                                          ? ""
+                                          : "The member \"knobs\" must be a list of 4 or 16 knobs."));
+    }
+    Json json = Json::parse(writePreset(makePreset(makeStored16(), PresetContent::patch)));
+    json["patch"]["knobs"][9].erase("min");
+    CHECK(errorOf(json).starts_with("Effects 2 must have the text \"label\""));
+    json["patch"]["knobs"] = Json::object(); // only a pasted part can have the knob pages as an object
+    CHECK(errorOf(json) == "The member \"knobs\" must be a list of 4 or 16 knobs.");
+}
+
 TEST_CASE("Step values without a patch do not count (F3)") {
     Json json = completeExample();
     json["composition"]["stepSettings"].push_back({{"step", 5}, {"values", {900, nullptr, 0.5, nullptr}}});
@@ -246,7 +317,8 @@ TEST_CASE("Each preset that cannot be read has a reason (F3)") {
     CHECK(with("format", "octet-session") == "This is not an Octet preset.");
     CHECK(with("version", "1") == "This is not an Octet preset.");
     CHECK(with("version", nullptr) == "This is not an Octet preset.");
-    CHECK(with("version", 2) == "A newer version of Octet made this preset. Update Octet to load it.");
+    CHECK(with("version", 3) == "A newer version of Octet made this preset. Update Octet to load it.");
+    CHECK(with("version", 1.5) == "This preset has an unknown format version.");
     CHECK(with("version", 0) == "This preset has an unknown format version.");
     CHECK(with("version", 0.5) == "This preset has an unknown format version.");
     CHECK(with("version", -3) == "This preset has an unknown format version.");
@@ -426,6 +498,30 @@ TEST_CASE("A patch keeps the notes and the steps of the track (F3)") {
     expected.stepSettings[0].values[2].reset(); // the unit is different
     CHECK(patternOf(version) == expected);
     CHECK(version.part.stepSettings[0].values[0] == 200.0); // the starting value of the knob does not count
+}
+
+TEST_CASE("Between 4 and 16 knobs, a patch removes the step values of the track (F3, F7)") {
+    const bool toPages = GENERATE(false, true);
+    CAPTURE(toPages);
+    const TrackVersion patch = toPages ? makeStored16() : makeStored();
+    TrackVersion source = toPages ? makeStored() : makeStored16();
+    std::copy_n(patch.part.knobs.begin(), 4, source.part.knobs.begin()); // the places are still different
+    source.part.stepSettings = {makeStepValue(0, 1, source.part.knobs[1].max), makeStepValue(2, 0, 300.0)};
+    source.part.stepSettings[0].shift = 0.25;
+    const TrackVersion joined =
+        joinPreset(makePreset(patch, PresetContent::patch), &source, source.part.scale).version;
+    CHECK(joined.part.knobs == withoutLocks(patch.part.knobs));
+    PatternData expected = patternOf(source);
+    expected.stepSettings.resize(1);
+    expected.stepSettings[0].values = {};
+    CHECK(patternOf(joined) == expected);
+
+    // A composition has no knob values. The sound of the track keeps its number of knobs and its locks.
+    const TrackVersion kept =
+        joinPreset(makePreset(patch, PresetContent::composition), &source, source.part.scale).version;
+    CHECK(kept.part.knobs == source.part.knobs);
+    for (const StepSettings& settings : kept.part.stepSettings)
+        CHECK(settings.values == StepSettings{}.values);
 }
 
 TEST_CASE("A composition keeps the sound of the track (F3)") {

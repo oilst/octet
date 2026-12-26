@@ -2,6 +2,8 @@
 // K7), the adaptation of the current sound (F4), and the audio file in the prompt (F5).
 #include "FakeBackend.h"
 #include "FakeProvider.h"
+#include "ModelAnswer.h"
+#include "octet/core/GenerationPrompt.h"
 #include "octet/core/SessionCodec.h"
 #include "octet/core/SessionController.h"
 #include <catch2/catch_test_macros.hpp>
@@ -271,7 +273,7 @@ struct RepairRig : Rig {
     explicit RepairRig(int olderVersions = 0) {
         for (int i = 1; i <= olderVersions; ++i)
             playVersion("V" + std::to_string(i));
-        backend->setKnobAudible({true, false, true, true});
+        backend->setSilentKnobs({1});
         answerNames();
         provider->answer(json("First"));
         controller->generate(id());
@@ -279,7 +281,7 @@ struct RepairRig : Rig {
         REQUIRE(provider->waitForRequests(3));
     }
     void answerRepair() {
-        backend->setKnobAudible({true, true, true, true});
+        backend->setSilentKnobs({});
         provider->answer(json("Second"));
     }
     void play(double beat) {
@@ -294,7 +296,13 @@ struct RepairRig : Rig {
     }
 };
 
-constexpr const char* kSilentKnob = "Knob 2 (Knob B) does not change the sound.";
+constexpr const char* kSilentKnob = "Texture 2 (Knob B) does not change the sound.";
+/// The text for the model.
+constexpr const char* kSilentKnobProblem =
+    "Texture 2 (kK2, \"Knob B\") does not change the sound. Octet compared the sound at the minimum and at "
+    "the maximum of each knob, also with the other knobs in the middle of their ranges. The usual reasons "
+    "are: no code uses the knob, its layer is too quiet, or no note of the first two bars uses it. Correct "
+    "the code so that each knob clearly changes the sound.\n";
 
 } // namespace
 
@@ -306,7 +314,7 @@ TEST_CASE("A part with a knob that does nothing plays while the model repairs it
     CHECK_FALSE(rig.status().failed);
     CHECK(rig.status().message ==
           std::string(kSilentKnob) + " Octet repairs the part while version 1 plays.");
-    CHECK(contains(rig.provider->lastRequest().prompt, kSilentKnob));
+    CHECK(contains(rig.provider->lastRequest().prompt, kSilentKnobProblem));
 
     SECTION("the repair is better") {
         rig.answerRepair();
@@ -573,9 +581,9 @@ TEST_CASE("A track that comes back does not tell of work that stopped") {
     std::string message = kSilentKnob;
     SECTION("the first part plays") {}
     SECTION("a different version plays") {
-        rig.backend->setKnobAudible({true, true, false, true});
+        rig.backend->setSilentKnobs({2});
         rig.playVersionNow("Pasted");
-        message = "Knob 3 (Knob C) does not change the sound.";
+        message = "Texture 3 (Knob C) does not change the sound.";
         REQUIRE(rig.status().message == message + " Octet repairs version 1.");
     }
     const auto id = rig.id();
@@ -675,13 +683,13 @@ TEST_CASE("The repair request has the knobs that the user locked in the meantime
         rig.provider->answer("nothing");
     }
     SECTION("a knob does nothing") {
-        rig.backend->setKnobAudible({true, false, true, true});
+        rig.backend->setSilentKnobs({1});
         rig.provider->answer(Rig::json("New"));
     }
     REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
     const std::string text = rig.provider->lastRequest().prompt;
-    CHECK(contains(text, "- Knob 2 (kK2): label \"Knob B\", min 0, max 1, value 0.2"));
-    CHECK_FALSE(contains(text, "- Knob 1 (kK1)"));
+    CHECK(contains(text, "- Texture knob 2 (kK2): label \"Knob B\", min 0, max 1, value 0.2"));
+    CHECK_FALSE(contains(text, "- Texture knob 1 (kK1)"));
     CHECK(text.find("LOCKED KNOBS") < text.find("YOUR PREVIOUS ANSWER"));
 }
 
@@ -702,8 +710,8 @@ TEST_CASE("The request has the locked knobs of the version at the start of the g
     rig.answerNames("new text");
     REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
     const std::string text = rig.provider->lastRequest().prompt;
-    CHECK(contains(text, "- Knob 1 (kK1)"));
-    CHECK_FALSE(contains(text, "- Knob 3 (kK3)"));
+    CHECK(contains(text, "- Texture knob 1 (kK1)"));
+    CHECK_FALSE(contains(text, "- Texture knob 3 (kK3)"));
 }
 
 namespace {
@@ -767,7 +775,7 @@ TEST_CASE("The version that gives the notes for a patch stays in a full list dur
     part.notes.pop_back();
     // A generation adds two versions during the load: one with a silent knob, and its repair (K7).
     rig.backend->loadGate.close();
-    rig.backend->setKnobAudible({true, false, true, true});
+    rig.backend->setSilentKnobs({1});
     rig.answerNames();
     rig.provider->answer(Rig::json("New"));
     rig.controller->setAdapt(rig.id(), false);
@@ -778,7 +786,7 @@ TEST_CASE("The version that gives the notes for a patch stays in a full list dur
     rig.backend->loadGate.open();
     REQUIRE(rig.runUntil([&] { return rig.title() == "New"; })); // V1 is not current any more
     rig.backend->loadGate.close();
-    rig.backend->setKnobAudible({true, true, true, true});
+    rig.backend->setSilentKnobs({});
     rig.provider->answer(Rig::json("Repaired"));
     REQUIRE(rig.runUntil([&] { return rig.controller->waitingForModel() == 0; }));
     rig.backend->checkGate.open(); // of the preset, and then of the repaired part
@@ -995,8 +1003,7 @@ TEST_CASE("A generation keeps its provider and its session values") {
     rig.controller->setProvider(std::make_shared<FakeProvider>(), "other model");
     rig.controller->setBars(2);
     rig.controller->setScale({5, ScaleType::major});
-    rig.provider->answer(
-        R"({"title":"Pad","pitched":true,"voice":"code","fx":"","notes":[{"t":0,"dur":1,"note":60,"vel":0.8}],"knobs":[{"label":"A","min":0,"max":1,"value":0.5,"unit":""},{"label":"B","min":0,"max":1,"value":0.5,"unit":""},{"label":"C","min":0,"max":1,"value":0.5,"unit":""},{"label":"D","min":0,"max":1,"value":0.5,"unit":""}]})");
+    rig.provider->answer(toAnswer(Rig::json("Pad")));
     REQUIRE(rig.finish());
     REQUIRE(rig.title() == "Pad");
     CHECK(rig.track().current()->part.bars == 4);
@@ -1051,7 +1058,7 @@ TEST_CASE("Without a provider, a generation stops in each step (M1, Q8)") {
     }
     SECTION("loading") {
         rig.backend->loadGate.close();
-        rig.backend->setKnobAudible({true, false, true, true}); // a repair would come next
+        rig.backend->setSilentKnobs({1}); // a repair would come next
         rig.answerNames();
         rig.provider->answer(Rig::json("New"));
         goTo(TrackPhase::loading);
@@ -1131,10 +1138,7 @@ struct AdaptRig : Rig {
         Part part = FakeBackend::makePart(title);
         part.code[0].text = "voice of " + title;
         part.notes = notes;
-        auto json = nlohmann::json::parse(writePart(part, ""));
-        json.erase("bars"); // the answer format does not have this member
-        json.erase("steps");
-        return json.dump();
+        return toAnswer(writePart(part, ""));
     }
     static std::string keepNotes(const std::string& title) { return answerWith(title, {}); }
 
@@ -1276,7 +1280,7 @@ TEST_CASE("A second click with the same prompt adapts the sound that plays now (
     CHECK(sound["voice"] == "voice of Pad");
     CHECK(sound["title"] == "Pad");
     CHECK(sound["notes"].size() == 3);
-    CHECK(sound["knobs"][0]["value"] == 0.25); // what the user hears
+    CHECK(knobOf(sound, "texture", 1)["value"] == 0.25); // what the user hears
     CHECK(contains(rig.lastPrompt(), "It was written for the request \"warm pad\".\n"));
     CHECK(rig.track().current()->adaptedFrom == "warm pad");
     CHECK(rig.track().current()->prompt == "darker");
@@ -1557,7 +1561,7 @@ TEST_CASE("A locked knob keeps its last value and its step values in an adapted 
     rig.controller->setKnobLocked(rig.id(), 1, true);
     rig.startWriting("darker");
     CHECK(rig.lastPrompt().find(kCurrentSound) < rig.lastPrompt().find("LOCKED KNOBS"));
-    CHECK(contains(rig.lastPrompt(), "- Knob 2 (kK2): label \"Knob B\", min 0, max 1, value 0.5"));
+    CHECK(contains(rig.lastPrompt(), "- Texture knob 2 (kK2): label \"Knob B\", min 0, max 1, value 0.5"));
     rig.backend->loadGate.close();
     Part part = FakeBackend::makePart("Dark");
     part.notes.clear();
@@ -1585,7 +1589,7 @@ TEST_CASE("A knob with a new meaning loses its step values in an adapted version
         CHECK(rig.part().stepSettings[0].values[1] == 0.75);
     }
     SECTION("a new range") {
-        answer["knobs"][1]["max"] = 2;
+        knobOf(answer, "texture", 2)["max"] = 2;
         rig.generateWith("darker", answer.dump());
         CHECK_FALSE(rig.part().stepSettings[0].values[1]);
     }
@@ -1603,27 +1607,27 @@ TEST_CASE("A knob keeps a unit that the model cannot write (F4)") {
     rig.startWriting("darker");
     auto answer = nlohmann::json::parse(AdaptRig::keepNotes("Dark"));
     answer["knobs"] = soundIn(rig.provider->lastRequest())["knobs"];
-    REQUIRE(answer["knobs"][1]["unit"] == "none");
+    REQUIRE(knobOf(answer, "texture", 2)["unit"] == "none");
     std::string unit = "dB";
     std::optional<double> value = -10.0;
     SECTION("the same knob") {}
     SECTION("a knob with a new meaning") {
-        answer["knobs"][1]["label"] = "Drive";
+        knobOf(answer, "texture", 2)["label"] = "Drive";
         unit.clear();
         value.reset();
     }
     SECTION("a unit that the model selected") {
-        answer["knobs"][1]["unit"] = "x";
+        knobOf(answer, "texture", 2)["unit"] = "x";
         unit = "x";
         value.reset();
     }
     SECTION("a unit that the model removed") {
-        answer["knobs"][0]["unit"] = "none";
+        knobOf(answer, "texture", 1)["unit"] = "none";
     }
     rig.provider->answer(answer.dump());
     REQUIRE(rig.finish());
     REQUIRE(rig.title() == "Dark");
-    CHECK(rig.part().knobs[0].unit == (answer["knobs"][0]["unit"] == "%" ? "%" : ""));
+    CHECK(rig.part().knobs[0].unit == (knobOf(answer, "texture", 1)["unit"] == "%" ? "%" : ""));
     CHECK(rig.part().knobs[1].unit == unit);
     REQUIRE(rig.part().stepSettings.size() == 1);
     CHECK(rig.part().stepSettings[0].values[1] == value);
@@ -1695,7 +1699,7 @@ TEST_CASE("The source continues if the repair of an adapted sound fails (F4, G7)
 TEST_CASE("The repair of a silent knob keeps the notes of the first adapted version (F4, K7)") {
     AdaptRig rig;
     rig.playPart(AdaptRig::makeSource());
-    rig.backend->setKnobAudible({true, false, true, true});
+    rig.backend->setSilentKnobs({1});
     rig.startWriting("busier");
     PatternData expected = patternOf(*rig.track().current());
     const bool hasNewNotes = GENERATE(false, true);
@@ -1716,7 +1720,7 @@ TEST_CASE("The repair of a silent knob keeps the notes of the first adapted vers
     const std::string message = hasNewNotes ? lostSteps + "1 are not in this version." : "";
     CHECK(contains(rig.status().message, "The model wrote new notes.") == hasNewNotes);
     CHECK(rig.status().message.starts_with(message));
-    rig.backend->setKnobAudible({true, true, true, true});
+    rig.backend->setSilentKnobs({});
 
     SECTION("no edit") {
         rig.provider->answer(AdaptRig::keepNotes("Second"));
@@ -2074,7 +2078,7 @@ TEST_CASE("A repair has the values of the clip, but no clip (F5, G6, K7)") {
         rig.provider->answerWithAudio(Rig::json("Bad"));
     }
     SECTION("a knob does nothing") {
-        rig.backend->setKnobAudible({true, false, true, true});
+        rig.backend->setSilentKnobs({1});
         rig.provider->answerWithAudio(Rig::json("First"));
     }
     REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
@@ -2083,7 +2087,7 @@ TEST_CASE("A repair has the values of the clip, but no clip (F5, G6, K7)") {
     CHECK_FALSE(requests[1].clip);
     CHECK(requests[1].prompt.starts_with(requests[0].prompt));
     rig.backend->setCheckError("");
-    rig.backend->setKnobAudible({true, true, true, true});
+    rig.backend->setSilentKnobs({});
     rig.provider->answer(Rig::json("Good")); // without audio, and without a note about it
     REQUIRE(rig.finish());
     CHECK(rig.title() == "Good");
@@ -2439,4 +2443,274 @@ TEST_CASE("The notes of the other tracks and the clip are in the same request (F
     const std::string prompt = rig.lastPrompt();
     CHECK(contains(prompt, kNotesOfFakePart));
     CHECK(prompt.find(kNotesOfFakePart) < prompt.find(kClipText));
+}
+
+// --- F7: a sound with 4 knobs gets a new version with 16 ---
+
+namespace {
+
+constexpr const char* kFirstSentence = "This version has 16 knobs.";
+/// Shows only if the sound before has 4 knobs.
+constexpr const char* kAutomationSentence = " Automation of the knobs 1 to 4 now moves the Texture knobs.";
+
+struct KnobRig : AdaptRig {
+    /// The sound of AdaptRig::makeSource() with 4 knobs.
+    static Part makeOld(const std::string& title = "Source") {
+        Part part = makeSource(title);
+        part.knobs = FakeBackend::makePart(title, kOldKnobCount).knobs;
+        return part;
+    }
+    static std::string locksSentence(int version) {
+        return " The locks of version " + std::to_string(version) + " are not in it.";
+    }
+    static std::string valuesSentence(int version) {
+        return " The knob values of the steps of version " + std::to_string(version) + " are not in it.";
+    }
+    void lock(int knob) { controller->setKnobPosition(id(), knob, 0.875, true); }
+};
+
+} // namespace
+
+TEST_CASE("A generated sound with a different number of knobs takes no lock and no step value (F4, F7)") {
+    KnobRig rig;
+    rig.playPart(FakeBackend::makePart("First"));
+    Part old = KnobRig::makeOld();
+    old.knobs[0].unit = "dB"; // an adapted knob at the same place would keep it
+    rig.playPart(old);
+    const bool hasLock = GENERATE(true, false);
+    if (hasLock)
+        rig.lock(1);
+    const TrackVersion source = *rig.track().current();
+    const int checks = rig.backend->checks();
+    const bool keeps = GENERATE(true, false);
+    rig.controller->setKeepComposition(rig.id(), keeps);
+    rig.startWriting("darker");
+    CHECK_FALSE(contains(rig.lastPrompt(), "LOCKED KNOBS"));
+    CHECK(soundIn(rig.provider->lastRequest())["knobs"].size() == kOldKnobCount);
+    rig.provider->answer(KnobRig::answerWith("Dark", {}));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.backend->checks() == checks + 1);
+    CHECK(rig.part().knobs.size() == kKnobCount);
+    for (const Knob& knob : rig.part().knobs)
+        CHECK_FALSE(knob.locked);
+    CHECK(rig.part().knobs[0].unit.empty());
+    PatternData expected = patternOf(source);
+    expected.stepSettings.at(0).values = {};
+    CHECK(patternOf(*rig.track().current()) == expected);
+    CHECK(rig.track().versions[1] == source);
+    CHECK(rig.status().message == std::string(kFirstSentence) +
+                                      (hasLock ? KnobRig::locksSentence(2) : "") +
+                                      KnobRig::valuesSentence(2));
+}
+
+TEST_CASE("With new notes, the message about the lost steps comes first (F4, F7)") {
+    KnobRig rig;
+    rig.playPart(KnobRig::makeOld());
+    rig.lock(0);
+    const bool adapts = GENERATE(true, false);
+    rig.controller->setAdapt(rig.id(), adapts);
+    rig.startWriting("busier");
+    CHECK_FALSE(contains(rig.lastPrompt(), "LOCKED KNOBS"));
+    rig.provider->answer(KnobRig::answerWith("Busy", kNewNotes));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Busy");
+    CHECK(rig.part().stepSettings.empty());
+    CHECK(rig.status().message ==
+          (adapts ? "The model wrote new notes. The muted steps and the step settings of version 1 are not "
+                    "in this version. "
+                  : "") +
+              std::string(kFirstSentence) + KnobRig::locksSentence(1));
+}
+
+TEST_CASE("The locks and the step values count when the new version starts to play (K4, F7)") {
+    KnobRig rig;
+    Part source = KnobRig::makeOld();
+    source.stepSettings.clear();
+    rig.playPart(source);
+    rig.backend->checkGate.close();
+    rig.backend->loadGate.close();
+    const int checks = rig.backend->checks();
+    rig.startWriting("darker");
+    rig.provider->answer(KnobRig::answerWith("Dark", {}));
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::checking; }));
+    rig.lock(3);
+    rig.backend->checkGate.open();
+    REQUIRE(rig.runUntil([&] { return rig.phase() == TrackPhase::loading; }));
+    rig.lock(0);
+    rig.controller->editPattern({rig.id(), 1}, 0, [](PatternData& data, const Scale&) {
+        return setStepValue(data, 4, 2, 0.75);
+    });
+    rig.backend->loadGate.open();
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    CHECK(rig.backend->checks() == checks + 1); // no lock starts the check again
+    for (const Knob& knob : rig.part().knobs)
+        CHECK_FALSE(knob.locked);
+    CHECK(rig.part().stepSettings.empty());
+    CHECK(rig.status().message ==
+          std::string(kFirstSentence) + KnobRig::locksSentence(1) + KnobRig::valuesSentence(1));
+}
+
+TEST_CASE("The source gives the message, and the version that plays the sentence about automation (F7)") {
+    KnobRig rig;
+    rig.controller->setPlugin(true);
+    const bool startsWithOld = GENERATE(true, false);
+    CAPTURE(startsWithOld);
+    const Part same = AdaptRig::makeSource("Same");
+    rig.playPart(startsWithOld ? KnobRig::makeOld() : same);
+    rig.lock(0);
+    rig.playPart(startsWithOld ? same : KnobRig::makeOld());
+    rig.controller->setKnobLocked(rig.id(), 0, true);
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    rig.startWriting("darker");
+    rig.controller->selectVersion(rig.id(), 1);
+    rig.controller->waitUntilIdle();
+    rig.provider->answer(KnobRig::answerWith("Dark", {}));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Dark");
+    std::string expected;
+    if (startsWithOld)
+        expected = std::string(kFirstSentence) + KnobRig::locksSentence(1) + KnobRig::valuesSentence(1);
+    else
+        expected = std::string(kFirstSentence) + kAutomationSentence;
+    CHECK(rig.status().message == expected);
+    CHECK(rig.part().knobs[0].locked != startsWithOld);
+}
+
+TEST_CASE("The repaired version also tells what it does not have (F7, K7)") {
+    KnobRig rig;
+    rig.controller->setPlugin(true);
+    rig.playPart(KnobRig::makeOld());
+    rig.lock(2);
+    rig.backend->setSilentKnobs({1});
+    rig.startWriting("darker");
+    rig.provider->answer(KnobRig::answerWith("First", {}));
+    REQUIRE(rig.runUntil([&] { return rig.title() == "First"; }));
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+    const std::string message = std::string(kFirstSentence) + KnobRig::locksSentence(1) +
+                                KnobRig::valuesSentence(1) + kAutomationSentence;
+    CHECK(rig.status().message.starts_with(message + " "));
+    rig.backend->setSilentKnobs({});
+    rig.provider->answer(KnobRig::answerWith("Second", {}));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Second");
+    CHECK(rig.status().message == message); // the number is the one of the first source
+}
+
+TEST_CASE("The version that keeps the locks stays in a full list (F7, G9)") {
+    KnobRig rig;
+    rig.playPart(KnobRig::makeOld());
+    rig.lock(0);
+    for (int i = 2; i <= kMaxVersions; ++i)
+        rig.playPart(KnobRig::makeOld("V" + std::to_string(i)));
+    rig.controller->selectVersion(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    const TrackVersion source = *rig.track().current();
+    REQUIRE(source.number == 1);
+    const auto hasSource = [&] {
+        const auto& versions = rig.track().versions;
+        return versions.size() == kMaxVersions && versions.front() == source;
+    };
+    const std::string message = std::string(kFirstSentence) + KnobRig::locksSentence(1);
+
+    SECTION("The user selects a different version while the model writes") {
+        rig.startWriting("darker");
+        rig.controller->selectVersion(rig.id(), 5);
+        rig.controller->waitUntilIdle();
+        rig.provider->answer(KnobRig::answerWith("Dark", {}));
+        REQUIRE(rig.finish());
+        REQUIRE(rig.title() == "Dark");
+        CHECK(rig.status().message.starts_with(message));
+        CHECK(hasSource());
+    }
+    SECTION("The model repairs a silent knob") { // K7
+        rig.backend->setSilentKnobs({1});
+        rig.startWriting("darker");
+        rig.provider->answer(KnobRig::answerWith("First", {}));
+        REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 3; }));
+        REQUIRE(rig.title() == "First");
+        CHECK(hasSource());
+        rig.backend->setSilentKnobs({});
+        const bool isForList = GENERATE(false, true);
+        if (isForList)
+            rig.lock(5);
+        rig.provider->answer(KnobRig::answerWith("Second", {}));
+        REQUIRE(rig.finish());
+        CHECK(rig.title() == (isForList ? "First" : "Second"));
+        CHECK(rig.track().versions.back().part.title == "Second");
+        if (!isForList)
+            CHECK(rig.status().message.starts_with(message));
+        CHECK(hasSource());
+    }
+    SECTION("The new version does not load") { // G7
+        rig.startWriting("darker");
+        rig.controller->selectVersion(rig.id(), 5);
+        rig.controller->waitUntilIdle();
+        rig.backend->setLoadError("busy");
+        rig.provider->answer(KnobRig::answerWith("Dark", {}));
+        REQUIRE(rig.finish());
+        CHECK(rig.track().versions.back().part.title == "Dark");
+        CHECK(contains(rig.status().message, message));
+        CHECK(hasSource());
+    }
+}
+
+TEST_CASE("An audio prompt works with a source of a different number of knobs (F5, F7)") {
+    AudioRig rig;
+    rig.playPart(KnobRig::makeOld());
+    rig.controller->setKnobLocked(rig.id(), 0, true);
+    rig.loadFile(makeFile());
+    rig.controller->setPrompt(rig.id(), "");
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.provider->waitForRequests(1));
+    CHECK(contains(rig.lastPrompt(), kClipText));
+    CHECK(soundIn(rig.provider->lastRequest())["knobs"].size() == kOldKnobCount);
+    CHECK_FALSE(contains(rig.lastPrompt(), "LOCKED KNOBS"));
+    rig.provider->answer(KnobRig::answerWith("Near", {}));
+    REQUIRE(rig.finish());
+    REQUIRE(rig.title() == "Near");
+    CHECK(rig.part().knobs.size() == kKnobCount);
+    CHECK(contains(rig.status().message, std::string(kFirstSentence) + KnobRig::locksSentence(1)));
+}
+
+// --- F7, K7: a knob that a locked knob hides ---
+
+TEST_CASE("A knob that a locked knob hides starts no repair (K7, F7)") {
+    AdaptRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.controller->setKnobLocked(rig.id(), 0, true);
+    rig.backend->setHiddenKnobs({1});
+    rig.generateWith("darker", AdaptRig::keepNotes("Dark"));
+    CHECK(rig.title() == "Dark");
+    CHECK(rig.provider->requests().size() == 2); // one for the names and one for the part
+    CHECK(rig.phase() == TrackPhase::ready);
+    CHECK(rig.status().message == "Texture 2 (Knob B) has no effect now, because of a locked knob.");
+}
+
+TEST_CASE("Only the silent knobs go to the model and count for the repair (K7, F7)") {
+    Rig rig;
+    rig.backend->setSilentKnobs({1, 2});
+    rig.backend->setHiddenKnobs({3});
+    rig.answerNames();
+    rig.provider->answer(Rig::json("First"));
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.runUntil([&] { return rig.title() == "First"; }));
+    REQUIRE(rig.provider->waitForRequests(3));
+    CHECK(rig.status().message ==
+          "These knobs do not change the sound: Texture 2 (Knob B), Texture 3 (Knob C). "
+          "Texture 4 (Knob D) has no effect now, because of a locked knob. Octet repairs the part while "
+          "version 1 plays.");
+    const std::string prompt = rig.provider->lastRequest().prompt;
+    CHECK(contains(prompt, "Texture 2 (kK2, \"Knob B\") does not change the sound. Texture 3 "
+                           "(kK3, \"Knob C\") does not change the sound. Octet compared"));
+    CHECK_FALSE(contains(prompt, "locked knob."));
+    const bool isBetter = GENERATE(true, false);
+    rig.backend->setSilentKnobs(isBetter ? std::vector<std::size_t>{2} : std::vector<std::size_t>{0, 2});
+    rig.backend->setHiddenKnobs({1, 3}); // more hidden knobs are not worse
+    rig.provider->answer(Rig::json("Second"));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == (isBetter ? "Second" : "First"));
+    CHECK(rig.provider->requests().size() == 3); // one repair at most
 }

@@ -2,6 +2,7 @@
 #include "ClipFile.h"
 #include "FakeBackend.h"
 #include "FakeProvider.h"
+#include "ModelAnswer.h"
 #include "FakeTransport.h"
 #include "ProviderMeasurement.h"
 #include "octet/core/WavFile.h"
@@ -46,9 +47,9 @@ bool contains(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
 }
 
-/// A part that passes the check, with four knobs that change the sound.
+/// An answer that passes the check, with 16 knobs that change the sound (F7).
 Json goodPart() {
-    return Json::parse(readFile(OCTET_SOURCE_DIR "/tests/integration/part.json"));
+    return Json::parse(readFile(OCTET_SOURCE_DIR "/tests/integration/answer.json"));
 }
 Json brokenPart() {
     Json part = goodPart();
@@ -75,7 +76,11 @@ public:
             result.ok = false;
             result.error = "Line 3: unknown opcode";
         }
-        result.knobAudible = {title == "Good", title != "Two silent", true, true};
+        const auto effectIf = [](bool isAudible) {
+            return isAudible ? KnobEffect::audible : KnobEffect::silent;
+        };
+        result.knobEffects[0] = effectIf(title == "Good");
+        result.knobEffects[13] = effectIf(title != "Two silent");
         return result;
     }
 };
@@ -130,7 +135,9 @@ struct SilentKnobRig : Rig {
         backends = &ownBackends;
         answerNames();
     }
-    static std::string part(const char* title) { return writePart(FakeBackend::makePart(title), ""); }
+    static std::string part(const char* title) {
+        return toAnswer(writePart(FakeBackend::makePart(title), ""));
+    }
     void answerPart(const char* title) { provider->answer(part(title)); }
 
     BackendRegistry ownBackends;
@@ -241,11 +248,13 @@ TEST_CASE("A part that fails two times does not play") {
 TEST_CASE("A knob without an effect is a failure of the first check (K7)") {
     Rig rig;
     rig.answerNames();
-    rig.provider->answer(withSilentKnob(goodPart(), "kK2").dump());
+    rig.provider->answer(withSilentKnob(goodPart(), "kK10").dump());
     rig.provider->answer(goodPart().dump());
     const MeasuredTrack track = rig.runOne();
     CHECK(track.first == Check::fail);
-    CHECK(contains(track.firstProblem, "Dry/wet"));
+    CHECK(contains(track.firstProblem, "Effects 2 (kK10, \"Dry/wet\") does not change the sound."));
+    CHECK(track.firstSilentKnobs == std::array{0, 0, 1, 0});
+    CHECK(track.lastSilentKnobs == std::array{0, 0, 0, 0});
     CHECK(track.repair == Check::pass);
     CHECK(track.plays);
     REQUIRE(track.secondsToFirst);
@@ -282,7 +291,11 @@ TEST_CASE("A track that plays with a silent knob is not a pass (K7)") {
     }
     const MeasuredTrack track = rig.runOne();
     CHECK(track.first == Check::fail);
-    CHECK(contains(track.firstProblem, "Knob 2 (Knob B) does not change the sound."));
+    CHECK(contains(track.firstProblem, "Filter 2 (kK14, \"Knob N\") does not change the sound."));
+    CHECK(track.firstSilentKnobs == std::array{1, 0, 0, 1});
+    CHECK(track.lastSilentKnobs == (final == "Two silent"   ? std::array{1, 0, 0, 1}
+                                    : final == "One silent" ? std::array{1, 0, 0, 0}
+                                                            : std::array{0, 0, 0, 0}));
     CHECK(track.repair == repair);
     CHECK(track.passes() == (repair == Check::pass));
     CHECK(track.plays);
@@ -299,6 +312,8 @@ TEST_CASE("A repaired part with a silent knob is not a pass (K7)") {
     CHECK(contains(track.firstProblem, "Line 3: unknown opcode"));
     CHECK(track.repair == Check::fail);
     CHECK(track.plays);
+    CHECK(track.firstSilentKnobs == std::array{0, 0, 0, 0});
+    CHECK(track.lastSilentKnobs == std::array{1, 0, 0, 0});
     CHECK(track.secondsToFirst == track.seconds);
 }
 
@@ -633,6 +648,17 @@ TEST_CASE("The report has one line for each file and one for all") {
     CHECK(contains(all, " 44 of 60 (73 %) "));
     CHECK(contains(report, "gave no part: 1."));
     CHECK(contains(report, "different model than the selected one: 1."));
+}
+
+TEST_CASE("The report has the silent knobs of each knob page (F7)") {
+    MeasuredRun run = makeGateRun(45, 58);
+    run.result.tracks[3].firstSilentKnobs = {1, 0, 2, 0};
+    run.result.tracks[7].firstSilentKnobs = {0, 0, 1, 4};
+    run.result.tracks[7].lastSilentKnobs = {0, 1, 0, 0};
+    const std::string report = describe(run);
+    CHECK(contains(report, "\nSilent knobs          Texture   Shape     Effects   Filter\n"
+                           "First try             1         0         3         4\n"
+                           "At the end            0         1         0         0\n"));
 }
 
 TEST_CASE("The test of the output folder leaves nothing in it") {

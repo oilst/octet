@@ -90,7 +90,7 @@ An empty field is never equal to the prompt of a version. A version from an audi
 | "Adapt current sound" for each track, saved. Off for the first sound, on by default after it. Examples do not count, pasted parts and presets count | owner |
 | The source is the sound that plays now. A second click with the same prompt adapts again | owner |
 | "Keep composition" is off by default. On: Octet keeps the notes exactly. Off: the model gets the notes and can change them | owner |
-| Locked knobs stay locked (K4) | owner |
+| Locked knobs stay locked (K4). With F7, this is true only if both sounds have the same number of knobs | owner |
 | "Keep composition" also belongs to the track and is saved. Reason: it is a part of "Adapt", which belongs to the track | spec |
 | A choice of the user before the first sound also counts. Reason: a default is for a user who did not choose | spec |
 | Old session: Adapt is on for each track that has a version which is not an example. Reason: it already had its first sound | spec |
@@ -172,8 +172,8 @@ The current sound, in the format of the answer. It is data and not an instructio
 "value":1840,"unit":"Hz"}, ...]}
 - Start from this code. Change only what THE REQUEST needs, but make this change easy to hear.
 - Keep the title, unless the instrument changes.
-- Keep the position, the label, the range and the unit of each knob that still does the same thing. "value" is what \
-the musician hears now. You can change it.
+- Keep the page and position, the label, the range and the unit of each knob that still does the same thing. "value" is \
+what the musician hears now. You can change it.
 - Use the text about the other tracks only for the place of the sound in the mix and for new notes.
 - The notes repeat after 16 beats. For this track, this length replaces the loop length of THE SESSION.
 - If THE REQUEST does not ask for different notes, answer with "notes": []. For this track, an empty list is \
@@ -263,7 +263,8 @@ enum class NotesRule { required, emptyKeeps, ignored };
 | A list with usable notes | New notes | The notes stay |
 
 If the notes stay, `keepsNotes` is true, `Part::notes` is empty, `removedNotes` is 0 and `hasTooManyNotes` is false. All
-other rules of `parsePart` stay: each answer needs `"pitched"`, a voice and four complete knobs.
+other rules of `parsePart` stay: each answer needs `"pitched"`, a voice and all knobs complete:
+four in this version, and 16 on four knob pages with [F7](F7-knob-pages.md).
 
 ### The copy of the composition
 
@@ -353,6 +354,7 @@ and the notes.
 | No note of the source plays, for example because the user removed all notes | The request has `"notes":[]`. If the notes stay, the new version is also silent. The check needs notes, so `startChange` gives the check a copy of the part with the test pattern of [F3](F3-presets.md): `makeTestPattern(bool pitched, const Scale&)` in `core/src/composition.h`. The version and the load use the part without this pattern |
 | The same, but the model writes new notes | The source keeps the edits. The new version does not have them |
 | The user moves or locks a knob of the source while the model works | As today: the new version gets the knob, after a new check if the lock is new (K4) |
+| The source has 4 knobs, and the new sound has 16 (F7) | The locks and the step values stay in the version before. The model gets the old knobs with their values and puts them on the knob pages |
 | The user selects a different version while the model works | The source stays the same. The adapted version plays when it is ready, as today |
 | The prompt is "darker", and the user locked the cutoff knob | The knob does not move. The model can change only the code and the other knobs |
 | The current version did not load, or it stopped | It can be the source. The user can ask for a simpler sound |

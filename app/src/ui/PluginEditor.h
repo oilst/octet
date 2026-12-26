@@ -53,6 +53,7 @@ private:
     /// The model screen, the window for a preset or the question about the upload, if one covers the content.
     juce::Component* cover();
     void setContentAccessible(bool);
+    void showKnobPage(std::uint64_t trackId);
     void showNotice();
     static bool hasTextFieldFocus();
     bool useHistory(const juce::KeyPress&);

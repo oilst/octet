@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <optional>
+#include <string>
 
 namespace octet {
 
@@ -37,8 +38,10 @@ public:
     /// Takes the value of the session. A host change that the session does not know yet wins. The host gets
     /// the value later, from notifyHostIfChanged().
     void followSession(float value) noexcept;
-    /// Takes the label, range and unit. Returns true if the host must read the name again.
-    bool describeKnob(const Knob*);
+    /// Takes the range, the unit and the name for the host. The name comes without the number of the track,
+    /// and it can be empty. Null: the sound does not have this knob. Returns true if the host must read the
+    /// name again.
+    bool describeKnob(const Knob*, const std::string& hostName = {});
 
     // --- session side. Call it without the session lock: a host can answer with a call to the plugin. ---
     void notifyHostIfChanged();
@@ -70,6 +73,7 @@ private:
     // The audio thread never uses the knob description, so this lock is safe.
     juce::CriticalSection knobLock_;
     std::optional<Knob> knob_;
+    std::string hostName_;
 };
 
 } // namespace octet

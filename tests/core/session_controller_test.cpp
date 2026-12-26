@@ -113,7 +113,7 @@ bool hasAllParameters(const std::vector<Change>& changes, int slot) {
     for (const Change& change : changes)
         if (change.slot == slot)
             seen.insert(change.param);
-    return seen.size() == 8;
+    return seen.size() == 4 + kKnobCount; // volume, pan, mute and solo
 }
 
 } // namespace
@@ -340,11 +340,11 @@ TEST_CASE("After a reset of the host, a track with a runtime error is ready agai
 
 TEST_CASE("A knob without an effect is information, not a failure (K7)") {
     Rig rig;
-    rig.fake->setKnobAudible({true, false, true, true});
+    rig.fake->setSilentKnobs({1});
     rig.import("Pad");
     CHECK(rig.status().phase == TrackPhase::ready);
     CHECK_FALSE(rig.status().failed);
-    CHECK(rig.status().message == "Knob 2 (Knob B) does not change the sound.");
+    CHECK(rig.status().message == "Texture 2 (Knob B) does not change the sound.");
 }
 
 TEST_CASE("The user sees how many notes a pasted part lost (T6)") {
@@ -502,7 +502,7 @@ TEST_CASE("If all tracks together need much processor time, the message names th
 
     rig.controller->addTrack();
     rig.fake->setCpuLoad(0.05);
-    rig.fake->setKnobAudible({false, true, true, true});
+    rig.fake->setSilentKnobs({0});
     rig.import("Small", 2);
     for (std::size_t i = 0; i < 3; ++i) {
         CHECK(rig.status(i).phase == TrackPhase::ready); // no part is rejected
@@ -511,7 +511,7 @@ TEST_CASE("If all tracks together need much processor time, the message names th
         CHECK(contains(rig.status(i).message, "The most expensive track is \"Heavy\" with 35 percent."));
         CHECK(rig.sounds(static_cast<int>(i)));
     }
-    CHECK(contains(rig.status(2).message, "Knob 1 (Knob A) does not change the sound. The tracks"));
+    CHECK(contains(rig.status(2).message, "Texture 1 (Knob A) does not change the sound. The tracks"));
 
     const Session saved = rig.session();
     rig.controller->removeTrack(rig.id(1));
@@ -778,6 +778,27 @@ TEST_CASE("An edit changes the notes and the sound, but not the instrument or th
     CHECK(rig.controller->editPattern(targetOf(rig), 0, reset).changed);
     CHECK(rig.part().notes == before.part.notes);
     CHECK_FALSE(rig.track().current()->modelNotes);
+    CHECK(rig.part().stepSettings.size() == 1);
+}
+
+TEST_CASE("A step value for a knob that the sound does not have is refused (F7)") {
+    Rig rig;
+    rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("Pad", kOldKnobCount), ""));
+    rig.controller->waitUntilIdle();
+    const Session before = rig.session();
+    const auto edit = [&](int knob) {
+        return rig.controller->editPattern(targetOf(rig), 0, [knob](PatternData& data, const Scale&) {
+            setShift(data, 0, 0.25); // the complete edit is refused
+            return setStepValue(data, 0, knob, 0.5);
+        });
+    };
+    for (const int knob : {4, 8, 15}) {
+        CAPTURE(knob);
+        CHECK_FALSE(edit(knob).changed);
+        CHECK(rig.session() == before);
+        CHECK_FALSE(rig.controller->canUndo());
+    }
+    CHECK(edit(3).changed);
     CHECK(rig.part().stepSettings.size() == 1);
 }
 
@@ -1598,7 +1619,8 @@ TEST_CASE("Edits of a version for a different backend work and stay silent") {
 
 TEST_CASE("Values outside their limits do not get into the session") {
     Rig rig;
-    rig.import("Pad");
+    rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("Pad", kOldKnobCount), ""));
+    rig.controller->waitUntilIdle();
     rig.controller->setTempo(500.0);
     CHECK(rig.session().tempo == kMaxTempo);
     rig.controller->setTempo(1.0);
@@ -1621,8 +1643,12 @@ TEST_CASE("Values outside their limits do not get into the session") {
     rig.controller->setKnobPosition(rig.id(), 0, nan, true);
     rig.controller->setKnobPosition(rig.id(), 4, 0.1, true);
     rig.controller->setKnobPosition(rig.id(), -1, 0.1, true);
+    rig.controller->setKnobPosition(rig.id(), 15, 0.1, true); // the host has 16 knobs for each track (F7)
     rig.controller->resetKnob(rig.id(), 4);
+    rig.controller->resetKnob(rig.id(), 15);
     rig.controller->setKnobLocked(rig.id(), -1, true);
+    rig.controller->setKnobLocked(rig.id(), 4, true);
+    rig.controller->setKnobLocked(rig.id(), 15, true);
     rig.controller->setBars(8); // only an old session has them
     rig.controller->setBars(0);
     rig.controller->setBars(5);
@@ -2028,8 +2054,10 @@ TEST_CASE("A version comes back with its knobs (G9, K6)") {
     CHECK(rig.title() == "One");
     CHECK(rig.part().knobs[0].value == Catch::Approx(0.2));
     CHECK(rig.track().versions[1].part.knobs[0].value == Catch::Approx(0.9));
-    REQUIRE(rig.changes.size() == 4);
+    REQUIRE(rig.changes.size() == kKnobCount);
     CHECK(lastValue(rig.changes, 0, Param::knob1) == Catch::Approx(0.2f));
+    for (const Param param : {Param::knob5, Param::knob9, Param::knob16}) // this sound has only 4 knobs (F7)
+        CHECK(lastValue(rig.changes, 0, param) == 0.5f);
     for (const double value : oldKnob)
         CHECK(value == Catch::Approx(0.9)); // the old sound does not jump
     rig.play(0, 512);
@@ -3140,10 +3168,10 @@ TEST_CASE("The user sees what a preset did not have, and what does not fit (F3, 
     drums.part.pitched = false;
     SECTION("an empty track") {
         rig.controller->setScale({2, ScaleType::minor});
-        rig.fake->setKnobAudible({true, false, true, true});
+        rig.fake->setSilentKnobs({1});
         loadPreset(rig, presetOf(PresetContent::patch));
         CHECK(rig.status().message == "The track had no notes, so Octet added a test pattern. "
-                                      "Knob 2 (Cutoff) does not change the sound.");
+                                      "Texture 2 (Cutoff) does not change the sound.");
         CHECK(rig.part().notes[0].pitch == 50);
         CHECK(rig.part().scale == rig.session().scale);
         CHECK(rig.fake->checks() == 1); // no repair
@@ -3331,4 +3359,346 @@ TEST_CASE("A preset that did not load has the last edits of the user (F3, G7)") 
     REQUIRE(rig.track().versions.size() == 2);
     CHECK(patternOf(rig.track().versions[1]) == patternOf(rig.track().versions[0]));
     CHECK(rig.track().versions[1].part.mutedSteps == std::vector<int>{0});
+}
+
+// --- F7: sounds with 4 and with 16 knobs ---
+
+namespace {
+
+/// The controller of a plugin, because only the host has automation of the knobs.
+struct KnobRig : Rig {
+    explicit KnobRig(bool isPlugin = true) { controller->setPlugin(isPlugin); }
+
+    /// A part with a mute, a shift, and a step value of knob 2.
+    static Part makeSteps(const std::string& title, int numKnobs) {
+        Part part = FakeBackend::makePart(title, numKnobs);
+        part.mutedSteps = {6};
+        part.stepSettings.resize(1);
+        part.stepSettings[0].step = 4;
+        part.stepSettings[0].shift = 0.25;
+        part.stepSettings[0].values[1] = 0.75;
+        return part;
+    }
+    void paste(const Part& part) {
+        controller->importPart(id(), writePart(part, ""));
+        controller->waitUntilIdle();
+        REQUIRE(title() == part.title);
+    }
+    void lock(std::initializer_list<int> knobs) {
+        for (const int knob : knobs)
+            controller->setKnobPosition(id(), knob, 0.875, true);
+    }
+    void load(const Preset& preset) {
+        controller->loadPreset(id(), preset);
+        controller->waitUntilIdle();
+        REQUIRE_FALSE(status().failed);
+    }
+    void select(int index) {
+        controller->selectVersion(id(), index);
+        controller->waitUntilIdle();
+    }
+};
+
+Preset presetOf(const Part& part, PresetContent content) {
+    TrackVersion version;
+    version.backendId = "fake";
+    version.part = part;
+    return presetOf(content, version);
+}
+
+bool hasLock(const Part& part) {
+    return std::any_of(part.knobs.begin(), part.knobs.end(), [](const Knob& knob) { return knob.locked; });
+}
+
+constexpr const char* kAutomationNote = " Automation of the knobs 1 to 4 now moves the Texture knobs.";
+
+} // namespace
+
+TEST_CASE("A pasted part with a different number of knobs takes no lock (K4, F7)") {
+    const bool isPlugin = GENERATE(true, false);
+    const int before = GENERATE(4, 16);
+    const int after = 20 - before;
+    CAPTURE(isPlugin, before);
+    KnobRig rig(isPlugin);
+    rig.paste(FakeBackend::makePart("First"));
+    rig.paste(KnobRig::makeSteps("Old", before));
+    rig.lock({0, 3});
+    const TrackVersion source = *rig.track().current();
+    const int checks = rig.fake->checks();
+    Part part = KnobRig::makeSteps("New", after);
+    part.stepSettings[0].values[0] = 0.125;
+    rig.paste(part);
+    CHECK(rig.fake->checks() == checks + 1);
+    part.gain = rig.part().gain; // from the check
+    CHECK(rig.part() == part);   // the step values of the text also stay
+    CHECK(rig.track().versions[1] == source);
+    CHECK(rig.status().message == "This version has " + std::to_string(after) +
+                                      " knobs. The locks of version 2 are not in it." +
+                                      (isPlugin && after == 16 ? kAutomationNote : ""));
+    CHECK_FALSE(rig.status().failed);
+}
+
+TEST_CASE("The number of knobs has a message only if something is lost (F7)") {
+    KnobRig rig(false);
+    const int before = GENERATE(4, 16);
+    CAPTURE(before);
+    rig.paste(KnobRig::makeSteps("Old", before)); // the first version of the track
+    CHECK(rig.status().message.empty());
+    rig.paste(FakeBackend::makePart("New", 20 - before));
+    CHECK(rig.status().message.empty());
+    rig.lock({0});
+    rig.paste(FakeBackend::makePart("Same", 20 - before));
+    CHECK(rig.status().message.empty()); // the lock is in it
+    CHECK(rig.part().knobs[0].locked);
+}
+
+TEST_CASE("The host gets a message about its automation only from a sound with 4 to one with 16 knobs (F7)") {
+    KnobRig rig;
+    rig.paste(FakeBackend::makePart("Old", 4));
+    CHECK(rig.status().message.empty());
+    rig.paste(FakeBackend::makePart("New", 16));
+    CHECK(rig.status().message == std::string("This version has 16 knobs.") + kAutomationNote);
+    rig.paste(FakeBackend::makePart("Newer", 16));
+    CHECK(rig.status().message.empty());
+    rig.load(presetOf(KnobRig::makeSteps("Old again", 4), PresetContent::patchAndComposition));
+    CHECK(rig.status().message.empty());
+    rig.load(presetOf(KnobRig::makeSteps("Preset", 16), PresetContent::patchAndComposition));
+    CHECK(rig.status().message == std::string("This version has 16 knobs.") + kAutomationNote);
+    CHECK(rig.part().stepSettings[0].values[1] == 0.75); // the values of the preset
+}
+
+TEST_CASE("A locked knob stays at its place on each knob page (K4, F7)") {
+    KnobRig rig;
+    rig.paste(FakeBackend::makePart("Old", 16));
+    rig.lock({1, 4, 11, 15});
+    Part part = KnobRig::makeSteps("New", 16);
+    for (std::size_t i = 0; i < part.knobs.size(); ++i) {
+        part.knobs[i].label = "Other";
+        part.stepSettings[0].values[i] = 0.5;
+    }
+    rig.fake->checkGate.close();
+    rig.controller->importPart(rig.id(), writePart(part, ""));
+    REQUIRE(rig.fake->checkGate.waitForArrivals(1));
+    rig.lock({8}); // during the check, so the part is checked again with it
+    rig.controller->setKnobPosition(rig.id(), 15, 0.25, true);
+    rig.fake->checkGate.open();
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "New");
+    CHECK(rig.fake->checks() == 3);
+    CHECK(rig.fake->lastCheckedPart().knobs[8].label == "Knob I");
+    for (std::size_t i = 0; i < 16; ++i) {
+        CAPTURE(i);
+        const bool isLocked = i == 1 || i == 4 || i == 8 || i == 11 || i == 15;
+        CHECK(rig.part().knobs[i].locked == isLocked);
+        CHECK(rig.part().knobs[i].label ==
+              (isLocked ? "Knob " + std::string(1, static_cast<char>('A' + i)) : "Other"));
+        CHECK(rig.part().stepSettings.at(0).values[i].has_value() != isLocked);
+    }
+    CHECK(rig.part().knobs[15].value == 0.25);
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("A lock during the check or the load is not for a sound with other places (K4, F7)") {
+    KnobRig rig(false);
+    const bool isDuringCheck = GENERATE(true, false);
+    rig.paste(FakeBackend::makePart("Old", 4));
+    rig.fake->checkGate.close();
+    rig.fake->loadGate.close();
+    rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("New", 16), ""));
+    REQUIRE(rig.fake->checkGate.waitForArrivals(1));
+    if (isDuringCheck)
+        rig.lock({2});
+    rig.fake->checkGate.open();
+    waitForLoading(rig);
+    if (!isDuringCheck)
+        rig.lock({2});
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "New");
+    CHECK(rig.fake->checks() == 2); // one for each part
+    CHECK_FALSE(hasLock(rig.part()));
+    CHECK(rig.track().versions[0].part.knobs[2].locked);
+    CHECK(rig.status().message == "This version has 16 knobs. The locks of version 1 are not in it.");
+}
+
+TEST_CASE("A new version that did not load tells what it does not have (G7, F7)") {
+    KnobRig rig;
+    rig.paste(KnobRig::makeSteps("Old", 4));
+    rig.lock({0});
+    rig.fake->setLoadError("busy");
+    const std::string failure = "Version 2 did not load. Reason: busy. This version has 16 knobs. ";
+    SECTION("A pasted part") {
+        rig.controller->importPart(rig.id(), writePart(FakeBackend::makePart("New", 16), ""));
+        rig.controller->waitUntilIdle();
+        CHECK(rig.status().message ==
+              failure + "The locks of version 1 are not in it. Version 1 continues.");
+    }
+    SECTION("A preset") {
+        rig.controller->loadPreset(rig.id(),
+                                   presetOf(FakeBackend::makePart("New", 16), PresetContent::patch));
+        rig.controller->waitUntilIdle();
+        CHECK(rig.status().message ==
+              failure + "The knob values of the steps of version 1 are not in it. Version 1 continues.");
+    }
+    CHECK(rig.status().failed);
+    rig.fake->setLoadError("");
+    rig.select(1); // the user can try it again. There is no second message
+    CHECK(rig.title() == "New");
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("The patch of a preset removes the step values if its number of knobs is different (F3, F7)") {
+    const int before = GENERATE(4, 16);
+    CAPTURE(before);
+    KnobRig rig;
+    rig.paste(KnobRig::makeSteps("Old", before));
+    rig.lock({0}); // a preset never takes a lock, so there is no sentence about it
+    const Preset patch = presetOf(FakeBackend::makePart("Patch", 20 - before), PresetContent::patch);
+    rig.load(patch);
+    CHECK(rig.part().knobs.size() == static_cast<std::size_t>(20 - before));
+    CHECK_FALSE(hasLock(rig.part()));
+    CHECK(rig.part().mutedSteps == std::vector<int>{6});
+    REQUIRE(rig.part().stepSettings.size() == 1);
+    CHECK(rig.part().stepSettings[0].shift == 0.25);
+    CHECK_FALSE(rig.part().stepSettings[0].values[1]);
+    CHECK(rig.track().versions[0].part.stepSettings[0].values[1] == 0.75);
+    CHECK(rig.status().message == "This version has " + std::to_string(20 - before) +
+                                      " knobs. The knob values of the steps of version 1 are not in it." +
+                                      (before == 4 ? kAutomationNote : ""));
+
+    rig.load(patch); // the same number of knobs, and no step value
+    CHECK(rig.status().message.empty());
+    rig.load(presetOf(KnobRig::makeSteps("Notes", before), PresetContent::composition));
+    CHECK(rig.part().knobs.size() == static_cast<std::size_t>(20 - before));
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("The message counts the step values when the patch starts to play (F3, F7)") {
+    KnobRig rig(false);
+    rig.paste(KnobRig::makeSteps("Old", 4));
+    rig.fake->loadGate.close();
+    rig.controller->loadPreset(rig.id(),
+                               presetOf(FakeBackend::makePart("Patch", 16), PresetContent::patch));
+    waitForLoading(rig);
+    rig.controller->editPattern({rig.id(), 1}, 0, [](PatternData& data, const Scale&) {
+        data.stepSettings.clear();
+        return PatternResult{true, {}};
+    });
+    rig.fake->loadGate.open();
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "Patch");
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("A patch on a track without notes tells nothing about step values (F3, F7)") {
+    KnobRig rig(false);
+    rig.paste(KnobRig::makeSteps("Old", 4));
+    rig.controller->editPattern({rig.id(), 1}, 0, [](PatternData& data, const Scale&) {
+        data.notes.clear();
+        return PatternResult{true, {}};
+    });
+    REQUIRE(rig.part().notes.empty());
+    rig.load(presetOf(FakeBackend::makePart("Patch", 16), PresetContent::patch));
+    CHECK(rig.status().message == "The track had no notes, so Octet added a test pattern.");
+}
+
+TEST_CASE("An example takes no lock and has only the message about automation (F7)") {
+    KnobRig rig;
+    rig.paste(KnobRig::makeSteps("Old", 16));
+    rig.lock({0});
+    rig.controller->loadExample(rig.id(), 0);
+    rig.controller->waitUntilIdle();
+    REQUIRE(rig.title() == "Example 1");
+    CHECK_FALSE(hasLock(rig.part()));
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("A version from the list has its own number of knobs, locks and step values (G9, F7)") {
+    KnobRig rig;
+    rig.paste(KnobRig::makeSteps("Four", 4));
+    rig.lock({0, 1});
+    rig.paste(KnobRig::makeSteps("Sixteen", 16));
+    rig.lock({0, 14});
+    const std::vector<TrackVersion> versions = rig.track().versions;
+    REQUIRE(versions.size() == 2);
+    for (const int index : {0, 1, 0, 1}) {
+        rig.changes.clear();
+        rig.select(index);
+        CHECK(rig.track().versions == versions);
+        CHECK(rig.track().currentVersion == index);
+        CHECK(rig.status().message.empty()); // the user selected it
+        CHECK(lastValue(rig.changes, 0, Param::knob15) == (index == 0 ? 0.5f : 0.875f));
+    }
+}
+
+TEST_CASE("Undo and redo work across versions with 4 and with 16 knobs (F6, F7)") {
+    KnobRig rig;
+    auto& c = *rig.controller;
+    const auto setValue = [&](std::size_t knob, double value) {
+        const int version = rig.track().current()->number;
+        return c.editPattern({rig.id(), version}, 0, [&](PatternData& data, const Scale&) {
+            return setStepValue(data, 4, static_cast<int>(knob), value);
+        });
+    };
+    const auto values = [&] { return rig.part().stepSettings.at(0).values; };
+    rig.paste(KnobRig::makeSteps("Four", 4));
+    REQUIRE(setValue(3, 0.25).changed);
+    rig.paste(KnobRig::makeSteps("Sixteen", 16));
+    REQUIRE(setValue(15, 0.125).changed);
+    const std::vector<TrackVersion> edited = rig.track().versions;
+    c.undo();
+    CHECK_FALSE(values()[15]);
+    CHECK_FALSE(c.canUndo()); // the edit of version 1 waits
+    c.redo();
+    CHECK(rig.track().versions == edited);
+    rig.select(0);
+    c.undo();
+    CHECK_FALSE(values()[3]);
+    CHECK(rig.part().knobs.size() == 4);
+    c.redo();
+    CHECK(rig.track().versions == edited);
+    rig.select(1);
+    c.undo();
+    CHECK_FALSE(values()[15]);
+    CHECK(rig.part().knobs.size() == 16);
+}
+
+TEST_CASE("A duplicate and a track that comes back keep the number of knobs of each version (T2, F7)") {
+    KnobRig rig;
+    rig.paste(KnobRig::makeSteps("Four", 4));
+    rig.lock({1});
+    rig.paste(KnobRig::makeSteps("Sixteen", 16));
+    rig.lock({13});
+    const std::vector<TrackVersion> versions = rig.track().versions;
+    const auto copy = rig.controller->duplicateTrack(rig.id());
+    REQUIRE(copy);
+    rig.controller->waitUntilIdle();
+    CHECK(rig.track(1).versions == versions);
+    CHECK(lastValue(rig.changes, rig.track(1).slot, Param::knob14) == 0.875f);
+    rig.controller->removeTrack(*copy);
+    rig.controller->undoRemove();
+    rig.controller->waitUntilIdle();
+    CHECK(rig.track(1).versions == versions);
+    CHECK(rig.status(1).message.empty());
+}
+
+TEST_CASE("The messages of the check name the knob page (K7, F7)") {
+    KnobRig rig;
+    const auto message = [&](const std::vector<std::size_t>& silent, const std::vector<std::size_t>& hidden) {
+        rig.fake->setSilentKnobs({});
+        rig.fake->setHiddenKnobs({});
+        rig.fake->setSilentKnobs(silent);
+        rig.fake->setHiddenKnobs(hidden);
+        rig.paste(FakeBackend::makePart("Pad", 16));
+        CHECK_FALSE(rig.status().failed);
+        return rig.status().message;
+    };
+    CHECK(message({}, {}).empty());
+    CHECK(message({13}, {}) == "Filter 2 (Knob N) does not change the sound.");
+    CHECK(message({6, 13}, {}) ==
+          "These knobs do not change the sound: Shape 3 (Knob G), Filter 2 (Knob N).");
+    CHECK(message({}, {11}) == "Effects 4 (Knob L) has no effect now, because of a locked knob.");
+    CHECK(message({0}, {10, 11}) ==
+          "Texture 1 (Knob A) does not change the sound. These knobs have no effect now, because of a locked "
+          "knob: Effects 3 (Knob K), Effects 4 (Knob L).");
 }

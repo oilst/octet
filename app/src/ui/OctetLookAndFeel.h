@@ -31,10 +31,16 @@ public:
     void paintButton(juce::Graphics&, bool isOver, bool isDown) override;
 };
 
-/// Draws the frame that shows the keyboard focus (U6).
-void drawFocus(juce::Graphics&, const juce::Component&, float radius);
+/// What is behind the frame of the keyboard focus. A light fill can have the usual colour of the frame, for
+/// example the colour of track 6. The frame is then white, with a dark line at its inner side.
+enum class FocusGround { dark, lightFill };
+/// Draws the frame that shows the keyboard focus (U6), if the component has it.
+void drawFocus(juce::Graphics&, const juce::Component&, float radius, FocusGround = FocusGround::dark);
+void drawFocusFrame(juce::Graphics&, juce::Rectangle<float> area, float radius, float stroke, FocusGround);
 /// The sign of a step value (F6). An outline: the step is muted.
 void drawDiamond(juce::Graphics&, juce::Rectangle<float> area, bool isOutline);
+/// The sign of a locked knob, `width` pixels wide, in the present colour (K4).
+void drawLock(juce::Graphics&, juce::Point<float> centre, float width);
 /// The small, dim title of a section or a row in the side panel.
 void makeSectionTitle(juce::Label&, const juce::String& text);
 /// Moves the viewports around the component with the keyboard focus, so that the user can see it.

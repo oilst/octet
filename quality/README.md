@@ -9,14 +9,14 @@ You are an agent and your user pointed you at this file: do the task in the sect
 ## The task
 
 Write 50 tracks for the 50 prompts in [prompts.tsv](prompts.tsv). For each track, you do the work that the model in
-Octet does: you read a prompt and answer with one JSON object that contains notes, Csound code and four knobs.
+Octet does: you read a prompt and answer with one JSON object that contains notes, Csound code and 16 knobs.
 
 You write the tracks yourself. Do not call a different model.
 
 The result is one folder:
 
 ```
-quality/results/<name>/
+quality/results-16/<name>/
   first/01.json ... 50.json    your first answers
   repair/NN.json               one repair for each first answer that failed
   SUMMARY.md                   facts about your run
@@ -29,6 +29,7 @@ quality/results/<name>/
 There is a second list of 50 prompts, [prompts-modules.tsv](prompts-modules.tsv), with the numbers 101 to 150. It tests
 how the model uses the sound modules. If your user names this list, use its numbers for the files, and give its name to
 the script: `quality/measure.sh quality/results/<name> prompts-modules.tsv`.
+The folder `quality/results` has older tracks with 4 knobs. Do not write into it.
 
 ## Rules
 
@@ -90,16 +91,39 @@ Save each answer as `first/NN.json`, with the number from the row. The file cont
   "bars": 4,
   "key": { "root": 9, "mode": "minor" },
   "voice": "Csound code for one note, with \n between the lines",
-  "fx": "Csound code for the effect, or an empty text",
+  "fx": "Csound code for the effects",
   "notes": [ { "t": 0, "dur": 0.5, "note": 57, "vel": 0.8 } ],
-  "knobs": [
-    { "label": "Cutoff", "min": 200, "max": 8000, "value": 1200, "unit": "Hz" },
-    { "label": "Decay", "min": 0.05, "max": 2, "value": 0.4, "unit": "s" },
-    { "label": "Drive", "min": 0, "max": 1, "value": 0.2, "unit": "%" },
-    { "label": "Space", "min": 0, "max": 0.8, "value": 0.25, "unit": "%" }
-  ]
+  "knobs": {
+    "texture": {
+      "knob1": { "label": "Wave", "min": 0, "max": 1, "value": 0.35, "unit": "%" },
+      "knob2": { "label": "Detune", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+      "knob3": { "label": "Sub", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+      "knob4": { "label": "Noise", "min": 0, "max": 1, "value": 0.1, "unit": "%" }
+    },
+    "shape": {
+      "knob1": { "label": "Attack", "min": 0.002, "max": 0.5, "value": 0.005, "unit": "s" },
+      "knob2": { "label": "Decay", "min": 0.05, "max": 2, "value": 0.4, "unit": "s" },
+      "knob3": { "label": "Sustain", "min": 0, "max": 1, "value": 0.5, "unit": "%" },
+      "knob4": { "label": "Release", "min": 0.02, "max": 2, "value": 0.2, "unit": "s" }
+    },
+    "effects": {
+      "knob1": { "label": "Drive", "min": 0, "max": 1, "value": 0.2, "unit": "%" },
+      "knob2": { "label": "Echo", "min": 0, "max": 0.7, "value": 0.15, "unit": "%" },
+      "knob3": { "label": "Repeats", "min": 0, "max": 0.85, "value": 0.4, "unit": "%" },
+      "knob4": { "label": "Room", "min": 0, "max": 0.6, "value": 0.1, "unit": "%" }
+    },
+    "filter": {
+      "knob1": { "label": "Cutoff", "min": 80, "max": 5000, "value": 800, "unit": "Hz" },
+      "knob2": { "label": "Reso", "min": 0, "max": 1, "value": 0.3, "unit": "%" },
+      "knob3": { "label": "Env", "min": 0, "max": 1, "value": 0.4, "unit": "%" },
+      "knob4": { "label": "Low cut", "min": 20, "max": 800, "value": 40, "unit": "Hz" }
+    }
+  }
 }
 ```
+
+The knobs are only an example. Select the knobs that are most useful for the sound of the row. The reference text tells
+what belongs on each page, and the usual order.
 
 | Member | Rule |
 |---|---|
@@ -108,26 +132,28 @@ Save each answer as `first/NN.json`, with the number from the row. The file cont
 | `bars` | Always 4 |
 | `key` | The scale of the row. `root` is a number: C is 0, C# is 1, D is 2, up to B, which is 11 |
 | `voice` | 8000 characters at most |
-| `fx` | 6000 characters at most |
+| `fx` | 6000 characters at most. It is never empty, because the knobs of the page `effects` need it |
 | `notes` | 1 to 400 notes. `t` is the start in beats, from 0 to less than 16. `dur` is the length in beats. `note` is the MIDI number, or the General MIDI drum number. `vel` is from 0.05 to 1 |
-| `knobs` | Exactly four. `label` has 12 characters at most. `unit` is `Hz`, `s`, `%`, `x` or an empty text. A knob with `%` has values from 0 to 1, and the screen shows 0 to 100 |
+| `knobs` | Exactly 16: the pages `texture`, `shape`, `effects` and `filter`, each with `knob1` to `knob4`. In the code, they are `kK1` to `kK16` in this order. `label` has 12 characters at most, and each knob has a different label. `unit` is `Hz`, `s`, `%`, `x` or `none`. A knob with `%` has values from 0 to 1, and the screen shows 0 to 100 |
 
 Octet cuts a value that is outside these limits, and it does not tell you. For example, it removes a note at beat 17.
 
 A good track fulfils the prompt, sounds clean, and is music: it has a rhythm, a shape over the four bars, and accents. A
 background layer can be more even. The loop repeats, and releases and effects continue over the loop point. Octet measures
 the level of each track and sets the gain, so small level differences between tracks do not matter.
-Each knob changes something that a musician wants to change, and its starting value gives the best sound.
+Each knob changes something that a musician wants to change, and its starting value gives the best sound. The musician
+sees one page of four knobs at a time, so all four knobs of each page must be useful.
 
 ## 4. Measure
 
 Write down the time when the last first answer is complete. Then run:
 
 ```bash
-quality/measure.sh quality/results/<name>
+quality/measure.sh quality/results-16/<name>
 ```
 
-The script checks each track and compares its scale and its bars with the row. It renders the good tracks to `wav/`, and
+The script checks each track and compares its scale and its bars with the row. A track with 4 knobs fails, and a knob
+that does not change the sound is also a failure. It renders the good tracks to `wav/`, and
 prints the reason for each failure. The full text is in `messages/NN-first.txt`.
 
 ## 5. Repair
@@ -178,7 +204,7 @@ This part is for the person who runs the test.
    the summaries. This command prints the result of each agent:
 
    ```bash
-   for agent in quality/results/*/; do echo "$agent $(quality/measure.sh "$agent" | tail -1)"; done
+   for agent in quality/results-16/*/; do echo "$agent $(quality/measure.sh "$agent" | tail -1)"; done
    ```
 
 2. Compare the pass rates with the targets from the requirements (Q4):
@@ -204,6 +230,10 @@ This part is for the person who runs the test.
 
 5. Read "Problems with the reference text" in each summary. If different agents report the same problem, correct the text
    first. Then the test must run again for all agents, because the conditions changed.
+
+The folder `quality/results` has the tracks of the first runs, with 4 knobs. `measure.sh` still measures them, in the
+rules of that time. Do not compare their pass rates directly with the new ones: a track with 16 knobs has more places
+for a mistake. The prompts are the same.
 
 Limits of this test:
 

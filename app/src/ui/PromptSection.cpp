@@ -6,6 +6,7 @@ namespace {
 
 constexpr int kMaximumPromptLength = 500;
 constexpr int kHeightWithoutCheckboxes = 96;
+constexpr int kLowFieldLoss = 8; // two lines still fit
 constexpr int kCheckboxRow = theme::spaceS + theme::smallControlHeight;
 constexpr int kAudioButtonWidth = 92;
 constexpr int kKeepPlaceMs = 500; // longer than the time between the two clicks of a double-click
@@ -227,9 +228,10 @@ int PromptSection::audioHeight(int width) const {
     return keepPlace_.isTimerRunning() ? placeHeight_ : 0;
 }
 
-int PromptSection::preferredHeight(int width) const {
-    return kHeightWithoutCheckboxes + (keepComposition_.isVisible() ? 3 : 2) * kCheckboxRow +
-           audioHeight(width);
+int PromptSection::preferredHeight(int width, bool isLow) const {
+    const bool isAdaptOn = keepComposition_.isVisible();
+    return kHeightWithoutCheckboxes - (isLow && isAdaptOn ? kLowFieldLoss : 0) +
+           (isAdaptOn ? 3 : 2) * kCheckboxRow + audioHeight(width);
 }
 
 void PromptSection::resized() {
@@ -247,7 +249,8 @@ void PromptSection::resized() {
     for (auto* box : {&keepComposition_, &adapt_, &matchHarmony_}) { // from the bottom
         if (!box->isVisible())
             continue;
-        box->setBounds(area.removeFromBottom(theme::smallControlHeight));
+        // It keeps its width, so that an update of the view does not repaint it.
+        box->setBounds(area.removeFromBottom(theme::smallControlHeight).withWidth(box->getWidth()));
         box->changeWidthToFitText();
         area.removeFromBottom(theme::spaceS);
     }

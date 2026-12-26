@@ -71,7 +71,7 @@ A selected step replaces the page "Track" with the page "Step". The button **Tra
 | Row 1 | Checkbox `Step on` (off: muted), button `Remove notes` |
 | Notes | For a pitched part a keyboard with two octaves and two octave buttons. The notes of the scale have a dot, the root has a ring, the notes of the step are filled. A filled white key also has a dark frame. If not, a list of drums |
 | List | One row for each note: name, velocity from 5 to 100 percent, length in steps, button `Remove` |
-| `Sound of step 5` | The four large knobs. In the place of Lock, each has the button `Reset`. At the right of the title: `Reset all` |
+| `Sound of step 5` | The four large knobs. With F7, the row of the knob pages is above them, and they show one knob page. In the place of Lock, each has the button `Reset`. At the right of the title: `Reset all` |
 | `Shift` | -50 to 50 percent of a step |
 | `Retrig` | `Off`, `1/8`, `1/8T`, `1/16`, `1/16T`, `1/32`, `1/32T`, `1/64`, `1/64T`, and the length of 1 to 64 steps. The length is disabled without a retrig |
 | `Fade` | -100 to 100 percent. Below 0 the retrig fades out, above 0 it fades in. Disabled without a retrig |
@@ -321,18 +321,18 @@ sessions must sound the same.
 
 **Step values.** `stepValuesAt(beat)` starts at the last change at or before the beat and goes back through 8 track
 lengths at most, by index and not by a comparison of beats. The first change with a cycle of 0 or more and a true rule
-gives all four values. A knob without a value in this change uses the normal value. Without such a change, there are no
-values. At the position of each change, also of one with a false rule, `collectWindow` adds an event with `stepValuesAt`
-of this position. Playback and a jump thus always agree. Before beat 0 there are no values. The change of step 0 with a
-negative shift belongs to cycle 0 and acts from beat 0. A window that starts before beat 0 thus also gets an event at
-beat 0. This occurs at each start of the song, because the first window starts half a sample early.
+gives the values of all knobs of the part. A knob without a value in this change uses the normal value. Without such a
+change, there are no values. At the position of each change, also of one with a false rule, `collectWindow` adds an
+event with `stepValuesAt` of this position. Playback and a jump thus always agree. Before beat 0 there are no values.
+The change of step 0 with a negative shift belongs to cycle 0 and acts from beat 0. A window that starts before beat 0
+thus also gets an event at beat 0. This occurs at each start of the song, because the first window starts half a sample early.
 
 ### Engine and backend contract
 
 [Backend.h](../../core/include/octet/core/Backend.h):
 
 ```cpp
-struct StepValues { std::array<double, kKnobCount> value{}; std::uint8_t mask = 0; }; // bit i: knob i has a value
+struct StepValues { std::array<double, kKnobCount> value{}; std::uint16_t mask = 0; }; // bit i: knob i (8 bits before F7)
 struct StepValueEvent { int sampleOffset = 0; StepValues values; };
 // New in RenderBlock:
 StepValues stepValues;                          // at the start of the block, before its events
@@ -351,8 +351,8 @@ the values at the note start. Csound and `FakeInstrument` change in the same ste
   (with a tolerance of 0.001 beats), the notes thus continue as without the loop.
 - `Voice` keeps the last step values. A tail and a stopped transport use them, so that the effect does not jump. A reset
   of the host clears them.
-- `Engine::setKnob`, `ParameterBank` and the 128 parameters do not change. A step value covers the automation of the
-  host only while it acts.
+- `Engine::setKnob`, `ParameterBank` and the parameters do not change (128 with F6, 320 with F7). A step value covers
+  the automation of the host only while it acts.
 - `LoadedProgram` reserves both buffers on the message thread with `capacityFor`: the number of entries times the
   repeats in 8 beats, 256 at most. A track of one step has 33 repeats. `collectWindow` stops at the capacity.
 - `SessionController::Impl::makeProgram` gives the track id to `buildPattern`. An edit sends a new program with the same
@@ -365,10 +365,11 @@ after all its events arrived:
    sample range of `CsoundInstrument::collectNotes` before the notes.
 2. At the first sample of a frame, `readControls` reads the normal knobs, as today.
 3. `runFrame` writes `host_.knobTargets`: the step value at the end of the frame, or else the normal value. It limits
-   both to the range of the knob. `iK1` to `iK4` read the targets, so each note of the step has the exact value.
+   both to the range of the knob. `iK1` to `iK4` (with F7 to `iK16`) read the targets, so each note of the step has the
+   exact value.
 4. `smoothKnobs` has two speeds. If the step value of a knob starts, ends or changes, this knob uses a half time of 2 ms
-   for 20 ms, then again 20 ms as today. `kK1` to `kK4` and the effect use the smoothed value. The first frame after a
-   load or a reset jumps to the target, as today.
+   for 20 ms, then again 20 ms as today. `kK1` to `kK4` (with F7 to `kK16`) and the effect use the smoothed value. The
+   first frame after a load or a reset jumps to the target, as today.
 
 A change acts on the full frame, so it can be 31 samples early for sounds that already play. The latency stays 32
 samples. If two active steps are in one frame, the notes of both get the values of the later step.
@@ -568,7 +569,8 @@ the place of the notes, for example `Kick`.
 A step with an inverted condition says `condition not 50 percent`, `condition not 1 of 4` or `condition not first
 cycle`. The other titles are `Pages of track 3`, `Follow the playing page`, `Steps that play`, `Steps of all pages`,
 `Notes of step 5`, `Velocity of D#3`, `Length of D#3`, `Cutoff of step 5`, `Shift of step 5`, `Retrig of step 5` and
-`Condition of step 5`. Names of notes use the rule of `noteWithOctave`: 60 is C4.
+`Condition of step 5`. With F7, the step also tells the knob pages with a value (`1 knob value, Filter`), and a large
+knob tells its knob page (`Cutoff of step 5, Filter`). Names of notes use the rule of `noteWithOctave`: 60 is C4.
 
 Before the page "Step" shows a different step, track or version, open drags and value fields end (`cancelInteraction`).
 If a control with the keyboard focus goes away or gets disabled, a control beside it gets the focus. If the page changes

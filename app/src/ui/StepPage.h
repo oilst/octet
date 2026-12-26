@@ -4,6 +4,7 @@
 #include "ui/ChoiceBox.h"
 #include "ui/Fader.h"
 #include "ui/KnobControl.h"
+#include "ui/KnobPageButtons.h"
 #include "ui/NoteList.h"
 #include "ui/NotePicker.h"
 #include "ui/NumberField.h"
@@ -18,7 +19,8 @@ public:
     struct Places {
         juce::Rectangle<int> title;
         juce::Rectangle<int> notes; // between the title or the message, and the title of the knobs
-        juce::Rectangle<int> soundTitle;
+        juce::Rectangle<int> soundTitle; // one row, above the knob pages
+        juce::Rectangle<int> knobPages;
         juce::Rectangle<int> knobs;
     };
     /// The height below the knobs, with the gap.
@@ -29,10 +31,13 @@ public:
 
     void setPlaces(const Places&);
     /// Shows a step of the view, which must have it. `knobs` has the normal values of the track.
-    void setView(const SequencerView&, const std::array<Knob, kKnobCount>& knobs, int step);
+    void setView(const SequencerView&, const KnobList& knobs, int step);
+    /// The knob page of the track changed (F7). It ends a drag and a value field of the knobs.
+    void showKnobPage();
     /// Ends all drags and value fields.
     void cancelInteraction();
     KnobControl& knob(std::size_t index) { return *knobs_[index]; }
+    KnobPageButtons& knobPages() { return knobPages_; }
 
     void paint(juce::Graphics&) override;
 
@@ -55,6 +60,7 @@ private:
     void setTitles();
     void showNotes();
     void showKnobs();
+    void showKnobPages();
     void showSettings();
     void showRetrig();
     void showCondition();
@@ -63,7 +69,7 @@ private:
 
     TrackActions& actions_;
     SequencerView view_;
-    std::array<Knob, kKnobCount> trackKnobs_;
+    KnobList trackKnobs_;
     int step_ = -1; // no step yet
     std::uint64_t gesture_ = 0;
     bool isEditDone_ = true; // the last change of the gesture
@@ -86,7 +92,10 @@ private:
 
     juce::Label soundTitle_;
     juce::TextButton resetAll_{"Reset all"};
-    std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
+    KnobPageButtons knobPages_; // F7
+    std::array<std::unique_ptr<KnobControl>, kKnobsPerPage> knobs_;
+    KnobPage shownPage_ = KnobPage::texture;
+    int firstKnob_ = 0; // of the part, on the knob page that shows
 
     juce::Label shiftTitle_;
     Fader shift_{Fader::Style::centred};

@@ -16,7 +16,7 @@ using namespace octet::test;
 
 namespace {
 
-constexpr std::array<double, 4> kKnobs = {0.5, 0.5, 0.5, 0.5};
+constexpr std::array<double, kKnobCount> kKnobs = {0.5, 0.5, 0.5, 0.5}; // the parts have 4 knobs
 
 double frequencyOf(double note) {
     return 440.0 * std::pow(2.0, (note - 69.0) / 12.0);
@@ -654,7 +654,7 @@ TEST_CASE("The backend tells which chord a note plays", "[csound][modules]") { /
 }
 
 TEST_CASE("Sixteen chords at the same time are below the limit of the check", "[csound][modules]") {
-    const auto recipes = csound::referenceRecipes();
+    const auto recipes = csound::techniqueExamples();
     Part part = std::ranges::find(recipes, "Dub chord", [](const auto& recipe) { return recipe.part.title; })
                     ->part;
     part.notes.clear();

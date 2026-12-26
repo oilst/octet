@@ -30,8 +30,8 @@ is good only for the known prompts. Ten prompts are few, so one track changes th
 
 These rules apply:
 
-- A knob that does not change the sound is a failure of the first try. In the app, this part plays at once, and the model
-  repairs it in the background.
+- A knob that does not change the sound is a failure of the first try, also if the other 15 knobs are good. In the app,
+  this part plays at once, and the model repairs it in the background.
 - The part that counts "after one repair" is the repaired part, or the first part if the first try was good.
 - If an answer of the model has a wrong format or is empty, the provider of Octet can ask the model one more time. The
   app does not show this. The track then fails the first try, and the second answer is its one repair.
@@ -114,6 +114,10 @@ All                   60        51 of 60 (85 %)   58 of 60 (97 %)    40.0 s     
 
 59 of 60 (98 %) of the tracks play. The times are medians of these tracks. 90 % of them: first part in 60.0 s, end in 90.0 s.
 
+Silent knobs          Texture   Shape     Effects   Filter
+First try             2         3         1         0
+At the end            0         1         0         0
+
 Gate, 80 % on the first try and 95 % after one repair, without the time: passed.
 ```
 
@@ -122,6 +126,8 @@ These numbers are an example and not a measurement.
 - "First part plays" is the time from Generate to the first sound. A part with a knob that does nothing plays before its
   repair. A part that fails the check does not play, so this time then includes the repair.
 - "End" is the time until the generation is complete, with the repair.
+- "Silent knobs" shows for each knob page how many knobs did nothing. "First try" counts the first parts, and "At the
+  end" counts the parts that play. A part that failed the check has no such result, so its knobs are not in the numbers.
 - After the gate, the report has the number of requests and the tokens of each model. OpenRouter also tells the price. The
   agent tool does not tell the tokens.
 - "Tracks from a different model" means that the provider gave a request to a different model than the one you selected,
@@ -143,10 +149,10 @@ Look at `raw/55-0.json` and `raw/56-0.json` after the gate. The names of the art
 The program does not check this.
 
 To examine a failure, read the column "first problem" and the file `raw/NN-1.json`. This command repeats the check. It
-also reports a failure for a knob that does nothing:
+also reports a failure for a knob that does nothing. `--knobs 16` refuses an answer with 4 knobs, as the app does:
 
 ```bash
-build/core/tools/octet_render --check build/measure/gate-1/raw/07-1.json --tempo 100
+build/core/tools/octet_render --check build/measure/gate-1/raw/07-1.json --tempo 100 --knobs 16
 ```
 
 Two differences from `measure.sh`: the program does not compare the scale, the bars and the type of the track with the row,
@@ -190,6 +196,10 @@ build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv -
 
 The options `--audio`, `--audio-mode` and `--send-audio` give all prompts the same audio clip. A run with a clip is never
 the gate. [test-audio.md](test-audio.md) has the commands and tells what each one sends.
+
+## Test the knob pages
+
+[test-knob-pages.md](test-knob-pages.md) has the commands for the first runs with 16 knobs. Do them before the gate.
 
 ## Options
 

@@ -17,6 +17,8 @@ public:
     int slot() const noexcept { return view_.slot; }
 
     void setView(const TrackView&, bool isSelected);
+    /// The knob page of the track changed (F7). It ends a drag and a value field of the knobs.
+    void showKnobPage();
     void setPlayBeat(double beat); // the position of the song, below 0 if stopped
     void addPeak(float peak) { meter_.addPeak(peak); }
 
@@ -57,8 +59,12 @@ private:
 
     void connectControls();
     void connectKnob(int index);
-    void connectGesture(ValueControl&, SessionController::Param);
+    void connectGesture(ValueControl&, std::function<SessionController::Param()>);
     void showView();
+    void showTitle();
+    void showKnobs();
+    void showKnobPages();
+    void layoutPrompt();
     void showGenerate(const juce::String& trackName);
     void layoutState();
     void showSteps();
@@ -77,7 +83,9 @@ private:
     GenerateButton generate_;
     PresetButton presets_;
     juce::TextButton menu_{"..."};
-    std::array<std::unique_ptr<KnobControl>, kKnobCount> knobs_;
+    KnobPageStrip knobPages_; // F7
+    std::array<std::unique_ptr<KnobControl>, kKnobsPerPage> knobs_;
+    int firstKnob_ = 0; // of the part, on the knob page that shows
     Fader volume_{Fader::Style::vertical};
     StepStrip steps_;
     BarStrip pages_;
@@ -85,6 +93,7 @@ private:
 
     juce::Rectangle<int> numberArea_;
     juce::Rectangle<int> titleArea_;
+    juce::Rectangle<int> textArea_; // above the knobs: the prompt, and the strip of the knob pages
     juce::Rectangle<int> promptArea_;
     juce::Rectangle<int> bottomArea_;
     juce::Rectangle<int> stateArea_;

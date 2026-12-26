@@ -89,7 +89,16 @@ Engine::Program makeProgram(std::shared_ptr<Instrument> instrument, int seed) {
     program.pattern.loopBeats = 1.0 + seed % 4;
     for (int i = 0; i < 4 * (1 + seed % 4); ++i)
         program.pattern.events.push_back({i * 0.25, 0.2, 40 + i, 0.7f});
-    program.knobs[0] = {"Cutoff", 100.0, 10000.0, 500.0, 500.0, "Hz", false};
+    program.knobs = KnobList(seed % 2 == 0 ? kOldKnobCount : kKnobCount); // F7
+    for (Knob& knob : program.knobs)
+        knob = {"Cutoff", 100.0, 10000.0, 500.0, 500.0, "Hz", false};
+    for (int step = 0; program.knobs.hasPages() && step < 4 * (1 + seed % 4); ++step) {
+        Pattern::Change change;
+        change.beat = step * 0.25;
+        change.values.value.fill(200.0 + step);
+        change.values.mask = 0xFFFF;
+        program.pattern.changes.push_back(change);
+    }
     return program;
 }
 
@@ -218,6 +227,7 @@ TEST_CASE("The largest patterns and an edit in each block need no memory on the 
     // 400 notes with as many repeats as possible, conditions and step values, and a track of one step.
     Part dense;
     dense.pitched = false;
+    dense.knobs = KnobList(kKnobCount);
     for (int i = 0; i < 400; ++i)
         dense.notes.push_back({(i % 64) * 0.25, 0.25, i % 128, 0.8});
     for (int step = 0; step < kMaxSteps; ++step) {
@@ -226,7 +236,7 @@ TEST_CASE("The largest patterns and an edit in each block need no memory on the 
         settings.shift = step % 2 == 0 ? 0.5 : -0.5;
         settings.retrig = Retrig{RetrigRate::r64t, kMaxSteps, 1.0};
         settings.condition = StepCondition{};
-        settings.values = {0.1, 0.2, 0.3, step * 0.01};
+        settings.values.fill(step * 0.01);
         dense.stepSettings.push_back(settings);
     }
     Part shortest = dense;

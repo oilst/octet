@@ -33,6 +33,9 @@ public:
         runMessages(0.1);
     }
 
+    /// The parts of the window that need a new picture. A test can clear it.
+    juce::RectangleList<int> repainted;
+
 private:
     class Peer final : public juce::ComponentPeer {
     public:
@@ -60,7 +63,9 @@ private:
         void toBehind(ComponentPeer*) override {}
         bool isFocused() const override { return true; }
         void grabFocus() override {}
-        void repaint(const juce::Rectangle<int>&) override {}
+        void repaint(const juce::Rectangle<int>& area) override {
+            static_cast<FakeWindow&>(component).repainted.add(area);
+        }
         void performAnyPendingRepaintsNow() override {}
         void setAlpha(float) override {}
         juce::StringArray getAvailableRenderingEngines() override { return {"none"}; }

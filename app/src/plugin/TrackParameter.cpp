@@ -7,23 +7,33 @@ namespace {
 
 using Param = SessionController::Param;
 
-constexpr int kVersionHint = 1;
 constexpr float kSameValue = 1.0e-5f; // a knob position changes a little on its way through the native unit
 
-const char* idSuffix(Param kind) {
-    static constexpr const char* names[] = {"volume", "pan",   "mute",  "solo",
-                                            "knob1",  "knob2", "knob3", "knob4"};
-    return names[static_cast<int>(kind)];
+/// The number that the host and the code use for the knob, from 1.
+int knobNumber(Param kind) {
+    return static_cast<int>(kind) - static_cast<int>(Param::knob1) + 1;
+}
+
+juce::String idSuffix(Param kind) {
+    static constexpr const char* names[] = {"volume", "pan", "mute", "solo"};
+    return kind < Param::knob1 ? juce::String(names[static_cast<int>(kind)])
+                               : "knob" + juce::String(knobNumber(kind));
 }
 
 juce::String fixedName(Param kind) {
-    static constexpr const char* names[] = {"Volume", "Pan",    "Mute",   "Solo",
-                                            "Knob 1", "Knob 2", "Knob 3", "Knob 4"};
-    return names[static_cast<int>(kind)];
+    static constexpr const char* names[] = {"Volume", "Pan", "Mute", "Solo"};
+    return kind < Param::knob1 ? juce::String(names[static_cast<int>(kind)])
+                               : "Knob " + juce::String(knobNumber(kind));
 }
 
 juce::String makeId(int slot, Param kind) {
     return "s" + juce::String(slot + 1).paddedLeft('0', 2) + "." + idSuffix(kind);
+}
+
+/// K5: each new set of parameters gets the next number. An Audio Unit sorts its list by this number first,
+/// so the older parameters keep their places.
+int versionHint(Param kind) {
+    return kind < Param::knob5 ? 1 : 2;
 }
 
 juce::String withTrackNumber(int slot, const juce::String& name) {
@@ -58,7 +68,7 @@ float panFromText(const juce::String& text) {
 } // namespace
 
 TrackParameter::TrackParameter(int slot, Param kind)
-    : AudioProcessorParameterWithID(juce::ParameterID(makeId(slot, kind), kVersionHint),
+    : AudioProcessorParameterWithID(juce::ParameterID(makeId(slot, kind), versionHint(kind)),
                                     withTrackNumber(slot, fixedName(kind))),
       slot_(slot), kind_(kind), state_(stateOf(defaultFor(kind))), default_(defaultFor(kind)) {}
 
@@ -76,9 +86,8 @@ void TrackParameter::setValue(float newValue) {
 
 juce::String TrackParameter::getName(int maximumLength) const {
     const juce::ScopedLock lock(knobLock_);
-    const auto shown = knob_ && !knob_->label.empty()
-                           ? withTrackNumber(slot_, juce::String::fromUTF8(knob_->label.c_str()))
-                           : name;
+    const auto shown =
+        hostName_.empty() ? name : withTrackNumber(slot_, juce::String::fromUTF8(hostName_.c_str()));
     return shown.substring(0, maximumLength);
 }
 
@@ -126,21 +135,23 @@ void TrackParameter::followSession(float value) noexcept {
         mustNotify_.store(true, std::memory_order_release);
 }
 
-bool TrackParameter::describeKnob(const Knob* knob) {
+bool TrackParameter::describeKnob(const Knob* knob, const std::string& hostName) {
     if (!isKnob())
         return false;
     const juce::ScopedLock lock(knobLock_);
     if (knob == nullptr) {
         const bool changed = knob_.has_value();
         knob_.reset();
+        hostName_.clear();
         default_.store(defaultFor(kind_), std::memory_order_relaxed);
         return changed;
     }
-    const bool same = knob_ && knob_->label == knob->label && knob_->unit == knob->unit &&
+    const bool same = knob_ && hostName_ == hostName && knob_->unit == knob->unit &&
                       knob_->min == knob->min && knob_->max == knob->max && knob_->def == knob->def;
     if (same)
         return false;
     knob_ = *knob;
+    hostName_ = hostName;
     default_.store(static_cast<float>(knob->toNormalised(knob->def)), std::memory_order_relaxed);
     return true;
 }

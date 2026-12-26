@@ -5,7 +5,9 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <memory>
+#include <regex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -83,9 +85,18 @@ inline const Part& example(const std::string& title) {
     return std::ranges::find(examples, title, titleOf)->part;
 }
 
+/// The knobs of a part that are not audible in the check: "s" is silent, "h" is hidden by a lock.
+inline std::string knobEffects(const Part& part, const CheckResult& result) {
+    std::string text;
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
+        if (const KnobEffect effect = result.knobEffects[i]; effect != KnobEffect::audible)
+            text += (effect == KnobEffect::silent ? " s" : " h") + std::to_string(i + 1);
+    return text;
+}
+
 inline std::array<double, kKnobCount> startValues(const Part& part) {
     std::array<double, kKnobCount> values{};
-    for (std::size_t i = 0; i < kKnobCount; ++i)
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
         values[i] = part.knobs[i].value;
     return values;
 }
@@ -195,13 +206,21 @@ inline double clickFactor(const Part& part, std::size_t knob) {
         for (int step = 0; step * kSixteenth < kLength; ++step) {
             StepValueEvent change{step * kSixteenth, {}};
             change.values.value[knob] = ends[(first + static_cast<std::size_t>(step)) % 2];
-            change.values.mask = static_cast<std::uint8_t>(1U << knob);
+            change.values.mask = static_cast<std::uint16_t>(1U << knob);
             changes.push_back(change);
         }
         const Extremes moved = play(ends[first], changes);
         factor = std::max({factor, moved.jump / fixed.jump, moved.peak / fixed.peak});
     }
     return factor;
+}
+
+/// The butter filters whose cutoff or bandwidth is not fixed. They click when it changes fast (F6).
+inline int movingFilters(const std::string& code) {
+    static const std::regex filter(
+        R"(\bbutter(?:lp|hp|bp|br)(?: [^,\n]*,[^\n]*|(?::a)?\([^,\n]*,[^\n)]*)\b[ak][\w(])");
+    return static_cast<int>(
+        std::distance(std::sregex_iterator(code.begin(), code.end(), filter), std::sregex_iterator()));
 }
 
 inline int firstSound(const std::vector<float>& channel) {
@@ -232,7 +251,7 @@ inline bool resetEqualsLoad(const Part& part, int samplesBeforeReset) {
     const std::vector<NoteEvent> events = eventsOf(part);
     const auto knobs = startValues(part);
     auto otherKnobs = knobs;
-    for (std::size_t i = 0; i < kKnobCount; ++i)
+    for (std::size_t i = 0; i < part.knobs.size(); ++i)
         otherKnobs[i] = part.knobs[i].max;
     const auto fresh = load(part);
     const auto used = load(part);

@@ -33,9 +33,9 @@ TEST_CASE("Each preset of the factory library passes the check, and each knob ch
             continue;
 #endif
         REQUIRE(result.ok);
-        for (std::size_t knob = 0; knob < kKnobCount; ++knob) {
+        for (std::size_t knob = 0; knob < part.knobs.size(); ++knob) {
             CAPTURE(part.knobs[knob].label);
-            CHECK(result.knobAudible[knob]);
+            CHECK(result.knobEffects[knob] == KnobEffect::audible);
         }
     }
     CHECK(count == 18);

@@ -56,6 +56,33 @@ std::string Knob::displayValue() const {
     return unit.empty() ? text : text + " " + unit;
 }
 
+std::string_view name(KnobPage page) {
+    constexpr std::array<std::string_view, kKnobCount / kKnobsPerPage> names{"Texture", "Shape", "Effects",
+                                                                             "Filter"};
+    return names[static_cast<std::size_t>(page)];
+}
+
+KnobPage pageOfKnob(int knob) noexcept {
+    return static_cast<KnobPage>(knob / kKnobsPerPage);
+}
+
+std::string displayPlace(std::size_t knob, bool hasPages) {
+    if (!hasPages)
+        return "Knob " + std::to_string(knob + 1);
+    return std::string(name(pageOfKnob(static_cast<int>(knob)))) + " " +
+           std::to_string(knob % kKnobsPerPage + 1);
+}
+
+KnobList::KnobList(int size) : size_(size <= kOldKnobCount ? kOldKnobCount : kKnobCount) {}
+
+KnobList::KnobList(std::initializer_list<Knob> knobs) : KnobList(static_cast<int>(knobs.size())) {
+    std::copy_n(knobs.begin(), std::min(knobs.size(), size_), knobs_.begin());
+}
+
+bool KnobList::operator==(const KnobList& other) const {
+    return std::equal(begin(), end(), other.begin(), other.end());
+}
+
 const std::string& codeSection(const TrackCode& code, std::string_view name) {
     static const std::string none;
     const auto found = std::find_if(code.begin(), code.end(), [&](const auto& s) { return s.name == name; });
@@ -147,6 +174,8 @@ int countNotes(const Part& part) {
 }
 
 void replaceKnob(Part& part, std::size_t index, const Knob& knob) {
+    if (index >= part.knobs.size())
+        return;
     Knob& old = part.knobs[index];
     const bool keepsValues = old.hasSameMeaning(knob);
     old = knob;

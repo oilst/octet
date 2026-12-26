@@ -4,8 +4,13 @@
 
 namespace octet::csound {
 
-/// A part that needs a gain above kMaxPartGain does not pass the check.
-CheckResult checkPart(const CheckRequest& request);
+/// A usual check needs less than one second. A part that is nearly too slow, at a slow tempo and with knobs
+/// that do nothing, needs much more.
+inline constexpr double kMaxCheckSeconds = 60.0;
+
+/// A part that needs a gain above kMaxPartGain does not pass the check. Above `maxSeconds`, the check stops
+/// with an error.
+CheckResult checkPart(const CheckRequest& request, double maxSeconds = kMaxCheckSeconds);
 
 /// Processor time divided by audio time.
 struct CpuLoad {

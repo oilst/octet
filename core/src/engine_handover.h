@@ -43,7 +43,7 @@ struct LoadedProgram {
     Instrument* instrument() const noexcept { return program.instrument.get(); }
 
     Engine::Program program;
-    std::array<KnobRange, kKnobCount> ranges;
+    std::array<KnobRange, kKnobCount> ranges; // 0 to 1 for a place without a knob. No code reads its value
     float gain = 1.0f;
     std::uint32_t owner = 0;            // counts the tracks that had the slot; see Engine::releaseSlot
     std::uint32_t serial = 0;           // of the instrument in the slot, for Engine::stoppedByOverload

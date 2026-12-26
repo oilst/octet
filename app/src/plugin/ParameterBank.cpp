@@ -1,9 +1,13 @@
 #include "plugin/ParameterBank.h"
+#include <algorithm>
+#include <string>
 
 namespace octet {
 namespace {
 
 using Param = SessionController::Param;
+
+static_assert(static_cast<int>(Param::knob1) + kKnobCount == static_cast<int>(Param::knob16) + 1);
 
 Param knobParam(int knob) {
     return static_cast<Param>(static_cast<int>(Param::knob1) + knob);
@@ -11,6 +15,16 @@ Param knobParam(int knob) {
 
 float positionOfPan(double pan) {
     return static_cast<float>((pan + 1.0) * 0.5);
+}
+
+/// The label. If two knobs of a new sound have the same label, the name also has the knob page, for example
+/// "Decay (Shape)" (F7).
+std::string hostNameOf(const KnobList& knobs, int index) {
+    const std::string& label = knobs[static_cast<std::size_t>(index)].label;
+    const auto hasLabel = [&label](const Knob& knob) { return knob.label == label; };
+    if (label.empty() || !knobs.hasPages() || std::count_if(knobs.begin(), knobs.end(), hasLabel) < 2)
+        return label;
+    return label + " (" + std::string(name(pageOfKnob(index))) + ")";
 }
 
 const Track* trackInSlot(const Session& session, int slot) {
@@ -45,15 +59,24 @@ void applyToTrack(SessionController& controller, std::uint64_t id, Param kind, f
 ParameterBank::ParameterBank(juce::AudioProcessor& processor) {
     for (int slot = 0; slot < kMaxTracks; ++slot) {
         const auto number = juce::String(slot + 1);
-        auto group =
-            std::make_unique<juce::AudioProcessorParameterGroup>("slot" + number, "Track " + number, " ");
-        for (std::size_t i = 0; i < kPerSlot; ++i) {
-            auto parameter = std::make_unique<TrackParameter>(slot, static_cast<Param>(i));
-            slots_[static_cast<std::size_t>(slot)][i] = parameter.get();
-            group->addChild(std::move(parameter));
-        }
-        processor.addParameterGroup(std::move(group));
+        addGroup(processor, slot, "slot" + number, "Track " + number, Param::volume, Param::knob4);
     }
+    for (int slot = 0; slot < kMaxTracks; ++slot) {
+        const auto number = juce::String(slot + 1);
+        addGroup(processor, slot, "knobs" + number, "Track " + number + ", knobs 5 to 16", Param::knob5,
+                 Param::knob16);
+    }
+}
+
+void ParameterBank::addGroup(juce::AudioProcessor& processor, int slot, const juce::String& id,
+                             const juce::String& name, Param first, Param last) {
+    auto group = std::make_unique<juce::AudioProcessorParameterGroup>(id, name, " ");
+    for (auto i = static_cast<std::size_t>(first); i <= static_cast<std::size_t>(last); ++i) {
+        auto parameter = std::make_unique<TrackParameter>(slot, static_cast<Param>(i));
+        slots_[static_cast<std::size_t>(slot)][i] = parameter.get();
+        group->addChild(std::move(parameter));
+    }
+    processor.addParameterGroup(std::move(group));
 }
 
 TrackParameter& ParameterBank::at(int slot, Param kind) const {
@@ -92,10 +115,12 @@ void ParameterBank::followSession(const Session& session) {
         const auto* track = trackInSlot(session, slot);
         const auto* version = track != nullptr ? track->current() : nullptr;
         for (int i = 0; i < kKnobCount; ++i) {
-            const auto* knob =
-                version != nullptr ? &version->part.knobs[static_cast<std::size_t>(i)] : nullptr;
+            // An old sound has only 4 knobs. The other parameters then have their neutral names.
+            const auto index = static_cast<std::size_t>(i);
+            const bool isUsed = version != nullptr && index < version->part.knobs.size();
+            const auto* knob = isUsed ? &version->part.knobs[index] : nullptr;
             auto& parameter = at(slot, knobParam(i));
-            if (parameter.describeKnob(knob))
+            if (parameter.describeKnob(knob, isUsed ? hostNameOf(version->part.knobs, i) : std::string()))
                 descriptionChanged_.store(true);
             if (knob != nullptr)
                 parameter.followSession(static_cast<float>(knob->toNormalised(knob->value)));

@@ -1,4 +1,6 @@
 #include "ui/CellStrip.h"
+#include "ui/KnobPageText.h"
+#include "ui/OctetLookAndFeel.h"
 #include "ui/Theme.h"
 #include <algorithm>
 
@@ -62,10 +64,9 @@ void CellStrip::announceCell() {
 void CellStrip::paint(juce::Graphics& g) {
     for (int cell = 0; cell < numCells_; ++cell)
         paintCell(g, cell, cellArea(cell).toFloat().reduced(1.0f, 0.0f));
-    if (hasKeyboardFocus(false)) {
-        g.setColour(theme::accent);
-        g.drawRoundedRectangle(cellArea(cursor_).toFloat().reduced(0.75f), theme::radiusS, 1.5f);
-    }
+    if (hasKeyboardFocus(false))
+        drawFocusFrame(g, cellArea(cursor_).toFloat(), theme::radiusS, 1.5f,
+                       isFilled(cursor_) ? FocusGround::lightFill : FocusGround::dark);
 }
 
 void CellStrip::moveCursor(int cell) {
@@ -213,6 +214,84 @@ void BarStrip::paintCell(juce::Graphics& g, int cell, juce::Rectangle<float> are
 juce::String BarStrip::describeCell(int cell) const {
     return "page " + juce::String(cell + 1) + " of " + juce::String(numCells()) +
            (isShown(cell) ? ", shown" : "") + (isPlaying(cell) ? ", plays" : "");
+}
+
+// --- knob pages ---
+
+namespace {
+
+constexpr float kSmallestNameScale = 0.9f;
+
+juce::Font knobPageFont() {
+    return theme::font(theme::typeTiny, true);
+}
+
+/// The place in the outline of a cell. The marks have the right side of it, and the name has the rest.
+juce::Rectangle<float> insideOf(juce::Rectangle<float> cell) {
+    return cell.reduced(1.0f);
+}
+
+} // namespace
+
+KnobPageStrip::KnobPageStrip() {
+    setNumCells(static_cast<int>(kKnobPages.size()));
+}
+
+void KnobPageStrip::setPages(KnobPage shown, const KnobPageViews& pages) {
+    if (shown == shown_ && pages == pages_)
+        return;
+    const auto before = describeCell(cursor());
+    const bool isNewPage = std::exchange(shown_, shown) != shown;
+    pages_ = pages;
+    repaint();
+    if (isNewPage)
+        moveCursor(static_cast<int>(shown));
+    else if (describeCell(cursor()) != before)
+        announceCell();
+}
+
+bool KnobPageStrip::hasFullNames() const {
+    const auto inside = insideOf(cellArea(0).toFloat().reduced(1.0f, 0.0f));
+    const float width = inside.getWidth() - static_cast<float>(kKnobPageMarkWidth);
+    return std::all_of(kKnobPages.begin(), kKnobPages.end(), [width](KnobPage page) {
+        return juce::GlyphArrangement::getStringWidth(knobPageFont(), nameOf(page)) * kSmallestNameScale <=
+               width;
+    });
+}
+
+juce::String KnobPageStrip::getTooltip() {
+    return tooltipOf(cellAt(getMouseXYRelative().x));
+}
+
+juce::String KnobPageStrip::tooltipOf(int cell) const {
+    const auto index = static_cast<std::size_t>(cell);
+    return knobPageTooltip(kKnobPages[index], pages_[index]);
+}
+
+void KnobPageStrip::paintCell(juce::Graphics& g, int cell, juce::Rectangle<float> area) const {
+    const auto index = static_cast<std::size_t>(cell);
+    const auto page = kKnobPages[index];
+    const bool isShown = page == shown_;
+    if (isShown) {
+        g.setColour(accentColour());
+        g.fillRoundedRectangle(area, theme::radiusS);
+    } else {
+        g.setColour(theme::line.brighter(0.2f));
+        g.drawRoundedRectangle(area.reduced(0.5f), theme::radiusS, 1.0f);
+    }
+    const auto colour = isShown ? theme::onLight : theme::text;
+    auto name = insideOf(area);
+    drawKnobPageMarks(g, name.removeFromRight(static_cast<float>(kKnobPageMarkWidth)), pages_[index], colour);
+    g.setColour(colour);
+    g.setFont(knobPageFont());
+    g.drawFittedText(hasFullNames() ? nameOf(page) : shortNameOf(page), name.toNearestInt(),
+                     juce::Justification::centred, 1, kSmallestNameScale);
+}
+
+juce::String KnobPageStrip::describeCell(int cell) const {
+    const auto index = static_cast<std::size_t>(cell);
+    const auto page = kKnobPages[index];
+    return nameOf(page) + (page == shown_ ? ", shown" : "") + describeMarks(pages_[index]);
 }
 
 } // namespace octet

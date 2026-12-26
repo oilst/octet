@@ -7,8 +7,9 @@
 
 namespace octet {
 
-/// Version 2 added the length of each track, the step settings and the notes of the model.
-inline constexpr int kSessionFormatVersion = 2;
+/// Version 2 added the length of each track, the step settings and the notes of the model. Version 3 added
+/// the parts with 16 knobs (F7).
+inline constexpr int kSessionFormatVersion = 3;
 
 struct SessionLoadResult {
     std::optional<Session> session;
@@ -18,7 +19,7 @@ struct SessionLoadResult {
 std::string saveSession(const Session&);
 /// Never throws. Limits all values to their ranges and repairs duplicate slots and ids. Fails if the text is
 /// not JSON, is not an Octet session, or has a format version that is newer than kSessionFormatVersion. A
-/// session of version 1 sounds the same as in the Octet that wrote it.
+/// session of version 1 or 2 sounds the same as in the Octet that wrote it.
 /// An unknown backendId is not an error (S5).
 SessionLoadResult loadSession(std::string_view text);
 

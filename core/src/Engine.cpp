@@ -152,6 +152,11 @@ struct MixTarget {
 };
 
 struct Slot {
+    Slot() {
+        for (auto& knob : knobs)
+            knob.store(0.5f, std::memory_order_relaxed);
+    }
+
     // Control thread to audio thread. The program that releases the slot comes before the mix of the next
     // track. The audio thread reads them in the opposite order, see Engine::Impl::process.
     std::atomic<LoadedProgram*> pending{nullptr};
@@ -159,7 +164,7 @@ struct Slot {
     std::atomic<float> pan{0.0f};
     std::atomic<bool> mute{false};
     std::atomic<bool> solo{false};
-    std::array<std::atomic<float>, kKnobCount> knobs{0.5f, 0.5f, 0.5f, 0.5f};
+    std::array<std::atomic<float>, kKnobCount> knobs;
     // Audio thread to control thread.
     std::atomic<float> peak{0.0f};
     std::atomic<std::uint32_t> stoppedSerial{0}; // of the instrument that the overload protection stopped
