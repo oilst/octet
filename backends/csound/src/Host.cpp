@@ -127,11 +127,33 @@ template <int numKnobs> int32_t readKnobTargets(CSOUND* csound, KnobOpcode<numKn
     return OK;
 }
 
-template <int numKnobs> int32_t readKnobs(CSOUND* csound, KnobOpcode<numKnobs>* op) {
+template <int numKnobs> struct MovingKnobOpcode {
+    KnobOpcode<numKnobs> knobs;
+    std::array<double, numKnobs> lead; // the distance from the smoothed value to the value of this note
+    bool isNew;
+};
+
+/// A new note starts with the exact values of its step, because a struck or plucked sound takes its colour
+/// from the first values. The effect starts after a reset, and its knobs do not move then.
+template <int numKnobs> int32_t startKnobs(CSOUND* csound, MovingKnobOpcode<numKnobs>* op) {
     const Host& host = hostOf(csound);
     for (std::size_t i = 0; i < numKnobs; ++i)
-        *op->values[i] = host.knobs[i];
-    *op->beat = host.beatSeconds;
+        op->lead[i] = host.knobTargets[i] - host.knobs[i];
+    op->isNew = true;
+    return readKnobTargets(csound, &op->knobs);
+}
+
+/// The lead goes to 0 as the smoothed value goes to its target. So the note keeps its value while the target
+/// stays, and follows a later change smoothly.
+template <int numKnobs> int32_t readKnobs(CSOUND* csound, MovingKnobOpcode<numKnobs>* op) {
+    const Host& host = hostOf(csound);
+    for (std::size_t i = 0; i < numKnobs; ++i) {
+        if (!op->isNew) // the frame of the start is already in the lead
+            op->lead[i] *= host.knobRests[i];
+        *op->knobs.values[i] = host.knobs[i] + op->lead[i];
+    }
+    op->isNew = false;
+    *op->knobs.beat = host.beatSeconds;
     return OK;
 }
 
@@ -272,9 +294,10 @@ template <int numKnobs, std::size_t numLetters>
 bool appendKnobs(CSOUND* csound, const char* initName, const char (&initTypes)[numLetters],
                  const char* controlName, const char (&controlTypes)[numLetters]) {
     static_assert(numLetters - 1 == numKnobs + 1); // without the end of the text; with the beat
-    using Opcode = KnobOpcode<numKnobs>;
-    return append<Opcode>(csound, initName, initTypes, "", readKnobTargets<numKnobs>, nullptr) &&
-           append<Opcode>(csound, controlName, controlTypes, "", readKnobs<numKnobs>, readKnobs<numKnobs>);
+    return append<KnobOpcode<numKnobs>>(csound, initName, initTypes, "", readKnobTargets<numKnobs>,
+                                        nullptr) &&
+           append<MovingKnobOpcode<numKnobs>>(csound, controlName, controlTypes, "", startKnobs<numKnobs>,
+                                              readKnobs<numKnobs>);
 }
 
 } // namespace

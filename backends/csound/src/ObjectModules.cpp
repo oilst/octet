@@ -22,6 +22,7 @@ public:
     static constexpr int kRate = 32000;
     static constexpr int kInputs = 0;
     static constexpr int kOutputs = 2;
+    static constexpr double kGainHalfTime = 0.08;
     using Arguments = std::array<double, kArguments>;
 
     static const LevelMap& levels() {

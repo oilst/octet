@@ -242,7 +242,7 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 | The modules are in tune, have the correct level, and a reset gives the same samples | Tested | Only `syn_chord` and `fx_space` have a comparison with the samples of the original |
 | Playback does not allocate and does not lock | Tested | |
 | "Match harmony" tells the chord to other tracks | Tested | Only the text. No request went to a real model |
-| A model uses the modules correctly | Partial | 50 of 50 tracks passed the check, and 45 use a module. No request went through Octet to a provider |
+| A model uses the modules correctly | Partial | 50 of 50 tracks passed the check, and 45 use a module. These tracks have 4 knobs. No model used the modules in a track with 16 knobs yet, and no request went through Octet to a provider |
 | The tracks sound good | Partial | The owner gave 3.3 of 5 points on average. All 18 tracks with 4 or 5 points use a module. The tracks have older versions of some modules |
 | The modules are better than the text without them | Open | The comparison A and B of F9. The owner starts it |
 | The 32 FM patches sound good | Open | The owner did not listen to them one by one |
@@ -251,12 +251,12 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
 
 ## Known limits
 
-- A step value changes a knob in some milliseconds. If the knob sets the cutoff or the bandwidth of a `butter` filter,
-  a fast step gives a loud click. The examples and the instruments of the reference text use `zdf_2pole` there, and the
-  reference text gives this rule to the model. Parts that exist already, or parts that a model writes against the rule,
-  can click. A fast step of the Tone of "Grain cloud" still gives a quiet tick with low notes, about
-  40 to 55 dB below the peak. Nobody listened to the examples with fast steps yet. See the measurement in
-  [F6](specs/F6-sequencer.md#the-half-time-of-a-step-value).
+- A step value changes a knob of the effect and of the notes that sound in some milliseconds. A new note starts with the
+  exact value. If the knob sets the cutoff or the bandwidth of a `butter` filter, a fast step gives a loud click. The
+  examples and the instruments of the reference text use `zdf_2pole` there, and the reference text gives this rule to
+  the model. Parts that exist already, or parts that a model writes against the rule, can click. A fast step of the Tone
+  of "Grain cloud" still gives a quiet tick with low notes, about 40 to 55 dB below the peak. Nobody listened to the
+  examples with fast steps yet. See the measurement in [F6](specs/F6-sequencer.md#the-half-time-of-a-step-value).
 - In the VST3, the parameter "Bypass" is always the last one. Its index changed from 128 to 320 with the parameters of
   F7. Its id did not change.
 - A host loop that does not have full cycles of a track stops the note that a negative shift moved before the first step

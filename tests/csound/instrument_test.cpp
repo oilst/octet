@@ -650,8 +650,8 @@ StepValues knobOne(double value) {
 } // namespace
 
 TEST_CASE("A note reads the exact step value of its sample", "[csound][instrument]") {
-    // The left channel has the value of the note, the right channel has the smoothed value.
-    const auto instrument = load(makeTestPart("aL = iK1\naR = a(kK1)"));
+    // The left channel has the value of the note, the right channel has the live value.
+    const auto instrument = load(makeTestPart("aL = iK1\naR = kK1"));
     REQUIRE(instrument);
     constexpr int kStart = 100 * 32 + 17; // in the middle of a frame
     const std::vector<NoteEvent> notes = {{32, 60, 0.8F, 0.03}, {kStart, 60, 0.8F, 0.05}};
@@ -661,14 +661,32 @@ TEST_CASE("A note reads the exact step value of its sample", "[csound][instrumen
     CHECK(firstSound(audio.right) == 64);
     CHECK(audio.left[kStart + 31] == 0.0F);
     CHECK(audio.left[kStart + 32] == 0.9F);
-    const auto smoothed = [&](int samples) {
-        return audio.right[static_cast<std::size_t>(kStart + samples)];
-    };
-    CHECK(smoothed(32 + 48) > 0.1F);
-    CHECK(smoothed(32 + 48) < 0.5F); // the half time is 2 ms
-    CHECK(smoothed(32 + 96 + 32) > 0.5F);
-    CHECK(smoothed(32 + 960) > 0.1F + 0.99F * 0.8F);
-    CHECK(smoothed(32 + 960) < 0.9F);
+    for (int sample = kStart + 32; sample < kStart + 32 + 2400; ++sample)
+        REQUIRE(audio.right[static_cast<std::size_t>(sample)] == 0.9F); // also while the effect still moves
+}
+
+TEST_CASE("A note that sounds follows a step value smoothly", "[csound][instrument]") {
+    const auto instrument = load(makeTestPart("aL = iK1\naR = a(kK1)"));
+    REQUIRE(instrument);
+    // The first change is at the start of the note, and the second one comes while the knob still moves.
+    for (const int distance : {4800, 64}) {
+        instrument->reset();
+        constexpr int kStart = 100 * 32;
+        const int change = kStart + distance;
+        const Stereo audio = render(*instrument, {{kStart, 60, 0.8F, 0.5}}, 19200, {512}, kHalf,
+                                    {{kStart, knobOne(0.1)}, {change, knobOne(0.9)}});
+        const auto live = [&](int samples) {
+            return audio.right[static_cast<std::size_t>(change + samples)];
+        };
+        INFO(distance);
+        CHECK(audio.left[static_cast<std::size_t>(change + 64)] == 0.1F);
+        CHECK(live(31) == 0.1F);
+        CHECK(live(32 + 48) > 0.1F);
+        CHECK(live(32 + 48) < 0.5F); // the half time is 2 ms
+        CHECK(live(32 + 96 + 32) > 0.5F);
+        CHECK(live(32 + 960) > 0.1F + 0.99F * 0.8F);
+        CHECK(live(32 + 960) < 0.9F);
+    }
 }
 
 TEST_CASE("The effect follows the start, the change and the end of a step value", "[csound][instrument]") {

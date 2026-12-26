@@ -13,6 +13,7 @@
 //     void release();                   // optional: the note is in its release
 //     void setSampleRate(double);       // necessary for kInstrumentRate
 //     static const LevelMap& levels();  // optional: a source with a level that changes with its arguments
+//     static constexpr double kGainHalfTime; // optional: seconds. The original smooths its arguments slowly
 #pragma once
 #include "ModuleLevels.h"
 #include "RateConverter.h"
@@ -139,8 +140,10 @@ struct SourceState {
     bool isStarted;
     double amplitude;
     std::size_t position;
-    typename Module::Arguments lastArguments; // of `gain`
+    typename Module::Arguments lastArguments; // of `wantedGain`
+    double wantedGain;
     double gain;
+    double gainRise; // the part of the distance to `wantedGain` that `gain` rises in one period
 };
 
 /// aout name kamp, ...
@@ -160,17 +163,27 @@ int32_t initSource(CSOUND* csound, SourceOpcode<Module>* op) {
     for (RateConverter& converter : state->converters)
         converter.start(moduleRatesOf(csound).of(Module::kRate).fromModule);
     state->position = Module::kBlockSize;
+    if constexpr (requires { Module::kGainHalfTime; })
+        state->gainRise = 1.0 - std::pow(0.5, 1.0 / (Module::kGainHalfTime * op->h.insdshead->ekr));
+    else
+        state->gainRise = 1.0;
     return OK;
 }
 
-/// The factor that gives the module a peak of about 1.
+/// The factor that gives the module a peak of about 1. If the original smooths its arguments, the loud sound
+/// of the old arguments continues for a short time. For this reason, the factor falls at once, but it rises
+/// slowly.
 template <typename Module>
 double gainOf(SourceState<Module>& state, const typename Module::Arguments& arguments) {
     if constexpr (requires { Module::levels(); }) {
         if (!state.isStarted || arguments != state.lastArguments) {
             state.lastArguments = arguments;
-            state.gain = levelGain(Module::levels(), arguments);
+            state.wantedGain = levelGain(Module::levels(), arguments);
         }
+        if (!state.isStarted || state.wantedGain < state.gain)
+            state.gain = state.wantedGain;
+        else
+            state.gain += state.gainRise * (state.wantedGain - state.gain);
         return state.gain;
     } else {
         return 1.0;

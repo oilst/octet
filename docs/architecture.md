@@ -11,7 +11,9 @@ providers/openrouter/  OpenRouter as a model provider (no JUCE)
 providers/agent/    the connection to an agent tool, the server that starts it, and the tools (no JUCE)
 providers/macos/    the keychain and the network of macOS
 companion/          the app Octet Companion, which starts an agent tool for Octet in a DAW
-tools/              octet_render, an offline renderer, and octet_generate, which measures a model provider
+tools/              octet_render, an offline renderer, octet_generate, which measures a model provider,
+                    octet_modules_map, which measures the sound modules, and listening_page.py, which makes a page
+                    to hear and rate tracks
 tests/              Catch2 tests for core, the backend, the providers and all together (integration)
 app/tests/          tests of the shell, without a window or an audio device: see "Tests of the shell"
 app/tools/          octet_ui_snapshot, which writes pictures of the interface
@@ -104,8 +106,9 @@ it is not muted, if it has a note or a value, and if its condition is true. The 
 `stepValuesAt` finds the last active step from the position, and goes back through 8 lengths of the track at most.
 Before that, the normal values act. The backend gets the step values in `RenderBlock`, beside the normal values of the
 knobs: the values at the start of the block, and an event for each change. A step value covers the parameter of the host
-only while it acts, and does not change it. In Csound, a new note reads the exact values of its step. The sounds that
-play already follow with a half time of 2 ms, in place of 20 ms for a knob that the user moves.
+only while it acts, and does not change it. In Csound, a new note starts with the exact values of its step, also in
+`kK1` to `kK16`: a struck or plucked sound takes its colour from the first values. The sounds that play already follow
+with a half time of 2 ms, in place of 20 ms for a knob that the user moves.
 
 In the plugin, the session has the tempo of the host. Until the host gives a tempo, the session keeps its own tempo. A
 host can give a position without a tempo. The tempo of the session then applies.
@@ -515,13 +518,14 @@ library `octet_modules`. There are 35 opcodes: 25 sources (`syn_`), the gate `lp
   filters, so the audio thread only reads them (H7).
 - A source starts at the exact sample of its note. The output of an effect is late, always by the same time.
 - `ModuleLevelData.cpp` has the measured level of each source, so that `kamp` is the peak. After a change of a source,
-  make the file again with `octet_modules_map --levels`.
+  make the file again with `octet_modules_map --levels`. The struck, blown and bowed objects smooth their arguments, so
+  their gain falls at once and rises with a half time of 80 ms.
 - `OpcodeRule::sections` tells the guard in which section an opcode works.
 - `Backend::harmonyNote` tells "Match harmony" which chord a module plays, because the notes have only the root.
 
-`cmake/PatchModules.cmake` changes four things. The random numbers come from the state of the opcode, not from one
-variable for the program. The FM patches and the spoken words of the originals are removed. The stretch mode of the
-grain effect gets a line that the original lost. A table function does not read after the end of its table.
+`cmake/PatchModules.cmake` changes the originals before the build. For example, the random numbers come from the state of
+the opcode, not from one variable for the program. [F8](specs/F8-sound-modules.md#source-code) has the list of all
+changes.
 
 ## Patch for JUCE
 

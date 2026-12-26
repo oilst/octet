@@ -369,7 +369,9 @@ after all its events arrived:
    exact value.
 4. `smoothKnobs` has two speeds. If the step value of a knob starts, ends or changes, this knob uses a half time of 2 ms
    for 20 ms, then again 20 ms as today. `kK1` to `kK4` (with F7 to `kK16`) and the effect use the smoothed value. The
-   first frame after a load or a reset jumps to the target, as today.
+   first frame after a load or a reset jumps to the target, as today. With F8, a new note also starts with the exact
+   value in `kK1` to `kK16`, and then follows the changes. Reason: a struck or plucked module takes its colour from the
+   first values, and with the old value the complete note had a wrong colour and a wrong level.
 
 A change acts on the full frame, so it can be 31 samples early for sounds that already play. The latency stays 32
 samples. If two active steps are in one frame, the notes of both get the values of the later step.
@@ -631,7 +633,7 @@ sequencer.
 | `tests/core/session_controller_test.cpp` | Edits keep the instrument and do not change `versionChanges`. Undo and redo across tracks, versions and a removed track. One entry for one gesture, and none for a gesture that comes back to its start. "Reset notes". An edit during a generation and during a repair (K7). The measurement 2 seconds after an edit with the test clock. A paste is one change, and "Reset notes" takes back its notes. `setBars(3)` works, `setBars(8)` does not |
 | `tests/core/generation_prompt_test.cpp`, `generation_test.cpp` | The request in an old session with 8 bars names 4 bars. A result after an edit is a new version without `modelNotes`, and the version before keeps the edit |
 | `tests/core/engine_test.cpp`, `engine_realtime_test.cpp` | Step values with blocks of 1, 17, 480 and 512 samples, a host loop, a jump, a stop and a reset. An early note in a host loop with full cycles. A tail keeps its last step values. No allocation with 4096 events, a track of one step and an edit in each block |
-| `tests/csound/instrument_test.cpp` | A note at sample 17 of a frame reads the exact step value in `iK1`. `kK1` has more than 99 percent of the change after 20 ms. The output does not depend on the block size. A reset gives the same samples |
+| `tests/csound/instrument_test.cpp` | A note at sample 17 of a frame reads the exact step value in `iK1` and in `kK1`. In a note that sounds, `kK1` has more than 99 percent of the change after 20 ms. The output does not depend on the block size. A reset gives the same samples |
 | `tests/csound/check_test.cpp`, `realtime_test.cpp` | A part of 12 steps repeats in the check. A retrig increases the load. Notes after the end do not count. A knob with step values on all steps is still audible for K7. A part without notes plays new notes without a call of the system allocator |
 | `tests/csound/internals_test.cpp` | The load makes 16 voices for a part without notes, and enough voices for the repeats of a short track and for muted steps. A part whose estimated voices are larger than the arena loads |
 | `tests/integration/render_test.cpp` | `session-v1.octet` (new, in the same folder, a copy of the present `default.octet`) gives the same samples as the new `default.octet`. Two renders with probabilities are equal |

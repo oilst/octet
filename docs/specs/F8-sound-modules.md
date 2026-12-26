@@ -194,6 +194,10 @@ commit below.
 with linear interpolation, so that the peak is within 6 dB of `kamp`. A sound that must be quiet, for example a closed
 filter, stays quiet: the table raises a level only up to a limit. **Run the tool again after each change of a source.**
 
+`syn_struck`, `syn_blown` and `syn_bowed` smooth their arguments. After a fast change, the loud sound of the old
+arguments continues for some time. So the gain of the table falls at once, but it rises with a half time of 80 ms.
+Without this, a fast fall of `kair` gave a burst of noise.
+
 `octet_modules_map --facts` writes the facts for [F9](F9-module-instructions.md#facts-before-words).
 
 The effects give a wet signal with about the level of the input. `fx_grains` becomes quieter with a small density, and
@@ -260,6 +264,8 @@ rights first.
 | | The level of each source is between 0.22 and 2.2 times `kamp` for typical settings. Equal plucks have almost the same level. An effect has the level of its input |
 | | 40 random sets of extreme arguments for each module: no NaN and no peak above 8. The sanitizer build runs the same test |
 | | 16 notes at the same time of each expensive source stay below the limit of the check |
+| | A note on a step with its own value is equal to a note with a constant knob, for each argument from 0 to 1 of the modules in "voice" |
+| | A fast change of these arguments gives no loud click. `ktexture` of `syn_dust` and `kvowel` of `syn_vowel` have higher limits, because their sound itself jumps. A fast fall of `kair` gives no burst |
 | | One test for each fault that a review found: the release of the bow and the breath, the arpeggio, the FM drums, the chord inversion, the gate, the terrain, the time of the looper, and freeze |
 | `tests/csound/realtime_test.cpp` | Playback of each module and its first sound do not allocate and do not lock (H7) |
 | `tests/csound/code_guard_test.cpp` | A module in the wrong section, a chord number of 11, and three modules of Clouds |

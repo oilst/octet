@@ -666,3 +666,84 @@ TEST_CASE("Sixteen chords at the same time are below the limit of the check", "[
         SKIP("Code with a sanitizer is too slow for this measurement.");
     CHECK(result.ok);
 }
+
+namespace {
+
+/// A part for each argument from 0 to 1 of the modules in "voice". Knob 1 sets this argument.
+std::vector<std::pair<std::string, Part>> partsWithMovingArgument() {
+    std::vector<std::pair<std::string, Part>> parts;
+    for (const csound::OpcodeUsage& usage : moduleUsages()) {
+        if (usage.family == csound::OpcodeFamily::moduleEffect)
+            continue;
+        for (const std::string& moved : argumentNames(usage.arguments)) {
+            if (!moved.starts_with("k") || usualValue(moved) != "0.5")
+                continue;
+            parts.emplace_back(std::string(usage.name) + " " + moved,
+                               modulePart(usage, [&](const std::string& name) {
+                                   return name == moved ? "kK1" : usualValue(name);
+                               }));
+        }
+    }
+    return parts;
+}
+
+} // namespace
+
+TEST_CASE("A note on a step with a value sounds as with a constant knob", "[csound][modules]") { // F6
+    // A struck object takes its colour from the first values, so the complete note depends on them.
+    constexpr int kStart = 12000 + 17; // in the middle of a frame
+    for (const auto& [name, part] : partsWithMovingArgument())
+        for (const auto& [before, value] : {std::pair{0.2, 0.8}, {0.8, 0.2}}) {
+            const auto play = [&](double knob, const std::vector<StepValueEvent>& stepValues) {
+                const auto instrument = load(part);
+                REQUIRE(instrument);
+                return render(*instrument, {{kStart, 48, 0.9F, 0.4}}, 36000, {512}, {knob, 0.5, 0.5, 0.5},
+                              stepValues);
+            };
+            const Stereo constant = play(value, {});
+            const Stereo moved = play(before, {{kStart, {{value, 0.0, 0.0, 0.0}, 1}}});
+            double difference = 0.0;
+            for (std::size_t i = 0; i < constant.left.size(); ++i)
+                difference = std::max({difference, std::abs(double{constant.left[i]} - moved.left[i]),
+                                       std::abs(double{constant.right[i]} - moved.right[i])});
+            INFO(name << " from " << before << " to " << value);
+            CHECK(peakOf(constant.left) > 0.0);
+            CHECK(difference < 1.0e-4);
+        }
+}
+
+TEST_CASE("A fast change of an argument gives no loud click in the modules", "[csound][modules]") { // F6
+    // Single drops have different levels at each value of ktexture, and a vowel has a new sound at once.
+    const std::map<std::string, double> exceptions = {{"syn_dust ktexture", 30.0}, {"syn_vowel kvowel", 5.0}};
+    for (auto& [name, part] : partsWithMovingArgument())
+        for (const int pitch : {48, 60}) {
+            part.notes.clear();
+            for (int i = 0; i < 4; ++i)
+                part.notes.push_back({static_cast<double>(i), 1.0, pitch, 0.9});
+            INFO(name << ", MIDI " << pitch);
+            const auto exception = exceptions.find(name);
+            CHECK(clickFactor(part, 0) < (exception == exceptions.end() ? 3.5 : exception->second));
+        }
+}
+
+TEST_CASE("The breath gives no burst when its air falls fast", "[csound][modules]") {
+    // The original smooths the air. The gain for the quiet, dark air must not act on the bright air before.
+    const Part part = makeTestPart("aL, aR syn_blown iVel, iFreq, 0.6, 0.4, kK1, 0.25, 0.4, 0.8, 0.3");
+    const auto instrument = load(part);
+    REQUIRE(instrument);
+    for (const int note : {45, 60, 72}) {
+        double before = 0.0;
+        double after = 0.0;
+        for (int i = 0; i < 20; ++i) { // the breath is random, so use the mean of 20 positions
+            const int change = 48000 + i * 1000;
+            instrument->reset();
+            const Stereo audio =
+                render(*instrument, {{0, note, 1.0F, 3.0}}, 72000, {512}, {0.8, 0.5, 0.5, 0.5},
+                       {{change, {{0.2, 0.0, 0.0, 0.0}, 1}}});
+            before += rms(audio.left, change - 24000, 24000);
+            after += rms(audio.left, change + 480, 2400);
+        }
+        INFO("note " << note << ": " << after / before);
+        CHECK(after < 1.2 * before);
+    }
+}

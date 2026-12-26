@@ -389,15 +389,19 @@ void CsoundInstrument::updateTargets() {
     usedStepValues_ = stepValues_;
 }
 
-/// The same curve as the opcode port. The notes and the effect use the same values.
+/// The same curve as the opcode port. The effect and the notes that sound use these values.
 void CsoundInstrument::smoothKnobs() {
     constexpr double kSettled = 1.0e-6;
     for (std::size_t i = 0; i < kKnobCount; ++i) {
         const double distance = host_.knobTargets[i] - host_.knobs[i];
-        if (snapKnobs_ || std::abs(distance) <= kSettled * std::abs(host_.knobTargets[i]))
+        if (snapKnobs_ || std::abs(distance) <= kSettled * std::abs(host_.knobTargets[i])) {
             host_.knobs[i] = host_.knobTargets[i];
-        else
-            host_.knobs[i] += (fastFramesLeft_[i] > 0 ? fastSmoothing_ : smoothing_) * distance;
+            host_.knobRests[i] = 0.0;
+        } else {
+            const double part = fastFramesLeft_[i] > 0 ? fastSmoothing_ : smoothing_;
+            host_.knobs[i] += part * distance;
+            host_.knobRests[i] = 1.0 - part;
+        }
         fastFramesLeft_[i] = std::max(0, fastFramesLeft_[i] - 1);
     }
     snapKnobs_ = false;

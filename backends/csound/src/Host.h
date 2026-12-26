@@ -54,7 +54,8 @@ struct Host {
     Arena arena;
     MessageLog* log = nullptr;
     std::array<double, kKnobCount> knobTargets{};
-    std::array<double, kKnobCount> knobs{}; // smoothed
+    std::array<double, kKnobCount> knobs{};     // smoothed
+    std::array<double, kKnobCount> knobRests{}; // the part of the distance to the target that this frame left
     double beatSeconds = 0.5;
     Channel busLeft{}; // sum of the notes
     Channel busRight{};
