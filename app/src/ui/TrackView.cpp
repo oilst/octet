@@ -1,4 +1,6 @@
 #include "ui/TrackView.h"
+#include "ui/AudioText.h"
+#include "ui/ModelState.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -140,7 +142,24 @@ GenerateAction generateActionOf(const Session& session, const Track& track, bool
     return isPromptOfVersion && !isAdapted ? GenerateAction::generateAgain : GenerateAction::generate;
 }
 
-TrackView makeTrackView(const SessionController& controller, const Track& track, bool hasModel) {
+/// During a measurement, the view shows the file and the start that the user selected last.
+AudioView makeAudioView(const TrackAudio& audio, const ModelConnection::View& model) {
+    const auto& source = audio.pending ? audio.pending->source : audio.source;
+    AudioView view;
+    view.name = toText(source.name);
+    view.mode = audio.mode;
+    view.duration = source.duration;
+    view.start = source.start;
+    view.overview = source.overview;
+    view.isMeasuring = audio.needsMeasure;
+    view.hasClip = audio.clip != nullptr;
+    view.problem = toText(audio.problem);
+    view.destination = audioDestination(model, audio.isUploadRefused);
+    return view;
+}
+
+TrackView makeTrackView(const SessionController& controller, const Track& track,
+                        const ModelConnection::View& model) {
     const auto status = controller.status(track.id);
     const int sessionBars = controller.session().bars;
     TrackView view;
@@ -160,7 +179,9 @@ TrackView makeTrackView(const SessionController& controller, const Track& track,
     view.message = toText(status.message);
     view.failed = status.failed;
     view.working = isWorking(status.phase);
-    view.generateAction = generateActionOf(controller.session(), track, hasModel);
+    view.generateAction = generateActionOf(controller.session(), track, hasModel(model));
+    if (const auto* audio = controller.audio(track.id))
+        view.audio = makeAudioView(*audio, model);
     view.title = "Empty track";
     if (const auto* version = track.current()) {
         const auto& part = version->part;
@@ -242,7 +263,8 @@ const TrackView* SessionView::find(std::uint64_t id) const {
     return found == tracks.end() ? nullptr : &*found;
 }
 
-SessionView makeSessionView(const SessionController& controller, std::uint64_t selectedTrack, bool hasModel) {
+SessionView makeSessionView(const SessionController& controller, std::uint64_t selectedTrack,
+                            const ModelConnection::View& model) {
     const auto& session = controller.session();
     SessionView view;
     view.sessionNumber = controller.sessionNumber();
@@ -254,7 +276,7 @@ SessionView makeSessionView(const SessionController& controller, std::uint64_t s
     view.canUndoRemove = controller.canUndoRemove();
     view.tracks.reserve(session.tracks.size());
     for (const auto& track : session.tracks)
-        view.tracks.push_back(makeTrackView(controller, track, hasModel));
+        view.tracks.push_back(makeTrackView(controller, track, model));
 
     if (const auto* track = session.find(selectedTrack)) {
         for (int i = static_cast<int>(track->versions.size()) - 1; i >= 0; --i)

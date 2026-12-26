@@ -2,9 +2,11 @@
 #pragma once
 #include "plugin/PluginProcessor.h"
 #include "ui/TrackView.h"
+#include "ui/UploadQuestion.h"
 #include "ui/ValueControl.h"
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 
 namespace octet {
@@ -80,12 +82,29 @@ public:
     void setAdapt(std::uint64_t id, bool);           // F4
     void setKeepComposition(std::uint64_t id, bool); // F4
     /// Writes a new version from the prompt (G1), or adapts the current one (F4). Without a provider, it
-    /// calls onModelNeeded.
+    /// calls onModelNeeded. Before the first upload of audio, it asks the user (F5). While this question is
+    /// open, it does nothing.
     void generate(std::uint64_t id);
     std::function<void()> onModelNeeded;
-    /// Called before a generation, so that the session gets text that the user typed at the last moment.
+    /// Called before a generation, so that the session gets text that the user typed at the last moment, and
+    /// the last start of the audio clip.
     std::function<void()> onBeforeGenerate;
     void cancel(std::uint64_t id);
+
+    // --- the audio file in the prompt (F5) ---
+    /// Lets the user select an audio file for the prompt of the track.
+    void loadAudio(std::uint64_t id);
+    /// Asks for an audio file, and calls `onFile` with it. Without a file, `onFile` gets no call. The tests
+    /// replace it, because the dialog is a window of the system.
+    std::function<void(std::function<void(const juce::File&)> onFile)> onChooseAudio;
+    /// `track` is the view in which the user moved the start.
+    void setAudioStart(const TrackView& track, double seconds);
+    void setAudioMode(std::uint64_t id, AudioMode);
+    void removeAudio(std::uint64_t id);
+    /// Shows the question before the first upload with this text. `onAnswer` gets one call at most.
+    std::function<void(const juce::String& text, std::function<void(UploadAnswer)> onAnswer)>
+        onUploadQuestion;
+
     /// The number and not the position, because a generation can add a version at any time (G9).
     void selectVersion(std::uint64_t id, int versionNumber);
     void copyToClipboard(std::uint64_t id);
@@ -138,6 +157,11 @@ private:
     /// For the controls that the user moves, and for the prompt. The view can still show the session from
     /// before a state of the host, and then the edit does nothing.
     template <typename Action> void editValue(Action&&);
+    /// For the audio file. It is not in the session, so the host hears nothing (H6).
+    template <typename Action> void editAudio(Action&&);
+    bool mustAskBeforeUpload(std::uint64_t id, const ModelConnection::View&);
+    void askBeforeUpload(std::uint64_t id, const ModelConnection::View&);
+    void generateNow(std::uint64_t id);
     template <typename Action> void editInGesture(const TrackView&, Param kind, Action&&);
 
     using VersionAction = std::function<PatternResult(PatternData&, const Part&, const Scale& sessionScale)>;
@@ -161,6 +185,8 @@ private:
     std::uint64_t sessionNumber_ = 0; // of the session that the interface shows
     std::map<std::uint64_t, SetPitch> lastPitches_; // for each track of this session
     std::optional<StepCopy> copiedStep_;
+    std::unique_ptr<juce::FileChooser> audioChooser_; // closes its dialog in the destructor
+    bool isQuestionOpen_ = false; // onUploadQuestion has no answer yet
 };
 
 } // namespace octet

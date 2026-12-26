@@ -2,6 +2,7 @@
 #include "companion_protocol.h"
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
 #include <utility>
 
 namespace octet {
@@ -18,6 +19,43 @@ constexpr const char* kSettings =
 constexpr const char* kDirectAnswer =
     "Give your final answer at once. If there is a function for the final answer, use only that function. Do "
     "not use other tools, files, commands or the network. Do not ask questions.";
+
+// The server for the Agent Client Protocol has no arguments for permissions and for a schema. So these files
+// in its folder keep all tools off: an agent without tools, and a hook that refuses each tool.
+constexpr const char* kAgentName = "octet-writer";
+constexpr const char* kAgentFile = R"(---
+name: octet-writer
+description: Writes one answer as text.
+tools: []
+excludeDefaultComponents: true
+subagent: false
+mainAgent: true
+---
+Write the answer as text.
+)";
+constexpr const char* kHooksFile = R"json({"octet-no-tools": {"PreToolUse": [{"matcher": "*", "hooks": [
+  {"type": "command", "command": "printf '%s' '{\"decision\":\"deny\",\"reason\":\"Tools are off.\"}'"}
+]}]}}
+)json";
+constexpr const char* kSchemaRequest =
+    "Answer with one JSON object that agrees with this JSON schema. Write nothing else:\n";
+
+/// Only the Gemini models hear audio. An orchestrator selects other models, and Octet cannot see which one
+/// gets the clip.
+bool acceptsAudio(std::string_view model) {
+    return model.starts_with("gemini-") && model.find("orchestrator") == std::string_view::npos;
+}
+
+/// The parts that are not empty, with an empty line between them.
+std::string joinParts(std::initializer_list<std::string_view> parts) {
+    std::string text;
+    for (const std::string_view part : parts)
+        if (!part.empty()) {
+            text += text.empty() ? "" : "\n\n";
+            text += part;
+        }
+    return text;
+}
 
 /// Calls `use` for each line, without the line end.
 template <typename Function> void forEachLine(std::string_view text, const Function& use) {
@@ -87,13 +125,32 @@ std::vector<std::string> AntigravityTool::runArguments(const ModelRequest& reque
 /// The prompt goes to stdin, because other users of the computer can see the arguments of a process. There
 /// is no argument for a system text, so it is the first part of the message.
 std::string AntigravityTool::runInput(const ModelRequest& request) const {
-    std::string content;
-    for (const std::string& text : {request.system, std::string(kDirectAnswer), request.prompt})
-        if (!text.empty())
-            content += (content.empty() ? "" : "\n\n") + text;
+    const std::string content = joinParts({request.system, kDirectAnswer, request.prompt});
     const Json message = {{"content", content}};
     const Json event = {{"event", "user"}, {"message", message}};
     return toLine(event) + '\n';
+}
+
+std::optional<CommandLineTool::AudioRun> AntigravityTool::audioRun(const ModelRequest& request,
+                                                                    const RunFiles& files) const {
+    // Without a model, runAcp() looks at the default of the tool.
+    if (!request.model.empty() && !acceptsAudio(request.model))
+        return std::nullopt;
+    AudioRun audio;
+    audio.run.command.arguments = {"acp", "--agent", kAgentName, "--sandbox", "--log-file", files.log};
+    const std::string schema = request.schema.empty() ? std::string() : kSchemaRequest + request.schema;
+    audio.run.text =
+        joinParts({request.system, kDirectAnswer, request.prompt, attachedClipNote(), schema});
+    audio.run.clip = request.clip;
+    audio.run.model = request.model;
+    audio.run.acceptsAudio = acceptsAudio;
+    audio.files = {{std::string(".agents/agents/") + kAgentName + ".md", kAgentFile},
+                   {".agents/hooks.json", kHooksFile}};
+    return audio;
+}
+
+std::vector<std::string> AntigravityTool::cleanArguments(const std::string& sessionId) const {
+    return {"conversations", "clean", sessionId, "--yes"};
 }
 
 CommandLineTool::Output AntigravityTool::readOutput(std::string_view output) const {
@@ -128,6 +185,7 @@ std::vector<ModelChoice> AntigravityTool::readModels(std::string_view output) co
         std::string_view name = line.substr(id.size());
         name.remove_prefix(std::min(name.find_first_not_of(spaces), name.size()));
         models.push_back({std::string(id), std::string(name.empty() ? id : name)});
+        models.back().audio = acceptsAudio(id) ? AudioInput::supported : AudioInput::none;
     });
     return models;
 }

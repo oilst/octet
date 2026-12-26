@@ -14,11 +14,6 @@ constexpr int kMessageHeight = 32; // two lines, so that the usual messages do n
 constexpr int kHeightWithoutMessage = 2 * kMargin + kTitleHeight + kDescriptionHeight + theme::spaceM +
                                       theme::labelHeight + theme::spaceS + theme::controlHeight +
                                       theme::spaceS + theme::spaceM + theme::controlHeight;
-/// Longer than the time between the two clicks of a double-click.
-constexpr juce::uint32 kPressPause = 500;
-/// Longer than the slowest repeat of a key that the user holds (1.8 seconds in the settings of macOS). A host
-/// can keep the event of the release, so the time must have an end.
-constexpr juce::uint32 kHeldKeyPause = 2500;
 constexpr const char* kFieldTitle = "Name of the preset";
 
 } // namespace
@@ -92,11 +87,6 @@ void PresetNameWindow::nameChanged() {
     showButton();
 }
 
-bool PresetNameWindow::isPressTooEarly() {
-    const auto now = juce::Time::getMillisecondCounter();
-    return now - std::exchange(lastPress_, now) < (isReturnHeld_ ? kHeldKeyPause : kPressPause);
-}
-
 /// JUCE tells a change of the text later, so this looks at the text again. The user can thus never replace a
 /// file whose name was not in the message.
 void PresetNameWindow::save() {
@@ -111,14 +101,13 @@ void PresetNameWindow::save() {
     }
     if (newName != nameToReplace_ && store_.exists(newName)) {
         nameToReplace_ = newName;
-        lastPress_ = juce::Time::getMillisecondCounter();
-        isReturnHeld_ = isReturnDown();
+        earlyPress_.start(isReturnDown());
         showMessage("A preset with the name \"" + newName + "\" exists.", theme::warning);
         showButton();
         return;
     }
     // A key that repeats and a double-click must not answer a question that the user did not see.
-    if (newName == nameToReplace_ && isPressTooEarly())
+    if (newName == nameToReplace_ && earlyPress_.isTooEarly())
         return;
     if (store_.save(newName, writePreset(preset_)))
         close();
@@ -151,7 +140,7 @@ bool PresetNameWindow::keyPressed(const juce::KeyPress& key) {
 }
 
 bool PresetNameWindow::keyStateChanged(bool) {
-    isReturnHeld_ = isReturnHeld_ && isReturnDown();
+    earlyPress_.followReturnKey(isReturnDown());
     return false;
 }
 

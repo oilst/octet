@@ -1,5 +1,6 @@
 // The JUCE shell around the core: buses, parameters, state and transport (requirements H1 to H8).
 #pragma once
+#include "audio/AudioLoader.h"
 #include "model/ModelConnection.h"
 #include "octet/core/Engine.h"
 #include "plugin/InternalTransport.h"
@@ -96,6 +97,13 @@ public:
     const PresetStore& presets() const noexcept { return presets_; }
     /// Starts a generation with the provider that the user chose (G1).
     void generate(std::uint64_t trackId);
+    /// Reads this part of an audio file for the prompt of the track, and measures it (F5). It returns at
+    /// once, and SessionController::audio() has the result later. `isNewFile` is true for a file from the
+    /// dialog, and false for a different start. The session does not change, so the host hears nothing (H6).
+    /// The other changes of TrackAudio go through gate().edit(). With a `sessionNumber`, a different session
+    /// does not get the file.
+    void startAudio(std::uint64_t trackId, AudioSource, bool isNewFile,
+                    std::optional<std::uint64_t> sessionNumber = std::nullopt);
     void beginParameterGesture(int slot, Param kind) { parameters_.at(slot, kind).beginUserGesture(); }
     void endParameterGesture(int slot, Param kind) { parameters_.at(slot, kind).endUserGesture(); }
 
@@ -124,6 +132,9 @@ private:
     bool openSession(std::string_view, std::string& error);
     void followHostTempo(SessionController&);
     void followConnection(SessionController&);
+    void startAudio(SessionController&, std::uint64_t trackId, AudioSource, bool isNewFile);
+    void updateAudio(SessionController&);
+    bool sendsAudio(const TrackAudio*) const;
 
     // The order is important: the controller in the gate stops before the engine, and the engine releases its
     // instruments before the backends go away.
@@ -135,6 +146,7 @@ private:
     const std::shared_ptr<ModelConnection> connection_;
     const PresetStore presets_;
     std::uint64_t seenChoice_ = 0; // only in an action of the gate
+    AudioLoader audioLoader_;      // the same, so its jobs always agree with the controller
 
     std::atomic<int> maximumBlockSize_{0};
     std::atomic<bool> usesInternalTransport_;

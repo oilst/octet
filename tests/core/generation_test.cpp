@@ -1,5 +1,5 @@
 // The generation steps of the controller, with a fake model and a fake backend (G1 to G7, G10, G11, K4,
-// K7), and the adaptation of the current sound (F4).
+// K7), the adaptation of the current sound (F4), and the audio file in the prompt (F5).
 #include "FakeBackend.h"
 #include "FakeProvider.h"
 #include "octet/core/SessionCodec.h"
@@ -1935,4 +1935,508 @@ TEST_CASE("The version of an adapted sound that did not load has the last edits 
     CHECK(rig.title() == "Source");
     REQUIRE(rig.track().versions.size() == 2);
     CHECK(patternOf(rig.track().versions[1]) == patternOf(rig.track().versions[0]));
+}
+
+// --- F5: an audio file in the prompt ---
+
+namespace {
+
+constexpr const char* kClipText = "THE AUDIO CLIP. ";
+constexpr const char* kStillMeasures = "Octet still measures the audio file. Try again in a moment.";
+constexpr const char* kNoAudioNote =
+    "The model got only the measured values of the audio file. It did not get the audio.";
+constexpr const char* kSilentFile = "This part of the file is silent. Select a different start.";
+
+AudioSource makeFile(const std::string& name = "loop.wav", double start = 0.0) {
+    return {"/Users/somebody/Music/" + name, name, 120.0, start, {0.5f, 1.0f}};
+}
+
+/// The result of a good job. The length of the clip tells the tests which clip it is.
+AudioResult makeResult(const AudioSource& source, double length = 8.5) {
+    AudioResult result;
+    result.source = source;
+    result.clip = std::make_shared<AudioClip>(AudioClip{"RIFF " + source.name});
+    result.values.length = length;
+    result.values.peak = -1.0;
+    result.values.notes = {{0.0, 0.5, 60, 0.8}, {1.6, 0.4, 62, 0.8}}; // beats 0 and 3.2 at 120 BPM
+    result.values.notesConfidence = Confidence::high;
+    return result;
+}
+
+AudioResult makeFailure(const std::string& error, bool isSilent = false) {
+    AudioResult result;
+    result.source = isSilent ? makeFile("silent.wav") : AudioSource{};
+    result.error = error;
+    result.isSilent = isSilent;
+    return result;
+}
+
+struct AudioRig : AdaptRig {
+    void loadFile(const AudioSource& source, double length = 8.5) {
+        const auto job = controller->startAudio(id(), source, true);
+        controller->finishAudio(id(), job, makeResult(source, length));
+        REQUIRE(audio().clip);
+    }
+    const TrackAudio& audio(std::size_t index = 0) const {
+        const TrackAudio* audio = controller->audio(id(index));
+        REQUIRE(audio != nullptr);
+        return *audio;
+    }
+};
+
+} // namespace
+
+TEST_CASE("With an audio file, an empty prompt starts the writing step (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setPrompt(rig.id(), GENERATE("", " \n "));
+    const bool imitates = GENERATE(false, true);
+    if (imitates)
+        rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    const bool sendsAudio = GENERATE(false, true);
+    rig.controller->generate(rig.id(), sendsAudio);
+    CHECK(rig.phase() == TrackPhase::writing);
+    REQUIRE(rig.provider->waitForRequests(1));
+    const ModelRequest request = rig.provider->lastRequest();
+    CHECK_FALSE(request.isSimple); // no request for the names
+    const std::string words =
+        imitates ? "Imitate the audio clip." : "Write a part that fits with the audio clip.";
+    CHECK(request.prompt.starts_with("THE REQUEST: \"" + words + "\"\n"));
+    CHECK(countOf(request.prompt, kClipText) == 1);
+    CHECK(contains(request.prompt, "- Length: 8.5 s."));
+    CHECK(contains(request.prompt, "- Notes of the clip") == imitates);
+    CHECK((request.clip != nullptr) == sendsAudio);
+    if (sendsAudio)
+        CHECK(request.clip->wav == "RIFF loop.wav");
+    rig.provider->answerWithAudio(Rig::json("Fit"));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Fit");
+    CHECK(rig.status().message.empty());
+    CHECK(rig.track().current()->prompt.empty());
+    CHECK(rig.audio().clip); // the file stays
+}
+
+TEST_CASE("The request with an audio file has no path and no name of the file (F5)") {
+    AudioRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    rig.loadFile(makeFile("Somebody - Secret Song.mp3"));
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    rig.controller->generate(rig.id(), true);
+    rig.answerNames();
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    for (const ModelRequest& request : rig.provider->requests())
+        for (const char* text : {"Secret", "Somebody", "somebody", "mp3", "Music"}) {
+            CHECK_FALSE(contains(request.prompt, text));
+            CHECK_FALSE(contains(request.system, text));
+        }
+}
+
+TEST_CASE("Only the text for the clip is different from a request without a file (F5)") {
+    AudioRig rig;
+    rig.startWriting("warm pad");
+    const ModelRequest before = rig.provider->lastRequest();
+    rig.controller->cancelWork(rig.id());
+    rig.loadFile(makeFile());
+    rig.startWriting("warm pad");
+    const ModelRequest after = rig.provider->lastRequest();
+    CHECK(after.system == before.system);
+    CHECK(after.schema == before.schema);
+    CHECK(after.prompt.starts_with(before.prompt + "\n" + kClipText));
+    CHECK_FALSE(before.clip);
+    CHECK_FALSE(after.clip); // sendsAudio is false
+}
+
+TEST_CASE("The request for the names has no clip and no values (F5, G2)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->generate(rig.id(), true);
+    REQUIRE(rig.provider->waitForRequests(1));
+    const ModelRequest names = rig.provider->lastRequest();
+    CHECK(names.isSimple);
+    CHECK_FALSE(names.clip);
+    CHECK_FALSE(contains(names.prompt, kClipText));
+    rig.answerNames();
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    CHECK(rig.provider->lastRequest().clip);
+    CHECK(contains(rig.provider->lastRequest().prompt, "THE REQUEST: \"warm pad\"\n"));
+}
+
+TEST_CASE("A repair has the values of the clip, but no clip (F5, G6, K7)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setPrompt(rig.id(), "");
+    rig.controller->generate(rig.id(), true);
+    SECTION("the answer has no structure") {
+        rig.provider->answerWithAudio("nothing");
+    }
+    SECTION("the check fails") {
+        rig.backend->setCheckError("too loud");
+        rig.provider->answerWithAudio(Rig::json("Bad"));
+    }
+    SECTION("a knob does nothing") {
+        rig.backend->setKnobAudible({true, false, true, true});
+        rig.provider->answerWithAudio(Rig::json("First"));
+    }
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    const auto requests = rig.provider->requests();
+    CHECK(requests[0].clip);
+    CHECK_FALSE(requests[1].clip);
+    CHECK(requests[1].prompt.starts_with(requests[0].prompt));
+    rig.backend->setCheckError("");
+    rig.backend->setKnobAudible({true, true, true, true});
+    rig.provider->answer(Rig::json("Good")); // without audio, and without a note about it
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Good");
+    CHECK(rig.status().message.empty());
+}
+
+TEST_CASE("The user knows if the model did not get the audio (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setPrompt(rig.id(), "like Somebody");
+    const bool sendsAudio = GENERATE(true, false);
+    rig.controller->generate(rig.id(), sendsAudio);
+    rig.answerNames("warm pad", true);
+    std::string expected =
+        "Octet replaced the names of artists or songs in the prompt with a description of their sound.";
+    SECTION("the first answer is good") {}
+    SECTION("after a repair") {
+        rig.provider->answer("nothing");
+    }
+    if (sendsAudio)
+        expected += std::string(" ") + kNoAudioNote; // the user did not refuse, but a fallback was necessary
+    rig.provider->answer(Rig::json("Pad"));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Pad");
+    CHECK(rig.status().message == expected);
+    CHECK_FALSE(rig.status().failed);
+}
+
+TEST_CASE("Generate during the measurement tells to wait (F5)") {
+    AudioRig rig;
+    rig.controller->setPrompt(rig.id(), GENERATE("", "warm pad"));
+    const bool hasClip = GENERATE(false, true);
+    if (hasClip)
+        rig.loadFile(makeFile());
+    const auto job = rig.controller->startAudio(rig.id(), makeFile("loop.wav", 10.0), !hasClip);
+    CHECK(job != 0);
+    CHECK(rig.audio().needsMeasure);
+    CHECK(rig.audio().job == job);
+    CHECK(rig.audio().pending->source == makeFile("loop.wav", 10.0));
+    CHECK((rig.audio().clip != nullptr) == hasClip);
+    rig.controller->generate(rig.id());
+    CHECK(rig.status().message == kStillMeasures);
+    CHECK(rig.status().failed);
+    CHECK_FALSE(rig.controller->hasPendingChange());
+    CHECK(rig.provider->requests().empty());
+
+    rig.controller->finishAudio(rig.id(), job, makeResult(makeFile("loop.wav", 10.0), 4.0));
+    CHECK_FALSE(rig.audio().needsMeasure);
+    CHECK(rig.audio().job == 0);
+    CHECK_FALSE(rig.audio().pending);
+    CHECK(rig.audio().source.start == 10.0);
+    CHECK(rig.audio().values.length == 4.0);
+    rig.controller->generate(rig.id());
+    CHECK(rig.controller->hasPendingChange());
+}
+
+TEST_CASE("Without a provider, that is the first reason that Generate tells (F5, G12)") {
+    AudioRig rig;
+    rig.controller->startAudio(rig.id(), makeFile(), true);
+    rig.controller->setProvider(nullptr, "");
+    rig.controller->generate(rig.id());
+    CHECK(contains(rig.status().message, "not connected to a model"));
+}
+
+TEST_CASE("A change of the file does not change a generation that runs (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile("first.wav"), 5.0);
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    rig.controller->generate(rig.id(), true); // step 1, the names
+    SECTION("a new file") {
+        rig.loadFile(makeFile("second.wav"), 7.0);
+        rig.controller->setAudioMode(rig.id(), AudioMode::match);
+    }
+    SECTION("no file") {
+        rig.controller->removeAudio(rig.id());
+        CHECK(rig.controller->audio(rig.id()) == nullptr);
+    }
+    rig.answerNames();
+    REQUIRE(rig.runUntil([&] { return rig.provider->requests().size() == 2; }));
+    const ModelRequest request = rig.provider->lastRequest();
+    REQUIRE(request.clip);
+    CHECK(request.clip->wav == "RIFF first.wav");
+    CHECK(contains(request.prompt, "- Length: 5.0 s."));
+    CHECK(contains(request.prompt, "- Notes of the clip"));
+}
+
+TEST_CASE("Only the last job of a track has an effect (F5)") {
+    AudioRig rig;
+    const auto first = rig.controller->startAudio(rig.id(), makeFile("first.wav"), true);
+    const auto second = rig.controller->startAudio(rig.id(), makeFile("second.wav"), true);
+    CHECK(first != second);
+    const auto revision = rig.controller->revision();
+    rig.controller->finishAudio(rig.id(), first, makeResult(makeFile("first.wav")));
+    CHECK(rig.controller->revision() == revision);
+    CHECK_FALSE(rig.audio().clip);
+    CHECK(rig.audio().job == second);
+    rig.controller->finishAudio(rig.id(), second, makeResult(makeFile("second.wav")));
+    CHECK(rig.audio().source.name == "second.wav");
+    rig.controller->finishAudio(rig.id(), second, makeResult(makeFile("first.wav"))); // a second time
+    rig.controller->finishAudio(rig.id(), 0, makeResult(makeFile("first.wav")));
+    CHECK(rig.audio().source.name == "second.wav");
+
+    const auto third = rig.controller->startAudio(rig.id(), makeFile("third.wav"), true);
+    rig.controller->removeAudio(rig.id());
+    rig.controller->finishAudio(rig.id(), third, makeResult(makeFile("third.wav")));
+    CHECK(rig.controller->audio(rig.id()) == nullptr);
+    rig.controller->finishAudio(999, third, makeResult(makeFile()));
+    CHECK(rig.controller->startAudio(999, makeFile(), true) == 0);
+    CHECK(rig.controller->audio(999) == nullptr);
+}
+
+TEST_CASE("The number of a job is unique in the program (F5)") {
+    AudioRig rig;
+    AudioRig other;
+    const auto job = rig.controller->startAudio(rig.id(), makeFile(), true);
+    CHECK(other.controller->startAudio(other.id(), makeFile(), true) != job);
+    other.controller->finishAudio(other.id(), job, makeResult(makeFile()));
+    CHECK(other.audio().needsMeasure);
+}
+
+TEST_CASE("After a failure, the clip from before stays (F5)") {
+    AudioRig rig;
+    rig.controller->setPrompt(rig.id(), "");
+    rig.loadFile(makeFile("good.wav", 3.0));
+    rig.controller->refuseAudioUpload(rig.id());
+    const bool isNewFile = GENERATE(true, false);
+    const auto job =
+        rig.controller->startAudio(rig.id(), makeFile(isNewFile ? "bad.wav" : "good.wav", 50.0), isNewFile);
+    const std::string error =
+        isNewFile ? "The file is longer than 20 minutes. Use a shorter file." : kSilentFile;
+    AudioResult failure = makeFailure(error, !isNewFile);
+    rig.controller->finishAudio(rig.id(), job, failure);
+    CHECK(rig.audio().source == makeFile("good.wav", 3.0));
+    CHECK(rig.audio().problem == error);
+    CHECK(rig.audio().isUploadRefused);
+    CHECK_FALSE(rig.audio().needsMeasure);
+    rig.controller->generate(rig.id(), true);
+    REQUIRE(rig.provider->waitForRequests(1));
+    REQUIRE(rig.provider->lastRequest().clip);
+    CHECK(rig.provider->lastRequest().clip->wav == "RIFF good.wav");
+
+    // The next job clears the text.
+    rig.controller->startAudio(rig.id(), makeFile("good.wav", 4.0), false);
+    CHECK(rig.audio().problem.empty());
+}
+
+TEST_CASE("A file without a clip gives its problem and no request (F5)") {
+    AudioRig rig;
+    rig.controller->setPrompt(rig.id(), GENERATE("", "warm pad"));
+    std::string error = kSilentFile;
+    SECTION("a new file that is silent replaces the file from before") {
+        rig.loadFile(makeFile());
+        rig.controller->refuseAudioUpload(rig.id());
+        const auto job = rig.controller->startAudio(rig.id(), makeFile("silent.wav"), true);
+        rig.controller->finishAudio(rig.id(), job, makeFailure(error, true));
+        CHECK(rig.audio().source.name == "silent.wav");
+        CHECK(rig.audio().values == ClipMeasurements{});
+        CHECK_FALSE(rig.audio().isUploadRefused); // that was for the file from before
+    }
+    SECTION("the first file of the track is damaged") {
+        error = "Octet cannot open the file. Load it again.";
+        const auto job = rig.controller->startAudio(rig.id(), makeFile("damaged.wav"), true);
+        rig.controller->finishAudio(rig.id(), job, makeFailure(error));
+        CHECK(rig.audio().source.name == "damaged.wav"); // the interface shows the name
+    }
+    SECTION("the job gave no reason") {
+        error = "Octet cannot read this file.";
+        const auto job = rig.controller->startAudio(rig.id(), makeFile("damaged.wav"), true);
+        rig.controller->finishAudio(rig.id(), job, makeFailure(""));
+    }
+    CHECK_FALSE(rig.audio().clip);
+    rig.controller->generate(rig.id(), true);
+    CHECK(rig.status().message == error);
+    CHECK(rig.status().failed);
+    CHECK_FALSE(rig.controller->hasPendingChange());
+    CHECK(rig.provider->requests().empty());
+
+    // Without the file, the track is as before.
+    rig.controller->removeAudio(rig.id());
+    rig.controller->setPrompt(rig.id(), "");
+    rig.controller->generate(rig.id(), true);
+    CHECK(rig.status().message == "The prompt is empty. Describe the track, then generate it.");
+}
+
+TEST_CASE("The choice \"Only measured values\" is for one file (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    CHECK_FALSE(rig.audio().isUploadRefused);
+    rig.controller->refuseAudioUpload(rig.id());
+    CHECK(rig.audio().isUploadRefused);
+    SECTION("a different start is the same file") {
+        const auto job = rig.controller->startAudio(rig.id(), makeFile("loop.wav", 5.0), false);
+        rig.controller->finishAudio(rig.id(), job, makeResult(makeFile("loop.wav", 5.0)));
+        CHECK(rig.audio().isUploadRefused);
+    }
+    SECTION("a file from the dialog is new, also with the same path") {
+        rig.loadFile(makeFile());
+        CHECK_FALSE(rig.audio().isUploadRefused);
+    }
+    SECTION("a new file stays new if the user moves its start during the first job") {
+        rig.controller->startAudio(rig.id(), makeFile("new.wav"), true);
+        const auto job = rig.controller->startAudio(rig.id(), makeFile("new.wav", 5.0), false);
+        rig.controller->finishAudio(rig.id(), job, makeResult(makeFile("new.wav", 5.0)));
+        CHECK_FALSE(rig.audio().isUploadRefused);
+    }
+    CHECK(rig.audio().mode == AudioMode::imitate); // each new file keeps the mode
+}
+
+TEST_CASE("A duplicate has the file, and each track then has its own (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    rig.controller->refuseAudioUpload(rig.id());
+    REQUIRE(rig.controller->duplicateTrack(rig.id()));
+    CHECK(rig.audio(1).source == makeFile());
+    CHECK(rig.audio(1).clip == rig.audio(0).clip);
+    CHECK(rig.audio(1).values == rig.audio(0).values);
+    CHECK(rig.audio(1).mode == AudioMode::imitate);
+    CHECK(rig.audio(1).isUploadRefused);
+    rig.controller->removeAudio(rig.id(1));
+    CHECK(rig.audio(0).clip);
+}
+
+TEST_CASE("A duplicate and a track that comes back during a job need a new job (F5)") {
+    AudioRig rig;
+    rig.controller->refuseAudioUpload(rig.id()); // without a file, nothing occurs
+    CHECK(rig.controller->audio(rig.id()) == nullptr);
+    const auto job = rig.controller->startAudio(rig.id(), makeFile(), true);
+    std::size_t index = 0;
+    SECTION("a duplicate") {
+        REQUIRE(rig.controller->duplicateTrack(rig.id()));
+        index = 1;
+        rig.controller->finishAudio(rig.id(1), job, makeResult(makeFile("wrong.wav")));
+        CHECK(rig.audio(0).job == job);
+    }
+    SECTION("a removed track") {
+        const auto id = rig.id();
+        rig.controller->removeTrack(id);
+        CHECK(rig.controller->audio(id) == nullptr);
+        rig.controller->finishAudio(id, job, makeResult(makeFile("wrong.wav")));
+        if (GENERATE(true, false))
+            rig.controller->undo();
+        else
+            rig.controller->undoRemove();
+        REQUIRE(rig.id() == id);
+        rig.controller->finishAudio(id, job, makeResult(makeFile("wrong.wav")));
+    }
+    const TrackAudio& audio = rig.audio(index);
+    CHECK(audio.needsMeasure);
+    CHECK(audio.job == 0);
+    REQUIRE(audio.pending);
+    CHECK(audio.pending->isNewFile);
+    const AudioSource source = audio.pending->source;
+    CHECK(source == makeFile());
+    const auto next = rig.controller->startAudio(rig.id(index), source, audio.pending->isNewFile);
+    rig.controller->finishAudio(rig.id(index), next, makeResult(source));
+    CHECK(rig.audio(index).source == source);
+    CHECK_FALSE(rig.audio(index).needsMeasure);
+}
+
+TEST_CASE("A track that comes back has its file, also after redo and undo (F5, F6)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    const auto id = rig.id();
+    rig.controller->removeTrack(id);
+    rig.controller->undo();
+    CHECK(rig.audio().source == makeFile());
+    rig.controller->redo();
+    CHECK(rig.controller->audio(id) == nullptr);
+    rig.controller->undo();
+    CHECK(rig.audio().clip);
+}
+
+TEST_CASE("A different session has no file, and the session never has it (F5)") {
+    AudioRig rig;
+    rig.playPart(AdaptRig::makeSource());
+    const std::string saved = saveSession(rig.controller->session());
+    const auto changes = rig.controller->versionChanges();
+    const auto revision = rig.controller->revision();
+    rig.loadFile(makeFile());
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    CHECK(saveSession(rig.controller->session()) == saved);
+    CHECK(rig.controller->versionChanges() == changes); // the project of the host did not change
+    CHECK(rig.controller->revision() > revision);
+    const auto id = rig.id();
+    if (GENERATE(true, false))
+        rig.controller->newSession();
+    else
+        rig.controller->replaceSession(Session(rig.controller->session()));
+    REQUIRE(rig.id() == id); // the ids start again
+    CHECK(rig.controller->audio(id) == nullptr);
+}
+
+TEST_CASE("An adaptation with an audio file has the current sound and then the clip (F4, F5)") {
+    AudioRig rig;
+    rig.playPart(AdaptRig::makeSource()); // 12 steps
+    rig.controller->setKnobLocked(rig.id(), 0, true);
+    rig.loadFile(makeFile());
+    rig.controller->setAudioMode(rig.id(), AudioMode::imitate);
+    const bool keeps = GENERATE(false, true);
+    rig.controller->setKeepComposition(rig.id(), keeps);
+    rig.controller->setPrompt(rig.id(), "");
+    rig.controller->generate(rig.id());
+    REQUIRE(rig.provider->waitForRequests(1));
+    const std::string prompt = rig.lastPrompt();
+    CHECK(prompt.starts_with("THE REQUEST: \"Change the sound so that it imitates the audio clip.\"\n"));
+    CHECK(prompt.find(kCurrentSound) < prompt.find(kClipText));
+    CHECK(prompt.find(kClipText) < prompt.find("LOCKED KNOBS"));
+    CHECK(contains(prompt, "the length of this part (3 beats)"));
+    CHECK(contains(prompt, "Change only the sound so that") == keeps);
+    CHECK(contains(prompt, "This is also a request for different notes.") != keeps);
+    CHECK(contains(prompt, "- Notes of the clip") != keeps);
+    CHECK_FALSE(contains(prompt, "\"t\":3.2")); // the second note is after the end of the track
+
+    rig.provider->answer(keeps ? AdaptRig::keepNotes("Near") : AdaptRig::answerWith("Near", kNewNotes));
+    REQUIRE(rig.finish());
+    CHECK(rig.title() == "Near");
+    CHECK(rig.track().current()->prompt.empty());
+    CHECK(rig.track().current()->adaptedFrom == ""); // the source is an imported part
+}
+
+TEST_CASE("A new part with a clip has the length of the session, and 16 beats at most (F5)") {
+    AudioRig rig;
+    rig.loadFile(makeFile());
+    rig.controller->setPrompt(rig.id(), "");
+    SECTION("2 bars") {
+        rig.controller->setBars(2);
+        rig.controller->generate(rig.id());
+        REQUIRE(rig.provider->waitForRequests(1));
+        CHECK(contains(rig.lastPrompt(), "the length of this part (8 beats)"));
+    }
+    SECTION("an old session with 8 bars") {
+        Session session = rig.controller->session();
+        session.bars = 8;
+        rig.controller->replaceSession(std::move(session));
+        rig.loadFile(makeFile());
+        rig.controller->generate(rig.id());
+        REQUIRE(rig.provider->waitForRequests(1));
+        CHECK(contains(rig.lastPrompt(), "the length of this part (16 beats)"));
+    }
+}
+
+TEST_CASE("The notes of the other tracks and the clip are in the same request (F2, F5)") {
+    AudioRig rig;
+    rig.playVersion("Chords");
+    REQUIRE(rig.controller->addTrack());
+    const auto id = rig.id(1);
+    const auto job = rig.controller->startAudio(id, makeFile(), true);
+    rig.controller->finishAudio(id, job, makeResult(makeFile()));
+    rig.controller->generate(id);
+    REQUIRE(rig.provider->waitForRequests(1));
+    const std::string prompt = rig.lastPrompt();
+    CHECK(contains(prompt, kNotesOfFakePart));
+    CHECK(prompt.find(kNotesOfFakePart) < prompt.find(kClipText));
 }

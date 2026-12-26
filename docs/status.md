@@ -37,13 +37,13 @@ meanings:
 | ID | State | Note |
 |---|---|---|
 | G1 | Tested | With test providers. No request went to a real model |
-| G2 | Tested | As G1. The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them |
-| G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4) |
+| G2 | Tested | As G1. Only the first writing request can have an audio clip, and its repair has none (F5). The title, the prompt and the code comments of a pasted part or of a preset do not go to the model, because nobody looked for names in them |
+| G3 | Tested | As G1. The request also has the notes of the other pitched tracks that the user hears (F2). With Adapt, it has the current sound of the track (F4). With an audio file, it has the measured values of the clip (F5) |
 | G4 | Tested | A text without the pitched flag or without four complete knobs is refused, and the model gets the reason. With Adapt, an empty list of notes is correct (F4) |
 | G5 | Tested | The check also refuses a part that needs more than 25 percent of one core, or that has several late blocks |
-| G6 | Tested | |
+| G6 | Tested | The repair of a part has no audio clip (F5) |
 | G7, G8, G9 | Tested | The interface has no A and B switch. The user selects a version in the list |
-| G10, G11 | Tested | |
+| G10, G11 | Tested | The upload of a clip is in the limit of 150 seconds. The question and the measurement are not in it (F5) |
 | G12 | Tested | |
 
 ## Sound knobs
@@ -100,12 +100,12 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| M1 | Tested | Three providers use the same contract |
-| M2 | Partial | The server in the standalone app and in the companion app is tested with a test tool. The real `agy` got requests, but no track came from it yet |
-| M3 | Partial | The Claude API and OpenRouter are tested with a test transport and a local server. No request went to the real services |
+| M1 | Tested | Three providers use the same contract. A request can have an audio clip (F5) |
+| M2 | Partial | The server in the standalone app and in the companion app is tested with a test tool, also with audio through the Agent Client Protocol (F5). The real `agy` got requests, but no track came from it yet |
+| M3 | Partial | The Claude API and OpenRouter are tested with a test transport and a local server, OpenRouter also with an audio clip (F5). No request went to the real services |
 | M4 | Tested | The first run recommends the Claude API, not the installed agent tool. This is a decision of the owner |
 | M5 | Built | The keychain code has no test, because a test would change the keychain of the user |
-| M6 | Tested | |
+| M6 | Tested | The use of a model with audio needs its own test (F5). Nobody did it yet |
 | M7 | Tested | |
 | M8 | Tested | The text that finds a quota error of `agy` is a guess |
 
@@ -113,10 +113,10 @@ meanings:
 
 | ID | State | Note |
 |---|---|---|
-| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), Cancel, the state of the model and the page "Step" (F6) |
-| U6 | Partial | Tests cover the keys of the pads, the knobs, the step sequencer, the page "Step", the transport and the record button. It was not tested with a screen reader |
+| U1 to U5, U8 | Built | Checked with pictures of the interface. Tests cover Generate, Adapt with its two checkboxes (F4), the audio file (F5), Cancel, the state of the model and the page "Step" (F6) |
+| U6 | Partial | Tests cover the keys of the pads, the knobs, the step sequencer, the page "Step", the audio file, the transport and the record button. It was not tested with a screen reader |
 | U7 | Tested | Also the wheel: one movement is one gesture for the host and one change for undo |
-| U9 | Partial | The first run, the model settings, the view for a missing backend and the standalone transport exist. The other screens are open |
+| U9 | Partial | The first run, the model settings, the view for a missing backend, the question before the first upload, the errors of an audio file (F5) and the standalone transport exist. The other screens are open |
 
 ## Quality
 
@@ -125,7 +125,7 @@ meanings:
 | Q1 | Partial | Eight example tracks at a buffer of 256 samples used about 3 percent of one core on an Apple M5 Max. Not measured on an M1 |
 | Q2 | Partial | The checks of four examples took 0.04 to 0.18 seconds on an Apple M5 Max. Dropouts were not measured with a device |
 | Q3, Q4 | Open | The tool for the measurement exists. See [Measurement of a model provider](../quality/measure-provider.md) |
-| Q8 | Built | The first run and the model settings show the text. It also names the knobs and the notes |
+| Q8 | Tested | The first run and the model settings show the text for each route. It also names the knobs, the notes and the audio file (F5). The text of Octet Companion has no test |
 | Q5 | Built | Checks run on a worker thread |
 | Q6, Q7 | Tested | |
 | Q9 | Partial | Tests cover failed checks, compile errors, the memory limit and the overload protection. The backend runs in the process of the host, so a fault in Csound can stop the host |
@@ -169,6 +169,27 @@ A test costs money, so the owner starts it. These facts need a real model or a p
 | Each provider accepts an empty list of notes with the present schema | Open | |
 | A request with a very long sound fits in a context of 80,000 tokens | Open | Only a calculation from the number of bytes. See [F4](specs/F4-adapt.md#the-size-of-a-request) |
 | A screen reader tells the state of the two checkboxes | Open | |
+
+## Use an audio file in the prompt (F5)
+
+All parts of [F5](specs/F5-audio-prompt.md) are built, and automatic tests cover them. **The tests with real models are
+open**, so F5 has no tick in [Planned features](features.md). They use the accounts of the owner, so only the owner
+starts them. [Test a request with audio](../quality/test-audio.md) has the commands.
+
+| Part | State | Note |
+|---|---|---|
+| Read the file and measure the clip | Tested | With signals from code and with clips that Octet rendered |
+| Audio rows, destination line and the question before the first upload | Tested | Without a window. The pictures show the three sizes. The dialog for the file is a window of the system and has no test |
+| Requests with a clip | Tested | With test providers and a script in the place of `agy` |
+| All tools of `agy acp` stay off | Open | If a tool runs, Antigravity must get only the measured values |
+| Octet can delete the conversation of `agy` together with the audio | Open | The texts tell the user that a copy can stay on the computer |
+| Gemini hears the clip and gives a usable part, through Antigravity and on OpenRouter | Open | |
+| "Match" fits with the file, and "Imitate" comes near to it | Open | Nobody listened to a result |
+| A slow upload does not reach a time limit | Open | |
+| The measured values are good for recorded music, for example a mix with a voice | Open | |
+| A host with a sandbox can open the file again after a change of the start | Open | If not, the user reads "Octet cannot open the file. Load it again." |
+| A screen reader reads the strip, the mode and the question | Open | Test with VoiceOver |
+| The notice about the rights in the question is sufficient | Open | It is not legal advice. The owner decides before a release |
 
 ## Step sequencer (F6)
 
@@ -232,6 +253,12 @@ exist. For a first test, agents in Claude Code wrote 50 tracks for 50 prompts. T
   to the model. Octet does not look for names of artists in it (G2).
 - If the user adapts a pasted track or a preset, the labels of its knobs and the names of the variables in its code go
   to the model. Octet does not look for names of artists in them (G2, F4).
+- Nobody examines the speech in an audio clip for names. A name in the speech can thus go to the model (G2, F5).
+- The measured values of an audio clip can be wrong, for example the key and the tempo of a mix of many instruments. The
+  request gives them to the model together with their confidence (F5).
+- Octet measures only bars of four beats. The tempo of a clip with three beats in a bar can be 2/3 or the half of the
+  true one, and its accents are wrong (F5).
+- The interface cannot take the permission for the upload back. For one track, remove its file (F5).
 - If the notes of the other tracks need more than 12,000 bytes, the notes of some tracks do not go to the model. The new
   version then tells which tracks (F2).
 - If the folder has 500 presets of 20 KB, the first menu after the start needs about 0.1 seconds. Later menus are fast (F3).

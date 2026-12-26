@@ -1,6 +1,7 @@
 // Measures a model provider with the code of the app: how many tracks pass the check (Q4) and the time of a
 // generation (Q3). octet_generate uses it with a real provider, the tests use it with a fake one.
 #pragma once
+#include "octet/core/AudioReference.h"
 #include "octet/core/Backend.h"
 #include "octet/core/ModelProvider.h"
 #include "octet/core/Scale.h"
@@ -109,6 +110,7 @@ struct MeasuredTrack {
     bool plays = false;       // the track is ready. It can have a knob that does nothing
     std::string message;      // what the user reads on the track at the end
     std::string model;        // which wrote the part that plays at the end
+    bool usedAudio = false;   // the model that wrote the first part also got the clip as audio (F5)
     /// From Generate to the first part that plays. A part with a silent knob plays before its repair (K7).
     std::optional<double> secondsToFirst;
     double seconds = 0.0; // from Generate to the end, with the repair
@@ -127,6 +129,11 @@ struct MeasureOptions {
     int parallel = 1;  // generations at the same time
     /// The meter of the provider. The run stops when it has no room for the next prompt. Null: no limit.
     std::shared_ptr<const RequestMeter> meter;
+
+    // The audio clip of all prompts (F5), with the same meaning as in the app.
+    std::shared_ptr<const AudioResult> audio{}; // null: no clip
+    AudioMode audioMode = AudioMode::match;
+    bool sendsAudio = false; // false: the model gets only the measured values
 };
 
 struct MeasureResult {
@@ -170,9 +177,10 @@ struct MeasuredRun {
     std::string model;           // ModelChoice::id
     std::vector<PromptRow> rows; // all prompts of the run, also if it stopped
     MeasureResult result;
+    bool hasAudio = false; // the prompts had an audio clip (F5)
 };
 /// Why the run cannot be the gate, in full sentences, or empty: it is not complete, or it has a different
-/// provider, model or number of prompts.
+/// provider, model or number of prompts, or an audio clip.
 std::string gateProblem(const MeasuredRun&);
 /// A track of a different model counts as a failure here, but not in the rates of the report.
 bool passesGate(const MeasuredRun&);

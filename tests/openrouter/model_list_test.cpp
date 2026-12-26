@@ -155,3 +155,19 @@ TEST_CASE("The list can be cut at any byte") {
     CHECK(names(rig.otherModels()) == std::vector<std::string>{"P\xC3\xA4"
                                                                "d"});
 }
+
+TEST_CASE("The list tells which models hear audio, and the tested ones do not (F5)") {
+    Json unknown = listedModel("a/unknown", "Unknown");
+    unknown["architecture"].erase("input_modalities");
+    Json wrong = listedModel("a/wrong", "Wrong");
+    wrong["architecture"]["input_modalities"] = "audio";
+    Json claude = hearingModel(kOpus); // the program knows the tested models
+    OpenRouterRig rig;
+    rig.refreshWithList({hearingModel(), listedModel("a/deaf", "Deaf"), unknown, wrong, claude});
+    REQUIRE(rig.provider.models().size() == 8);
+    for (const ModelChoice& model : rig.provider.models()) {
+        CAPTURE(model.id);
+        CHECK(model.audio ==
+              (model.id == "google/gemini-4-neon" ? AudioInput::supported : AudioInput::none));
+    }
+}

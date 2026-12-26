@@ -275,16 +275,18 @@ std::optional<WaitPhase> waitPhase(TrackPhase phase) {
 class Generation {
 public:
     Generation(BackendRegistry& registry, std::shared_ptr<ModelProvider> provider, const PromptRow& row,
-               const std::string& model, std::size_t index)
+               const MeasureOptions& options, std::size_t index)
         : index_(index), provider_(std::make_shared<RecordingProvider>(std::move(provider))),
           controller_(registry, engine_), id_(controller_.session().tracks.front().id) {
         result_.row = row;
         controller_.setTempo(row.tempo);
         controller_.setScale(row.scale);
         controller_.setPrompt(id_, row.prompt);
-        controller_.setProvider(provider_, model);
+        controller_.setProvider(provider_, options.model);
+        if (options.audio)
+            loadAudio(*options.audio, options.audioMode);
         start_ = lastUpdate_ = SteadyClock::now();
-        controller_.generate(id_);
+        controller_.generate(id_, options.sendsAudio);
     }
 
     std::size_t index() const { return index_; }
@@ -321,6 +323,13 @@ public:
 private:
     static double seconds(SteadyClock::duration time) { return std::chrono::duration<double>(time).count(); }
 
+    /// In the app, a different thread reads and measures the file between these calls (F5).
+    void loadAudio(const AudioResult& audio, AudioMode mode) {
+        const std::uint64_t job = controller_.startAudio(id_, audio.source, true);
+        controller_.setAudioMode(id_, mode);
+        controller_.finishAudio(id_, job, audio);
+    }
+
     /// The first request reads the prompt, the second one writes the part. A third one is the repair, so the
     /// first check failed or a knob does nothing. A provider can also hide a failure: it repeats a request
     /// if the answer had no usable format. The second answer is then the one repair (Q4).
@@ -335,6 +344,7 @@ private:
         };
         for (std::size_t i = 0; i < exchanges.size(); ++i)
             result_.answers.push_back(hasAnswer(i) ? exchanges[i].answer->text : std::string());
+        result_.usedAudio = hasAnswer(1) && exchanges[1].answer->usedAudio;
         // The message is about the part that plays at the end.
         const bool isGood = result_.plays && result_.message.find(kSilentKnob) == std::string::npos;
         if (exchanges.size() >= 3) {
@@ -591,8 +601,7 @@ MeasureResult measureProvider(BackendRegistry& registry, std::shared_ptr<ModelPr
     for (;;) {
         while (result.stopReason.empty() && next < rows.size() &&
                active.size() < static_cast<std::size_t>(std::max(1, options.parallel)) && hasRoom()) {
-            active.push_back(
-                std::make_unique<Generation>(registry, provider, rows[next], options.model, next));
+            active.push_back(std::make_unique<Generation>(registry, provider, rows[next], options, next));
             ++next;
         }
         if (active.empty()) {
@@ -647,6 +656,8 @@ std::string gateProblem(const MeasuredRun& run) {
         return "The run is not complete.";
     if (run.provider != kGateProvider || run.model != kGateModel)
         return "The gate needs Claude Opus 5.6 through the Claude API.";
+    if (run.hasAudio)
+        return "The gate has no audio clip.";
     if (run.rows.size() != static_cast<std::size_t>(kGatePrompts))
         return "The gate needs all " + std::to_string(kGatePrompts) +
                " prompts of quality/prompts.tsv and quality/prompts-gate.tsv.";
@@ -680,6 +691,13 @@ std::string describe(const MeasuredRun& run) {
     if (all.withoutAnswer > 0)
         text += format("Prompts for which the provider gave no part: %d. They count as failures.\n",
                        all.withoutAnswer);
+    if (run.hasAudio) {
+        const auto heard = std::count_if(tracks.begin(), tracks.end(),
+                                         [](const MeasuredTrack& track) { return track.usedAudio; });
+        text += format("Prompts for which the model got the clip as audio: %d of %d. The other ones used "
+                       "only the measured values.\n",
+                       static_cast<int>(heard), all.count);
+    }
     if (const int others = countOtherModels(run); others > 0)
         text += format(
             "Tracks from a different model than the selected one: %d. The gate counts them as failures. "
@@ -715,7 +733,7 @@ std::string describe(const RequestMeter& meter) {
 
 std::string resultsTable(const std::vector<MeasuredTrack>& tracks) {
     std::string text = "number\tfile\tgroup\tfirst\trepair\tplays\tfirst part plays\tend\treading\t"
-                       "writing\tchecking\trepairing\tloading\tmodel\tfirst problem\tmessage\n";
+                       "writing\tchecking\trepairing\tloading\tmodel\tused audio\tfirst problem\tmessage\n";
     for (const MeasuredTrack& track : tracks) {
         text += track.row.number + '\t' + cell(track.row.file) + '\t' + cell(track.row.group) + '\t' +
                 std::string(name(track.first)) + '\t' + std::string(name(track.repair)) + '\t' +
@@ -724,8 +742,8 @@ std::string resultsTable(const std::vector<MeasuredTrack>& tracks) {
                 format("\t%.2f", track.seconds);
         for (const double seconds : track.phases)
             text += format("\t%.2f", seconds);
-        text +=
-            '\t' + cell(track.model) + '\t' + cell(track.firstProblem) + '\t' + cell(track.message) + '\n';
+        text += '\t' + cell(track.model) + '\t' + (track.usedAudio ? "yes" : "no") + '\t' +
+                cell(track.firstProblem) + '\t' + cell(track.message) + '\n';
     }
     return text;
 }

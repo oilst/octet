@@ -1,8 +1,9 @@
 # The integration tests use this library also.
-add_library(octet_offline STATIC OfflineRenderer.cpp ProviderMeasurement.cpp)
+add_library(octet_offline STATIC ClipFile.cpp OfflineRenderer.cpp ProviderMeasurement.cpp)
 add_library(octet::offline ALIAS octet_offline)
 target_include_directories(octet_offline PUBLIC .)
-target_link_libraries(octet_offline PUBLIC octet::core octet::http PRIVATE octet::options nlohmann_json::nlohmann_json)
+target_link_libraries(octet_offline PUBLIC octet::core octet::http
+    PRIVATE octet::analysis octet::options nlohmann_json::nlohmann_json)
 
 add_executable(octet_render octet_render.cpp)
 target_link_libraries(octet_render PRIVATE octet::offline octet::csound_backend octet::options)
@@ -37,5 +38,19 @@ if(APPLE) # it needs the keychain and the network of macOS
                 --output none)
         set_tests_properties("tools: The measurement accepts more than one file" PROPERTIES
             PASS_REGULAR_EXPRESSION "The number 01 is in prompts.tsv and in prompts.tsv")
+        # The program reads the clip before it makes a provider, and the prompts are never sent (F5).
+        function(octet_add_wrong_audio name message)
+            add_test(NAME "tools: ${name}" COMMAND octet_generate --provider agent --socket none
+                --prompts "${prompts}" --output none ${ARGN})
+            set_tests_properties("tools: ${name}" PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
+        endfunction()
+        octet_add_wrong_audio("The mode of a clip needs a clip (F5)" "are only for a run with --audio"
+            --audio-mode match)
+        octet_add_wrong_audio("The upload of a clip needs a clip (F5)" "are only for a run with --audio"
+            --send-audio)
+        octet_add_wrong_audio("A clip has two modes (F5)" "--audio-mode needs match or imitate"
+            --audio none.wav --audio-mode other)
+        octet_add_wrong_audio("The measurement needs a clip that it can read (F5)" "Cannot read the clip none.wav"
+            --audio none.wav --send-audio)
     endif()
 endif()

@@ -11,16 +11,18 @@ const std::array<RouteText, 4> kRouteTexts{
       "Use the Claude API"},
      {Route::openRouter, "OpenRouter", "", "Uses the models of many companies with one key.",
       "The key goes to the keychain of macOS. It never goes into a session or a project.",
-      // This is the setting data_collection "deny". It does not mean that nobody stores the text.
-      "OpenRouter sends the text to a company that offers the model. Octet permits only companies that, as "
-      "far as OpenRouter knows, do not store the text to train models. A company can still keep the text "
-      "for some time, for example to find abuse.",
+      // This is the setting data_collection "deny". It does not mean that nobody stores the data.
+      "OpenRouter sends the text, and the audio if you permit it, to a company that offers the model. Octet "
+      "permits only companies that, as far as OpenRouter knows, do not store the data to train models. A "
+      "company can still keep the data for some time, for example to find abuse.",
       "Use OpenRouter"},
      {Route::agent, "Antigravity", "experimental",
       "Uses the agent tool on this computer with your account. You need no key.",
       "Octet uses the installed agent tool with your account. You need no key. A plugin cannot start the "
       "tool. Open the Octet app or the Octet Companion app by hand, and keep it open.",
-      "", "Use Antigravity"},
+      "Antigravity sends the text, and the audio if you permit it, to its provider with your account. It can "
+      "keep a copy on this computer.",
+      "Use Antigravity"},
      {Route::none, "Work without a model", "", "The examples and saved sessions still play.",
       "The examples and saved sessions still play, and you can paste tracks. Octet sends nothing to a "
       "provider. You can connect a model at any time: click the state of the model in the header.",
@@ -37,9 +39,11 @@ const char* const kOwnAgentDetails =
 
 const char* const kPrivacyText =
     "Octet sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session "
-    "(tempo, scale, other tracks) to the provider that you select. Octet never sends audio. The terms and "
-    "the costs of the provider apply. With the Claude API and with OpenRouter, a small Claude model (Haiku "
-    "5.5) reads each new prompt first and replaces the names of artists and songs, also if you select a "
-    "different model.";
+    "(tempo, scale, other tracks) to the provider that you select. If you add an audio file, Octet "
+    "sends measured values of it, for example the key, the tempo and the notes. It sends the audio only "
+    "after you permit it, and only to a model that accepts audio. Octet never sends other audio or the name "
+    "of the file. The terms and the costs of the provider apply. With the Claude API and with OpenRouter, a "
+    "small Claude model (Haiku 5.5) reads each new prompt first and replaces the names of artists and "
+    "songs, also if you select a different model.";
 
 } // namespace octet

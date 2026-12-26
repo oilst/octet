@@ -38,6 +38,11 @@ int limitToMidi(int note) {
     return std::clamp(note, 0, 127);
 }
 
+bool isInScale(int note, const Scale& scale) {
+    const auto notes = intervals(scale.type);
+    return std::find(notes.begin(), notes.end(), wrap12(note - scale.root)) != notes.end();
+}
+
 } // namespace
 
 std::span<const int> intervals(ScaleType type) {
@@ -80,16 +85,24 @@ int remapNote(int note, const Scale& from, const Scale& to) {
     }
 
     const int moved = note + shift;
-    const auto inTarget = [&](int candidate) {
-        return std::find(target.begin(), target.end(), wrap12(candidate - to.root)) != target.end();
-    };
     for (int distance = 0; distance <= 6; ++distance) {
-        if (inTarget(moved - distance))
+        if (isInScale(moved - distance, to))
             return limitToMidi(moved - distance);
-        if (inTarget(moved + distance))
+        if (isInScale(moved + distance, to))
             return limitToMidi(moved + distance);
     }
     return limitToMidi(moved);
+}
+
+int nearestScaleNote(int note, const Scale& scale) {
+    note = limitToMidi(note);
+    for (int distance = 0; distance <= 12; ++distance) {
+        if (note - distance >= 0 && isInScale(note - distance, scale))
+            return note - distance;
+        if (note + distance <= 127 && isInScale(note + distance, scale))
+            return note + distance;
+    }
+    return note; // not possible: each octave has a note of the scale
 }
 
 } // namespace octet

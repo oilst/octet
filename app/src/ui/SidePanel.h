@@ -39,16 +39,19 @@ private:
     class Content final : public juce::Component {
     public:
         explicit Content(TrackActions&);
+        ~Content() override;
         void setView(const SessionView&);
         /// Sets the bounds of all parts. On the page "Track", the code view takes the height that remains.
         void layout(int width, int availableHeight);
         void addPeak(float peak);
         void paint(juce::Graphics&) override;
+        std::function<void()> onHeightChange; // without a new view
 
     private:
         void addSection(juce::Label&, const juce::String& text);
         void showPage(bool showsStep);
         void cancelInteraction();
+        void connectPrompt();
         void connectButtons();
         void showGenerate();
         void generate();

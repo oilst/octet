@@ -370,7 +370,7 @@ void CompanionServer::Impl::serve(int client) {
         break;
     case IoEnd::tooLong: {
         Reply reply;
-        reply.error = "The request is too long for the agent tool.";
+        reply.error = kTooLongMessage;
         send(client, reply);
         break;
     }

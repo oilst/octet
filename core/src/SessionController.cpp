@@ -6,6 +6,7 @@
 #include "edit_history.h"
 #include "octet/core/GenerationPrompt.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -192,6 +193,13 @@ struct Adaptation {
     int bars = kBarChoices.back();
 };
 
+/// The audio clip at the click (F5).
+struct GenerationAudio {
+    ClipMeasurements values;
+    AudioMode mode = AudioMode::match;
+    std::shared_ptr<const AudioClip> clip; // null: the model gets only the values
+};
+
 /// What a change needs if a model writes it.
 struct Generation {
     std::shared_ptr<ModelProvider> provider;
@@ -212,7 +220,15 @@ struct Generation {
     std::string knobProblem;           // the same, for the model
     std::optional<FirstVersion> first; // only during the repair of a version that already plays
     std::optional<Adaptation> adaptation; // empty: the model writes a new sound
+    std::optional<GenerationAudio> audio; // F5
+    std::string audioNote;                // for the user: the model did not get the audio (F5)
 };
+
+AudioTask audioTask(const Generation& generation) {
+    if (!generation.adaptation)
+        return AudioTask::newPart;
+    return generation.adaptation->keepsComposition ? AudioTask::adaptSoundOnly : AudioTask::adapt;
+}
 
 /// A version on its way to become the current one. The session does not change before the instrument is
 /// loaded.
@@ -265,6 +281,7 @@ struct TrackState {
     /// same error, and it can cost memory each time. Only the user starts it again.
     std::map<double, std::string> failedLoads;
     std::string cleanPrompt; // the model already looked for names in this text (G2)
+    std::optional<TrackAudio> audio; // F5
 };
 
 } // namespace
@@ -393,7 +410,9 @@ struct SessionController::Impl {
     void applyAnswer(RequestResult);
     void finishReading(Track&, Change, const ModelAnswer&);
     void finishWriting(const Track&, Change, ModelAnswer);
-    void describeSource(const Track&, Change&) const;
+    void describeSource(const TrackVersion& source, Generation&) const;
+    std::string reasonNotToGenerate(const Track&) const;
+    TrackAudio* findAudio(std::uint64_t trackId);
     static PartImportOptions answerFormat(const Generation&);
     bool readPart(const Track&, Change&, const std::string& json, const PartImportOptions&,
                   std::string& error) const;
@@ -581,6 +600,8 @@ SessionController::Impl::Removed SessionController::Impl::takeOut(std::size_t in
     close(track);
     clearMix(track.slot, track.solo);
     const auto state = states.find(track.id);
+    if (state->second.audio)
+        state->second.audio->job = 0; // its result has no track. See startAudio()
     Removed removed{std::move(track), index, session.backendId, std::move(state->second)};
     states.erase(state);
     session.tracks.erase(session.tracks.begin() + static_cast<std::ptrdiff_t>(index));
@@ -1191,6 +1212,7 @@ void SessionController::Impl::switchVersion(Track& track, Change change, std::un
     engine.setProgram(track.slot, std::move(program));
     std::string note = change.model ? std::move(change.model->promptNote) : std::string();
     if (change.model) {
+        append(note, change.model->audioNote);
         append(note, change.model->harmonyNote);
         append(note, change.model->lostStepsNote);
     }
@@ -1281,6 +1303,8 @@ void SessionController::Impl::sendRequest(const Track& track, Change& change) {
         request.system = writingInstructions(backend->referenceText());
         request.prompt = partRequest(track, change);
         request.schema = partSchema();
+        if (generation.audio && !generation.isRepair) // a repair corrects the code (F5)
+            request.clip = generation.audio->clip;
     }
     change.generation = ++lastGeneration;
     requests.submit(track.id, change.generation, generation.provider, std::move(request));
@@ -1301,36 +1325,42 @@ std::string SessionController::Impl::partRequest(const Track& track, const Chang
 /// The session at this moment counts: the user can change it while the model reads the prompt.
 void SessionController::Impl::startWriting(const Track& track, Change change) {
     Generation& generation = *change.model;
-    generation.request = writingRequest(session, track, generation.prompt, [this](const TrackCode& code) {
-        return backend != nullptr ? backend->harmonyNote(code) : std::string();
-    });
+    const TrackVersion* source = lockSource(track, change); // versionsInUse() keeps it in the list
+    if (source == nullptr)
+        generation.adaptation.reset();
+    const auto& audio = generation.audio;
+    const bool isEmpty = audio && generation.prompt.empty(); // F5
+    generation.request = writingRequest(
+        session, track, isEmpty ? emptyPromptFor(audio->mode, audioTask(generation)) : generation.prompt,
+        [this](const TrackCode& code) { return backend != nullptr ? backend->harmonyNote(code) : std::string(); });
     generation.harmonyNote = describeMissingHarmony(tracksAboveHarmonyLimit(session, track));
     generation.bars = newPartBars(session);
     generation.scale = session.scale;
-    if (generation.adaptation)
-        describeSource(track, change);
+    int steps = generation.bars * kStepsPerBar;
+    if (generation.adaptation) {
+        describeSource(*source, generation);
+        steps = generation.adaptation->steps;
+    }
+    if (audio)
+        generation.request += describeAudio(audio->values, session,
+                                            static_cast<double>(steps) * kBeatsPerBar / kStepsPerBar,
+                                            audio->mode, audioTask(generation));
     change.stage = Change::Stage::write;
     startChange(track, std::move(change));
 }
 
-/// F4: adds the current sound to the request. versionsInUse() keeps the source in the list.
-void SessionController::Impl::describeSource(const Track& track, Change& change) const {
-    Generation& generation = *change.model;
-    const TrackVersion* source = lockSource(track, change);
-    if (source == nullptr) {
-        generation.adaptation.reset();
-        return;
-    }
-    const bool isExamined = hasExaminedText(*source);
-    const Part& part = source->part;
+/// F4: adds the current sound to the request.
+void SessionController::Impl::describeSource(const TrackVersion& source, Generation& generation) const {
+    const bool isExamined = hasExaminedText(source);
+    const Part& part = source.part;
     NoteCycle cycle = makeNoteCycle(part, session.scale, session.bars);
     Adaptation& adaptation = *generation.adaptation;
     adaptation.sentNotes = cycle.notes;
     adaptation.steps = playedSteps(part, session.bars);
     adaptation.bars = std::min(part.bars, session.bars);
-    adaptation.adaptedFrom = isExamined ? source->adaptedFrom.value_or(source->prompt) : std::string();
+    adaptation.adaptedFrom = isExamined ? source.adaptedFrom.value_or(source.prompt) : std::string();
     generation.request +=
-        describeCurrentSound({*source, isExamined ? part.code : backend->withoutComments(part.code),
+        describeCurrentSound({source, isExamined ? part.code : backend->withoutComments(part.code),
                               std::move(cycle), adaptation.keepsComposition});
 }
 
@@ -1376,6 +1406,9 @@ void SessionController::Impl::finishReading(Track& track, Change change, const M
 void SessionController::Impl::finishWriting(const Track& track, Change change, ModelAnswer answer) {
     Generation& generation = *change.model;
     generation.answer = std::move(answer.text);
+    if (generation.audio && generation.audio->clip && !generation.isRepair && !answer.usedAudio)
+        generation.audioNote =
+            "The model got only the measured values of the audio file. It did not get the audio.";
     change.version.prompt = generation.prompt;
     change.version.provider = generation.provider->name();
     change.version.model = answer.model.empty() ? generation.model : std::move(answer.model);
@@ -1793,7 +1826,11 @@ std::optional<std::uint64_t> SessionController::duplicateTrack(std::uint64_t id)
     Track copy = *source;
     copy.id = session.nextTrackId++;
     copy.slot = session.freeSlot();
-    impl_->states[copy.id].loads = impl_->states[id].loads;
+    TrackState& state = impl_->states[copy.id];
+    state.loads = impl_->states[id].loads;
+    state.audio = impl_->states[id].audio;
+    if (state.audio)
+        state.audio->job = 0; // the result goes only to the first track
     return impl_->addTrack(std::move(copy), impl_->indexOf(id) + 1);
 }
 
@@ -1995,18 +2032,28 @@ void SessionController::setProvider(std::shared_ptr<ModelProvider> provider, std
         impl_->stopGenerations();
 }
 
-void SessionController::generate(std::uint64_t id) {
+/// The text for the user, or an empty text.
+std::string SessionController::Impl::reasonNotToGenerate(const Track& track) const {
+    if (provider == nullptr)
+        return "Octet is not connected to a model. Open the model settings.";
+    const auto& audio = states.at(track.id).audio;
+    if (audio && audio->needsMeasure)
+        return "Octet still measures the audio file. Try again in a moment.";
+    if (audio && !audio->clip)
+        return audio->problem;
+    if (audio || !isBlank(track.prompt))
+        return {};
+    return isAdaptOn(session, track) ? "The prompt is empty. Describe the change, then adapt the track."
+                                     : "The prompt is empty. Describe the track, then generate it.";
+}
+
+void SessionController::generate(std::uint64_t id, bool sendsAudio) {
     const Track* track = impl_->session.find(id);
     if (track == nullptr || !impl_->backendProblem.empty())
         return;
-    const bool adapts = isAdaptOn(impl_->session, *track);
-    if (impl_->provider == nullptr || isBlank(track->prompt)) {
+    if (std::string reason = impl_->reasonNotToGenerate(*track); !reason.empty()) {
         impl_->stop(impl_->states[id].modelChange);
-        impl_->tell(*track,
-                    impl_->provider == nullptr ? "Octet is not connected to a model. Open the model settings."
-                    : adapts ? "The prompt is empty. Describe the change, then adapt the track."
-                             : "The prompt is empty. Describe the track, then generate it.",
-                    true);
+        impl_->tell(*track, std::move(reason), true);
         return;
     }
     Change change;
@@ -2014,12 +2061,16 @@ void SessionController::generate(std::uint64_t id) {
     generation.provider = impl_->provider;
     generation.model = impl_->model;
     generation.deadline = impl_->clock() + static_cast<std::int64_t>(kGenerationTimeoutSeconds * 1e9);
-    generation.userPrompt = generation.prompt = track->prompt;
-    if (adapts)
+    const bool isEmpty = isBlank(track->prompt); // only with an audio clip
+    if (!isEmpty)
+        generation.userPrompt = generation.prompt = track->prompt;
+    if (const auto& audio = impl_->states[id].audio)
+        generation.audio = {audio->values, audio->mode, sendsAudio ? audio->clip : nullptr};
+    if (isAdaptOn(impl_->session, *track))
         generation.adaptation.emplace().keepsComposition = track->keepComposition;
     change.keepsLocks = true;
     change.lockVersion = track->current() != nullptr ? track->current()->number : 0;
-    if (!impl_->needsNameCheck(*track)) {
+    if (isEmpty || !impl_->needsNameCheck(*track)) {
         impl_->startWriting(*track, std::move(change));
         return;
     }
@@ -2031,6 +2082,75 @@ int SessionController::waitingForModel() const noexcept {
     return static_cast<int>(std::count_if(impl_->states.begin(), impl_->states.end(), [](const auto& entry) {
         return entry.second.modelChange && entry.second.modelChange->stage <= Change::Stage::write;
     }));
+}
+
+// --- public interface: the audio file (F5) ---
+
+/// Null if the track has no file.
+TrackAudio* SessionController::Impl::findAudio(std::uint64_t trackId) {
+    const auto state = states.find(trackId);
+    return state != states.end() && state->second.audio ? &*state->second.audio : nullptr;
+}
+
+const TrackAudio* SessionController::audio(std::uint64_t id) const {
+    return impl_->findAudio(id);
+}
+
+std::uint64_t SessionController::startAudio(std::uint64_t id, AudioSource source, bool isNewFile) {
+    static std::atomic<std::uint64_t> lastJob{0};
+    if (impl_->session.find(id) == nullptr)
+        return 0;
+    std::optional<TrackAudio>& audio = impl_->states[id].audio;
+    if (!audio)
+        audio.emplace();
+    // The user can move the start before the first measurement of a new file ends.
+    const auto& before = audio->pending;
+    const bool isStillNew = before && before->isNewFile && before->source.path == source.path;
+    audio->pending = TrackAudio::Pending{std::move(source), isNewFile || isStillNew};
+    audio->needsMeasure = true;
+    audio->problem.clear();
+    audio->job = ++lastJob;
+    impl_->touch();
+    return audio->job;
+}
+
+void SessionController::finishAudio(std::uint64_t id, std::uint64_t job, AudioResult result) {
+    TrackAudio* audio = impl_->findAudio(id);
+    if (audio == nullptr || job == 0 || audio->job != job)
+        return;
+    const TrackAudio::Pending pending = std::move(*std::exchange(audio->pending, std::nullopt));
+    audio->job = 0;
+    audio->needsMeasure = false;
+    audio->problem = std::move(result.error);
+    if (result.clip == nullptr && audio->problem.empty())
+        audio->problem = "Octet cannot read this file.";
+    const bool isGood = audio->problem.empty();
+    // Without a clip from before, there is nothing to keep, and the interface needs the name of the file.
+    if (isGood || audio->clip == nullptr || (result.isSilent && pending.isNewFile)) {
+        audio->source = result.source.path.empty() ? pending.source : std::move(result.source);
+        audio->clip = isGood ? std::move(result.clip) : nullptr;
+        audio->values = isGood ? std::move(result.values) : ClipMeasurements{};
+        if (pending.isNewFile)
+            audio->isUploadRefused = false;
+    }
+    impl_->touch();
+}
+
+void SessionController::setAudioMode(std::uint64_t id, AudioMode mode) {
+    if (TrackAudio* audio = impl_->findAudio(id); audio != nullptr && assign(audio->mode, mode))
+        impl_->touch();
+}
+
+void SessionController::refuseAudioUpload(std::uint64_t id) {
+    if (TrackAudio* audio = impl_->findAudio(id); audio != nullptr && assign(audio->isUploadRefused, true))
+        impl_->touch();
+}
+
+void SessionController::removeAudio(std::uint64_t id) {
+    if (impl_->findAudio(id) == nullptr)
+        return;
+    impl_->states[id].audio.reset();
+    impl_->touch();
 }
 
 // --- public interface: parts and versions ---

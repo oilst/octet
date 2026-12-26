@@ -2,6 +2,7 @@
 // error objects are from the documentation of OpenRouter.
 #pragma once
 #include "FakeTransport.h"
+#include "octet/core/Base64.h"
 #include "octet/openrouter/OpenRouterProvider.h"
 #include <atomic>
 #include <chrono>
@@ -102,9 +103,18 @@ inline Json listedModel(const std::string& id, const std::string& name) {
          {"max_tokens", "reasoning", "reasoning_effort", "response_format", "structured_outputs"}},
         {"reasoning", {{"mandatory", false}, {"supported_efforts", {"high", "medium", "low"}}}}};
 }
+/// The same, but it also accepts audio (F5).
+inline Json hearingModel(const std::string& id = "google/gemini-4-neon") {
+    Json model = listedModel(id, "Hearing");
+    model["architecture"]["input_modalities"] = {"text", "image", "audio"};
+    return model;
+}
 inline FakeReply listReply(const std::vector<Json>& models) {
     return answerReply(Json{{"data", models}, {"total_count", models.size()}}.dump());
 }
+
+/// The digits of its base64 text are easy to find.
+inline const std::string kClipBytes = "RIFF" + std::string(600, '\0') + "\xFF\xFE";
 
 struct OpenRouterRig {
     using Clock = OpenRouterProvider::Clock;
@@ -123,6 +133,11 @@ struct OpenRouterRig {
         request.schema = R"({"type":"object",
                              "properties":{"title":{"type":"string"},"code":{"type":"string"}}})";
         request.model = model;
+        return request;
+    }
+    static ModelRequest requestWithClip(const std::string& model = "google/gemini-4-neon") {
+        ModelRequest request = OpenRouterRig::request(model);
+        request.clip = std::make_shared<const AudioClip>(kClipBytes);
         return request;
     }
     ModelAnswer send(const std::string& model = "") { return provider.send(request(model), token); }

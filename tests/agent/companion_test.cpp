@@ -1,4 +1,6 @@
-#include "AgentTestSupport.h"
+#include "../../providers/agent/src/companion_protocol.h"
+#include "AcpTestSupport.h"
+#include "octet/core/Base64.h"
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -50,7 +52,12 @@ mode_t modeOf(const std::string& path) {
     return info.st_mode & 0777;
 }
 
-const std::string kStatusLine = "{\"protocol\":1,\"request\":\"status\"}\n";
+/// The first entry of the list. Nobody can see if this model hears audio (F5).
+ModelChoice defaultOf(const std::string& tool) {
+    return {"", "Default of " + tool, true, false, AudioInput::unknown};
+}
+
+const std::string kStatusLine = "{\"protocol\":2,\"request\":\"status\"}\n";
 
 } // namespace
 
@@ -59,7 +66,7 @@ TEST_CASE("The provider has a name and one model before the first refresh") {
     CHECK(provider.id() == "agent");
     CHECK(provider.name() == "Antigravity");
     CHECK(provider.status() == ConnectionStatus{});
-    CHECK(provider.models() == std::vector<ModelChoice>{{"", "Default of Antigravity"}});
+    CHECK(provider.models() == std::vector<ModelChoice>{defaultOf("Antigravity")});
 }
 
 TEST_CASE("A request goes from the provider through the companion to the tool and back") {
@@ -71,7 +78,7 @@ TEST_CASE("A request goes from the provider through the companion to the tool an
 
     rig.provider.refresh(rig.token);
     CHECK(rig.provider.status() == ConnectionStatus{ConnectionState::connected, {}});
-    CHECK(rig.provider.models() == std::vector<ModelChoice>{{"", "Default of Antigravity"},
+    CHECK(rig.provider.models() == std::vector<ModelChoice>{defaultOf("Antigravity"),
                                                             {"pro-3", "Pro 3 (High)", false},
                                                             {"flash", "Flash", false}});
 
@@ -157,11 +164,11 @@ TEST_CASE("The provider understands bad answers of a companion") {
     const std::string path = folder / "companion.sock";
     std::string line, message;
     SECTION("a different version") {
-        line = "{\"protocol\":2,\"answer\":7}\n";
+        line = "{\"protocol\":" + std::string(GENERATE("1", "3")) + ",\"answer\":7}\n";
         message = kVersionMessage;
     }
     SECTION("an error") {
-        line = "{\"protocol\":1,\"error\":\"Some reason.\"}\n";
+        line = "{\"protocol\":2,\"error\":\"Some reason.\"}\n";
         message = "Some reason.";
     }
     SECTION("no JSON") {
@@ -169,14 +176,14 @@ TEST_CASE("The provider understands bad answers of a companion") {
         message = "cannot read";
     }
     SECTION("wrong types") {
-        line = "{\"protocol\":1,\"tool\":[],\"answer\":[1]}\n";
+        line = "{\"protocol\":2,\"tool\":[],\"answer\":[1]}\n";
         message = "cannot read";
     }
     SECTION("nothing") {
         message = "closed the connection";
     }
     SECTION("only a part") {
-        line = "{\"protocol\":1,";
+        line = "{\"protocol\":2,";
         message = "closed the connection";
     }
     SECTION("too much") {
@@ -302,7 +309,7 @@ TEST_CASE("A closed connection cancels only its own request") {
     FakeRig rig;
     rig.tool->closeRuns();
     REQUIRE(rig.server.start() == "");
-    const std::string line = "{\"protocol\":1,\"request\":\"run\",\"prompt\":\"x\"}\n";
+    const std::string line = "{\"protocol\":2,\"request\":\"run\",\"prompt\":\"x\"}\n";
     RawConnection first(rig.path), second(rig.path);
     first.write(line);
     second.write(line + "more bytes that the server ignores");
@@ -322,17 +329,18 @@ TEST_CASE("The companion answers bad requests with a reason") {
         return client.readJson().value("error", "none");
     };
     const std::string unreadable = "The server for the agent tool received a request that it cannot read.";
-    CHECK(errorFor("{\"protocol\":2,\"request\":\"run\"}\n") == kVersionMessage);
+    CHECK(errorFor("{\"protocol\":1,\"request\":\"run\"}\n") == kVersionMessage);
+    CHECK(errorFor("{\"protocol\":3,\"request\":\"run\"}\n") == kVersionMessage);
     CHECK(errorFor("{\"protocol\":0}\n") == kVersionMessage);
     CHECK(errorFor("\n") == unreadable);
     CHECK(errorFor("GET / HTTP/1.1\n") == unreadable);
     CHECK(errorFor("[1]\n") == unreadable);
-    CHECK(errorFor("{\"protocol\":\"1\"}\n") == unreadable);
-    CHECK(errorFor("{\"protocol\":1,\"request\":\"other\"}\n") == unreadable);
-    CHECK(errorFor("{\"protocol\":1,\"request\":\"run\",\"prompt\":5}\n") == unreadable);
+    CHECK(errorFor("{\"protocol\":\"2\"}\n") == unreadable);
+    CHECK(errorFor("{\"protocol\":2,\"request\":\"other\"}\n") == unreadable);
+    CHECK(errorFor("{\"protocol\":2,\"request\":\"run\",\"prompt\":5}\n") == unreadable);
     CHECK(errorFor(std::string("\xFF\0\x01\n", 4)) == unreadable);
     CHECK(errorFor(std::string(400'000, '[') + "\n") == unreadable);
-    CHECK(errorFor(std::string(600'000, 'x')) == "The request is too long for the agent tool.");
+    CHECK(errorFor(std::string(5'300'000, 'x')) == "The request is too long for the agent tool.");
     CHECK(errorFor(kStatusLine) == "none");
 }
 
@@ -342,12 +350,14 @@ TEST_CASE("A status request tells the tool, its state and its models") {
     RawConnection client(rig.path);
     client.write(kStatusLine);
     const Json reply = client.readJson();
-    CHECK(reply["protocol"] == 1);
+    CHECK(reply["protocol"] == 2);
     CHECK(reply["tool"] == Json{{"name", "Fake"},
                                 {"installed", true},
                                 {"state", "connected"},
                                 {"message", ""},
-                                {"models", Json::array({{{"id", "one"}, {"name", "One"}}})}});
+                                {"models",
+                                 {{{"id", "one"}, {"name", "One"}, {"audio", "none"}},
+                                  {{"id", "hears"}, {"name", "Hears"}, {"audio", "supported"}}}}});
 }
 
 TEST_CASE("The provider uses the name that the companion tells") {
@@ -357,7 +367,10 @@ TEST_CASE("The provider uses the name that the companion tells") {
     CancelToken token;
     provider.refresh(token);
     CHECK(provider.name() == "Fake");
-    CHECK(provider.models() == std::vector<ModelChoice>{{"", "Default of Fake"}, {"one", "One", false}});
+    CHECK(provider.models() ==
+          std::vector<ModelChoice>{defaultOf("Fake"),
+                                   {"one", "One", false},
+                                   {"hears", "Hears", false, false, AudioInput::supported}});
 }
 
 TEST_CASE("A client that sends nothing blocks neither the other clients nor stop()") {
@@ -366,7 +379,7 @@ TEST_CASE("A client that sends nothing blocks neither the other clients nor stop
     std::vector<RawConnection> silent;
     for (int i = 0; i < 8; ++i)
         silent.emplace_back(rig.path);
-    silent.front().write("{\"protocol\":1,");
+    silent.front().write("{\"protocol\":2,");
     RawConnection client(rig.path);
     client.write(kStatusLine);
     CHECK(client.readJson().contains("tool"));
@@ -381,7 +394,7 @@ TEST_CASE("The companion closes a connection that sends no complete request in t
     FakeRig rig(limits);
     REQUIRE(rig.server.start() == "");
     RawConnection silent(rig.path), slow(rig.path);
-    slow.write("{\"protocol\":1,");
+    slow.write("{\"protocol\":2,");
     CHECK(silent.readLine() == "");
     CHECK(slow.readLine() == "");
 }
@@ -610,7 +623,7 @@ TEST_CASE("The companion app can ask for a new look") {
     CHECK(rig.tool->waitForLooks(2));
     CHECK(rig.tool->checks == 2); // the button also ends a limit
     RawConnection client(rig.path);
-    client.write("{\"protocol\":1,\"request\":\"status\",\"look\":true}\n");
+    client.write("{\"protocol\":2,\"request\":\"status\",\"look\":true}\n");
     CHECK(client.readJson().contains("tool"));
     CHECK(rig.tool->waitForLooks(3));
 }
@@ -691,4 +704,175 @@ TEST_CASE("The companion can start again, and it keeps no descriptors") {
         }
     }
     CHECK(openDescriptors() == before);
+}
+
+// --- the audio of a request (F5) ---
+
+namespace {
+
+/// The reason of the server for this clip, as a different program would send it.
+std::string errorForClip(const std::string& path, const Json& clip) {
+    RawConnection client(path);
+    const Json request{
+        {"protocol", 2}, {"request", "run"}, {"prompt", "x"}, {"model", "hears"}, {"clip", clip}};
+    client.write(request.dump() + "\n");
+    return client.readJson().value("error", "none");
+}
+
+} // namespace
+
+TEST_CASE("A clip of 30 seconds goes to the tool without a change (F5)") {
+    FakeRig rig;
+    REQUIRE(rig.server.start() == "");
+    AgentProvider provider(rig.path);
+    CancelToken token;
+    provider.refresh(token);
+    const ModelRequest request = requestWithClip("hears", 2'646'044);
+    const ModelAnswer answer = provider.send(request, token);
+    CHECK(answer.text == "PROMPT");
+    CHECK(answer.usedAudio);
+    const ModelRequest received = rig.tool->lastRequest();
+    REQUIRE(received.clip != nullptr);
+    CHECK((received.clip->wav == request.clip->wav)); // with brackets, so that a failure does not print it
+    CHECK(received.system == "SYSTEM");
+    CHECK(received.schema == request.schema);
+}
+
+TEST_CASE("The clip goes to the server only if the model can perhaps hear it (F5)") {
+    const auto [model, sends] = GENERATE(
+        table<std::string, bool>({{"", true}, {"hears", true}, {"one", false}, {"not-in-the-list", false}}));
+    CAPTURE(model);
+    FakeRig rig;
+    REQUIRE(rig.server.start() == "");
+    AgentProvider provider(rig.path);
+    CancelToken token;
+    provider.refresh(token);
+    const ModelAnswer answer = provider.send(requestWithClip(model), token);
+    CHECK(answer.text == "PROMPT");
+    CHECK(answer.usedAudio == sends);
+    CHECK((rig.tool->lastRequest().clip != nullptr) == sends);
+}
+
+TEST_CASE("The largest text and the largest clip fit together, and nothing above (F5)") {
+    FakeRig rig;
+    REQUIRE(rig.server.start() == "");
+    AgentProvider provider(rig.path);
+    CancelToken token;
+    provider.refresh(token);
+    ModelRequest request = requestWithClip("hears", agent::kMaxClipBytes);
+    request.prompt = std::string(500'000, 'x');
+    CHECK(provider.send(request, token).error == "");
+    SECTION("the text") {
+        request.prompt = std::string(600'000, 'x');
+    }
+    SECTION("the clip") {
+        request.clip = makeClip(agent::kMaxClipBytes + 1);
+    }
+    CHECK(provider.send(request, token).error == "The request is too long for the agent tool.");
+    CHECK(provider.status().state == ConnectionState::connected);
+}
+
+TEST_CASE("The server refuses a clip that is too large or not a WAV file (F5)") {
+    FakeRig rig;
+    REQUIRE(rig.server.start() == "");
+    const std::string unreadable = "The server for the agent tool received a request that it cannot read.";
+    const std::string good = encodeBase64(clipBytes());
+    CHECK(errorForClip(rig.path, good) == "none");
+    CHECK(errorForClip(rig.path, nullptr) == "none");
+    CHECK(rig.tool->waitForRuns(2));
+    CHECK(errorForClip(rig.path, 5) == unreadable);
+    CHECK(errorForClip(rig.path, "") == unreadable);
+    CHECK(errorForClip(rig.path, good.substr(1)) == unreadable);
+    CHECK(errorForClip(rig.path, good + "\n") == unreadable);
+    CHECK(errorForClip(rig.path, " " + good) == unreadable);
+    CHECK(errorForClip(rig.path, encodeBase64("RIFF")) == unreadable);
+    CHECK(errorForClip(rig.path, encodeBase64("RIFX" + std::string(100, 'x'))) == unreadable);
+    CHECK(errorForClip(rig.path, encodeBase64(clipBytes(agent::kMaxClipBytes + 1))) ==
+          "The request is too long for the agent tool.");
+    RawConnection client(rig.path); // a long text cannot use the space of the clip
+    client.write("{\"protocol\":2,\"request\":\"run\",\"prompt\":\"" + std::string(600'000, 'x') + "\"}\n");
+    CHECK(client.readJson().value("error", "none") == "The request is too long for the agent tool.");
+    CHECK(rig.server.snapshot().finishedRequests == 2); // the tool got only the two good requests
+}
+
+TEST_CASE("The server of the version 1 and a clip give the message about the versions (F5)") {
+    const TestFolder folder;
+    const std::string path = folder / "companion.sock";
+    // It closes the connection in the middle of the clip, because its limit is 512 KB.
+    const int listener = listenAt(path);
+    std::thread server([&] {
+        RawConnection client(::accept(listener, nullptr, nullptr));
+        client.readBytes(512 * 1024 + 1);
+        client.write("{\"protocol\":1,\"error\":\"The request is too long for the agent tool.\"}\n");
+    });
+    AgentProvider provider(path);
+    CancelToken token;
+    const ModelAnswer answer = provider.send(requestWithClip("", 2'646'044), token);
+    server.join();
+    ::close(listener);
+    CHECK(answer.error == kVersionMessage);
+    CHECK_FALSE(answer.usedAudio);
+    CHECK(provider.status() == ConnectionStatus{ConnectionState::error, kVersionMessage});
+}
+
+TEST_CASE("The provider reads the audio ability of the models (F5)") {
+    const TestFolder folder;
+    const std::string path = folder / "companion.sock";
+    const FakeCompanion companion(path, [&](RawConnection& client) {
+        client.write(R"({"protocol":2,"tool":{"state":"connected","models":[{"id":"a","audio":"supported"},)"
+                     R"({"id":"b","audio":"unknown"},{"id":"c","audio":"none"},{"id":"d"},)"
+                     R"({"id":"e","audio":"other"},{"id":"f","audio":true}]}})"
+                     "\n");
+    });
+    AgentProvider provider(path);
+    CancelToken token;
+    provider.refresh(token);
+    std::vector<AudioInput> found;
+    for (const ModelChoice& model : provider.models())
+        found.push_back(model.audio);
+    using enum AudioInput;
+    CHECK(found == std::vector<AudioInput>{unknown, supported, unknown, none, none, none, none});
+}
+
+TEST_CASE("The time to read a message is linear, and its depth has a limit (F5)") {
+    // The reader before needed quadratic time for a list of objects: 1.7 seconds for 120 KB.
+    std::string objects = "[";
+    while (objects.size() < 5'000'000)
+        objects += "{},";
+    const auto start = std::chrono::steady_clock::now();
+    const auto list = agent::parseJson(objects + "0]");
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(20));
+    REQUIRE(list);
+    CHECK(list->size() == 1'666'668); // the objects and the zero
+
+    const std::string deep = std::string(1'000'000, '[') + std::string(1'000'000, ']');
+    auto value = agent::parseJson(deep);
+    REQUIRE(value);
+    int depth = 0;
+    for (const Json* level = &*value; !level->empty(); level = &level->front())
+        ++depth;
+    CHECK(depth == 64);
+    CHECK_FALSE(agent::parseJson(std::string(5'000'000, '[')));
+    CHECK_FALSE(agent::parseJson("[1e999]"));
+}
+
+TEST_CASE("The complete way of a clip: plugin, companion, tool and back (F5)") {
+    const TestFolder folder;
+    const std::string path = folder / "companion.sock";
+    CompanionServer server(makeAntigravityTool(acpTool(folder)), path);
+    REQUIRE(server.start() == "");
+    AgentProvider provider(path);
+    CancelToken token;
+    provider.refresh(token);
+    CHECK(provider.models() ==
+          std::vector<ModelChoice>{defaultOf("Antigravity"),
+                                   {"gemini-4-neon", "Neon", false, false, AudioInput::supported},
+                                   {"gemini-4-orchestrator", "Orchestra", false, false, AudioInput::none},
+                                   {"claude-5", "Claude", false, false, AudioInput::none}});
+    const ModelRequest request = requestWithClip("gemini-4-neon", 2'646'044);
+    const ModelAnswer answer = provider.send(request, token);
+    CHECK(answer.error == "");
+    CHECK(answer.text == R"({"title":"Bass"})");
+    CHECK(answer.usedAudio);
+    CHECK((folder.read("data") == encodeBase64(request.clip->wav)));
 }

@@ -14,17 +14,23 @@ namespace octet::agent {
 
 using Json = nlohmann::json;
 
-/// Change it if an older plugin or an older companion cannot understand the messages.
-inline constexpr int kProtocolVersion = 1;
-inline constexpr std::size_t kMaxRequestBytes = 512 * 1024;
+/// Change it if an older plugin or an older companion cannot understand the messages. The version 2 has the
+/// audio of a request (F5).
+inline constexpr int kProtocolVersion = 2;
+/// Without the clip.
+inline constexpr std::size_t kMaxTextBytes = 512 * 1024;
+/// The WAV file of 30 seconds has 2.65 MB.
+inline constexpr std::size_t kMaxClipBytes = 3 * 1024 * 1024;
+inline constexpr std::size_t kMaxRequestBytes = 5 * 1024 * 1024;
 inline constexpr std::size_t kMaxReplyBytes = 4 * 1024 * 1024;
 
 /// The tool of this version. The plugin shows the name before the companion tells its own.
 inline constexpr const char* kDefaultToolName = "Antigravity";
 inline constexpr const char* kCancelledMessage = "The request was cancelled.";
+inline constexpr const char* kTooLongMessage = "The request is too long for the agent tool.";
 
-/// Returns an empty optional if the text is not JSON. Drops values below a depth that no message uses,
-/// because hostile text could otherwise use the complete stack later.
+/// Returns an empty optional if the text is not JSON. Needs linear time for each text, and drops values below
+/// a depth that no message uses. See JsonReader.
 std::optional<Json> parseJson(std::string_view text);
 /// The member, or a null value if `object` is not an object or does not have it.
 const Json& member(const Json& object, const char* key);
@@ -60,6 +66,8 @@ struct Reply {
 /// The write functions return a text with a line end. The read functions return an empty text, or the
 /// reason why the message is not usable, for the user.
 std::string writeRequest(const Request&);
+/// `line` is from writeRequest(). The server refuses such a request.
+bool isTooLong(const Request&, std::string_view line);
 std::string readRequest(std::string_view line, Request&);
 std::string writeReply(const Reply&);
 std::string readReply(std::string_view line, Reply&);

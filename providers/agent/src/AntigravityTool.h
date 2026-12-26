@@ -1,4 +1,5 @@
-// The Antigravity command line tool, version 1.5, in its headless mode.
+// The Antigravity command line tool, version 1.5, in its headless mode. A request with audio uses its server
+// for the Agent Client Protocol, because the headless mode accepts only text (F5).
 #pragma once
 #include "CommandLineTool.h"
 
@@ -15,6 +16,8 @@ protected:
     std::string programName() const override { return kAntigravityProgram; }
     std::vector<std::string> runArguments(const ModelRequest&, const RunFiles&) const override;
     std::string runInput(const ModelRequest&) const override;
+    std::optional<AudioRun> audioRun(const ModelRequest&, const RunFiles&) const override;
+    std::vector<std::string> cleanArguments(const std::string& sessionId) const override;
     Output readOutput(std::string_view output) const override;
     std::vector<std::string> listArguments() const override { return {"models"}; }
     std::vector<ModelChoice> readModels(std::string_view output) const override;

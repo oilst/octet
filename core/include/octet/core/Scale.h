@@ -43,5 +43,8 @@ std::string displayName(const Scale&);
 /// `from`, the note snaps to the nearest scale note (the lower one if two are equally near).
 /// The root moves by the shortest way, from -6 to +5 semitones. The result is limited to 0..127.
 int remapNote(int note, const Scale& from, const Scale& to);
+/// The note of the scale that is nearest to this MIDI note, or the lower one if two are equally near. The
+/// result is in 0..127. remapNote() is not the same: it does not change a note if both scales are equal.
+int nearestScaleNote(int note, const Scale&);
 
 } // namespace octet

@@ -9,6 +9,7 @@
 #include "ui/SidePanel.h"
 #include "ui/StepSequencer.h"
 #include "ui/TextBlock.h"
+#include "ui/UploadQuestion.h"
 
 namespace octet {
 
@@ -49,7 +50,7 @@ private:
     void refreshModel();
     void openModelSetup(bool takesFocus);
     void openPresetName(Preset, const juce::String& proposal, const juce::String& description);
-    /// The model screen or the window for a preset, if one covers the content.
+    /// The model screen, the window for a preset or the question about the upload, if one covers the content.
     juce::Component* cover();
     void setContentAccessible(bool);
     void showNotice();
@@ -68,12 +69,13 @@ private:
     SidePanel side_;
     ModelSetup setup_;
     PresetNameWindow presetName_;
+    UploadQuestion uploadQuestion_; // F5
     juce::TooltipWindow tooltips_{this};
 
     std::uint64_t seenRevision_ = ~std::uint64_t{0};
     bool seenBusy_ = false;
-    bool seenModel_ = false;
     ModelConnection::View model_;
+    bool modelChanged_ = false; // since the last view of the session
     int waitingForModel_ = 0;
     bool selectionChanged_ = true;
     bool stepChanged_ = false;

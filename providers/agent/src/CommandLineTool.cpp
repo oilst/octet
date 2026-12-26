@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <unistd.h>
@@ -16,6 +17,9 @@ namespace {
 
 constexpr std::size_t kMaxReasonBytes = 300;
 constexpr std::size_t kMaxModelNameBytes = 200;
+constexpr std::size_t kMaxConversationIdBytes = 200;
+/// After a cancel, somebody can wait for the end of the server.
+constexpr std::chrono::milliseconds kCleanAfterCancel{2'000};
 
 void writeFile(const std::string& path, const std::string& text) {
     std::ofstream file(path, std::ios::binary);
@@ -67,6 +71,14 @@ bool isModelName(std::string_view name) {
            std::all_of(name.begin(), name.end(), isUsable);
 }
 
+bool isConversationId(std::string_view id) {
+    const auto isUsable = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
+    };
+    return !id.empty() && id.size() <= kMaxConversationIdBytes && id.front() != '-' &&
+           std::all_of(id.begin(), id.end(), isUsable);
+}
+
 CommandLineTool::CommandLineTool(std::string executable, AgentToolLimits limits)
     : executable_(std::move(executable)), limits_(limits) {}
 
@@ -110,6 +122,11 @@ ConnectionStatus CommandLineTool::notInstalled() const {
                                                programName() + ", then try again."};
 }
 
+ConnectionStatus CommandLineTool::notSignedIn() const {
+    return {ConnectionState::notSignedIn, name() + " needs a sign-in. Open Terminal, start " + programName() +
+                                              " one time and sign in. Then try again."};
+}
+
 ConnectionStatus CommandLineTool::cannotStart(const std::string& reason) const {
     return {ConnectionState::error, "Octet cannot start " + name() + ": " + reason + "."};
 }
@@ -129,8 +146,7 @@ ConnectionStatus CommandLineTool::describeFailure(const ChildResult& result,
     const std::string reason = shortReason(reportedError.empty() ? result.errors : reportedError);
     switch (readFailure(toLowerCase(reportedError + "\n" + result.errors))) {
     case ConnectionState::notSignedIn:
-        return {ConnectionState::notSignedIn, name() + " needs a sign-in. Open Terminal, start " +
-                                                  programName() + " one time and sign in. Then try again."};
+        return notSignedIn();
     case ConnectionState::rateLimited:
         return {ConnectionState::rateLimited,
                 withReason(name() + " reached a limit of your plan. Wait for some time, then try again.",
@@ -194,42 +210,120 @@ ModelAnswer CommandLineTool::run(const ModelRequest& request, CancelToken& token
     }
 }
 
+ModelAnswer CommandLineTool::fail(const ModelRequest& request, ConnectionStatus status) {
+    setRunStatus(status);
+    return {{}, std::move(status.message), request.model};
+}
+
 ModelAnswer CommandLineTool::runProgram(const ModelRequest& request, CancelToken& token) {
     if (token.isCancelled())
         return {{}, kCancelledMessage, request.model};
     if (!request.model.empty() && !isModelName(request.model))
         return {{}, "The name of the model is not valid. Select a different model.", request.model};
-    const auto fail = [&](ConnectionStatus status) {
-        setRunStatus(status);
-        return ModelAnswer{{}, std::move(status.message), request.model};
-    };
     const std::string executable = findExecutable();
     if (executable.empty())
-        return fail(notInstalled());
+        return fail(request, notInstalled());
 
     // The program starts in an empty folder. Its files are next to that folder, not in it.
+    const Deadline deadline = after(limits_.run); // for both ways together
     const TemporaryFolder folder;
     RunFiles files{{}, folder.file("tool.log")};
     if (!request.schema.empty()) {
         files.schema = folder.file("schema.json");
         writeFile(files.schema, request.schema);
     }
-    const ChildCommand command{executable,         runArguments(request, files),
-                               childEnvironment(), folder.makeFolder("work"),
-                               runInput(request),  limits_.run};
+    if (request.clip != nullptr) {
+        if (auto audio = audioRun(request, files)) {
+            ChildCommand& command = audio->run.command;
+            command.executable = executable;
+            command.environment = childEnvironment();
+            command.folder = folder.makeFolder("audio");
+            command.limit = limits_.run;
+            if (auto answer = runWithAudio(request, std::move(*audio), token))
+                return std::move(*answer);
+        }
+    }
+    const ChildCommand command{executable,
+                               runArguments(request, files),
+                               childEnvironment(),
+                               folder.makeFolder("work"),
+                               runInput(request),
+                               std::chrono::milliseconds(remainingMilliseconds(deadline))};
     const ChildResult result = runChild(command, token);
     if (result.end == ChildResult::End::cancelled)
         return {{}, kCancelledMessage, request.model};
     if (result.end != ChildResult::End::exited)
-        return fail(describeFailure(result, {}));
+        return fail(request, describeFailure(result, {}));
     Output output = readOutput(result.output);
     if (result.code != 0 || !output.error.empty())
-        return fail(describeFailure(result, output.error));
+        return fail(request, describeFailure(result, output.error));
 
     setRunStatus({ConnectionState::connected, {}}); // also after an empty answer, because the tool works
     if (output.text.empty())
         return {{}, name() + " gave an empty answer. Try again.", request.model};
     return {std::move(output.text), {}, request.model.empty() ? output.model : request.model};
+}
+
+// --- a request with audio (F5) ---
+
+std::optional<ModelAnswer> CommandLineTool::runWithAudio(const ModelRequest& request, AudioRun audio,
+                                                         CancelToken& token) {
+    const ChildCommand& command = audio.run.command;
+    for (const auto& [path, text] : audio.files) {
+        const std::filesystem::path file = std::filesystem::path(command.folder) / path;
+        std::filesystem::create_directories(file.parent_path());
+        writeFile(file.string(), text);
+    }
+    AcpResult result = runAcp(audio.run, token);
+    // The tool stores its conversations. Without this, the audio would stay on the disk.
+    deleteConversation(command.executable, command.folder, result.sessionId, token);
+    if (result.end == AcpResult::End::noAudio)
+        return std::nullopt;
+    return finishAudioRun(request, std::move(result));
+}
+
+ModelAnswer CommandLineTool::finishAudioRun(const ModelRequest& request, AcpResult result) {
+    if (result.end != AcpResult::End::answered) {
+        if (result.child.end == ChildResult::End::cancelled)
+            return {{}, kCancelledMessage, request.model};
+        if (result.needsSignIn)
+            return fail(request, notSignedIn());
+        // The tool works, so these two are problems of the request and not of the connection.
+        const auto failRequest = [&](std::string message) {
+            setRunStatus({ConnectionState::connected, {}});
+            return ModelAnswer{{}, std::move(message), request.model};
+        };
+        if (result.hasUsedTool)
+            return failRequest(name() +
+                               " used a tool. Octet stopped the request, because all tools must be off.");
+        if (result.isClipRefused)
+            return failRequest(kClipRefused);
+        return fail(request, describeFailure(result.child, result.error));
+    }
+    setRunStatus({ConnectionState::connected, {}});
+    if (result.text.empty())
+        return {{}, name() + " gave an empty answer. Try again.", request.model};
+    return {std::move(result.text), {}, std::move(result.model), false, result.usedAudio};
+}
+
+/// A failure has no effect: the user has the answer, and the privacy text tells that a copy can stay. The
+/// command must also run after a cancel. A cancel during the command thus starts it again with a short limit.
+void CommandLineTool::deleteConversation(const std::string& executable, const std::string& folder,
+                                         const std::string& sessionId, CancelToken& token) const {
+    if (!isConversationId(sessionId))
+        return;
+    ChildCommand command{executable, cleanArguments(sessionId), childEnvironment(), folder,
+                         {},         limits_.clean};
+    if (command.arguments.empty())
+        return;
+    try {
+        if (!token.isCancelled() && runChild(command, token).end != ChildResult::End::cancelled)
+            return;
+        command.limit = std::min(limits_.clean, kCleanAfterCancel);
+        CancelToken own;
+        runChild(command, own);
+    } catch (const std::exception&) { // there are no more descriptors
+    }
 }
 
 } // namespace octet::agent

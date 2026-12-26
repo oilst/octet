@@ -118,6 +118,77 @@ TEST_CASE("A settings file with an error counts as no file") {
     }
 }
 
+TEST_CASE("The permission to send audio is for all routes and all programs, and it stays (F5)") {
+    FakeConnection fake;
+    ModelConnection other(fake.partsOfOtherProgram());
+    CHECK_FALSE(fake.connection->mayUploadAudio());
+    const auto choice = fake.connection->choiceRevision();
+    CHECK(fake.connection->permitAudio(isAnyView));
+    CHECK(fake.connection->mayUploadAudio());
+    CHECK(fake.connection->choiceRevision() == choice);
+    CHECK(runUntil([&] { return other.mayUploadAudio(); }));
+    other.chooseRoute(Route::openRouter); // it writes the file again
+    CHECK(other.view().route == Route::openRouter);
+    CHECK(waitFor(*fake.connection, [](const auto& view) { return view.route == Route::openRouter; }));
+    CHECK(fake.connection->mayUploadAudio());
+    fake.connection->saveKey(Route::openRouter, FakeRouter::kGoodKey);
+    REQUIRE(waitForKey(*fake.connection, Route::openRouter));
+    CHECK(ModelConnection(fake.parts).mayUploadAudio());
+}
+
+TEST_CASE("The permission keeps a choice that a different program stored a moment ago (F5)") {
+    FakeConnection fake;
+    ModelConnection other(fake.partsOfOtherProgram());
+    other.chooseRoute(Route::claudeApi);
+    other.chooseModel("model-a");
+    // The user did not hear about this provider.
+    CHECK_FALSE(fake.connection->permitAudio([](const auto& view) { return view.route == Route::agent; }));
+    CHECK_FALSE(fake.connection->mayUploadAudio());
+    CHECK(fake.connection->permitAudio([](const auto& view) { return view.model == "model-a"; }));
+    const ModelConnection next(fake.parts);
+    CHECK(next.view().route == Route::claudeApi);
+    CHECK(next.view().model == "model-a");
+    CHECK(next.mayUploadAudio());
+}
+
+TEST_CASE("Only the value true in the settings file is a permission to send audio (F5)") {
+    FakeConnection fake(false);
+    REQUIRE(fake.parts.settingsFile.create().wasOk());
+    const auto isPermittedBy = [&](const juce::String& text) {
+        fake.parts.settingsFile.replaceWithText(text);
+        return ModelConnection(fake.parts).mayUploadAudio();
+    };
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"provider":"claude-api","models":{}})")); // an older Octet
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":false})"));
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":"yes"})"));
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":1})"));
+    CHECK_FALSE(isPermittedBy(R"({"setUp":true,"isAudioPermitted":true)")); // damaged
+    CHECK(isPermittedBy(R"({"setUp":true,"isAudioPermitted":true})"));
+}
+
+TEST_CASE("After an older Octet writes the settings, Octet asks again before it sends audio (F5)") {
+    FakeConnection fake;
+    CHECK(fake.connection->permitAudio(isAnyView));
+    fake.parts.settingsFile.replaceWithText(R"({"setUp":true,"provider":"openrouter","models":{}})");
+    CHECK(waitFor(*fake.connection, [](const auto& view) { return view.route == Route::openRouter; }));
+    CHECK_FALSE(fake.connection->mayUploadAudio());
+}
+
+TEST_CASE("The view tells if the selected model accepts audio (F5)") {
+    FakeConnection fake;
+    CHECK(fake.connection->view().audioInput() == AudioInput::none);
+    fake.agent->setModels({{"a", "A", true, false, AudioInput::supported},
+                           {"", "Default", true, false, AudioInput::unknown}});
+    fake.connection->chooseModel("a");
+    CHECK(fake.connection->view().audioInput() == AudioInput::supported);
+    fake.connection->chooseModel(""); // the tool selects the model
+    CHECK(fake.connection->view().audioInput() == AudioInput::unknown);
+    fake.connection->chooseModel("b");
+    CHECK_FALSE(fake.connection->view().audioInput());
+    fake.connection->chooseRoute(Route::none);
+    CHECK_FALSE(fake.connection->view().audioInput());
+}
+
 TEST_CASE("The state follows the key (M8)") {
     FakeConnection fake(false);
     const ModelConnection::Watcher watcher(*fake.connection);

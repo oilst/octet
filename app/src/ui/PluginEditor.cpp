@@ -56,6 +56,7 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
     addAndMakeVisible(side_);
     addChildComponent(setup_);
     addChildComponent(presetName_);
+    addChildComponent(uploadQuestion_);
     // The Tab key goes from the pads to the sequencer and then to the side panel, which is above it.
     int focusOrder = 0;
     juce::Component* const inOrder[] = {&header_, &notice_, &pads_, &sequencer_, &side_};
@@ -74,7 +75,12 @@ PluginEditor::PluginEditor(PluginProcessor& processor)
                                    const juce::String& description) {
         openPresetName(std::move(preset), proposal, description);
     };
-    setup_.onClose = presetName_.onClose = [this] { setContentAccessible(true); };
+    actions_.onUploadQuestion = [this](const juce::String& text,
+                                       std::function<void(UploadAnswer)> onAnswer) {
+        setContentAccessible(false);
+        uploadQuestion_.open(text, std::move(onAnswer));
+    };
+    setup_.onClose = presetName_.onClose = uploadQuestion_.onClose = [this] { setContentAccessible(true); };
     notice_.onClose = [this] { processor_.setNotice({}); };
 
     setResizable(true, true);
@@ -106,10 +112,13 @@ void PluginEditor::openPresetName(Preset preset, const juce::String& proposal,
 juce::Component* PluginEditor::cover() {
     if (setup_.isVisible())
         return &setup_;
+    if (uploadQuestion_.isVisible())
+        return &uploadQuestion_;
     return presetName_.isVisible() ? &presetName_ : nullptr;
 }
 
-/// A screen reader must not find the controls behind the model screen or the window for a preset.
+/// A screen reader must not find the controls behind the model screen, the window for a preset or the
+/// question about the upload.
 void PluginEditor::setContentAccessible(bool isAccessible) {
     juce::Component* const content[] = {&header_, &notice_, &pads_, &sequencer_, &side_};
     for (auto* component : content)
@@ -123,32 +132,32 @@ void PluginEditor::refreshModel() {
     setup_.setView(view, waiting);
     if (view == model_ && waiting == waitingForModel_)
         return;
+    modelChanged_ |= view != model_;
     model_ = view;
     waitingForModel_ = waiting;
     header_.setModel(view, waiting);
 }
 
 void PluginEditor::refreshView() {
-    const bool withModel = hasModel(model_);
     bool isNew = false;
     SessionView view;
     processor_.gate().tryRead([&](const SessionController& controller) {
         const bool busy = controller.isBusy();
-        isNew = controller.revision() != seenRevision_ || busy != seenBusy_ || withModel != seenModel_ ||
+        isNew = controller.revision() != seenRevision_ || busy != seenBusy_ || modelChanged_ ||
                 selectionChanged_ || stepChanged_;
         if (!isNew)
             return;
         seenRevision_ = controller.revision();
         seenBusy_ = busy;
-        seenModel_ = withModel;
         actions_.keepSelectionValid(controller);
-        view = makeSessionView(controller, actions_.selected(), withModel);
+        view = makeSessionView(controller, actions_.selected(), model_);
     });
     if (!isNew)
         return;
 
     const bool scroll = std::exchange(selectionChanged_, false);
     stepChanged_ = false;
+    modelChanged_ = false;
     header_.setView(view);
     pads_.setView(view);
     sequencer_.setView(view.sequencer);
@@ -185,6 +194,7 @@ void PluginEditor::paint(juce::Graphics& g) {
 void PluginEditor::resized() {
     setup_.setBounds(getLocalBounds());
     presetName_.setBounds(getLocalBounds());
+    uploadQuestion_.setBounds(getLocalBounds());
     auto area = getLocalBounds().reduced(theme::spaceL - 2);
     header_.setBounds(area.removeFromTop(HeaderBar::heightFor(area.getWidth())));
     area.removeFromTop(theme::spaceM);

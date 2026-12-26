@@ -1,5 +1,6 @@
 #include "ui/TrackActions.h"
 #include "plugin/FactoryPresets.h"
+#include "ui/AudioText.h"
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -88,6 +89,12 @@ bool isAfterEnd(const PatternData& data, const SequencerView& view, int step) {
     return step >= std::min(data.steps, view.sessionBars * kStepsPerBar);
 }
 
+// --- the audio file (F5) ---
+
+/// The formats of AudioFileReader. The content of the file decides, not its name.
+constexpr const char* kAudioFiles = "*.wav;*.wave;*.aif;*.aiff;*.aifc;*.flac;*.ogg;*.oga;*.opus;*.mp3;*.m4a;"
+                                    "*.aac;*.caf";
+
 void addDisabledItem(juce::PopupMenu& menu, const juce::String& text) {
     menu.addItem(text, false, false, nullptr);
 }
@@ -109,6 +116,16 @@ TrackActions::TrackActions(PluginProcessor& processor, juce::Component& owner)
         menu.setLookAndFeel(&owner_.getLookAndFeel());
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target));
     };
+    onChooseAudio = [this](std::function<void(const juce::File&)> onFile) {
+        // Without a folder, macOS opens the one of the last dialog.
+        audioChooser_ = std::make_unique<juce::FileChooser>("Load an audio file", juce::File(), kAudioFiles);
+        audioChooser_->launchAsync(
+            juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [onFile = std::move(onFile)](const juce::FileChooser& chooser) {
+                if (chooser.getResult() != juce::File())
+                    onFile(chooser.getResult());
+            });
+    };
     onAnnounce = [](const juce::String& text) {
         juce::AccessibilityHandler::postAnnouncement(
             text, juce::AccessibilityHandler::AnnouncementPriority::medium);
@@ -125,6 +142,13 @@ template <typename Action> void TrackActions::editParameter(Action&& action) {
 
 template <typename Action> void TrackActions::editValue(Action&& action) {
     editParameter([&](SessionController& c) {
+        if (c.sessionNumber() == sessionNumber_)
+            action(c);
+    });
+}
+
+template <typename Action> void TrackActions::editAudio(Action&& action) {
+    processor_.gate().edit([&](SessionController& c) {
         if (c.sessionNumber() == sessionNumber_)
             action(c);
     });
@@ -424,8 +448,17 @@ void TrackActions::setKeepComposition(std::uint64_t id, bool isOn) {
 }
 
 void TrackActions::generate(std::uint64_t id) {
+    if (isQuestionOpen_)
+        return;
     if (onBeforeGenerate)
         onBeforeGenerate();
+    if (const auto model = processor_.connection().view(); mustAskBeforeUpload(id, model))
+        askBeforeUpload(id, model);
+    else
+        generateNow(id);
+}
+
+void TrackActions::generateNow(std::uint64_t id) {
     if (processor_.connection().provider() != nullptr)
         processor_.generate(id);
     else if (onModelNeeded)
@@ -434,6 +467,85 @@ void TrackActions::generate(std::uint64_t id) {
 
 void TrackActions::cancel(std::uint64_t id) {
     edit([&](SessionController& c) { c.cancelWork(id); });
+}
+
+// --- the audio file in the prompt (F5) ---
+
+void TrackActions::loadAudio(std::uint64_t id) {
+    // The user can open a different session during the dialog, for example in the host.
+    onChooseAudio([this, id, session = sessionNumber_,
+                   owner = juce::Component::SafePointer<juce::Component>(&owner_)](const juce::File& file) {
+        if (owner == nullptr)
+            return;
+        AudioSource source;
+        source.path = file.getFullPathName().toStdString();
+        source.name = file.getFileName().toStdString();
+        processor_.startAudio(id, std::move(source), true, session);
+    });
+}
+
+void TrackActions::setAudioStart(const TrackView& track, double seconds) {
+    std::optional<AudioSource> source;
+    processor_.gate().edit([&](SessionController& c) {
+        const auto* audio = c.sessionNumber() == track.sessionNumber ? c.audio(track.id) : nullptr;
+        if (audio != nullptr)
+            source = audio->pending ? audio->pending->source : audio->source;
+    });
+    if (!source)
+        return;
+    source->start = seconds;
+    processor_.startAudio(track.id, std::move(*source), false, track.sessionNumber);
+}
+
+void TrackActions::setAudioMode(std::uint64_t id, AudioMode mode) {
+    editAudio([&](SessionController& c) { c.setAudioMode(id, mode); });
+}
+
+void TrackActions::removeAudio(std::uint64_t id) {
+    editAudio([&](SessionController& c) { c.removeAudio(id); });
+}
+
+/// Only if the next generation can really send audio: the measurement of the clip is ready, and the model can
+/// accept it.
+bool TrackActions::mustAskBeforeUpload(std::uint64_t id, const ModelConnection::View& model) {
+    if (!onUploadQuestion || processor_.connection().mayUploadAudio() ||
+        model.audioInput().value_or(AudioInput::none) == AudioInput::none)
+        return false;
+    bool isReady = false;
+    processor_.gate().edit([&](SessionController& c) {
+        const auto* audio = c.audio(id);
+        isReady = audio != nullptr && audio->clip != nullptr && !audio->needsMeasure &&
+                  !audio->isUploadRefused;
+    });
+    return isReady;
+}
+
+/// The model can change while the question is open, for example in a different instance. "Send audio" is then
+/// an answer about the wrong provider, and Octet starts again.
+void TrackActions::askBeforeUpload(std::uint64_t id, const ModelConnection::View& model) {
+    std::uint64_t session = 0;
+    processor_.gate().edit([&](SessionController& c) { session = c.sessionNumber(); });
+    isQuestionOpen_ = true;
+    const auto question = uploadQuestionText(model);
+    onUploadQuestion(question, [this, id, session, question, route = model.route](UploadAnswer answer) {
+        isQuestionOpen_ = false;
+        if (answer == UploadAnswer::cancel)
+            return;
+        const auto isAsked = [&](const auto& view) {
+            return view.route == route && uploadQuestionText(view) == question;
+        };
+        const bool mustAskAgain =
+            answer == UploadAnswer::sendAudio && !processor_.connection().permitAudio(isAsked);
+        // The track or the session can be gone in the meantime.
+        bool isThere = false;
+        processor_.gate().edit([&](SessionController& c) {
+            isThere = c.sessionNumber() == session && c.session().find(id) != nullptr;
+            if (isThere && answer == UploadAnswer::onlyValues)
+                c.refuseAudioUpload(id);
+        });
+        if (isThere)
+            mustAskAgain ? generate(id) : generateNow(id);
+    });
 }
 
 void TrackActions::selectVersion(std::uint64_t id, int versionNumber) {

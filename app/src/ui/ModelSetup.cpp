@@ -60,7 +60,7 @@ public:
     }
 
     void resized() override {
-        auto area = getLocalBounds().reduced(theme::spaceL, theme::spaceS + 2);
+        auto area = getLocalBounds().reduced(theme::spaceL, theme::spaceS + 1);
         titleArea_ = area.removeFromTop(theme::smallControlHeight);
         area.removeFromTop(theme::spaceXs);
         summary_.setBounds(area);

@@ -3,6 +3,7 @@
 // The generation code uses only this interface, so it is the same for a model API and for an agent tool.
 #pragma once
 #include "octet/core/CancelToken.h"
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,23 @@ struct ConnectionStatus {
     bool operator==(const ConnectionStatus&) const = default;
 };
 
+/// Can the model hear audio (F5)? `unknown`: the provider selects the model, and Octet cannot see which one.
+enum class AudioInput { none, unknown, supported };
+
+/// The selected part of an audio file as a WAV file: PCM, 16 bits, mono, 44.1 kHz, without a name or tags.
+struct AudioClip {
+    std::string wav;
+};
+/// Only a provider that attaches the clip adds this text, after the prompt. Thus a request without the audio
+/// never says that there is audio. It is here, because the providers do not link the core library.
+inline std::string_view attachedClipNote() {
+    return "The clip is attached as audio. Listen to it. If it does not agree with a measured value, trust "
+           "the value only if its confidence is high.";
+}
+/// ModelAnswer::error if the service refused a request because of its clip.
+inline constexpr const char* kClipRefused =
+    "The provider did not accept the audio. Select a different model, or remove the audio file.";
+
 struct ModelChoice {
     std::string id;   // empty: the provider selects the model
     std::string name; // for the user
@@ -34,6 +52,7 @@ struct ModelChoice {
     bool isTested = true;
     /// The interface shows it also if the user does not ask for all models.
     bool isInShortList = false;
+    AudioInput audio = AudioInput::none;
     bool operator==(const ModelChoice&) const = default;
 };
 
@@ -47,6 +66,10 @@ struct ModelRequest {
     /// A small task that needs a fast answer and little thought. The provider can use a small model for it,
     /// and not `model`.
     bool isSimple = false;
+    /// F5. Null: no audio. The user permitted the upload. A provider that sends the clip adds
+    /// attachedClipNote() after the prompt, and sets ModelAnswer::usedAudio. It never writes the clip into a
+    /// file or into an error.
+    std::shared_ptr<const AudioClip> clip = nullptr;
 };
 
 struct ModelAnswer {
@@ -59,6 +82,8 @@ struct ModelAnswer {
     /// The model wrote more than one answer, because the first one had a format that cannot be used. The
     /// measurement counts it as a failure of the first try.
     bool isRepeated = false;
+    /// The model got the clip of the request (F5).
+    bool usedAudio = false;
 };
 
 class ModelProvider {

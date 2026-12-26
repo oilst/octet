@@ -277,3 +277,74 @@ TEST_CASE("An exception of the transport does not leave the provider") {
     CHECK_FALSE(answer.error.empty());
     CHECK_FALSE(contains(answer.error, kTestKey));
 }
+
+namespace {
+
+ModelAnswer sendClip(OpenRouterRig& rig, FakeReply reply) {
+    rig.refreshWithList({hearingModel()});
+    rig.transport->add(std::move(reply));
+    return rig.provider.send(OpenRouterRig::requestWithClip(), rig.token);
+}
+constexpr std::size_t kRefreshRequests = 2; // the key and the list
+
+} // namespace
+
+TEST_CASE("A request with a clip never goes out two times (F5)") {
+    const FakeReply reply = GENERATE(errorReply(500, "server"), errorReply(502), errorReply(503),
+                                     answerReply(errorChunk(502, "provider_unavailable")),
+                                     answerReply(message("")));
+    OpenRouterRig rig;
+    const ModelAnswer answer = sendClip(rig, reply);
+    CHECK(answer.text.empty());
+    CHECK_FALSE(answer.error.empty());
+    CHECK_FALSE(answer.usedAudio);
+    CHECK(rig.requestCount() == kRefreshRequests + 1);
+}
+
+TEST_CASE("A refused clip has its own text (F5)") {
+    const auto [status, type] = GENERATE(table<int, std::string>({{400, "invalid_request"},
+                                                                  {400, ""},
+                                                                  {400, "context_length_exceeded"},
+                                                                  {413, "payload_too_large"},
+                                                                  {415, ""},
+                                                                  {415, "error_of_the_future"}}));
+    const bool isInStream = GENERATE(true, false);
+    CAPTURE(status, type, isInStream);
+    OpenRouterRig rig;
+    const ModelAnswer answer =
+        sendClip(rig, isInStream ? answerReply(errorChunk(status, type)) : errorReply(status, type));
+    CHECK(answer.error ==
+          "The provider did not accept the audio. Select a different model, or remove the audio file.");
+    CHECK_FALSE(answer.usedAudio);
+    CHECK(rig.state() == ConnectionState::connected);
+    CHECK(rig.requestCount() == kRefreshRequests + 1);
+}
+
+TEST_CASE("A different reason stays visible for a request with a clip (F5)") {
+    const auto [status, type, part] = GENERATE(table<int, std::string, std::string>({
+        {400, "token_limit_exceeded", "credits"},
+        {400, "max_tokens_exceeded", "too long and is not complete"},
+        {403, "refusal", "safety"},
+        {404, "not_found", "No company offers"},
+        {429, "rate_limit_exceeded", "limit"},
+    }));
+    CAPTURE(type);
+    OpenRouterRig rig;
+    CHECK(contains(sendClip(rig, errorReply(status, type)).error, part));
+}
+
+TEST_CASE("The audio is never in a text for the user (F5)") {
+    OpenRouterRig rig;
+    const std::string data = encodeBase64(kClipBytes);
+    const ModelAnswer answer = sendClip(rig, errorReply(422, "unprocessable", "Bad data: " + data + " end"));
+    CHECK(contains(answer.error, "Bad data: [audio] end"));
+    CHECK_FALSE(contains(answer.error, data.substr(0, 20)));
+}
+
+TEST_CASE("Without a clip, the errors are as before (F5)") {
+    OpenRouterRig rig;
+    rig.refreshWithList({hearingModel()});
+    rig.transport->add(errorReply(413, "payload_too_large"));
+    CHECK(rig.send("google/gemini-4-neon").error ==
+          "The request is too large for this model. Use a shorter prompt.");
+}

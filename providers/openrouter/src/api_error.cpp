@@ -144,6 +144,14 @@ bool isOnlyAboutRequest(ErrorKind kind) {
            kind == ErrorKind::tooLarge || kind == ErrorKind::cutAnswer;
 }
 
+/// Not for an error with a different known reason, for example the credits: the user must read this reason.
+bool isAboutClip(ErrorKind kind, const HttpResponse& response, const ApiError& error) {
+    const int status = error.code != 0 ? error.code : response.status;
+    const bool isOfFormat = status == 400 || status == 413 || status == 415;
+    return isOfFormat &&
+           (kind == ErrorKind::invalidRequest || kind == ErrorKind::tooLarge || kind == ErrorKind::unknown);
+}
+
 bool isShortProblem(ErrorKind kind, const HttpResponse& response) {
     // With this header, the service tells the client to wait. A second try at once is then of no use.
     const bool mustWait = std::any_of(response.headers.begin(), response.headers.end(),
@@ -169,9 +177,11 @@ ApiError readApiError(const Json& value) {
     return error;
 }
 
-RequestFailure describeError(const HttpResponse& response, const ApiError& error, const std::string& model) {
+RequestFailure describeError(const HttpResponse& response, const ApiError& error, const std::string& model,
+                             bool hasClip) {
     const ErrorKind kind = errorKind(response.status, error);
-    std::string text = textOf(kind, response, error, model);
+    const bool isClipProblem = hasClip && isAboutClip(kind, response, error);
+    std::string text = isClipProblem ? kClipRefused : textOf(kind, response, error, model);
     if (kind == ErrorKind::authentication)
         return {{ConnectionState::notSignedIn, text}, text, false, {}};
     if (kind == ErrorKind::rateLimit || kind == ErrorKind::creditsInUse)
@@ -181,7 +191,7 @@ RequestFailure describeError(const HttpResponse& response, const ApiError& error
     if (kind == ErrorKind::permission)
         return permissionFailure(std::move(text));
     const bool isFromService = error.code != 0 || !error.type.empty();
-    if (!model.empty() && isFromService && isOnlyAboutRequest(kind))
+    if (!model.empty() && isFromService && (isClipProblem || isOnlyAboutRequest(kind)))
         return requestFailure(std::move(text));
     return connectionFailure(std::move(text), isShortProblem(kind, response));
 }

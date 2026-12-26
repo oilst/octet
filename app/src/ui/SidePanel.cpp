@@ -105,6 +105,7 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     copy_.setTooltip("Puts this track on the clipboard in the JSON format.");
     presets_.setTooltip("Saves this track as a preset, or loads a preset or an example.");
     cancel_.setTooltip("Stops the work. The version that plays does not change.");
+    connectPrompt();
     connectButtons();
     for (int i = 0; i < kKnobCount; ++i)
         connectKnob(i);
@@ -112,12 +113,17 @@ SidePanel::Content::Content(TrackActions& actions) : actions_(actions), stepPage
     connectMixFader(pan_, Param::pan);
 }
 
+/// The user can close the window directly after a movement of the audio clip (F5).
+SidePanel::Content::~Content() {
+    prompt_.sendAudioStart();
+}
+
 void SidePanel::Content::addSection(juce::Label& label, const juce::String& text) {
     makeSectionTitle(label, text);
     trackPage_.addAndMakeVisible(label);
 }
 
-void SidePanel::Content::connectButtons() {
+void SidePanel::Content::connectPrompt() {
     prompt_.onPromptChange = [this](const juce::String& text) {
         if (hasTrack_)
             actions_.setPrompt(view_.id, text);
@@ -134,8 +140,25 @@ void SidePanel::Content::connectButtons() {
         if (hasTrack_)
             actions_.setKeepComposition(view_.id, isOn);
     };
+    prompt_.onLoadAudio = [this] {
+        if (hasTrack_)
+            actions_.loadAudio(view_.id);
+    };
+    prompt_.onAudioModeChange = [this](AudioMode mode) { actions_.setAudioMode(view_.id, mode); };
+    prompt_.onAudioStartChange = [this](double seconds) { actions_.setAudioStart(view_, seconds); };
+    prompt_.onRemoveAudio = [this] { actions_.removeAudio(view_.id); };
+    prompt_.onHeightChange = [this] {
+        if (onHeightChange)
+            onHeightChange();
+    };
     prompt_.onGenerate = [this] { generate(); };
-    actions_.onBeforeGenerate = [this] { prompt_.sendText(); };
+    actions_.onBeforeGenerate = [this] {
+        prompt_.sendText();
+        prompt_.sendAudioStart();
+    };
+}
+
+void SidePanel::Content::connectButtons() {
     generate_.onClick = [this] { generate(); };
     cancel_.onClick = [this] { actions_.cancel(view_.id); };
     paste_.onClick = [this] { actions_.pasteFromClipboard(view_.id); };
@@ -194,6 +217,7 @@ void SidePanel::Content::cancelInteraction() {
         knob->cancelInteraction();
     for (auto* fader : {&volume_, &pan_})
         fader->cancelInteraction();
+    prompt_.endInteraction();
 }
 
 /// The keyboard focus goes to the knob at the same place, or else to the first knob.
@@ -237,6 +261,7 @@ void SidePanel::Content::setView(const SessionView& session) {
     prompt_.setTrackName(trackName);
     prompt_.setMatchHarmony(view_.matchHarmony);
     prompt_.setAdapt(view_);
+    prompt_.setAudio(view_);
     showGenerate();
     paste_.setEnabled(hasTrack_);
     presets_.setEnabled(hasTrack_);
@@ -280,10 +305,11 @@ void SidePanel::Content::addPeak(float peak) {
 
 void SidePanel::Content::layout(int width, int availableHeight) {
     const int bannerHeight = banner_.heightFor(width);
+    const int promptHeight = prompt_.preferredHeight(width);
     const int versionHeight = versions_.preferredHeight();
     const int knobsBottom =
         theme::controlHeight + theme::spaceM + (bannerHeight > 0 ? bannerHeight + theme::spaceM : 0) +
-        prompt_.preferredHeight() + theme::spaceM + 2 * (theme::controlHeight + theme::spaceS) +
+        promptHeight + theme::spaceM + 2 * (theme::controlHeight + theme::spaceS) +
         theme::spaceS + theme::labelHeight + theme::spaceXs + kKnobHeight;
     const int fixedHeight =
         knobsBottom + theme::spaceM +
@@ -309,7 +335,7 @@ void SidePanel::Content::layout(int width, int availableHeight) {
         area.removeFromTop(theme::spaceM);
     }
     step.notes = area;
-    prompt_.setBounds(area.removeFromTop(prompt_.preferredHeight()));
+    prompt_.setBounds(area.removeFromTop(promptHeight));
     area.removeFromTop(theme::spaceM);
 
     const auto work = area.removeFromTop(theme::controlHeight);
@@ -386,6 +412,7 @@ SidePanel::SidePanel(TrackActions& actions) : content_(actions) {
     viewport_.setScrollBarsShown(true, false);
     viewport_.setScrollBarThickness(theme::scrollBarWidth);
     addAndMakeVisible(viewport_);
+    content_.onHeightChange = [this] { resized(); };
 }
 
 void SidePanel::setView(const SessionView& view) {

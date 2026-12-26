@@ -2,6 +2,7 @@
 // because a system window of a plugin can go behind the window of the host.
 #pragma once
 #include "plugin/PresetStore.h"
+#include "ui/EarlyPress.h"
 #include "ui/TextBlock.h"
 #include <functional>
 
@@ -30,16 +31,13 @@ private:
     void nameChanged();
     /// Writes the file. If the name exists, the first call only asks, and the second one replaces the file.
     void save();
-    /// Also restarts the time in which a press does not count.
-    bool isPressTooEarly();
     void showButton();
     void showMessage(const juce::String&, juce::Colour = theme::text);
 
     const PresetStore& store_;
     Preset preset_;
     juce::String nameToReplace_; // the user knows that this file exists. Empty if there is none
-    juce::uint32 lastPress_ = 0;    // since the message about nameToReplace_, in milliseconds
-    bool isReturnHeld_ = false;     // since the press that showed this message
+    EarlyPress earlyPress_;      // since the message about nameToReplace_
     juce::Component::SafePointer<juce::Component> focusBefore_;
 
     juce::Rectangle<int> panelArea_;

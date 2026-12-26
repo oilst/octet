@@ -4,6 +4,11 @@
 namespace octet {
 
 TextBlock::TextBlock(float fontSize, Box box) : fontSize_(fontSize), box_(box) {
+    onAnnounce = [this](const juce::String& text) {
+        if (getAccessibilityHandler() != nullptr)
+            juce::AccessibilityHandler::postAnnouncement(
+                text, juce::AccessibilityHandler::AnnouncementPriority::medium);
+    };
     setInterceptsMouseClicks(false, false);
 }
 
@@ -48,9 +53,8 @@ int TextBlock::heightFor(int width) const {
 }
 
 void TextBlock::announce() {
-    if (auto* handler = getAccessibilityHandler(); handler != nullptr && text_.isNotEmpty())
-        juce::AccessibilityHandler::postAnnouncement(
-            text_, juce::AccessibilityHandler::AnnouncementPriority::medium);
+    if (text_.isNotEmpty())
+        onAnnounce(text_);
 }
 
 void TextBlock::paint(juce::Graphics& g) {

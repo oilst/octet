@@ -18,11 +18,17 @@ Octet asks for a provider when you open it the first time. Nothing goes to a pro
 | Antigravity (experimental) | The installed command line tool `agy`. In a DAW, the Octet app or the app Octet Companion must also be open |
 
 Octet sends your prompts, the code, the knobs and the notes of the tracks, and facts about the session to the provider.
-It never sends audio. The keys are in the keychain of macOS. Without a provider, you can play the example tracks,
+If you add an audio file, it sends measured values of it. It sends the audio only after you permit it, and only to a
+model that accepts audio. The keys are in the keychain of macOS. Without a provider, you can play the example tracks,
 load a preset, or paste a track as JSON.
 
 With "Adapt current sound", the model changes the sound that plays now, for example with the prompt "darker". With "Keep
 composition", the notes stay the same.
+
+With "Add audio", you load an audio file for the prompt of a track. "Match" writes a part that fits with the file.
+"Imitate" comes as near to the file as the model can. Octet uses 30 seconds of the file at most. Drag on the waveform to
+select the start. A line below it always tells which data goes to whom. Use only audio that you made or that you have
+the right to use.
 
 ## Step sequencer
 

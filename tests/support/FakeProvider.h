@@ -17,6 +17,8 @@ public:
     // --- the test controls these ---
     /// The answers in the sequence of the requests. Without an answer in the list, a request waits.
     void answer(std::string text, std::string model = {}) { push({std::move(text), {}, std::move(model)}); }
+    /// The model also heard the clip of the request (F5).
+    void answerWithAudio(std::string text) { push({std::move(text), {}, {}, false, true}); }
     void answerError(std::string error) { push({{}, std::move(error), {}}); }
     void throwNext() { push({"throw", {}, {}}); }
     void setStatus(ConnectionStatus status) {

@@ -2,6 +2,7 @@
 // does not cut it.
 #pragma once
 #include "ui/Theme.h"
+#include <functional>
 
 namespace octet {
 
@@ -20,6 +21,8 @@ public:
     int heightFor(int width) const;
     /// A screen reader reads the text now, for example because it is a result of the last action.
     void announce();
+    /// Tells the text to the screen reader. The tests replace it, because it needs a running screen reader.
+    std::function<void(const juce::String&)> onAnnounce;
 
     void paint(juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;

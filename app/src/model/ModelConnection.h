@@ -82,6 +82,8 @@ public:
         bool startsAgentTool = false;  // see Parts
         std::map<Route, KeyView> keys; // one for each API route
         bool operator==(const View&) const = default;
+        /// Does `model` accept audio (F5)? Empty if the provider does not offer the model now.
+        std::optional<AudioInput> audioInput() const;
     };
 
     // --- any thread, returns at once ---
@@ -95,6 +97,12 @@ public:
     /// The user chose a route. This also ends the first run.
     void chooseRoute(Route);
     void chooseModel(const std::string& id); // of the current route
+    /// The user permits that the audio of a prompt goes to a provider (F5). This is for all routes and all
+    /// programs with Octet, and it stays for the next start.
+    bool mayUploadAudio() const;
+    /// `isAsked` tells if the question of the user was about this view. If not, for example because a
+    /// different program changed the route, Octet stores no permission and returns false.
+    bool permitAudio(const std::function<bool(const View&)>& isAsked);
     // For an API route, which does not have to be the current one. The text goes to the keychain only (M5).
     void saveKey(Route, std::string key);
     void removeKey(Route);
@@ -141,6 +149,7 @@ private:
     void changeKeyRevisions(KeyRevisions);
     void writeSettings();
     std::shared_ptr<ModelProvider> chosenProvider() const; // with mutex_
+    View makeView() const;                                 // with mutex_
     std::string chosenModel() const;                       // with mutex_
     void checkAgain();                                     // with mutex_
     void cancelLook();                                     // with mutex_
@@ -157,6 +166,7 @@ private:
     std::condition_variable wake_;
     Choice choice_;
     KeyRevisions keyRevisions_;
+    bool isAudioPermitted_ = false; // in the settings file
     juce::String settingsText_; // the last content of the file
     bool isAgentInstalled_ = false;
     std::map<Route, KeyView> keys_;

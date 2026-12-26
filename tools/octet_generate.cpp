@@ -1,5 +1,6 @@
 // octet_generate: measures a real model provider with the code of the app (requirements Q4 and Q3), for
 // example for the gate of phase 2. See quality/measure-provider.md.
+#include "ClipFile.h"
 #include "ProviderMeasurement.h"
 #include "octet/agent/AgentProvider.h"
 #include "octet/agent/CompanionAddress.h"
@@ -9,6 +10,7 @@
 #include "octet/macos/UrlSessionTransport.h"
 #include "octet/openrouter/OpenRouterProvider.h"
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdio>
 #include <iostream>
@@ -52,6 +54,10 @@ constexpr const char* kHelp =
     --max-requests N       the program never sends more requests (default: 250). If it stops for this reason,
                            the run is not complete and does not pass the gate
     --parallel N           prompts at the same time, 1 to 4 (default: 1). The times are then longer
+    --audio FILE           all prompts get the first 30 seconds of this WAV file with 44.1 kHz as their audio
+                           clip. The model gets the measured values as text
+    --audio-mode MODE      match (default) or imitate
+    --send-audio           the model also gets the audio. This is an upload of the clip for each prompt
     --key-from-stdin       claude, openrouter: reads the key from the standard input and not from the keychain
     --without-modules      the reference text does not have the sound modules (spec F9)
     --socket PATH          agent: the socket of the server (default: the socket of the user)
@@ -71,6 +77,8 @@ struct Arguments {
     std::vector<int> only;
     int limit = 0; // 0: no limit
     int maxRequests = kDefaultMaxRequests;
+    fs::path audio;
+    bool hasAudioOptions = false; // an option that needs the clip
     MeasureOptions options;
     bool hasModules = true; // in the reference text
     bool wantsHelp = false;
@@ -93,6 +101,14 @@ std::vector<int> readNumbers(std::string_view name, const std::string& text) {
     if (numbers.empty())
         throw WrongUse(std::string(name) + " needs numbers with commas between them.");
     return numbers;
+}
+
+AudioMode readAudioMode(const std::string& text) {
+    if (text == "match")
+        return AudioMode::match;
+    if (text == "imitate")
+        return AudioMode::imitate;
+    throw WrongUse("--audio-mode needs match or imitate.");
 }
 
 bool hasApi(const std::string& provider) {
@@ -125,6 +141,14 @@ Arguments readArguments(int argc, char** argv) {
             result.maxRequests = readNumber(argument, next(), kMaxRequestsPerPrompt, 999'999);
         } else if (argument == "--parallel") {
             result.options.parallel = readNumber(argument, next(), 1, kMaxParallel);
+        } else if (argument == "--audio") {
+            result.audio = next();
+        } else if (argument == "--audio-mode") {
+            result.options.audioMode = readAudioMode(next());
+            result.hasAudioOptions = true;
+        } else if (argument == "--send-audio") {
+            result.options.sendsAudio = true;
+            result.hasAudioOptions = true;
         } else if (argument == "--key-from-stdin") {
             result.isKeyFromStdin = true;
         } else if (argument == "--without-modules") {
@@ -146,6 +170,8 @@ Arguments readArguments(int argc, char** argv) {
         throw WrongUse("--key-from-stdin is only for --provider claude and --provider openrouter.");
     if (!result.socket.empty() && result.provider != "agent")
         throw WrongUse("--socket is only for --provider agent.");
+    if (result.hasAudioOptions && result.audio.empty())
+        throw WrongUse("--audio-mode and --send-audio are only for a run with --audio.");
     return result;
 }
 
@@ -257,9 +283,28 @@ std::string selectModel(const ModelProvider& provider, const std::string& wanted
     throw std::runtime_error("The provider does not have this model. Its models are:" + list);
 }
 
-std::string describeProvider(const ModelProvider& provider, const std::string& model) {
-    return "Provider: " + provider.name() +
-           "\nModel:    " + (model.empty() ? "the default of the provider" : model) + "\n";
+/// Without this, the provider would use only the measured values, and each prompt would cost the same.
+void checkAudioInput(const ModelProvider& provider, const std::string& model) {
+    for (const ModelChoice& choice : provider.models())
+        if (choice.id == model && choice.audio == AudioInput::none)
+            throw std::runtime_error("This model does not accept audio. Select a different model, or remove "
+                                     "--send-audio.");
+}
+
+std::string describeStart(const ModelProvider& provider, const MeasureOptions& options) {
+    std::string text = "Provider: " + provider.name() + "\nModel:    " +
+                       (options.model.empty() ? "the default of the provider" : options.model) + "\n";
+    if (options.audio) {
+        const double megabytes = static_cast<double>(options.audio->clip->wav.size()) / 1e6;
+        std::array<char, 200> line{};
+        std::snprintf(line.data(), line.size(), "Clip:     %.1f seconds, %.1f MB, mode \"%s\". %s\n",
+                      options.audio->values.length, megabytes,
+                      options.audioMode == AudioMode::match ? "Match" : "Imitate",
+                      options.sendsAudio ? "The audio and the measured values go to the model."
+                                         : "Only the measured values go to the model.");
+        text += line.data();
+    }
+    return text;
 }
 
 void printStart(const ModelProvider& provider, const std::vector<PromptRow>& rows,
@@ -267,7 +312,7 @@ void printStart(const ModelProvider& provider, const std::vector<PromptRow>& row
     const std::size_t count = rows.size();
     const auto limit = static_cast<std::size_t>(options.meter->limit());
     const std::size_t usual = kMaxRequestsPerPrompt * count; // without a repeated request
-    std::cout << describeProvider(provider, options.model) << "Prompts:  " << count << ", "
+    std::cout << describeStart(provider, options) << "Prompts:  " << count << ", "
               << options.parallel << " at the same time"
               << "\nRequests: usually " << kMinRequestsPerPrompt * count << " to " << usual
               << ". The highest possible number is " << limit << ".\n";
@@ -288,6 +333,8 @@ void printTrack(const MeasuredTrack& track) {
     else
         std::printf("does not play");
     std::printf(", end after %.1f s", track.seconds);
+    if (track.usedAudio)
+        std::printf(", used the audio");
     const std::string& reason = track.firstProblem.empty() ? track.message : track.firstProblem;
     std::printf("%s%s\n", reason.empty() ? "" : "  ", reason.c_str());
     std::fflush(stdout);
@@ -299,6 +346,9 @@ int run(const Arguments& arguments) {
         return 0;
     }
     const auto rows = selectPrompts(arguments);
+    MeasureOptions options = arguments.options;
+    if (!arguments.audio.empty())
+        options.audio = std::make_shared<const AudioResult>(readClipFile(arguments.audio));
     checkOutputFolder(arguments.output);
 
     BackendRegistry registry;
@@ -307,17 +357,18 @@ int run(const Arguments& arguments) {
         throw std::runtime_error("The Csound backend cannot start. " + reason);
 
     const auto meter = std::make_shared<RequestMeter>(highestRequests(arguments, rows.size()));
-    MeasureOptions options = arguments.options;
     options.meter = meter;
     const std::shared_ptr<ModelProvider> provider = makeProvider(arguments, meter);
     connect(*provider);
     options.model = selectModel(*provider, options.model);
+    if (options.sendsAudio)
+        checkAudioInput(*provider, options.model);
     const fs::path table = arguments.output / kResultsFile;
     saveText(table, resultsTable({}));
     printStart(*provider, rows, options);
 
     std::vector<MeasuredTrack> complete; // if the user stops the program, the table has all complete tracks
-    MeasuredRun run{provider->id(), options.model, rows, {}};
+    MeasuredRun run{provider->id(), options.model, rows, {}, options.audio != nullptr};
     run.result = measureProvider(registry, provider, rows, options, [&](const MeasuredTrack& track) {
         printTrack(track);
         saveTrack(arguments.output, track);
@@ -326,7 +377,7 @@ int run(const Arguments& arguments) {
     });
     saveText(table, resultsTable(run.result.tracks)); // in the sequence of the prompts
     const std::string report =
-        describeProvider(*provider, options.model) + "\n" + describe(run) + "\n" + describe(*meter);
+        describeStart(*provider, options) + "\n" + describe(run) + "\n" + describe(*meter);
     saveText(arguments.output / "report.txt", report);
     std::cout << "\n" << report << "Results: " << table.string() << "\n";
     return run.result.isComplete() ? 0 : kFailure;

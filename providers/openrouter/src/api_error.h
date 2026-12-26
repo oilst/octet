@@ -18,8 +18,10 @@ struct ApiError {
 ApiError readApiError(const nlohmann::json&);
 
 /// `model` is empty if the request was not for a model. An answer that has only a status can come from a
-/// proxy, so it does not show that the connection is good.
-RequestFailure describeError(const HttpResponse&, const ApiError&, const std::string& model);
+/// proxy, so it does not show that the connection is good. With `hasClip`, a request that OpenRouter did not
+/// accept gives kClipRefused, because Octet knows that the same request without audio is correct (F5).
+RequestFailure describeError(const HttpResponse&, const ApiError&, const std::string& model,
+                             bool hasClip = false);
 
 /// The spending limit of the key or of the account.
 std::string describeSpentBudget();

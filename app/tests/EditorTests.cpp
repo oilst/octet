@@ -511,7 +511,7 @@ TEST_CASE("The code shows the length of the track and the notes that it plays") 
         host.setState(saveSession(session));
         juce::String code;
         host.processor->gate().tryRead(
-            [&](const SessionController& c) { code = makeSessionView(c, session.tracks[0].id, false).code; });
+            [&](const SessionController& c) { code = makeSessionView(c, session.tracks[0].id, {}).code; });
         return code.upToFirstOccurrenceOf("\n", false, false);
     };
     CHECK(firstLine(12).endsWith(", 12 steps, 2 notes"));
@@ -566,7 +566,7 @@ TEST_CASE("An update of the header does not take back a choice in a list") { // 
     const auto showSession = [&] { // before the messages of the lists
         SessionView view;
         host.processor->gate().edit([&](const SessionController& c) {
-            view = makeSessionView(c, c.session().tracks[0].id, true);
+            view = makeSessionView(c, c.session().tracks[0].id, host.processor->connection().view());
         });
         host.header().setView(view);
     };

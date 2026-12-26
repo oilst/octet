@@ -35,6 +35,8 @@ struct AgentToolLimits {
     /// A look cannot see that the plan of the user is at a limit. So a good look does not end this state
     /// before this time after the request.
     std::chrono::milliseconds limitHold{300'000};
+    /// For the command that deletes the conversation of a request with audio (F5).
+    std::chrono::milliseconds clean{5'000};
 };
 
 /// The Antigravity command line tool, `agy`. If `executable` is empty, refresh() looks for it.

@@ -119,8 +119,9 @@ struct Sequencer : OpenEditor {
     /// The view that the next update of the interface gets.
     SessionView sessionView() {
         SessionView view;
+        const auto model = processor->connection().view();
         processor->gate().edit(
-            [&](const SessionController& c) { view = makeSessionView(c, actions().selected(), true); });
+            [&](const SessionController& c) { view = makeSessionView(c, actions().selected(), model); });
         return view;
     }
     SequencerView view() { return sessionView().sequencer; }

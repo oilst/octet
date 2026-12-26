@@ -281,9 +281,10 @@ Octet thus makes only new files and never lists the folder. A question can still
 folder. It then appears at the first press, before playback starts, and the state is "Waiting" until the answer. After a
 press in this time, it is "Saving".
 
-`juce_add_plugin` gets `PLIST_TO_MERGE` with the text "Octet stores your recordings and opens your sessions in this
-folder." for the keys `NSDownloadsFolderUsageDescription`, `NSDocumentsFolderUsageDescription`,
-`NSDesktopFolderUsageDescription`, `NSRemovableVolumesUsageDescription` and `NSNetworkVolumesUsageDescription`.
+`juce_add_plugin` gets `PLIST_TO_MERGE` with the text "Octet stores your recordings and opens your sessions and audio
+files in this folder." for the keys `NSDownloadsFolderUsageDescription`, `NSDocumentsFolderUsageDescription`,
+`NSDesktopFolderUsageDescription`, `NSRemovableVolumesUsageDescription` and `NSNetworkVolumesUsageDescription`. The
+audio files come from F5.
 
 ### Interface and app
 

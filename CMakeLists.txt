@@ -29,6 +29,7 @@ if(OCTET_BUILD_TESTS)
     enable_testing() # before the folders, because app/ has tests also
 endif()
 add_subdirectory(core)
+add_subdirectory(analysis)
 add_subdirectory(providers)
 add_subdirectory(backends/csound)
 if(OCTET_BUILD_APP)

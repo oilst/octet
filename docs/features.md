@@ -97,13 +97,16 @@ Spec: [F5](specs/F5-audio-prompt.md)
   goes.
 - The file stays with the track until the user removes it or closes the session. The saved session does not contain it.
 
-Effects on the current design:
+All parts are built, and automatic tests cover them. The checkbox has no tick, because the tests with real models are
+still open: no clip went to a real model yet. Only the owner can start them, with
+[Test a request with audio](../quality/test-audio.md). They must show that:
 
-- `ModelRequest` has only text. It needs a field for audio.
-- The Claude models do not accept audio. The Gemini models on OpenRouter accept it.
-- "Imitate" copies the notes. This conflicts with the instruction that the model must never describe a specific melody.
-- The interface, the companion app and the README tell the user that Octet never sends audio. Change these texts
-  together with this feature.
+- all tools of Antigravity stay off, and Octet can delete its copy of the audio
+- the Gemini models hear the clip, through Antigravity and on OpenRouter
+- the answers are usable tracks
+- a slow upload does not reach a time limit.
+
+[Status](status.md#use-an-audio-file-in-the-prompt-f5) has all open facts.
 
 ## F6: Step sequencer for the active track
 

@@ -40,6 +40,8 @@ private:
     /// Empty if there is no usable list.
     std::vector<OtherModel> loadModels(const std::string& key, CancelToken&) const;
     bool canSendEffort(const std::string& model) const;
+    /// F5. Without the list of OpenRouter, no model is known to accept audio.
+    bool canHear(const std::string& model) const;
 
     const std::function<Clock::time_point()> now_;
 

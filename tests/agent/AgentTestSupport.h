@@ -3,6 +3,7 @@
 #include "octet/agent/AgentProvider.h"
 #include "octet/agent/AgentTool.h"
 #include "octet/agent/CompanionServer.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cerrno>
@@ -197,6 +198,15 @@ public:
             line += c;
         }
     }
+    void readBytes(std::size_t count) {
+        std::vector<char> buffer(4096);
+        while (count > 0) {
+            const auto size = ::recv(socket_, buffer.data(), std::min(count, buffer.size()), 0);
+            if (size <= 0)
+                return;
+            count -= static_cast<std::size_t>(size);
+        }
+    }
     Json readJson() { return Json::parse(readLine(), nullptr, false); }
     void close() {
         if (socket_ >= 0)
@@ -243,12 +253,19 @@ public:
     std::string name() const override { return "Fake"; }
     void refresh(CancelToken& token) override { wait(token, looks_, areLooksOpen_); }
     ConnectionStatus status() const override { return {ConnectionState::connected, {}}; }
-    std::vector<ModelChoice> models() const override { return {{"one", "One"}}; }
+    std::vector<ModelChoice> models() const override {
+        return {{"one", "One"}, {"hears", "Hears", true, false, AudioInput::supported}};
+    }
     ModelAnswer run(const ModelRequest& request, CancelToken& token) override {
         if (request.prompt == "throw")
             throw std::runtime_error("broken");
+        {
+            const std::lock_guard lock(mutex_);
+            lastRequest_ = request;
+        }
         const bool isDone = wait(token, runs_, areRunsOpen_);
-        return isDone ? ModelAnswer{prefix + request.prompt, {}, {}} : ModelAnswer{{}, "cancelled", {}};
+        return isDone ? ModelAnswer{prefix + request.prompt, {}, {}, false, request.clip != nullptr}
+                      : ModelAnswer{{}, "cancelled", {}};
     }
 
     std::string prefix; // set it before the server starts
@@ -261,6 +278,10 @@ public:
     int looks() {
         const std::lock_guard lock(mutex_);
         return looks_;
+    }
+    ModelRequest lastRequest() {
+        const std::lock_guard lock(mutex_);
+        return lastRequest_;
     }
     void forgetLimit() override { ++checks; }
     std::atomic<int> checks{0}; // how often the user wanted a check
@@ -299,6 +320,7 @@ private:
     int runs_ = 0;
     int looks_ = 0;
     int cancels_ = 0;
+    ModelRequest lastRequest_;
 };
 
 inline ModelRequest makeRequest(const std::string& prompt) {

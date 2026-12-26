@@ -1,8 +1,10 @@
 // What the interface shows of a session. It is a copy, so that painting never needs the session lock.
 #pragma once
+#include "model/ModelConnection.h"
 #include "octet/core/SessionController.h"
 #include <array>
 #include <juce_core/juce_core.h>
+#include <optional>
 #include <vector>
 
 namespace octet {
@@ -21,6 +23,20 @@ int playingStep(double beat, int playedSteps);
 enum class GenerateAction { connectModel, generate, generateAgain, adapt, adaptAgain };
 juce::String name(GenerateAction);
 
+/// The audio file in the prompt of a track (F5). The path of the file is not in it.
+struct AudioView {
+    juce::String name;
+    AudioMode mode = AudioMode::match;
+    double duration = 0.0; // seconds, of the file. 0: not known yet, or Octet cannot read the file
+    double start = 0.0;    // seconds, of the clip in the file
+    std::vector<float> overview; // the peaks of the file, 0..1
+    bool isMeasuring = false;
+    bool hasClip = false;     // a part of the file is ready, also after a problem with a different part
+    juce::String problem;     // of the last measurement, or empty
+    juce::String destination; // which data goes to whom at the next generation
+    bool operator==(const AudioView&) const = default;
+};
+
 struct TrackView {
     std::uint64_t sessionNumber = 0; // of the controller: a different session can use the same ids
     std::uint64_t id = 0;
@@ -35,6 +51,7 @@ struct TrackView {
     bool canAdapt = false;         // F4: the checkbox is enabled
     bool isAdaptOn = false;        // F4: it is enabled and has a tick
     bool keepsComposition = false; // F4: the saved state, also while its checkbox is hidden
+    std::optional<AudioView> audio; // F5
     bool hasPart = false;
     std::array<Knob, kKnobCount> knobs;
     std::array<int, kKnobCount> stepsWithValue{}; // F6: for each knob, the steps with their own value
@@ -117,6 +134,7 @@ struct SessionView {
     const TrackView* find(std::uint64_t id) const;
 };
 
-SessionView makeSessionView(const SessionController&, std::uint64_t selectedTrack, bool hasModel);
+SessionView makeSessionView(const SessionController&, std::uint64_t selectedTrack,
+                            const ModelConnection::View&);
 
 } // namespace octet

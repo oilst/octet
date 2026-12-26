@@ -1,4 +1,5 @@
 #include "ui/PromptSection.h"
+#include <utility>
 
 namespace octet {
 namespace {
@@ -6,6 +7,8 @@ namespace {
 constexpr int kMaximumPromptLength = 500;
 constexpr int kHeightWithoutCheckboxes = 96;
 constexpr int kCheckboxRow = theme::spaceS + theme::smallControlHeight;
+constexpr int kAudioButtonWidth = 92;
+constexpr int kKeepPlaceMs = 500; // longer than the time between the two clicks of a double-click
 
 const juce::StringArray& styles() {
     static const juce::StringArray words{"house",     "techno",  "dub techno",    "acid",    "disco",
@@ -77,7 +80,34 @@ PromptSection::PromptSection() {
     keepComposition_.setTooltip("On: the notes and the settings of the steps stay the same. Off: the model "
                                 "can change the notes.");
     addCheckbox(keepComposition_, onKeepCompositionChange);
+    connectAudio();
     setAdapt({});
+    setAudio({});
+}
+
+void PromptSection::connectAudio() {
+    addAudio_.setTooltip("Loads an audio file. The model writes a part that fits with it, or imitates it.");
+    addAudio_.onClick = [this] {
+        sendAudioStart(); // it belongs to the file before
+        if (onLoadAudio)
+            onLoadAudio();
+    };
+    addAndMakeVisible(addAudio_);
+    audio_.onModeChange = [this](AudioMode mode) {
+        if (onAudioModeChange)
+            onAudioModeChange(mode);
+    };
+    audio_.onStartChange = [this](double seconds) {
+        if (onAudioStartChange)
+            onAudioStartChange(seconds);
+    };
+    audio_.onRemove = [this] {
+        placeHeight_ = theme::spaceS + audio_.getHeight();
+        keepPlace_.startTimer(kKeepPlaceMs);
+        if (onRemoveAudio)
+            onRemoveAudio();
+    };
+    addChildComponent(audio_);
 }
 
 void PromptSection::addCheckbox(juce::ToggleButton& box, std::function<void(bool)>& onChange) {
@@ -138,6 +168,7 @@ void PromptSection::setPrompt(std::uint64_t sessionNumber, std::uint64_t trackId
 }
 
 void PromptSection::setTrackName(const juce::String& name) {
+    trackName_ = name;
     editor_.setTitle("Prompt of " + name);
     for (auto* box : {&matchHarmony_, &adapt_, &keepComposition_})
         box->setTitle(box->getButtonText() + ", " + name);
@@ -166,8 +197,39 @@ void PromptSection::setAdapt(const TrackView& track) {
     resized();
 }
 
-int PromptSection::preferredHeight() const {
-    return kHeightWithoutCheckboxes + (keepComposition_.isVisible() ? 3 : 2) * kCheckboxRow;
+void PromptSection::setAudio(const TrackView& track) {
+    const bool isSameTrack = audioSession_ == track.sessionNumber && audioTrack_ == track.id;
+    audioSession_ = track.sessionNumber;
+    audioTrack_ = track.id;
+    if (track.audio || !isSameTrack)
+        keepPlace_.stopTimer();
+    addAudio_.setButtonText(track.audio ? "Change audio" : "Add audio");
+    addAudio_.setTitle(addAudio_.getButtonText() + ", " + trackName_);
+    if (track.audio) {
+        audio_.setView(*track.audio, trackName_, isSameTrack);
+        audio_.setVisible(true);
+    } else if (audio_.isVisible()) {
+        hideAudio();
+    }
+    resized();
+}
+
+/// The keyboard focus goes to the button that brings a file back.
+void PromptSection::hideAudio() {
+    if (audio_.hasKeyboardFocus(true))
+        addAudio_.grabKeyboardFocus();
+    audio_.setVisible(false);
+}
+
+int PromptSection::audioHeight(int width) const {
+    if (audio_.isVisible())
+        return theme::spaceS + audio_.heightFor(width);
+    return keepPlace_.isTimerRunning() ? placeHeight_ : 0;
+}
+
+int PromptSection::preferredHeight(int width) const {
+    return kHeightWithoutCheckboxes + (keepComposition_.isVisible() ? 3 : 2) * kCheckboxRow +
+           audioHeight(width);
 }
 
 void PromptSection::resized() {
@@ -180,6 +242,8 @@ void PromptSection::resized() {
     row.removeFromLeft(theme::spaceS);
     mood_.setBounds(row);
     area.removeFromTop(theme::spaceS);
+    if (const int height = audioHeight(getWidth()); height > 0)
+        audio_.setBounds(area.removeFromBottom(height).withTrimmedTop(theme::spaceS));
     for (auto* box : {&keepComposition_, &adapt_, &matchHarmony_}) { // from the bottom
         if (!box->isVisible())
             continue;
@@ -187,6 +251,7 @@ void PromptSection::resized() {
         box->changeWidthToFitText();
         area.removeFromBottom(theme::spaceS);
     }
+    addAudio_.setBounds(adapt_.getBounds().withLeft(getWidth() - kAudioButtonWidth).withRight(getWidth()));
     editor_.setBounds(area);
 }
 

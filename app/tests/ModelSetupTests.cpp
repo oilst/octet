@@ -142,15 +142,20 @@ TEST_CASE("The screen tells which data goes to whom before the user selects a ro
         const auto text = shownText(setup);
         CHECK(text.contains("Octet sends your prompts, the code, the knobs and the notes of the tracks, and "
                             "facts about the session (tempo, scale, other tracks) to the provider that you "
-                            "select. Octet never sends audio."));
+                            "select. If you add an audio file, Octet sends measured values of it, for "
+                            "example the key, the tempo and the notes. It sends the audio only after you "
+                            "permit it, and only to a model that accepts audio. Octet never sends other "
+                            "audio or the name of the file."));
         CHECK(text.contains("With the Claude API and with OpenRouter, a small Claude model (Haiku 5.5) reads "
                             "each new prompt first and replaces the names of artists and songs, also if you "
                             "select a different model."));
         // The setting data_collection "deny" of OpenRouter does not exclude that a company keeps the text.
-        CHECK(
-            text.contains("OpenRouter sends the text to a company that offers the model. Octet permits only "
-                          "companies that, as far as OpenRouter knows, do not store the text to train "
-                          "models. A company can still keep the text") == (route == kRouter));
+        CHECK(text.contains("OpenRouter sends the text, and the audio if you permit it, to a company that "
+                            "offers the model. Octet permits only companies that, as far as OpenRouter "
+                            "knows, do not store the data to train models. A company can still keep the "
+                            "data") == (route == kRouter));
+        CHECK(text.contains("Antigravity sends the text, and the audio if you permit it, to its provider "
+                            "with your account. It can keep a copy on this computer.") == (route == kAgent));
     }
 }
 

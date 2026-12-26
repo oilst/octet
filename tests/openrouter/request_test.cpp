@@ -175,3 +175,62 @@ TEST_CASE("A schema that is not a JSON object gives an error and sends nothing")
     CHECK(contains(answer.error, "schema"));
     CHECK(rig.requestCount() == 0);
 }
+
+TEST_CASE("A model that hears audio gets the clip after the prompt with the note (F5)") {
+    OpenRouterRig rig;
+    rig.refreshWithList({hearingModel()});
+    rig.transport->add(answerReply(message("{}")));
+    const ModelAnswer answer = rig.provider.send(OpenRouterRig::requestWithClip(), rig.token);
+    CHECK(answer.text == "{}");
+    CHECK(answer.usedAudio);
+    const Json body = Json::parse(rig.transport->requests().back().body);
+    const Json expected = Json::array(
+        {{{"type", "text"},
+          {"text", "A warm pad.\n\nThe clip is attached as audio. Listen to it. If it does not agree with a "
+                   "measured value, trust the value only if its confidence is high."}},
+         {{"type", "input_audio"},
+           {"input_audio", {{"data", encodeBase64(kClipBytes)}, {"format", "wav"}}}}});
+    CHECK(body["messages"][1] == Json{{"role", "user"}, {"content", expected}});
+    // The rest is as in each other request.
+    Json without = body;
+    without["messages"][1]["content"] = "A warm pad.";
+    CHECK(without == Json::parse(sentRequest(rig, OpenRouterRig::request("google/gemini-4-neon")).body));
+}
+
+TEST_CASE("A model that is not known to hear audio gets only the text (F5)") {
+    OpenRouterRig rig;
+    if (GENERATE(true, false))
+        rig.refreshWithList({listedModel("google/gemini-4-neon", "Neon"), hearingModel("a/other")});
+    ModelRequest request = OpenRouterRig::requestWithClip(GENERATE(as<std::string>{}, "google/gemini-4-neon",
+                                                                   kOpus, "", "a/unknown"));
+    rig.transport->add(answerReply(message("{}")));
+    const ModelAnswer answer = rig.provider.send(request, rig.token);
+    CHECK(answer.text == "{}");
+    CHECK_FALSE(answer.usedAudio);
+    CHECK(Json::parse(rig.transport->requests().back().body)["messages"][1]["content"] == "A warm pad.");
+}
+
+TEST_CASE("A simple request never has audio, because it goes to Haiku (F5)") {
+    OpenRouterRig rig;
+    rig.refreshWithList({hearingModel()});
+    ModelRequest request = OpenRouterRig::requestWithClip();
+    request.isSimple = true;
+    rig.transport->add(answerReply(message("{}")));
+    CHECK_FALSE(rig.provider.send(request, rig.token).usedAudio);
+    CHECK_FALSE(contains(rig.transport->requests().back().body, "input_audio"));
+}
+
+TEST_CASE("A clip of 30 seconds goes out completely (F5)") {
+    OpenRouterRig rig;
+    rig.refreshWithList({hearingModel()});
+    std::string wav = "RIFF";
+    for (std::size_t i = 0; wav.size() < 2'646'044; ++i)
+        wav += static_cast<char>(i * 7 % 256);
+    ModelRequest request = OpenRouterRig::requestWithClip();
+    request.clip = std::make_shared<const AudioClip>(wav);
+    rig.transport->add(answerReply(message("{}")));
+    CHECK(rig.provider.send(request, rig.token).usedAudio);
+    const Json body = Json::parse(rig.transport->requests().back().body);
+    const std::string data = body["messages"][1]["content"][1]["input_audio"]["data"];
+    CHECK((decodeBase64(data) == wav)); // with brackets, so that a failure does not print the clip
+}

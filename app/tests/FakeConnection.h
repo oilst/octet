@@ -97,6 +97,10 @@ public:
         const std::lock_guard lock(mutex_);
         models_ = std::move(models);
     }
+    std::vector<ModelRequest> requests() const {
+        const std::lock_guard lock(mutex_);
+        return requests_;
+    }
     int looks() const {
         const std::lock_guard lock(mutex_);
         return looks_;
@@ -123,7 +127,12 @@ private:
             return {ConnectionState::connected, {}};
         return {ConnectionState::notSignedIn, "The fake router refuses the key."};
     }
-    Result ask(const ModelRequest&, const std::string& model, const std::string&, CancelToken&) override {
+    Result ask(const ModelRequest& request, const std::string& model, const std::string&,
+               CancelToken&) override {
+        {
+            const std::lock_guard lock(mutex_);
+            requests_.push_back(request);
+        }
         return {{{}, "The fake router has no answers.", model},
                 ConnectionStatus{ConnectionState::connected, {}}};
     }
@@ -133,9 +142,15 @@ private:
     std::condition_variable changed_;
     std::vector<ModelChoice> models_{{"anthropic/claude-opus-5.6", "Claude Opus 5.6"},
                                      {"anthropic/claude-sonnet-5.6", "Claude Sonnet 5.6"}};
+    std::vector<ModelRequest> requests_;
     int looks_ = 0;
     bool isHeld_ = false;
 };
+
+/// For ModelConnection::permitAudio().
+inline bool isAnyView(const ModelConnection::View&) {
+    return true;
+}
 
 struct FakeConnection {
     static ModelConnection::Api makeClaude(std::shared_ptr<FakeApi> api, std::shared_ptr<FakeKeyStore> keys) {

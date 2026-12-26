@@ -1,6 +1,7 @@
 #include "octet/agent/AgentProvider.h"
 #include "companion_protocol.h"
 #include "posix_io.h"
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <cstring>
@@ -108,8 +109,8 @@ struct AgentProvider::Impl {
                         std::chrono::milliseconds limit, CancelToken& token, Reply& reply) {
         try {
             const std::string line = writeRequest(request);
-            if (line.size() > kMaxRequestBytes)
-                return "The request is too long for the agent tool."; // the connection has no problem
+            if (isTooLong(request, line))
+                return kTooLongMessage; // the connection has no problem
             Exchange result = exchange(line, limit, token);
             if (!result.isConnected && !startProblem.empty())
                 result.problem = startProblem;
@@ -173,7 +174,9 @@ ConnectionStatus AgentProvider::status() const {
 
 std::vector<ModelChoice> AgentProvider::models() const {
     const std::lock_guard lock(impl_->mutex);
-    std::vector<ModelChoice> models{{"", "Default of " + impl_->tool.name}};
+    // The program cannot see the default model of the tool, so the server decides about the audio (F5).
+    std::vector<ModelChoice> models{
+        {"", "Default of " + impl_->tool.name, true, false, AudioInput::unknown}};
     models.insert(models.end(), impl_->tool.models.begin(), impl_->tool.models.end());
     return models;
 }
@@ -196,11 +199,21 @@ void AgentProvider::refresh(CancelToken& token) {
         impl_->isUserCheck = true;
 }
 
+/// F5. False also for a model that is not in the list, because nobody knows if it hears audio.
+bool AgentProvider::canHear(const std::string& id) const {
+    const auto list = models();
+    return std::any_of(list.begin(), list.end(), [&](const ModelChoice& choice) {
+        return choice.id == id && choice.audio != AudioInput::none;
+    });
+}
+
 ModelAnswer AgentProvider::send(const ModelRequest& model, CancelToken& token) {
     const std::string startProblem = impl_->prepare();
+    Request request{Request::Kind::run, false, false, model};
+    if (!canHear(model.model))
+        request.model.clip.reset();
     Reply reply;
-    std::string problem = impl_->request({Request::Kind::run, false, false, model}, startProblem,
-                                         impl_->limits.run, token, reply);
+    std::string problem = impl_->request(request, startProblem, impl_->limits.run, token, reply);
     ModelAnswer answer = std::move(reply.answer);
     if (problem.empty() && answer.text.empty() && answer.error.empty())
         problem = "The agent tool gave an empty answer. Try again.";

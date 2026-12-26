@@ -1,6 +1,7 @@
 #include "octet/openrouter/OpenRouterProvider.h"
 #include "answer_stream.h"
 #include "api_error.h"
+#include "octet/core/Base64.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -62,7 +63,21 @@ bool needsCacheMark(const std::string& model) {
     return model.starts_with("anthropic/") || std::find(others.begin(), others.end(), model) != others.end();
 }
 
-OrderedJson makeMessages(const ModelRequest& request, const std::string& model) {
+/// `clip` is null if the model gets no audio (F5).
+OrderedJson makeUserContent(const std::string& prompt, const AudioClip* clip) {
+    if (clip == nullptr)
+        return prompt;
+    OrderedJson audio = {{"format", "wav"}};
+    audio["data"] = encodeBase64(clip->wav);
+    OrderedJson audioBlock = {{"type", "input_audio"}};
+    audioBlock["input_audio"] = std::move(audio);
+    OrderedJson content = OrderedJson::array();
+    content.push_back({{"type", "text"}, {"text", prompt + "\n\n" + std::string(attachedClipNote())}});
+    content.push_back(std::move(audioBlock));
+    return content;
+}
+
+OrderedJson makeMessages(const ModelRequest& request, const std::string& model, const AudioClip* clip) {
     OrderedJson messages = OrderedJson::array();
     if (!request.system.empty()) {
         OrderedJson block = {{"type", "text"}, {"text", request.system}};
@@ -70,19 +85,22 @@ OrderedJson makeMessages(const ModelRequest& request, const std::string& model) 
             block["cache_control"] = {{"type", "ephemeral"}};
         messages.push_back({{"role", "system"}, {"content", OrderedJson::array({std::move(block)})}});
     }
-    messages.push_back({{"role", "user"}, {"content", request.prompt}});
+    OrderedJson message = {{"role", "user"}};
+    message["content"] = makeUserContent(request.prompt, clip);
+    messages.push_back(std::move(message));
     return messages;
 }
 
 /// Empty if the schema is not a JSON object.
-std::string makeBody(const ModelRequest& request, const std::string& model, bool hasEffort) {
+std::string makeBody(const ModelRequest& request, const std::string& model, bool hasEffort,
+                     const AudioClip* clip) {
     OrderedJson body = {{"model", model}, {"max_tokens", kMaxTokens}, {"stream", true}};
     // The owner decided the data rule: always, without a switch. The other rule excludes the companies that
     // ignore the schema. It also excludes them for each other parameter that they do not know.
     body["provider"] = {{"data_collection", "deny"}, {"require_parameters", true}};
     if (hasEffort)
         body["reasoning"]["effort"] = request.isSimple ? "low" : "medium";
-    body["messages"] = makeMessages(request, model);
+    body["messages"] = makeMessages(request, model, clip);
     if (!request.schema.empty()) {
         OrderedJson schema = OrderedJson::parse(request.schema, nullptr, false);
         if (!schema.is_object())
@@ -96,15 +114,22 @@ std::string makeBody(const ModelRequest& request, const std::string& model, bool
 
 // --- problems of an answer ---
 
-RequestFailure apiFailure(const HttpResponse& response, openrouter::ApiError error, const std::string& model,
+/// The parts of a request that decide the text of a failure. `model` is empty if it was not for a model.
+struct Sent {
+    std::string model;
+    bool hasClip = false;
+};
+
+RequestFailure apiFailure(const HttpResponse& response, openrouter::ApiError error, const Sent& sent,
                           const std::string& key) {
     error.message = withoutKey(std::move(error.message), key);
-    return openrouter::describeError(response, error, model);
+    if (sent.hasClip) // the text can repeat a part of the request
+        error.message = withoutBase64(error.message);
+    return openrouter::describeError(response, error, sent.model, sent.hasClip);
 }
 
 /// The problems that a request to a model and a refresh have in common.
-std::optional<RequestFailure> findFailure(const HttpReply& reply, const std::string& model,
-                                          const std::string& key) {
+std::optional<RequestFailure> findFailure(const HttpReply& reply, const Sent& sent, const std::string& key) {
     if (reply.isTooLarge)
         return connectionFailure("The answer of OpenRouter is too large. Try again.");
     if (reply.response.status == 0)
@@ -114,15 +139,15 @@ std::optional<RequestFailure> findFailure(const HttpReply& reply, const std::str
     // OpenRouter sends the status before the model starts, so an error can also have the status 200.
     const Json body = Json::parse(reply.bodyStart, nullptr, false);
     if (reply.response.status != 200 || !member(body, "error").is_null())
-        return apiFailure(reply.response, openrouter::readApiError(body), model, key);
+        return apiFailure(reply.response, openrouter::readApiError(body), sent, key);
     return std::nullopt;
 }
 
-std::optional<RequestFailure> findFailure(const HttpReply& reply, const AnswerStream& stream,
-                                          const std::string& model, const std::string& key) {
-    std::optional<RequestFailure> failure = findFailure(reply, model, key);
+std::optional<RequestFailure> findFailure(const HttpReply& reply, const AnswerStream& stream, const Sent& sent,
+                                          const std::string& key) {
+    std::optional<RequestFailure> failure = findFailure(reply, sent, key);
     if (!failure && stream.error())
-        failure = apiFailure(reply.response, *stream.error(), model, key);
+        failure = apiFailure(reply.response, *stream.error(), sent, key);
     if (failure) {
         failure->canTryAgain = failure->canTryAgain && stream.text().empty();
         return failure;
@@ -191,6 +216,12 @@ bool canDoTask(const Json& model) {
     return writesOnlyText && !isRouter && !isBatch && !isTooSmall &&
            hasItem(parameters, "structured_outputs") && hasItem(parameters, "response_format") &&
            hasItem(parameters, "max_tokens");
+}
+
+/// F5. A list without this fact is a "no", because the clip must not go to a model that cannot hear it.
+AudioInput audioInput(const Json& model) {
+    return hasItem(member(member(model, "architecture"), "input_modalities"), "audio") ? AudioInput::supported
+                                                                                       : AudioInput::none;
 }
 
 bool hasMediumEffort(const Json& model) {
@@ -270,7 +301,8 @@ std::vector<OpenRouterProvider::OtherModel> OpenRouterProvider::loadModels(const
             if (id.empty() || isTested(id) || !canDoTask(item) || !ids.insert(id).second)
                 continue;
             const std::string name = cutText(readText(member(item, "name")), kMaxNameLength);
-            models.push_back({{id, name.empty() ? id : name, false, isGemini(id)}, hasMediumEffort(item)});
+            models.push_back({{id, name.empty() ? id : name, false, isGemini(id), audioInput(item)},
+                              hasMediumEffort(item)});
         }
         std::sort(models.begin(), models.end(),
                   [](const OtherModel& a, const OtherModel& b) { return isBefore(a.choice, b.choice); });
@@ -290,17 +322,27 @@ bool OpenRouterProvider::canSendEffort(const std::string& model) const {
     });
 }
 
+bool OpenRouterProvider::canHear(const std::string& model) const {
+    const std::lock_guard lock(listMutex_);
+    return std::any_of(otherModels_.begin(), otherModels_.end(), [&](const OtherModel& other) {
+        return other.choice.id == model && other.choice.audio == AudioInput::supported;
+    });
+}
+
 ApiProvider::Result OpenRouterProvider::ask(const ModelRequest& request, const std::string& model,
                                             const std::string& key, CancelToken& token) {
     HttpRequest http = makeRequest("POST", kAnswerUrl, key);
     http.headers.emplace_back("Content-Type", "application/json");
-    http.body = makeBody(request, model, canSendEffort(model));
+    const Sent sent{model, request.clip != nullptr && canHear(model)};
+    http.body = makeBody(request, model, canSendEffort(model), sent.hasClip ? request.clip.get() : nullptr);
     if (http.body.empty())
         return {{{}, "Octet cannot send the request, because its schema is not correct.", model},
                 std::nullopt,
                 {}};
 
-    bool canRepeat = true;   // one more try for a short problem of the service
+    // One more try for a short problem of the service. With a clip, it would be a second upload that the user
+    // does not see (F5).
+    bool canRepeat = !sent.hasClip;
     bool isRepeated = false; // the first answer was empty, so the measurement must not count it as good
     for (;;) {
         AnswerStream stream;
@@ -308,7 +350,7 @@ ApiProvider::Result OpenRouterProvider::ask(const ModelRequest& request, const s
             transport(), http, token, [&](std::string_view piece) { stream.feed(piece); }, kMaxAnswerBytes);
         if (token.isCancelled())
             return {};
-        auto failure = findFailure(reply, stream, model, key);
+        auto failure = findFailure(reply, stream, sent, key);
         if (failure && failure->canTryAgain && std::exchange(canRepeat, false)) {
             isRepeated = failure->status.state == ConnectionState::connected;
             continue;
@@ -318,8 +360,9 @@ ApiProvider::Result OpenRouterProvider::ask(const ModelRequest& request, const s
             return {{{}, std::move(failure->error), author, isRepeated},
                     std::move(failure->status),
                     failure->hold};
-        return {
-            {stream.text(), {}, author, isRepeated}, ConnectionStatus{ConnectionState::connected, {}}, {}};
+        return {{stream.text(), {}, author, isRepeated, sent.hasClip},
+                ConnectionStatus{ConnectionState::connected, {}},
+                {}};
     }
 }
 

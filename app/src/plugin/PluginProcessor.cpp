@@ -233,8 +233,47 @@ void PluginProcessor::followConnection(SessionController& controller) {
 void PluginProcessor::generate(std::uint64_t trackId) {
     editSession([&](SessionController& controller) {
         followConnection(controller);
-        controller.generate(trackId);
+        controller.generate(trackId, sendsAudio(controller.audio(trackId)));
     });
+}
+
+// --- the audio file in the prompt (F5) ---
+
+/// The connection of this moment counts, not the one that the editor shows.
+bool PluginProcessor::sendsAudio(const TrackAudio* audio) const {
+    return audio != nullptr && !audio->isUploadRefused && connection_->mayUploadAudio() &&
+           connection_->view().audioInput().value_or(AudioInput::none) != AudioInput::none;
+}
+
+void PluginProcessor::startAudio(std::uint64_t trackId, AudioSource source, bool isNewFile,
+                                 std::optional<std::uint64_t> sessionNumber) {
+    gate_.edit([&](SessionController& controller) {
+        if (sessionNumber.value_or(controller.sessionNumber()) == controller.sessionNumber())
+            startAudio(controller, trackId, std::move(source), isNewFile);
+    });
+}
+
+void PluginProcessor::startAudio(SessionController& controller, std::uint64_t trackId, AudioSource source,
+                                 bool isNewFile) {
+    if (const auto job = controller.startAudio(trackId, source, isNewFile); job != 0)
+        audioLoader_.start(trackId, job, std::move(source));
+}
+
+/// Takes the results. A duplicate, and a track that comes back during its job, get a new job. The jobs of
+/// tracks and files that are gone stop.
+void PluginProcessor::updateAudio(SessionController& controller) {
+    for (auto& [trackId, job, result] : audioLoader_.takeFinished())
+        controller.finishAudio(trackId, job, std::move(result));
+    std::vector<std::uint64_t> jobs;
+    for (const Track& track : controller.session().tracks) {
+        const TrackAudio* audio = controller.audio(track.id);
+        if (audio == nullptr || !audio->needsMeasure)
+            continue;
+        if (audio->job == 0)
+            startAudio(controller, track.id, audio->pending->source, audio->pending->isNewFile);
+        jobs.push_back(controller.audio(track.id)->job);
+    }
+    audioLoader_.keepOnly(jobs);
 }
 
 void PluginProcessor::timerCallback() {
@@ -242,6 +281,7 @@ void PluginProcessor::timerCallback() {
     gate_.tryEdit([&](SessionController& controller) {
         followHostTempo(controller);
         followConnection(controller);
+        updateAudio(controller);
         controller.update();
         // A new version arrives long after the action of the user. The host can have saved the project
         // before.

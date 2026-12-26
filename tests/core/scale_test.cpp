@@ -116,3 +116,21 @@ TEST_CASE("Notes that are not MIDI notes are limited") {
     CHECK(remapNote(127, {0, ScaleType::minor}, {5, ScaleType::minor}) == 127);
     CHECK(remapNote(0, {0, ScaleType::minor}, {6, ScaleType::minor}) == 0);
 }
+
+TEST_CASE("The nearest scale note is the lower one if two are equally near (F5)") {
+    const std::vector<int> expected{60, 60, 62, 63, 63, 65, 65, 67, 68, 68, 70, 70};
+    for (int i = 0; i < 12; ++i)
+        CHECK(nearestScaleNote(60 + i, kCMinor) == expected[static_cast<std::size_t>(i)]);
+}
+
+TEST_CASE("The nearest scale note is always a MIDI note of the scale (F5)") {
+    int wrong = 0;
+    forEachScale([&](const Scale& scale) {
+        for (int note = -3; note <= 130; ++note) {
+            const int nearest = nearestScaleNote(note, scale);
+            wrong += nearest < 0 || nearest > 127 || !contains(scale, nearest);
+            wrong += note >= 0 && note <= 127 && contains(scale, note) && nearest != note;
+        }
+    });
+    CHECK(wrong == 0);
+}

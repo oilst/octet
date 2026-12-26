@@ -24,7 +24,8 @@ This page has the rules that more than one feature uses. If a spec and this page
 3. F2 and F4 together. They change the same request and the same part of the interface.
 4. F3.
 5. F6, the interface.
-6. F5. It has the largest unknown parts, so its tests with real models come first.
+6. F5. It has the largest unknown parts. All parts are built, and the owner still has to start its tests with real
+   models.
 7. F7. It changes the number of knobs in all parts of Octet, so it comes after the features that use four knobs.
 
 F8 and F9 do not depend on the steps above. F8 comes first, and F9 can start after step 2 of F8.

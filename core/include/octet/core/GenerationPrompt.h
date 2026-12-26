@@ -1,6 +1,7 @@
 // The texts that Octet sends to a model, and the schemas of the answers (requirements G2, G3, G4, G6, K4).
 // Pure functions: the same input always gives the same text.
 #pragma once
+#include "octet/core/AudioReference.h"
 #include "octet/core/PartJson.h"
 #include "octet/core/Sequencer.h"
 #include <functional>
@@ -57,6 +58,19 @@ struct CurrentSound {
 /// answer with an empty list of notes is then correct. The text does not have the title and the prompt of an
 /// imported version.
 std::string describeCurrentSound(const CurrentSound&);
+
+/// What the model does with the audio clip (F5): it writes a new part, it changes the current sound, or it
+/// changes only the sound, because the musician keeps the notes.
+enum class AudioTask { newPart, adapt, adaptSoundOnly };
+
+/// The text to add for an audio clip, after writingRequest() and after describeCurrentSound() (F5). It has
+/// the measured values and tells what to do with them. The notes are in beats and in the scale of the
+/// session. `lengthBeats` is the length of the part that the model writes or changes. The text never has the
+/// name of the file, and it does not tell that the request has audio.
+std::string describeAudio(const ClipMeasurements&, const Session&, double lengthBeats, AudioMode, AudioTask);
+/// The prompt for writingRequest() if the user gave an audio clip and no text (F5).
+std::string_view emptyPromptFor(AudioMode, AudioTask);
+// A provider that attaches the audio adds attachedClipNote() after the prompt (ModelProvider.h).
 
 /// The text to add for the locked knobs of the part, or an empty text (K4).
 std::string describeLockedKnobs(const Part&);

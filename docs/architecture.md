@@ -3,6 +3,7 @@
 ```
 app/                JUCE shell: VST3, Audio Unit, standalone; interface
 core/               session data, sequencer, mixer, engine, controller, WAV files (no JUCE)
+analysis/           measures the audio clip of a prompt and writes it as a WAV file (no JUCE, no other library)
 backends/csound/    the Csound backend
 providers/http/     the common part of the providers with an API: the key, the status, the HTTPS contract (no JUCE)
 providers/claude/   the Claude API as a model provider (no JUCE)
@@ -18,7 +19,9 @@ app/tools/          octet_ui_snapshot, which writes pictures of the interface
 
 Dependencies go in one direction: `app` and `tools` use `core` and the backends. A backend uses only the contract
 in [Backend.h](../core/include/octet/core/Backend.h). `core` does not know a specific backend and does not use JUCE.
-A model provider uses only the contract in [ModelProvider.h](../core/include/octet/core/ModelProvider.h).
+A model provider uses only the contract in [ModelProvider.h](../core/include/octet/core/ModelProvider.h) and headers of
+`core` without a source file, for example `Base64.h` and `JsonReader.h`.
+`analysis` uses only the data of `core`. `app` and `tools` use it.
 
 ## Threads
 
@@ -30,6 +33,7 @@ A model provider uses only the contract in [ModelProvider.h](../core/include/oct
 | Load threads (temporary) | `Backend::load` in `prepare` | One for each processor core at most. `prepare` waits for them and takes the results directly |
 | Request threads (temporary) | `ModelProvider::send` | One for each track that waits for a model. Results go to the message thread in `update()`. A bounce does not wait for them |
 | Recording writer (temporary) | All file calls of a recording | Reads the ring buffer each 50 ms. The audio thread never waits for it or wakes it |
+| Audio loader (one for each processor, from the first file) | Reads the audio file of a prompt, measures the clip and makes its WAV data (F5) | One job at a time, and one for each track. The timer of the processor takes the results. It never takes a lock that the audio thread needs |
 | Connection (one for each program) | `ModelProvider::refresh`, the keychain, the settings file | Looks at the provider only while an editor is open |
 
 `Backend::load` can thus run on several threads at the same time, also at the same time as the worker.
@@ -222,6 +226,42 @@ and the interface uses the same function. The two checkboxes belong to the track
 - The version keeps the prompt of the original sound in `TrackVersion::adaptedFrom`. The other tracks get this prompt
   and the last one, because "darker" alone does not describe a sound.
 
+With an audio clip (F5), `describeAudio` adds the section "THE AUDIO CLIP" after the current sound. It has the values of
+`measureClip` in [ClipAnalysis.h](../analysis/include/octet/analysis/ClipAnalysis.h).
+
+- `TrackAudio` in [AudioReference.h](../core/include/octet/core/AudioReference.h) has the file, the clip and the values.
+  It belongs to the controller and not to the session, so a session file, a preset and the host never get it.
+- `AudioLoader` in the app reads and measures the file on its own thread. `startAudio` gives a job number, and
+  `finishAudio` ignores the result of an old job. A duplicate and a track that comes back need a new job. The timer of
+  `PluginProcessor` starts it, and stops the jobs of tracks and files that are gone. The host hears nothing of this
+  (H6).
+- `AudioFile` gives the bytes to the decoders. It opens only regular files. After a cancel or an error of the disk, it
+  has no more data, so each decoder ends soon. `AudioFileReader` finds the format, the length, the peaks for the picture
+  and the clip.
+- A generation has its own copy of the values and the mode. Only the first writing request has the clip
+  (`ModelRequest::clip`), and only if the caller of `generate` permits it. `PluginProcessor` permits it if three
+  conditions are true: the user permitted the upload (`ModelConnection::mayUploadAudio`), the user did not refuse it for
+  this file, and the provider offers the model and does not tell that it accepts no audio. If the answer has not
+  `usedAudio`, the track tells the user.
+- The prompt can be empty. There is then no step 1, and the request has the text of `emptyPromptFor`.
+
+The interface of the audio file:
+
+- `AudioSection` is a part of `PromptSection`. It has the name, the mode, `AudioStrip` for the start, and the state or
+  the destination line. `AudioView` has the data for it, but not the path of the file. The functions in
+  [AudioText.h](../app/src/ui/AudioText.h) make the destination line from the view of the connection. `PluginEditor`
+  thus makes a new view also after a change of the connection.
+- `AudioStrip` waits 300 ms after the last movement, because each start needs a new measurement. Until then, it shows
+  its own start and not the one of the session. A generation, a different track and the end of the editor send the start
+  at once.
+- The rows keep their height during a measurement. After "Remove", they keep their place for 500 ms. So no control moves
+  below the mouse between the two clicks of a double-click.
+- `TrackActions` does all changes with `SessionGate::edit`. An action knows the number of its session. If the session or
+  the track is gone when the user selects a file or answers the question, nothing occurs.
+- `TrackActions::generate` asks before the first upload, for the side panel and for the pads. `UploadQuestion` covers
+  the editor, as `PresetNameWindow` does, because a system window of a plugin can go behind the window of the host.
+  `EarlyPress` ignores a press that the user did before the question was visible.
+
 ## Presets
 
 A preset has the sound (`Patch`), the notes (`Composition`) or both halves of a version. [F3](specs/F3-presets.md) has
@@ -270,7 +310,8 @@ SessionController ── ModelProvider ─┬─ ClaudeProvider ── HTTPS ─
 `ModelConnection` in the app has the choice of the user, all providers and the thread that looks at their state. All
 instances of the plugin in one host share it. Its settings file is `model.json` in
 `~/Library/Application Support/Octet`. The API keys are only in the keychain (M5). The file has a random text for each
-key, which changes when the user saves or removes the key. Each other program with Octet then reads the key again.
+key, which changes when the user saves or removes the key. Each other program with Octet then reads the key again. The file also
+has the permission to send audio (`isAudioPermitted`, F5). It is for all routes.
 
 A look at the provider does not show each problem. For this reason, the provider keeps a rate limit and a payment problem
 that a request found, also if the next look is good. The problem ends after a fixed time or the time that the service
@@ -282,7 +323,19 @@ server starts only if the user selects the agent tool, and the app takes over if
 tries again each three seconds while the standalone app has the server.
 
 The socket is `companion.sock` in the same folder. One connection has one request and one answer, each as one line of
-JSON. The client closes the connection to cancel. The server accepts only programs of the same user.
+JSON. The client closes the connection to cancel. The server accepts only programs of the same user. The protocol has the
+version 2. If the versions of the plugin and the server are different, the user reads that the programs do not fit.
+
+A request can have an audio clip (`ModelRequest::clip`, F5):
+
+- `ModelChoice::audio` tells if a model accepts audio. A model without this ability gets the same request without the
+  clip. `ModelAnswer::usedAudio` tells what occurred.
+- OpenRouter gets the clip as a part of the message. Octet never repeats a request with a clip.
+- The headless mode of Antigravity accepts only text. So `runAcp` starts the tool as a server for the Agent Client
+  Protocol, in a new folder with an agent without tools and a hook that denies each tool. If a tool runs, Octet stops
+  the request. If the tool or the model accepts no audio, the headless mode does the request without the clip.
+- After each session with this protocol, Octet deletes the conversation of the tool, because it can contain the clip.
+- The clip is never in a log, a message or a file of Octet. `withoutBase64` removes it from the errors of a provider.
 
 ## Checks before a part plays
 

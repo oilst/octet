@@ -133,7 +133,7 @@ The output folder contains:
 | File | Contents |
 |---|---|
 | `report.txt` | The report |
-| `results.tsv` | One line for each prompt: the checks, both times, the time of each phase in seconds, the model, the problem of the first try and the last message of the track |
+| `results.tsv` | One line for each prompt: the checks, both times, the time of each phase in seconds, the model, if it used the audio clip, the problem of the first try and the last message of the track |
 | `NN.json` | The part that plays at the end. In the standalone app, copy the text and click "Paste track" to hear it |
 | `raw/NN-0.json` | The answer to the first request: the prompt without the names of artists and songs |
 | `raw/NN-1.json` | The first part, as the model wrote it. If the first answer had no usable format, this is the second answer |
@@ -186,6 +186,11 @@ in. The Octet app can replace it if Antigravity is selected there. The requests 
 build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv --limit 3 --output build/measure/agent-1
 ```
 
+## Test the audio clip
+
+The options `--audio`, `--audio-mode` and `--send-audio` give all prompts the same audio clip. A run with a clip is never
+the gate. [test-audio.md](test-audio.md) has the commands and tells what each one sends.
+
 ## Options
 
 | Option | Effect |
@@ -196,6 +201,9 @@ build/core/tools/octet_generate --provider agent --prompts quality/prompts.tsv -
 | `--limit N` | Only the first N prompts of all files together |
 | `--max-requests N` | The program never sends more requests |
 | `--parallel N` | Up to 4 prompts at the same time |
+| `--audio FILE` | A WAV file with 44.1 kHz. Its first 30 seconds are the clip of all prompts. The model gets the measured values |
+| `--audio-mode MODE` | `match` (default) or `imitate` |
+| `--send-audio` | The model also gets the audio. Without it, no audio goes out. The program refuses it for a model that accepts no audio |
 | `--key-from-stdin` | For the Claude API and OpenRouter: the program asks for the key and does not show it |
 
 There is no option for the key itself, because other users of the computer can see the arguments of a program.

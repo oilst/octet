@@ -14,6 +14,7 @@
 #include "ui/Theme.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <iostream>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -253,6 +254,53 @@ public:
         const auto preset = octet::makePreset(*session().tracks[1].current(), content);
         hasFailed |= !processor->presets().save(name, octet::writePreset(preset));
     }
+    // --- the audio file in the prompt (F5). No file exists: the scenes give the results of the jobs. ---
+
+    /// The first track gets a new file, and Octet measures it.
+    void startAudio(const std::string& name = "Night drive, main loop.wav") {
+        processor->gate().edit([&, id = firstTrack()](octet::SessionController& c) {
+            audioJob_ = c.startAudio(id, {"/not used/" + name, name, 0.0, 0.0, {}}, true);
+        });
+    }
+    /// The job ends, with this error or with a clip that starts at 62.5 s.
+    void finishAudio(const std::string& error = {}) {
+        processor->gate().edit([&, id = firstTrack()](octet::SessionController& c) {
+            octet::AudioResult result;
+            result.error = error;
+            if (error.empty()) {
+                result.source = c.audio(id)->pending->source;
+                result.source.duration = 205.0;
+                result.source.start = 62.5;
+                for (int i = 0; i < 400; ++i)
+                    result.source.overview.push_back(static_cast<float>(
+                        std::abs(std::sin(i * 0.9)) * (0.25 + 0.45 * std::abs(std::sin(i * 0.016)))));
+                result.clip = std::make_shared<octet::AudioClip>();
+            }
+            c.finishAudio(id, audioJob_, std::move(result));
+        });
+    }
+    /// The model of the agent tool accepts audio, or Octet does not know it.
+    void useAgentModel(const std::string& name, octet::AudioInput audio) {
+        fake.agent->setModels({{"fake-model", name, true, false, audio}});
+    }
+    /// The name of the model gives the longest text for the destination.
+    void useRouterModel(const std::string& name) {
+        fake.router->setModels({{"company/model", name, false, false, octet::AudioInput::supported}});
+        fake.routerKeys->write(FakeRouter::kGoodKey);
+        fake.connection->chooseRoute(Route::openRouter);
+        fake.connection->chooseModel("company/model");
+        editor();
+        waitFor([&] { return modelState() == ConnectionState::connected; });
+    }
+    /// The question is the answer to Generate.
+    void askBeforeUpload() {
+        startAudio();
+        finishAudio();
+        editor();
+        runTimers(0.1);
+        click("Generate again");
+    }
+
     octet::ConnectionState modelState() const { return fake.connection->view().status.state; }
     /// OpenRouter is active and has as many models as in December 2026.
     void useRouter() {
@@ -341,6 +389,7 @@ private:
 
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
     std::unique_ptr<FakeWindow> window_; // only for the keyboard focus
+    std::uint64_t audioJob_ = 0;
 };
 
 struct Scene {
@@ -583,6 +632,76 @@ std::vector<Scene> makeScenes() {
              stage.editor();
              stage.runTimers(0.1);
              stage.click("Add track");
+         },
+         kAllSizes},
+        {"audio-measuring", true,
+         [](Stage& stage) {
+             stage.useAgentModel("Gemini 3.1 Pro", octet::AudioInput::supported);
+             stage.startAudio();
+         },
+         kAllSizes},
+        {"audio-ready", true,
+         [](Stage& stage) {
+             stage.useAgentModel("Gemini 3.1 Pro", octet::AudioInput::supported);
+             stage.startAudio();
+             stage.finishAudio();
+         },
+         kAllSizes},
+        {"audio-error", true,
+         [](Stage& stage) {
+             stage.startAudio("Notes.pdf");
+             stage.finishAudio("Octet cannot read this file. Use a WAV, AIFF, FLAC, MP3 or M4A file without "
+                               "copy protection.");
+         },
+         kAllSizes},
+        {"audio-error-old-clip", true, // the clip from before can still go out
+         [](Stage& stage) {
+             stage.useAgentModel("Default of Antigravity", octet::AudioInput::unknown);
+             stage.startAudio();
+             stage.finishAudio();
+             stage.startAudio();
+             stage.finishAudio("This part of the file is silent. Select a different start.");
+         },
+         kAllSizes},
+        {"audio-refused", true,
+         [](Stage& stage) {
+             stage.useAgentModel("Gemini 3.1 Pro", octet::AudioInput::supported);
+             stage.startAudio();
+             stage.finishAudio();
+             stage.processor->gate().edit(
+                 [id = stage.firstTrack()](auto& c) { c.refuseAudioUpload(id); });
+         },
+         kAllSizes},
+        {"audio-long-texts", true, // the name of the file and the destination
+         [](Stage& stage) {
+             stage.useRouterModel(kLongModelName);
+             stage.startAudio("A recording with a very long name, second take, 2026-12-25 14.30.05.flac");
+             stage.finishAudio();
+         },
+         kAllSizes},
+        {"audio-adapt", true, // with all rows and an empty prompt
+         [](Stage& stage) {
+             stage.adapt();
+             stage.setPrompt("");
+             stage.useAgentModel("Gemini 3.1 Pro", octet::AudioInput::none);
+             stage.startAudio();
+             stage.finishAudio();
+             stage.runTimers(0.1);
+             stage.click("Imitate");
+             stage.focus("Imitate"); // makes the window
+             stage.findPart<octet::AudioStrip>(stage.editor())->grabKeyboardFocus();
+         },
+         kAllSizes},
+        {"audio-question", true,
+         [](Stage& stage) {
+             stage.useRouterModel("Google: Gemini 3.1 Pro Preview");
+             stage.askBeforeUpload();
+         },
+         kAllSizes},
+        {"audio-question-long", true,
+         [](Stage& stage) {
+             stage.useRouterModel(kLongModelName);
+             stage.askBeforeUpload();
          },
          kAllSizes},
         {"no-track", true,

@@ -132,6 +132,10 @@ std::string ModelConnection::chosenModel() const {
 
 ModelConnection::View ModelConnection::view() const {
     const std::lock_guard lock(mutex_);
+    return makeView();
+}
+
+ModelConnection::View ModelConnection::makeView() const {
     View view;
     view.isSetUp = choice_.isSetUp;
     view.route = choice_.route;
@@ -146,6 +150,12 @@ ModelConnection::View ModelConnection::view() const {
         view.model = chosenModel();
     }
     return view;
+}
+
+std::optional<AudioInput> ModelConnection::View::audioInput() const {
+    const auto offered = std::find_if(models.begin(), models.end(),
+                                      [&](const ModelChoice& choice) { return choice.id == model; });
+    return offered != models.end() ? std::optional(offered->audio) : std::nullopt;
 }
 
 std::shared_ptr<ModelProvider> ModelConnection::provider() const {
@@ -202,6 +212,21 @@ void ModelConnection::chooseModel(const std::string& id) {
     writeSettings();
 }
 
+bool ModelConnection::mayUploadAudio() const {
+    const std::lock_guard lock(mutex_);
+    return isAudioPermitted_;
+}
+
+bool ModelConnection::permitAudio(const std::function<bool(const View&)>& isAsked) {
+    const std::lock_guard lock(mutex_);
+    readSettings();
+    if (!isAsked(makeView()))
+        return false;
+    isAudioPermitted_ = true;
+    writeSettings();
+    return true;
+}
+
 /// Other programs with Octet change the file also. A file with an error counts as no file.
 void ModelConnection::readSettings() {
     const auto text = parts_.settingsFile.loadFileAsString();
@@ -215,6 +240,9 @@ void ModelConnection::readSettings() {
     if (const auto* models = json.getProperty("models", {}).getDynamicObject())
         for (const auto& [provider, model] : models->getProperties())
             choice.models[provider.toString().toStdString()] = model.toString().toStdString();
+    // Each other value than `true` is no permission. An old file does not have the member (F5).
+    const juce::var isPermitted = json.getProperty("isAudioPermitted", {});
+    isAudioPermitted_ = isPermitted.isBool() && static_cast<bool>(isPermitted);
     const auto fileRevisions = json.getProperty("keyRevisions", {});
     KeyRevisions revisions;
     for (const auto& [route, api] : parts_.apis)
@@ -236,6 +264,7 @@ void ModelConnection::writeSettings() {
     object->setProperty("provider", routeName(choice_.route));
     object->setProperty("models", models);
     object->setProperty("keyRevisions", revisions);
+    object->setProperty("isAudioPermitted", isAudioPermitted_);
     const auto text = juce::JSON::toString(juce::var(object));
     if (parts_.settingsFile.getParentDirectory().createDirectory().wasOk() &&
         parts_.settingsFile.replaceWithText(text, false, false, nullptr)) // without other line ends

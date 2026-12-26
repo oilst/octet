@@ -46,6 +46,8 @@ public:
     ModelAnswer send(const ModelRequest&, CancelToken&) override;
 
 private:
+    bool canHear(const std::string& id) const;
+
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

@@ -124,9 +124,10 @@ CompanionView::CompanionView()
         "generate a track, it starts the tool and gives the answer to Octet.");
     privacyTitle_.setText("Your data");
     privacy_.setText(
-        "Octet Companion sends the text that Octet gives it to the installed tool. The tool sends the "
-        "text to its provider with your account. Octet Companion never sends audio. It accepts requests "
-        "only from programs that run on this computer with your user name.");
+        "Octet Companion sends the text that Octet gives it to the installed tool. If you add an audio file "
+        "in Octet and permit the upload, it also sends this audio. The tool sends both to its provider with "
+        "your account, and it can keep a copy on this computer. Octet Companion accepts requests only from "
+        "programs that run on this computer with your user name.");
     closeNote_.setText("If you close this window, Octet Companion continues in the menu bar.");
     addAndMakeVisible(title_);
     addAndMakeVisible(introduction_);

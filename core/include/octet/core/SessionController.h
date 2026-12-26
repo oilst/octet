@@ -3,6 +3,7 @@
 // All functions belong to the message thread. Slow work (check, load) runs on one worker thread; its results
 // arrive in update(), which the owner calls from a timer (about 30 times each second).
 #pragma once
+#include "octet/core/AudioReference.h"
 #include "octet/core/Backend.h"
 #include "octet/core/Engine.h"
 #include "octet/core/ModelProvider.h"
@@ -147,10 +148,40 @@ public:
     ///    dropped.
     /// Different tracks can do this at the same time. Only cancelWork(), a new generation, a different
     /// session or backend, the removal of the track, and setProvider(nullptr) stop a generation.
-    void generate(std::uint64_t id);
+    ///
+    /// If the track has an audio clip (F5), the request of step 2 has its measured values, and the prompt
+    /// can be blank. The new version then has an empty prompt. With `sendsAudio`, the first request of step
+    /// 2 also has the audio. A change of the clip does not change a generation that runs. While Octet
+    /// measures the clip, and if the file gave no clip, there is no request, and status() has the reason.
+    void generate(std::uint64_t id, bool sendsAudio = false);
     /// The number of tracks that wait for an answer of a model (M8: "working").
     int waitingForModel() const noexcept;
     static constexpr double kGenerationTimeoutSeconds = 150.0; // G10, for all steps together
+
+    // --- the audio file in the prompt (F5) ---
+    // The controller stores what the owner reads and measures. The session does not change, so
+    // versionChanges() stays. A duplicate has the same file. A removed track keeps it, and a different
+    // session clears it.
+    /// The audio file of the track, or null. The pointer is valid until the next call of a function that can
+    /// change the session or the file.
+    const TrackAudio* audio(std::uint64_t id) const;
+    /// The owner starts a job that reads and measures this part of the file, and calls finishAudio() with
+    /// the result. Returns the number of the job, which is unique in the program, or 0 without such a track.
+    /// The job before is then out of date. `isNewFile` is true for a file from the dialog, also if it has
+    /// the same path, and false for a different start in the present file.
+    ///
+    /// A track with `needsMeasure` and without a job (a duplicate, or a track that comes back) needs a new
+    /// call with the values of `pending`.
+    std::uint64_t startAudio(std::uint64_t id, AudioSource, bool isNewFile);
+    /// The result of the job. It has no effect if a different job started, or if the track or its file is
+    /// gone. After a failure, the file and the clip from before stay. A new file replaces them only if its
+    /// clip is silent, because the user can then select a different start. If there is no clip from before,
+    /// the new file always becomes TrackAudio::source.
+    void finishAudio(std::uint64_t id, std::uint64_t job, AudioResult);
+    void setAudioMode(std::uint64_t id, AudioMode);
+    /// The user selected "Only measured values" for this file. The next good file clears it.
+    void refuseAudioUpload(std::uint64_t id);
+    void removeAudio(std::uint64_t id);
 
     // --- parts and versions ---
     /// Reads a part in the JSON answer format, checks it on the worker and, if it passes, adds a version and

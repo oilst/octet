@@ -17,6 +17,7 @@ function(octet_add_test name)
 endfunction()
 
 octet_add_test(core octet::core)
+octet_add_test(analysis octet::analysis)
 octet_add_test(csound octet::csound_backend octet::core octet::modules) # the tests compare with the originals
 octet_add_test(claude octet::claude)
 octet_add_test(openrouter octet::openrouter)
@@ -25,7 +26,7 @@ if(APPLE)
     octet_add_test(macos octet::macos)
 endif()
 if(TARGET octet_offline)
-    octet_add_test(integration octet::offline octet::csound_backend octet::core)
+    octet_add_test(integration octet::offline octet::csound_backend)
     target_compile_definitions(octet_integration_tests PRIVATE OCTET_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
     # The commands of octet_render that the quality test uses. See quality/README.md.

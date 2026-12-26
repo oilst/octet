@@ -1,14 +1,19 @@
 // The measurement of a model provider (Q3, Q4) with a fake provider, and with the real or a fake backend.
+#include "ClipFile.h"
 #include "FakeBackend.h"
 #include "FakeProvider.h"
 #include "FakeTransport.h"
 #include "ProviderMeasurement.h"
+#include "octet/core/WavFile.h"
 #include "octet/core/PartJson.h"
 #include "octet/csound/CsoundBackend.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <bit>
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -712,4 +717,174 @@ TEST_CASE("The prompts of the gate are usable together with the known prompts") 
 
     CHECK(contains(problemOf({folder / "prompts.tsv", folder / "prompts.tsv"}), "The number 01 is in"));
     CHECK(contains(problemOf({folder / "missing.tsv"}), "Cannot read"));
+}
+
+// --- a run with an audio clip (F5) ---
+
+namespace {
+
+std::string number(std::uint32_t value, int count) {
+    std::string bytes;
+    for (int i = 0; i < count; ++i)
+        bytes += static_cast<char>(value >> (8 * i) & 0xffu);
+    return bytes;
+}
+
+struct WavFormat {
+    std::uint32_t code = 1;
+    std::uint32_t channels = 1;
+    std::uint32_t rate = 44100;
+    std::uint32_t bits = 16;
+};
+
+std::string wavFile(const WavFormat& format, const std::string& data) {
+    const std::uint32_t frame = format.channels * format.bits / 8;
+    return "RIFF" + number(static_cast<std::uint32_t>(data.size()) + 48, 4) + "WAVE" + "odd " + number(3, 4) +
+           std::string(4, 'x') + "fmt " + number(16, 4) + number(format.code, 2) +
+           number(format.channels, 2) + number(format.rate, 4) + number(format.rate * frame, 4) +
+           number(frame, 2) + number(format.bits, 2) +
+           "data" + number(static_cast<std::uint32_t>(data.size()), 4) + data;
+}
+
+/// A sine with 441 Hz and the level 0.5.
+std::string sineData(const WavFormat& format, double seconds) {
+    std::string data;
+    for (int i = 0; i < static_cast<int>(seconds * 44100.0); ++i) {
+        const double value = 0.5 * std::sin(2.0 * 3.14159265358979 * i / 100.0);
+        const auto integer =
+            static_cast<std::int32_t>(std::ldexp(value, static_cast<int>(format.bits) - 1));
+        const auto bits = format.code == 3 ? std::bit_cast<std::uint32_t>(static_cast<float>(value))
+                                           : static_cast<std::uint32_t>(integer);
+        for (std::uint32_t channel = 0; channel < format.channels; ++channel)
+            data += number(bits, static_cast<int>(format.bits) / 8);
+    }
+    return data;
+}
+
+/// A file that goes away at the end.
+class ClipPath {
+public:
+    explicit ClipPath(const std::string& content)
+        : path_(std::filesystem::temp_directory_path() /
+                ("octet-clip-" + std::to_string(::getpid()) + ".wav")) {
+        std::ofstream(path_, std::ios::binary) << content;
+    }
+    ClipPath(const ClipPath&) = delete;
+    ClipPath& operator=(const ClipPath&) = delete;
+    ~ClipPath() { std::filesystem::remove(path_); }
+    const std::filesystem::path& get() const { return path_; }
+
+private:
+    const std::filesystem::path path_;
+};
+
+std::string clipProblem(const std::string& content) {
+    const ClipPath file(content);
+    try {
+        readClipFile(file.get());
+    } catch (const std::runtime_error& e) {
+        return e.what();
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("The clip of a measurement can have each format of Octet (F5)") {
+    const WavFormat format = GENERATE(WavFormat{1, 1}, WavFormat{1, 2}, WavFormat{1, 2, 44100, 24},
+                                      WavFormat{3, 1, 44100, 32}, WavFormat{3, 2, 44100, 32});
+    CAPTURE(format.code, format.channels, format.bits);
+    const ClipPath file(wavFile(format, sineData(format, 1.0)));
+    const AudioResult result = readClipFile(file.get());
+    REQUIRE(result.clip != nullptr);
+    CHECK(result.clip->wav.size() == 44 + 2 * 44100);
+    CHECK(result.values.length == 1.0);
+    CHECK(std::abs(result.values.peak + 6.02) < 0.05);
+    CHECK(result.source.path.empty()); // so a report cannot have it
+    CHECK(result.source.name.empty());
+}
+
+TEST_CASE("The measurement reads the file of the offline renderer (F5)") {
+    const ClipPath file("");
+    {
+        WavFile output(file.get(), 44100.0);
+        std::vector<float> samples(44100);
+        for (std::size_t i = 0; i < samples.size(); ++i)
+            samples[i] = i % 100 < 50 ? 0.25f : -0.25f;
+        output.write(samples.data(), samples.data(), 44100);
+        CHECK(output.finish());
+    }
+    CHECK(readClipFile(file.get()).values.length == 1.0);
+}
+
+TEST_CASE("A clip has 30 seconds at most (F5)") {
+    const WavFormat format;
+    const ClipPath file(wavFile(format, sineData(format, 31.0)));
+    CHECK(readClipFile(file.get()).values.length == 30.0);
+}
+
+TEST_CASE("The measurement refuses a clip that it cannot use (F5)") {
+    using Catch::Matchers::ContainsSubstring;
+    const WavFormat format;
+    const std::string good = wavFile(format, sineData(format, 0.3));
+    CHECK(clipProblem(good).empty());
+    CHECK(clipProblem(good.substr(0, 20'000)).empty()); // the file is cut, but 0.2 seconds are there
+    for (const std::size_t size : {0u, 3u, 11u, 12u, 19u, 27u, 40u, 47u})
+        CHECK_THAT(clipProblem(good.substr(0, size)), ContainsSubstring("not a WAV file"));
+    CHECK_THAT(clipProblem(good.substr(0, 60)), ContainsSubstring("too short"));
+    CHECK_THAT(clipProblem(wavFile(format, sineData(format, 0.1))), ContainsSubstring("too short"));
+    CHECK_THAT(clipProblem(wavFile(format, std::string(50'000, '\0'))), ContainsSubstring("silent"));
+    CHECK_THAT(clipProblem(wavFile({1, 1, 48000}, sineData(format, 0.3))), ContainsSubstring("--rate 44100"));
+    CHECK_THAT(clipProblem(wavFile({1, 3}, sineData(format, 0.3))), ContainsSubstring("one or two channels"));
+    CHECK_THAT(clipProblem(wavFile({1, 0}, sineData(format, 0.3))), ContainsSubstring("one or two channels"));
+    CHECK_THAT(clipProblem(wavFile({7, 1, 44100, 8}, sineData(format, 0.3))),
+               ContainsSubstring("16 or 24 bits"));
+    CHECK_THROWS_WITH(readClipFile("/none/clip.wav"), ContainsSubstring("Cannot read the clip"));
+}
+
+TEST_CASE("The measurement gives the clip to the model as the app does (F5)") {
+    const WavFormat format;
+    const ClipPath file(wavFile(format, sineData(format, 1.0)));
+    const bool sendsAudio = GENERATE(true, false);
+    const AudioMode mode = GENERATE(AudioMode::match, AudioMode::imitate);
+    SilentKnobRig rig;
+    if (sendsAudio)
+        rig.provider->answerWithAudio(SilentKnobRig::part("Broken"));
+    else
+        rig.answerPart("Broken");
+    rig.answerPart("Good");
+
+    MeasureOptions options{"fake-model", 1, nullptr};
+    options.audio = std::make_shared<const AudioResult>(readClipFile(file.get()));
+    options.audioMode = mode;
+    options.sendsAudio = sendsAudio;
+    const auto result =
+        measureProvider(*rig.backends, rig.provider, makeRows(1), options, [](const auto&) {});
+    REQUIRE(result.tracks.size() == 1);
+    const MeasuredTrack& track = result.tracks.front();
+    CHECK(track.repair == Check::pass);
+    CHECK(track.usedAudio == sendsAudio);
+
+    const auto requests = rig.provider->requests();
+    REQUIRE(requests.size() == 3);
+    CHECK_FALSE(contains(requests[0].prompt, "THE AUDIO CLIP"));
+    CHECK(contains(requests[1].prompt, "THE AUDIO CLIP"));
+    CHECK(contains(requests[1].prompt, "Come as near to the clip") == (mode == AudioMode::imitate));
+    CHECK(requests[0].clip == nullptr);
+    CHECK(requests[1].clip == (sendsAudio ? options.audio->clip : nullptr));
+    CHECK(requests[2].clip == nullptr);
+
+    MeasuredRun run{"fake", "fake-model", makeRows(1), result, true};
+    const std::string heard = sendsAudio ? "1 of 1." : "0 of 1.";
+    CHECK(contains(describe(run), "got the clip as audio: " + heard));
+    CHECK(contains(resultsTable(result.tracks), sendsAudio ? "\tyes\tLine 3" : "\tno\tLine 3"));
+}
+
+TEST_CASE("A run with an audio clip is never the gate (F5)") {
+    MeasuredRun run = makeGateRun(60, 60);
+    CHECK(passesGate(run));
+    CHECK_FALSE(contains(describe(run), "clip"));
+    run.hasAudio = true;
+    CHECK_FALSE(passesGate(run));
+    CHECK(gateProblem(run) == "The gate has no audio clip.");
 }

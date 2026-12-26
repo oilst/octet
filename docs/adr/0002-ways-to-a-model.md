@@ -34,7 +34,9 @@ hosts run plugins in a sandbox.
    this user only. A TCP port would be open for each web page and each other user of the computer. The server starts
    the agent tool for each request, in an empty folder, with all tools of the agent off. The standalone app has this
    server, so it needs no second app. A plugin must not start a process. In a DAW, the user opens the standalone app or
-   the small app Octet Companion by hand.
+   the small app Octet Companion by hand. A request with audio uses the Agent Client Protocol of the same tool, because
+   the headless mode accepts only text. A custom agent without tools and a hook that denies each tool keep the tools
+   off. If a tool runs, the server stops the request.
 8. **The keys are in the keychain of macOS.** The settings file has the choice of the provider and of the model, and a
    random text that tells other programs with Octet about a new key. It never has a key, and a session also never has one
    (M5).
@@ -42,6 +44,8 @@ hosts run plugins in a sandbox.
    provider (Q8). If the user goes back to "Work without a model", all generations stop.
 10. **OpenRouter gets a data rule with each request.** `data_collection` is always `deny`. It excludes the companies that
     collect the data of the users. There is no switch for it. Some models are then not available.
+11. **Audio goes out only after the user loads a file and permits the upload.** Only the first writing request has it. A
+    model that accepts no audio gets only measured values, and the interface tells this.
 
 ## Consequences
 
@@ -62,4 +66,5 @@ hosts run plugins in a sandbox.
 The [FAQ of Antigravity](https://antigravity.google/docs/faq) permits programs to call the unmodified command line tool
 in its headless mode. It forbids the use of the tool as a "raw model proxy" for an "inference backend". The server
 sends one prompt and takes one answer, without tools. This use is near the forbidden one, and Google can stop the
-account of the user. For this reason, the way is experimental and never the recommendation.
+account of the user. For this reason, the way is experimental and never the recommendation. The FAQ also permits the
+Agent Client Protocol. The same limit about a raw model proxy applies.

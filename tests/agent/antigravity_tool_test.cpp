@@ -1,7 +1,9 @@
+#include "../../providers/agent/src/CommandLineTool.h"
 #include "../../providers/agent/src/program_search.h"
 #include "../../providers/agent/src/temporary_folder.h"
-#include "AgentTestSupport.h"
+#include "AcpTestSupport.h"
 #include "octet/agent/CompanionAddress.h"
+#include "octet/core/Base64.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -493,4 +495,270 @@ TEST_CASE("The default socket does not depend on HOME") {
     const Variable home("HOME", "/tmp/sandbox");
     CHECK(defaultCompanionSocket() == normal);
     CHECK(normal.ends_with("/Library/Application Support/Octet/companion.sock"));
+}
+
+// --- a request with audio (F5) ---
+
+namespace {
+
+constexpr const char* kPromptFails = "$on{'session/prompt'} = sub { failure($_[0], ";
+
+/// The arguments of each delete command.
+std::vector<std::string> cleaned(const TestFolder& folder) {
+    return folder.lines("clean");
+}
+
+std::vector<std::string> foldersOfRuns(const TestFolder& parent) {
+    std::vector<std::string> found;
+    for (const auto& entry : std::filesystem::directory_iterator(parent / ""))
+        if (contains(entry.path().filename().string(), "octet-companion-"))
+            found.push_back(entry.path().string());
+    return found;
+}
+
+} // namespace
+
+TEST_CASE("The tool gets the audio through the Agent Client Protocol, without tools (F5)") {
+    const TestFolder folder;
+    const Run run = runScript(acpTool(folder), requestWithClip());
+    CHECK(run.answer.error == "");
+    CHECK(run.answer.text == R"({"title":"Bass"})");
+    CHECK(run.answer.model == "gemini-4-neon");
+    CHECK(run.answer.usedAudio);
+    CHECK_FALSE(run.answer.isRepeated);
+    CHECK(run.status == ConnectionStatus{ConnectionState::connected, {}});
+    CHECK_FALSE(std::filesystem::exists(folder / "headless"));
+
+    const auto arguments = folder.lines("arguments");
+    REQUIRE(arguments.size() == 6);
+    CHECK(std::vector(arguments.begin(), arguments.end() - 1) ==
+          std::vector<std::string>{"acp", "--agent", "octet-writer", "--sandbox", "--log-file"});
+    // The log is not in the folder of the run, and it goes away with it.
+    const std::string runFolder = folder.lines("pwd").at(0);
+    CHECK_FALSE(arguments.back().starts_with(runFolder));
+    CHECK_FALSE(std::filesystem::exists(std::filesystem::path(arguments.back()).parent_path()));
+    CHECK_FALSE(std::filesystem::exists(runFolder));
+    CHECK(folder.lines("files") ==
+          std::vector<std::string>{"./.agents/agents/octet-writer.md", "./.agents/hooks.json"});
+
+    const Json prompt = messages(folder).back()["params"]["prompt"];
+    CHECK(prompt[0]["text"] ==
+          "SYSTEM\n\n"
+          "Give your final answer at once. If there is a function for the final answer, use only that "
+          "function. Do not use other tools, files, commands or the network. Do not ask questions.\n\n"
+          "PROMPT\n\n"
+          "The clip is attached as audio. Listen to it. If it does not agree with a measured value, trust "
+          "the value only if its confidence is high.\n\n"
+          "Answer with one JSON object that agrees with this JSON schema. Write nothing else:\n"
+          "{\"type\":\"object\"}");
+    CHECK(folder.read("data") == encodeBase64(clipBytes()));
+    CHECK(cleaned(folder) == std::vector<std::string>{"conversations clean session-1 --yes"});
+}
+
+TEST_CASE("The files of the run keep the tools off (F5)") {
+    const TestFolder folder;
+    runScript(acpTool(folder), requestWithClip());
+    CHECK(folder.read("agents/agents/octet-writer.md") ==
+          "---\nname: octet-writer\ndescription: Writes one answer as text.\ntools: []\n"
+          "excludeDefaultComponents: true\nsubagent: false\nmainAgent: true\n---\n"
+          "Write the answer as text.\n");
+    const Json hooks = Json::parse(folder.read("agents/hooks.json"));
+    REQUIRE(hooks.size() == 1);
+    const Json& entry = hooks.front()["PreToolUse"][0];
+    CHECK(entry["matcher"] == "*");
+    const std::string command = entry["hooks"][0]["command"];
+    CHECK(entry["hooks"][0]["type"] == "command");
+    // The tool gives the command to a shell. A command that fails does not stop a tool.
+    const std::string shell = "sh -c \"$(cat <<'END'\n" + command + "\nEND\n)\" > " + (folder / "decision");
+    REQUIRE(std::system(shell.c_str()) == 0);
+    CHECK(Json::parse(folder.read("decision")) == Json{{"decision", "deny"}, {"reason", "Tools are off."}});
+}
+
+TEST_CASE("Without an audio ability, the headless way does the request without the clip (F5)") {
+    struct Case {
+        std::string model;
+        std::string changes = {};
+        bool startsAcp = true;
+    };
+    const Case expected = GENERATE(Case{"claude-5", "", false}, Case{"gemini-4-orchestrator", "", false},
+                                   Case{"my-gemini-4", "", false}, Case{"gemini-9"},
+                                   Case{"gemini-4-neon", "exit 2;"}, Case{"", "$value{model} = 'claude-5';"});
+    CAPTURE(expected.model);
+    const TestFolder folder;
+    const Run run = runScript(acpTool(folder, expected.changes), requestWithClip(expected.model));
+    CHECK(run.answer.error == "");
+    CHECK(run.answer.text == "headless");
+    CHECK_FALSE(run.answer.usedAudio);
+    CHECK(std::filesystem::exists(folder / "arguments") == expected.startsAcp);
+    CHECK_FALSE(std::filesystem::exists(folder / "data")); // the clip did not go out
+    const std::string content = Json::parse(folder.read("headless"))["message"]["content"];
+    CHECK(content.ends_with("\n\nPROMPT"));
+    CHECK_FALSE(contains(content, "attached"));
+    CHECK_FALSE(contains(folder.read("headless"), encodeBase64(clipBytes()).substr(0, 40)));
+}
+
+TEST_CASE("A request without a clip never uses the Agent Client Protocol (F5)") {
+    const TestFolder folder;
+    ModelRequest request = requestWithClip();
+    request.clip.reset();
+    CHECK(runScript(acpTool(folder), request).answer.text == "headless");
+    CHECK_FALSE(std::filesystem::exists(folder / "arguments"));
+    CHECK_FALSE(std::filesystem::exists(folder / "clean"));
+}
+
+TEST_CASE("A failure with audio has a message and no second try (F5)") {
+    struct Case {
+        std::string changes;
+        std::string message;
+        ConnectionState state;
+    };
+    const Case expected = GENERATE(
+        Case{std::string(kPromptFails) + "-32602, 'Invalid params'); };",
+             "The provider did not accept the audio. Select a different model, or remove the audio file.",
+             ConnectionState::connected},
+        Case{"$on{'session/prompt'} = "
+             "sub { update({sessionUpdate => 'tool_call', status => 'completed'}); };",
+             "Antigravity used a tool. Octet stopped the request, because all tools must be off.",
+             ConnectionState::connected},
+        Case{"$on{'session/new'} = sub { failure($_[0], -32000, 'Authentication required'); };",
+             "Antigravity needs a sign-in. Open Terminal, start agy one time and sign in. Then try again.",
+             ConnectionState::notSignedIn},
+        Case{std::string(kPromptFails) + "-32603, 'Quota exceeded'); };",
+             "Antigravity reached a limit of your plan. Wait for some time, then try again. It reported: "
+             "Quota exceeded",
+             ConnectionState::rateLimited},
+        Case{"$on{'session/prompt'} = sub { answer($_[0], {stopReason => 'refusal'}); };",
+             "Antigravity did not complete the request. It reported: The run ended with the status refusal.",
+             ConnectionState::error},
+        Case{"$on{'session/prompt'} = sub { print STDERR \"no memory\\n\"; exit 1; };",
+             "Antigravity did not complete the request. It reported: no memory", ConnectionState::error},
+        Case{"$on{'session/prompt'} = sub { answer($_[0], {stopReason => 'end_turn'}); };",
+             "Antigravity gave an empty answer. Try again.", ConnectionState::connected},
+        Case{"print STDOUT 'x' x 10000 while (1);", "The answer of Antigravity is too long. Try again.",
+             ConnectionState::error});
+    CAPTURE(expected.changes);
+    const TestFolder folder;
+    const Run run = runScript(acpTool(folder, expected.changes), requestWithClip());
+    CHECK(run.answer.text == "");
+    CHECK(run.answer.error == expected.message);
+    CHECK_FALSE(run.answer.usedAudio);
+    CHECK(run.status.state == expected.state);
+    CHECK_FALSE(std::filesystem::exists(folder / "headless"));
+}
+
+TEST_CASE("The error text of a tool never has the audio (F5)") {
+    const TestFolder folder;
+    const Run run = runScript(acpTool(folder, "$on{'session/prompt'} = sub { open(my $d, '<', \"$T/data\");\n"
+                                              "print STDERR \"The block \", <$d>, \"\\n\"; exit 1; };"),
+                              requestWithClip("gemini-4-neon", 200'000));
+    CHECK(run.answer.error == "Antigravity did not complete the request. It reported: [audio]");
+}
+
+TEST_CASE("Nothing of the audio stays on the disk after the end of a run (F5)") {
+    const TestFolder folder;
+    const TestFolder parent;
+    const Variable temporary("TMPDIR", parent / "");
+    const std::string save =
+        "$on{'session/prompt'} = sub { open(my $f, '>', 'copy'); print $f 'x'; close($f); ";
+    const auto [changes, isCancelled] = GENERATE_COPY(table<std::string, bool>({
+        {save + "text('{}'); answer($_[0], {stopReason => 'end_turn'}); };", false},
+        {save + "failure($_[0], -32603, 'broken'); };", false},
+        {save + "kill 9, $$; };", false},
+        {save + "open(my $e, '>', \"$T/events\"); print $e \"prompt\\n\"; close($e); };", true},
+    }));
+    Fifo events(folder, "events");
+    const auto tool = makeAntigravityTool(acpTool(folder, changes));
+    CancelToken token;
+    ModelAnswer answer;
+    std::thread thread([&] { answer = tool->run(requestWithClip(), token); });
+    if (isCancelled) {
+        CHECK(events.readLine() == "prompt");
+        CHECK(foldersOfRuns(parent).size() == 1);
+        token.cancel();
+    }
+    thread.join();
+    CHECK(foldersOfRuns(parent).empty());
+    // Also the copy of the tool goes away.
+    CHECK(cleaned(folder) == std::vector<std::string>{"conversations clean session-1 --yes"});
+    if (isCancelled) {
+        CHECK(answer.error == "The request was cancelled.");
+        CHECK(tool->status() == ConnectionStatus{});
+    }
+}
+
+TEST_CASE("The delete command gets only an id that cannot be a different argument (F5)") {
+    CHECK(agent::isConversationId("0f8fad5b-d9cb-469f-A165-70867728950e"));
+    CHECK(agent::isConversationId(std::string(200, 'a')));
+    for (const std::string& id : std::vector<std::string>{"", "--all", "-a", "a b", "a/../b", "a;b", "a\n",
+                                                          "*", "a_b", "\xC3\xA4", std::string("a\0b", 3),
+                                                          std::string(201, 'a')}) {
+        CAPTURE(id);
+        CHECK_FALSE(agent::isConversationId(id));
+    }
+    const TestFolder folder;
+    CHECK(runScript(acpTool(folder, "$session = '--all';"), requestWithClip()).answer.usedAudio);
+    CHECK_FALSE(std::filesystem::exists(folder / "clean"));
+}
+
+TEST_CASE("A delete command that fails or hangs has no effect on the answer (F5)") {
+    const TestFolder folder;
+    Fifo alive(folder, "alive");
+    const std::string clean =
+        GENERATE("exit 1", "echo 'authentication required' >&2; exit 1", "exec 9> $T/alive; sleep 100");
+    AgentToolLimits limits;
+    limits.clean = std::chrono::milliseconds(300);
+    const Run run = runScript(acpTool(folder, "", clean), requestWithClip(), limits);
+    CHECK(run.answer.text == R"({"title":"Bass"})");
+    CHECK(run.answer.usedAudio);
+    CHECK(run.status == ConnectionStatus{ConnectionState::connected, {}});
+    CHECK(cleaned(folder).size() == 1);
+    CHECK(alive.waitForEnd());
+}
+
+TEST_CASE("A conversation without audio also goes away (F5)") {
+    const auto [model, changes] = GENERATE(
+        table<std::string, std::string>({{"gemini-9", ""}, {"", "$value{model} = 'claude-5';"}}));
+    const TestFolder folder;
+    CHECK(runScript(acpTool(folder, changes), requestWithClip(model)).answer.text == "headless");
+    CHECK(cleaned(folder) == std::vector<std::string>{"conversations clean session-1 --yes"});
+}
+
+TEST_CASE("A cancel does not wait for a delete command that hangs (F5)") {
+    const TestFolder folder;
+    Fifo events(folder, "events");
+    AgentToolLimits limits;
+    limits.clean = std::chrono::milliseconds(kPatience);
+    // The cancel comes during the command, or before it.
+    const bool isAnswered = GENERATE(true, false);
+    const std::string prompt =
+        isAnswered ? "" : "$on{'session/prompt'} = sub { print $events \"prompt\\n\"; };";
+    const auto tool = makeAntigravityTool(
+        acpTool(folder, "open(my $events, '>', \"$T/events\"); $events->autoflush(1);\n" + prompt,
+                "exec 9> $T/events; echo clean >&9; sleep 100"),
+        limits);
+    CancelToken token;
+    std::thread thread([&] { tool->run(requestWithClip(), token); });
+    CHECK(events.readLine() == (isAnswered ? "clean" : "prompt"));
+    const auto start = std::chrono::steady_clock::now();
+    token.cancel();
+    thread.join();
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10)); // about 2 s
+    CHECK(cleaned(folder).size() == (isAnswered ? 2 : 1)); // the command had its time after the cancel
+}
+
+TEST_CASE("The time limit is for both ways together (F5)") {
+    // The first way needs most of the time, and the second one hangs.
+    const TestFolder folder;
+    AgentToolLimits limits;
+    limits.run = std::chrono::milliseconds(4000);
+    Fifo alive(folder, "alive");
+    const std::string program = folder.script("if [ \"$1\" = acp ]; then sleep 3; exit 2; fi\n"
+                                              "touch $T/headless; exec 9> $T/alive; sleep 100");
+    const auto start = std::chrono::steady_clock::now();
+    const Run run = runScript(program, requestWithClip(), limits);
+    const auto time = std::chrono::steady_clock::now() - start;
+    CHECK(run.answer.error == "Antigravity did not answer in time. Try again.");
+    CHECK(std::filesystem::exists(folder / "headless"));
+    CHECK(time < std::chrono::milliseconds(6500)); // two limits are 7 s
+    CHECK(alive.waitForEnd());
 }

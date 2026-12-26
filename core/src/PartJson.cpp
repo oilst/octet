@@ -1,5 +1,6 @@
 #include "octet/core/PartJson.h"
 #include "json_io.h"
+#include "octet/core/JsonReader.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -42,78 +43,6 @@ bool isUsableBars(int bars) {
     return bars == kLegacyBars ||
            std::find(kBarChoices.begin(), kBarChoices.end(), bars) != kBarChoices.end();
 }
-
-/// Makes the values of a JSON text for Json::sax_parse(), which gives the names of the functions. It leaves
-/// out all values below kMaxJsonDepth: the program does not use them, and hostile text thus uses less memory.
-/// Json::parse() with a callback does the same, but a list of many objects then needs quadratic time.
-class JsonReader {
-public:
-    explicit JsonReader(std::string_view text) : text_(text) {}
-
-    Json root;
-    std::string error; // for the user, set if the text is not JSON
-
-    bool null() { return addValue(nullptr); }
-    bool boolean(bool value) { return addValue(value); }
-    bool number_integer(Json::number_integer_t value) { return addValue(value); }
-    bool number_unsigned(Json::number_unsigned_t value) { return addValue(value); }
-    bool number_float(Json::number_float_t value, const std::string&) { return addValue(value); }
-    bool string(std::string& value) { return addValue(std::move(value)); }
-    bool binary(Json::binary_t&) { return false; } // not in a text
-    bool key(std::string& name) {
-        name_ = std::move(name);
-        return true;
-    }
-    bool start_object(std::size_t) { return open(Json::object()); }
-    bool start_array(std::size_t) { return open(Json::array()); }
-    bool end_object() { return close(); }
-    bool end_array() { return close(); }
-    bool parse_error(std::size_t position, const std::string&, const Json::exception& problem) {
-        const bool isTooLarge = dynamic_cast<const Json::out_of_range*>(&problem) != nullptr;
-        error = isTooLarge ? "The JSON text has a number that is too large."
-                           : "The JSON text has an error near line " + std::to_string(lineAt(position)) + ".";
-        return false;
-    }
-
-private:
-    /// Returns the value at its place, or null if it is too deep.
-    Json* add(Json value) {
-        if (numDeep_ > 0 || open_.size() > kMaxJsonDepth)
-            return nullptr;
-        if (open_.empty())
-            return &(root = std::move(value));
-        Json& parent = *open_.back();
-        return parent.is_array() ? &parent.emplace_back(std::move(value))
-                                 : &(parent[name_] = std::move(value));
-    }
-    bool addValue(Json value) {
-        add(std::move(value));
-        return true;
-    }
-    bool open(Json value) {
-        if (Json* const place = add(std::move(value)))
-            open_.push_back(place); // the parent does not grow before close(), so this pointer stays correct
-        else
-            ++numDeep_;
-        return true;
-    }
-    bool close() {
-        if (numDeep_ > 0)
-            --numDeep_;
-        else
-            open_.pop_back();
-        return true;
-    }
-    std::ptrdiff_t lineAt(std::size_t position) const {
-        const auto end = text_.begin() + static_cast<std::ptrdiff_t>(std::min(position, text_.size()));
-        return 1 + std::count(text_.begin(), end, '\n');
-    }
-
-    const std::string_view text_;
-    std::vector<Json*> open_; // the objects and lists that are not complete, from the root
-    std::size_t numDeep_ = 0; // the same, but below kMaxJsonDepth
-    std::string name_;        // of the next member
-};
 
 } // namespace
 
@@ -175,11 +104,7 @@ OrderedJson writeScale(const Scale& scale) {
 }
 
 std::optional<Json> parseJson(std::string_view text, std::string& error) {
-    JsonReader reader(text);
-    if (Json::sax_parse(text, &reader))
-        return std::move(reader.root);
-    error = std::move(reader.error);
-    return std::nullopt;
+    return JsonReader::read(text, kMaxJsonDepth, &error);
 }
 
 std::string toText(const OrderedJson& value) {

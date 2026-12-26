@@ -1,5 +1,5 @@
 # macOS shows this text if it asks the user for the access to one of these folders.
-set(folder_text "<string>Octet stores your recordings and opens your sessions in this folder.</string>")
+set(folder_text "<string>Octet stores your recordings and opens your sessions and audio files in this folder.</string>")
 set(folder_plist "")
 foreach(folder DownloadsFolder DocumentsFolder DesktopFolder RemovableVolumes NetworkVolumes)
     string(APPEND folder_plist "<key>NS${folder}UsageDescription</key>${folder_text}")
@@ -35,7 +35,8 @@ juce_add_binary_data(OctetFactoryPresets
     SOURCES ${OCTET_FACTORY_PRESETS})
 set_target_properties(OctetFactoryPresets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS src/model/*.cpp src/plugin/*.cpp src/ui/*.cpp)
+file(GLOB OCTET_PLUGIN_SOURCES CONFIGURE_DEPENDS
+    src/audio/*.cpp src/model/*.cpp src/plugin/*.cpp src/ui/*.cpp)
 target_sources(Octet PRIVATE ${OCTET_PLUGIN_SOURCES})
 target_include_directories(Octet PUBLIC src)
 target_compile_features(Octet PUBLIC cxx_std_20)
@@ -53,6 +54,7 @@ target_link_libraries(Octet
         juce::juce_audio_utils
     PUBLIC
         octet::core
+        octet::analysis
         octet::claude
         octet::openrouter
         octet::agent
@@ -107,10 +109,14 @@ if(OCTET_BUILD_TESTS)
     # The code of the shell in one program, without a window, a host or an audio device.
     add_executable(octet_app_tests
         tests/AgentServerTests.cpp
+        tests/AudioFileTests.cpp
+        tests/AudioPromptTests.cpp
+        tests/AudioViewTests.cpp
         tests/BarCaptureTests.cpp
         tests/EditorTests.cpp
         tests/FactoryPresetTests.cpp
         tests/FileCallGate.cpp
+        tests/FileReadHook.cpp
         tests/GenerateViewTests.cpp
         tests/HostPositionTests.cpp
         tests/InternalTransportTests.cpp
