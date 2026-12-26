@@ -379,8 +379,11 @@ TEST_CASE("The examples of a technique play and have no knob (F7)", "[csound][re
         const std::string voice = codeSection(part.code, "voice");
         const CheckResult result = backend().check({.part = part});
         INFO(part.title << "\n" << voice << "\n-> " << result.error);
-        CHECK(result.ok);
-        CHECK(result.gain < 4.0);
+        // Code with a sanitizer is more than ten times slower, so the check can refuse the load of a part.
+        if (AllocationWatch::kWorks || result.error.find("too much processor time") == std::string::npos) {
+            CHECK(result.ok);
+            CHECK(result.gain < 4.0);
+        }
         for (const CodeSection& section : part.code)
             CHECK_FALSE(std::regex_search(section.text, knobVariable));
         CHECK(voice.find("tanh") == std::string::npos); // the rules put the drive into fx
