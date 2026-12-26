@@ -65,7 +65,7 @@ The register "Explanation" in the side panel names the sound modules of the trac
 composition", and the model explains how the sound is made and why the composition works. The register "Code" has the
 code. Each version keeps its explanation in the session.
 
-The Session menu of the standalone app has the entry "Debug panel" (Option+Command+D). It shows the last 50 requests to
+The Session menu of the standalone app has the entry "Debug panel" (Shift+Command+D). It shows the last 50 requests to
 the model with their complete texts and answers. They stay in memory until you quit, and never go to the disk.
 
 ## Knob pages

@@ -465,6 +465,15 @@ public:
     void startRequestLog() {
         processor->gate().edit([this](octet::SessionController& c) { c.setRequestLog(requestLog_); });
     }
+    /// Requests of the tracks 9 to 16, so that the list has long rows and a scroll bar.
+    void addOldRequests() {
+        constexpr octet::RequestStep kSteps[] = {octet::RequestStep::names, octet::RequestStep::write,
+                                                 octet::RequestStep::repair, octet::RequestStep::explain};
+        for (int track = 9; track <= octet::kMaxTracks; ++track) {
+            const auto number = requestLog_->begin({kSteps[track % 4], track, "Old track"}, *fake.agent, {});
+            requestLog_->finish(number, *fake.agent, {"{}", {}, "fake-model"}, track % 3 == 0);
+        }
+    }
     /// A generation with a repair, and one that works now.
     void askModel() {
         startRequestLog();
@@ -1116,6 +1125,7 @@ std::vector<Scene> makeScenes() {
         {"debug-empty", true, [](Stage& stage) { stage.openDebugPanel(); }, kDebugSizes},
         {"debug-requests", true,
          [](Stage& stage) {
+             stage.addOldRequests();
              stage.askModel();
              stage.openDebugPanel();
          },

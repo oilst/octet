@@ -107,7 +107,8 @@ juce::String titleTooltip(const TrackView&);
 
 /// The explanation of the version that plays (F12).
 struct ExplanationView {
-    juce::String modules; // the line with the sound modules, or empty: the track has no sound
+    bool hasPart = false;
+    juce::String modules; // the line with the sound modules, or empty: GrooveLM cannot play the version
     juce::String soundDesign;
     juce::String composition;
     bool isOutdated = false;
@@ -117,7 +118,7 @@ struct ExplanationView {
     ExplainAction action = ExplainAction::explain;
     bool operator==(const ExplanationView&) const = default;
 
-    bool hasSound() const { return modules.isNotEmpty(); }
+    bool canExplain() const { return modules.isNotEmpty(); }
     bool hasText() const { return soundDesign.isNotEmpty(); }
 };
 

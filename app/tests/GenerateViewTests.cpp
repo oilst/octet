@@ -793,6 +793,21 @@ TEST_CASE("A long prompt is cut in the tooltip") { // F14
     CHECK(area.getHeight() < 512);
 }
 
+TEST_CASE("The tooltip has no line breaks of the prompt, so many lines fit on the screen") { // F14
+    TrackView view;
+    view.prompt = "warm pad\n\n  slow attack \r\nno drums\n";
+    view.message = "Ready.";
+    CHECK(titleTooltip(view) == "warm pad slow attack no drums\n\nReady.");
+    view.prompt = "\n \n";
+    CHECK(titleTooltip(view) == "Ready.");
+
+    view.prompt = juce::String::repeatedString("a\n", 1000);
+    const auto tooltip = titleTooltip(view);
+    CHECK(tooltip.startsWith("a a a "));
+    OctetLookAndFeel look;
+    CHECK(look.getTooltipBounds(tooltip, {}, {0, 0, 10000, 10000}).getHeight() < 512);
+}
+
 TEST_CASE("The description of a pad starts with the prompt") { // F14, U6
     Rig rig;
     const juce::String prompt(rig.track().prompt);

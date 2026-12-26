@@ -83,12 +83,15 @@ juce::String titleOf(ExplainAction action) {
 
 std::vector<Paragraph> explanationParagraphs(const ExplanationView& view) {
     std::vector<Paragraph> paragraphs;
-    if (view.hasSound())
+    if (view.canExplain())
         paragraphs.push_back({Kind::modules, view.modules});
     if (view.isWorking)
         paragraphs.push_back({Kind::work, workText(view)});
-    else if (!view.hasSound())
+    else if (!view.hasPart)
         paragraphs.push_back({Kind::text, "This track has no sound yet."});
+    else if (!view.canExplain())
+        paragraphs.push_back({Kind::text, "GrooveLM cannot play this version, so the model cannot explain "
+                                          "it."});
     if (view.problem.isNotEmpty())
         paragraphs.push_back({Kind::error, errorText(view)});
     if (view.hasText()) {
@@ -98,7 +101,7 @@ std::vector<Paragraph> explanationParagraphs(const ExplanationView& view) {
         paragraphs.push_back({Kind::text, view.soundDesign});
         paragraphs.push_back({Kind::heading, "Composition"});
         paragraphs.push_back({Kind::text, view.composition});
-    } else if (view.hasSound() && !view.isWorking && view.problem.isEmpty()) {
+    } else if (view.canExplain() && !view.isWorking && view.problem.isEmpty()) {
         paragraphs.push_back({Kind::text, "The model can explain how this sound is made and why the "
                                           "composition works."});
     }
@@ -149,7 +152,7 @@ void ExplanationSection::setView(const TrackView& track, const ExplanationView& 
     track_ = track;
     explanation_ = explanation;
     code_ = code.isEmpty() ? juce::String("; This track has no code.") : code;
-    copy_.setEnabled(explanation.hasSound());
+    copy_.setEnabled(track.hasPart);
     meter_.setAccentColour(theme::slotColour(track.slot));
     meter_.setTitle("Level of track " + juce::String(track.number()));
     showText();
@@ -179,7 +182,7 @@ void ExplanationSection::showAction() {
     action_.setButtonText(name(explanation_.action));
     action_.setTitle(titleOf(explanation_.action));
     action_.setTooltip(tooltipOf(explanation_.action));
-    action_.setEnabled(explanation_.hasSound());
+    action_.setEnabled(explanation_.canExplain());
     auto& shown = explanation_.isWorking ? cancel_ : action_;
     auto& hidden = explanation_.isWorking ? action_ : cancel_;
     const bool hadFocus = hidden.hasKeyboardFocus(false);

@@ -19,6 +19,7 @@ constexpr const char* kTryAgain = "Try again to explain sound design and composi
 const juce::String kModules = "Modules: none. The sound is written directly in Csound.";
 const juce::String kProposal =
     "The model can explain how this sound is made and why the composition works.";
+const juce::String kNoPlay = "GrooveLM cannot play this version, so the model cannot explain it.";
 const juce::String kText = "Sound design\nA drum with a filter.\n\nComposition\nA firm rhythm.";
 
 /// An open editor whose first track is ready. The test gives the answers of the model.
@@ -62,6 +63,7 @@ struct Rig : private FakeConnection, OpenEditor {
 
 ExplanationView explained() {
     ExplanationView view;
+    view.hasPart = true;
     view.modules = "Modules: Plaits.";
     view.soundDesign = "A.";
     view.composition = "B.";
@@ -75,6 +77,10 @@ TEST_CASE("Each state of the explanation has its text (F12)") {
     ExplanationView view;
     CHECK(explanationParagraphs(view) ==
           std::vector<ExplanationParagraph>{{Kind::text, "This track has no sound yet."}});
+
+    view.hasPart = true;
+    const ExplanationParagraph noPlay{Kind::text, kNoPlay};
+    CHECK(explanationParagraphs(view) == std::vector<ExplanationParagraph>{noPlay});
 
     view.modules = "Modules: Plaits.";
     const ExplanationParagraph modules{Kind::modules, view.modules};
@@ -108,6 +114,10 @@ TEST_CASE("Each state of the explanation has its text (F12)") {
     view.problem = "No answer.";
     CHECK(explanationParagraphs(view) ==
           std::vector<ExplanationParagraph>{modules, {Kind::error, "Error. No answer."}});
+
+    view = explained();
+    view.modules = {};
+    CHECK(explanationParagraphs(view) == with({noPlay}));
 }
 
 TEST_CASE("A click asks the model, and the text comes into the side panel (F12)") {
@@ -195,6 +205,27 @@ TEST_CASE("An empty track and a session without a track have no explanation (F12
     CHECK_FALSE(findButton(rig.section(), "Copy")->isEnabled());
     click(rig.section(), "Code");
     CHECK(rig.shown() == "; This track has no code.");
+}
+
+TEST_CASE("A version that cannot play shows its saved explanation and its code (F12)") {
+    Rig rig;
+    rig.explain();
+    Session session = rig.session();
+    SECTION("The version belongs to a different backend") {
+        session.tracks.front().versions.front().backendId = "other";
+    }
+    SECTION("The backend of the session is not there") { session.backendId = "other"; }
+    REQUIRE(rig.processor->loadSessionText(saveSession(session)));
+    rig.waitUntilIdle();
+    rig.update();
+    CHECK(rig.shown() == kNoPlay + "\n\n" + kText);
+    CHECK_FALSE(findButton(rig.section(), kExplain)->isEnabled());
+    click(rig.section(), "Copy");
+    CHECK(rig.copied == rig.shown());
+    click(rig.section(), "Code");
+    click(rig.section(), "Copy");
+    CHECK(rig.copied.contains("; --- "));
+    CHECK(rig.copied == rig.shown());
 }
 
 TEST_CASE("The panel tells which version the model explains, if a different one plays (F12)") {

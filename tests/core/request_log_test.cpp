@@ -226,6 +226,19 @@ TEST_CASE("The space in a JSON text changes, but not its values (F13)") {
     CHECK(indentedJson(deep).size() < 40'000 * 35);
 }
 
+TEST_CASE("A hostile JSON text does not become much longer (F13)") {
+    const std::string deep = std::string(2'000'000, '[') + std::string(2'000'000, ']');
+    CHECK(indentedJson(deep) == deep);
+    // Short enough at first, but not with its indents.
+    const std::string half = std::string(500'000, '[') + std::string(500'000, ']');
+    CHECK(indentedJson(half) == half);
+    std::string flat = "[0";
+    while (flat.size() < 1'500'000)
+        flat += ",0";
+    flat += "]";
+    CHECK(indentedJson(flat) == flat);
+}
+
 // --- the controller ---
 
 TEST_CASE("Each step of a generation gives one entry (F13, G11)") {

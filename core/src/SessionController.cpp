@@ -464,7 +464,7 @@ struct SessionController::Impl {
     Engine::Program makeProgram(const Track&, const TrackState&) const;
     void sendPattern(const Track&);
     void sendAllPatterns();
-    void countEdit(Track&);
+    void countEdit(Track&, bool changesSound = true);
 
     // --- jobs ---
     Job makeJob(Job::Kind, const Track&, const Part&);
@@ -782,10 +782,12 @@ void SessionController::Impl::changePattern(Track& track, PatternData data) {
     touch();
 }
 
-/// The user changed a knob, a note or a step of the current version.
-void SessionController::Impl::countEdit(Track& track) {
+/// The user changed a knob, a note or a step of the current version. A lock does not change the sound, so the
+/// explanation stays correct (F12).
+void SessionController::Impl::countEdit(Track& track, bool changesSound) {
     ++states[track.id].edits;
-    explanations.markEdited(track);
+    if (changesSound)
+        explanations.markEdited(track);
 }
 
 void SessionController::Impl::changeBars(int bars) {
@@ -2221,7 +2223,7 @@ void SessionController::setKnobPosition(std::uint64_t id, int knob, double posit
         impl_->engine.setKnob(track->slot, knob, static_cast<float>(current));
     const bool newLock = byUser && assign(target.locked, true);
     if (byUser && (moved || newLock))
-        impl_->countEdit(*track);
+        impl_->countEdit(*track, moved);
     if (moved || newLock)
         impl_->touch();
 }
@@ -2248,7 +2250,7 @@ void SessionController::setKnobLocked(std::uint64_t id, int knob, bool locked) {
     if (version == nullptr || !hasKnob(version->part, knob) ||
         !assign(version->part.knobs[static_cast<std::size_t>(knob)].locked, locked))
         return;
-    impl_->countEdit(*track);
+    impl_->countEdit(*track, false);
     impl_->touch();
 }
 

@@ -48,4 +48,4 @@ GrooveLM app is the server for `octet_generate`.
 - The socket path ends with `agent-2.sock`.
 - The message without a server names the GrooveLM app. A test looks at the texts of all routes and of the provider: none
   contains "ompanion".
-- `grep -ri companion` finds only this spec, the feature list and the reason in ADR 0002.
+- `git grep -i companion` finds only this spec, the index of the specs, the feature list and the reason in ADR 0002.

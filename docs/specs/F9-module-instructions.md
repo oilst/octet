@@ -176,7 +176,7 @@ the text in the wrong direction.
 | `tests/csound/opcode_guide_test.cpp` | Each module has an entry of 500 bytes at most, and `syn_sixfm` of 750. The entry names each argument. Each module of the section "SOUND SOURCE" exists |
 | | With the option `modules` off, the text has no name with `syn_`, `res_` or `fx_`. It is not the same text as before F9: it has the general corrections of F9 for two bands, for `mpulse` in hand drums and for a loud reverb, and the knobs of F7 |
 | | The reference text has 56,000 bytes at most |
-| | No text for the model has the name of an original or of its author |
+| | No text for the model that writes a sound has the name of an original or of its author. Only the request for an explanation has them ([F12](F12-explain.md)) |
 | `tests/integration` | Not built yet: the report counts the modules in a part, by family and by section |
 
 ## Work steps

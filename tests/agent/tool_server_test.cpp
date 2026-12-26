@@ -1,6 +1,7 @@
 #include "../../providers/agent/src/tool_protocol.h"
 #include "AcpTestSupport.h"
 #include "octet/core/Base64.h"
+#include "octet/core/Model.h"
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -313,23 +314,24 @@ TEST_CASE("Requests run at the same time") {
     CHECK(rig.server.snapshot().finishedRequests == count);
 }
 
-TEST_CASE("The server refuses more than 16 requests at the same time") {
+TEST_CASE("The server works on two requests for each track at the same time, and refuses one more") { // F12
+    constexpr int count = 2 * kMaxTracks;
     FakeRig rig;
     rig.tool->closeRuns();
     REQUIRE(rig.server.start() == "");
     AgentProvider provider(rig.path);
-    std::vector<ModelAnswer> answers(16);
+    std::vector<ModelAnswer> answers(count);
     std::vector<std::thread> threads;
     for (std::size_t i = 0; i < answers.size(); ++i)
         threads.emplace_back([&, i] {
             CancelToken token;
             answers[i] = provider.send(makeRequest(std::to_string(i)), token);
         });
-    CHECK(rig.tool->waitForRuns(16));
+    CHECK(rig.tool->waitForRuns(count));
     CancelToken token;
-    CHECK(contains(provider.send(makeRequest("more"), token).error, "already works on 16 requests"));
+    CHECK(contains(provider.send(makeRequest("more"), token).error, "already works on 32 requests"));
     CHECK(provider.status().state == ConnectionState::connected); // the tool has no problem
-    CHECK(rig.server.snapshot().activeRequests == 16);
+    CHECK(rig.server.snapshot().activeRequests == count);
     rig.tool->openRuns();
     for (std::thread& thread : threads)
         thread.join();
@@ -436,7 +438,7 @@ TEST_CASE("The server limits the number of connections") {
     FakeRig rig;
     REQUIRE(rig.server.start() == "");
     std::vector<RawConnection> silent;
-    for (int i = 0; i < 64; ++i)
+    for (int i = 0; i < 128; ++i)
         silent.emplace_back(rig.path);
     RawConnection client(rig.path);
     CHECK(contains(client.readLine(), "too many connections"));

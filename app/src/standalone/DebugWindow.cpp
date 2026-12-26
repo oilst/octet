@@ -13,6 +13,7 @@ DebugWindow::DebugWindow(std::shared_ptr<RequestLog> log, juce::PropertiesFile& 
     : DocumentWindow("GrooveLM - Debug panel", theme::background, allButtons), settings_(settings) {
     setUsingNativeTitleBar(true);
     setResizable(true, false);
+    setWantsKeyboardFocus(false); // the panel gets the focus, because it uses the keys
     setContentOwned(new DebugPanel(std::move(log)), true);
     limitSize();
     centreWithSize(getWidth(), getHeight());

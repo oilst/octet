@@ -225,7 +225,7 @@ public:
             break;
         case debugPanel:
             describe("Debug panel", "Shows the last requests to the model and their answers", 'D',
-                     juce::ModifierKeys::altModifier);
+                     juce::ModifierKeys::shiftModifier);
             info.setTicked(debugWindow_ != nullptr);
             break;
         default:

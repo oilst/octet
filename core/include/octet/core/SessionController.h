@@ -198,7 +198,8 @@ public:
     /// The model of setProvider() explains the current version. The result goes to this version, also if the
     /// user selects a different one, and versionChanges() then increases. status() has the reason of a
     /// failure, and an old explanation stays. A change of the version by the user marks its explanation as
-    /// out of date, also during the request. Does nothing if modulesLine() is empty.
+    /// out of date, also during the request. The lock of a knob does not. Does nothing if modulesLine() is
+    /// empty.
     ///
     /// The track plays on, and a generation can run at the same time. Only cancelExplanation(), a new
     /// request for the track, a different session, the removal of the track, and setProvider(nullptr) stop

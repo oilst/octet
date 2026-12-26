@@ -18,6 +18,7 @@ all tracks until the program ends. The first one is `Explanation`. "Copy" copies
 | State | Text in the register | Button |
 |---|---|---|
 | No track or no sound | `This track has no sound yet.` | Disabled |
+| GrooveLM cannot play the version, for example because its backend is not there | `GrooveLM cannot play this version, so the model cannot explain it.` A saved explanation stays below it | Disabled |
 | No explanation | `The model can explain how this sound is made and why the composition works.` | `Explain sound design and composition` |
 | No model | The same | `Connect a model`, which opens the model settings |
 | The model works | `The model writes the explanation. The track continues to play.` | `Cancel` |
@@ -31,7 +32,7 @@ all tracks until the program ends. The first one is `Explanation`. "Copy" copies
 - Each version has its own explanation, and the session contains it. A duplicate of a track has a copy. A new version
   starts without one. A preset and a copied track do not contain it.
 - "Changed" means a change by the user of a knob, a note or a step of this version, also during the request. Automation
-  of the host does not count.
+  of the host does not count, and also not the lock of a knob, because the sound stays the same.
 - The time limit is 150 seconds, as in G10.
 - The text is always English and has about 200 words.
 

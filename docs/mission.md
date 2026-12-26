@@ -34,7 +34,8 @@ These principles decide which features GrooveLM gets.
    knob keeps its value.
 6. **It must be fun.** GrooveLM is an instrument. It must feel good on a jam night, not only in a studio.
 
-Principle 4 is not complete. Today, you can read the code of a sound, but the model does not explain it yet.
+Principle 4 is built: the model can explain each sound and its notes (F12). No request for an explanation went to a real
+model yet, so nobody knows how good the explanations are.
 
 ## What GrooveLM is not
 

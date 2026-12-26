@@ -256,6 +256,13 @@ TEST_CASE("The panel cuts only a text with more than 300,000 characters, but not
     CHECK(open.copied == juce::String(answer));
 }
 
+TEST_CASE("A hostile answer does not become much longer in the panel (F13)") {
+    OpenPanel open;
+    const std::string answer = std::string(2'000'000, '[') + std::string(2'000'000, ']');
+    open.add("Write a bass", answer);
+    CHECK(textOf(*open.log->entries().front(), DebugRegister::answer).length() == 4'000'000);
+}
+
 TEST_CASE("The keys cannot change the text (F13)") {
     OpenPanel open;
     open.add("Write a bass", "{}");
@@ -315,6 +322,74 @@ TEST_CASE("Command+F finds a text in the open register (F13)") {
     find.grabKeyboardFocus();
     open.window.press(juce::KeyPress::escapeKey);
     CHECK(open.field(true).hasKeyboardFocus(true));
+}
+
+TEST_CASE("The window gives the keyboard to the panel at once (F13, U6)") {
+    TemporaryFolder folder;
+    juce::PropertiesFile settings(folder.folder.getChildFile("test.settings"),
+                                  juce::PropertiesFile::Options());
+    const auto log = std::make_shared<RequestLog>();
+    const FakeProvider provider;
+    const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+    const auto key = [&](FakeWindow& window) {
+        window.press('f', juce::ModifierKeys::commandModifier);
+        return focused() != nullptr ? focused()->getTitle() : juce::String();
+    };
+    SECTION("With requests") {
+        log->begin({}, provider, {});
+        log->begin({}, provider, {});
+        DebugWindow debugWindow(log, settings);
+        FakeWindow window(debugWindow); // it takes the window from the screen
+        window.activate();
+        auto& list = *findAll<juce::ListBox>(debugWindow).front();
+        CHECK(focused() == &list);
+        window.press(juce::KeyPress::downKey);
+        CHECK(list.getSelectedRow() == 1);
+        CHECK(key(window) == "Find in the text");
+    }
+    SECTION("Before the first request") {
+        DebugWindow debugWindow(log, settings);
+        FakeWindow window(debugWindow);
+        window.activate();
+        CHECK(focused() == debugWindow.getContentComponent());
+        CHECK(key(window) == "Debug panel"); // there is no text to find
+        log->begin({}, provider, {});
+        runMessages(0.3);
+        CHECK(focused() == findAll<juce::ListBox>(debugWindow).front());
+        CHECK(key(window) == "Find in the text");
+    }
+}
+
+TEST_CASE("After Clear, the next request gives the keyboard to the list (F13, U6)") {
+    OpenPanel open;
+    open.add("one", "{}");
+    findButton(open.panel, "Clear")->grabKeyboardFocus();
+    open.window.press(juce::KeyPress::returnKey);
+    REQUIRE(open.log->entries().empty());
+    CHECK(open.panel.hasKeyboardFocus(false));
+    open.add("two", "{}");
+    CHECK(open.list().hasKeyboardFocus(false));
+}
+
+TEST_CASE("The list shows the keyboard focus (F13, U6)") {
+    OpenPanel open;
+    open.add("one", "{}");
+    const auto corner = [&] { // the frame has two pixels
+        const auto picture = open.list().createComponentSnapshot(open.list().getLocalBounds(), true, 1.0f);
+        return picture.getPixelAt(1, picture.getHeight() / 2);
+    };
+    findButton(open.panel, "Clear")->grabKeyboardFocus();
+    const auto without = corner();
+    open.window.repainted.clear();
+    open.list().grabKeyboardFocus();
+    CHECK(corner() != without);
+    CHECK(corner() == theme::accent);
+    const auto area = open.window.getLocalArea(&open.list(), open.list().getLocalBounds());
+    CHECK(open.window.repainted.containsRectangle(area));
+    open.window.repainted.clear();
+    findButton(open.panel, "Clear")->grabKeyboardFocus();
+    CHECK(corner() == without);
+    CHECK(open.window.repainted.containsRectangle(area));
 }
 
 TEST_CASE("The parts of the panel do not overlap (F13)") {

@@ -13,6 +13,14 @@
 
 namespace octet {
 
+/// JUCE draws no frame around a list with the keyboard focus (U6).
+class RequestList final : public juce::ListBox {
+public:
+    void paintOverChildren(juce::Graphics&) override;
+    void focusGained(FocusChangeType) override { repaint(); }
+    void focusLost(FocusChangeType) override { repaint(); }
+};
+
 class DebugPanel final : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     static constexpr int kDefaultWidth = 900;
@@ -67,7 +75,7 @@ private:
     OctetLookAndFeel lookAndFeel_; // before all components that use it
     TextBlock empty_{theme::typeBody};
     juce::Component details_; // all other parts
-    juce::ListBox list_;
+    RequestList list_;
     juce::TextButton clear_{"Clear"};
     TextBlock summary_;
     std::array<juce::TextButton, std::size(kDebugRegisters)> registers_;

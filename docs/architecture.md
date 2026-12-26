@@ -317,7 +317,7 @@ TrackVersion::explanation ── parseExplanation ──────────
   line for the user from them. The line never comes from the model.
 - Only this request has the names of the originals. The writing request stays without them (F9).
 - `countEdit` in the controller counts each edit of the user. It also marks the explanation of the version as out of
-  date. Automation of the host does not go through it.
+  date, but not after the lock of a knob. Automation of the host does not go through it.
 - The session has the explanation as an optional member of the version. The format version stays 3, because an older
   GrooveLM ignores the member. A preset and a copied track do not have it.
 
@@ -414,6 +414,7 @@ RequestThreads ── RequestLog ── DebugPanel in DebugWindow
 - The log has the last 50 requests and 32 MB of text at most. It is only in memory. It has the length of an audio clip,
   but no samples, and it never has a key, because a request has none.
 - `SessionController::setRequestLog` gives the log. Only `StandaloneApp` calls it, so a plugin keeps no requests.
+- `indentedJson` does not indent a text that gets longer than 2 MB. A hostile answer thus does not stop the interface.
 - `DebugPanel` looks at the number of the last change five times each second. `DebugWindow` exists only while it is
   open, so a closed panel needs no time.
 

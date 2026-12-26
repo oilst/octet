@@ -209,8 +209,16 @@ TEST_CASE("An edit by the user marks the explanation of this version (F12)") {
         rig.controller->resetKnob(rig.id(), 0);
         CHECK(isOutdated());
     }
-    SECTION("The lock of a knob") {
+    SECTION("The lock of a knob is not an edit, because the sound stays the same") {
         rig.controller->setKnobLocked(rig.id(), 0, true);
+        const double position = [&] {
+            const Knob& knob = rig.track().current()->part.knobs[1];
+            return knob.toNormalised(knob.value);
+        }();
+        rig.controller->setKnobPosition(rig.id(), 1, position, true); // it only sets the lock
+        CHECK(rig.track().current()->part.knobs[1].locked);
+        CHECK_FALSE(isOutdated());
+        rig.controller->setKnobPosition(rig.id(), 0, 0.9, true); // a locked knob moves also
         CHECK(isOutdated());
     }
     SECTION("A step, also of undo") {

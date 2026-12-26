@@ -258,7 +258,7 @@ The [debug panel](specs/F13-debug-panel.md) is complete. These facts are not all
 | Each step, a cancelled request and an exception of a provider give a complete entry | Tested | With test providers. No request went to a real model |
 | The log keeps 50 requests and 32 MB of text at most, also with many threads | Tested | The tests also passed with the thread sanitizer. This is not a part of the usual test run |
 | The list, the registers, Copy, Copy all, Clear, Find, and the size and place of the window | Tested | The test replaces the clipboard |
-| The menu entry with its tick, the shortcut Option+Command+D, and the end of the panel at a quit | Built | Nobody opened the panel in the running app yet |
+| The menu entry with its tick, the shortcut Shift+Command+D, and the end of the panel at a quit | Built | Nobody opened the panel in the running app yet |
 | A screen reader reads the list and the texts | Open | Test with VoiceOver |
 
 ## Explanation (F12)
@@ -299,6 +299,9 @@ open:
 - Short load peaks that start only later in a part are not stopped at run time. See [Architecture](architecture.md).
 - If the standalone app stops without its normal quit, for example after Force Quit, a running agent tool continues
   until its own end. This should take 150 seconds at most and uses the plan of the user.
+- The standalone app works on 32 requests with the agent tool at the same time: a generation and an explanation for each
+  of the 16 tracks. If a plugin and the app, or two plugins, need more together, each further request fails with a
+  message. Nobody tested 32 requests with the real tool.
 - If the user quits the standalone app during a request of a plugin with the agent tool, the request fails. The next one
   works when the app is open again.
 - If the user locks a knob of a pasted track or of a preset and generates this track again, the label of the knob goes

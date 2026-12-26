@@ -252,7 +252,7 @@ juce::String makeCode(const TrackVersion& version) {
 }
 
 ExplainAction explainActionOf(const ExplanationView& view, bool hasModel) {
-    if (!view.hasSound())
+    if (!view.canExplain())
         return ExplainAction::explain; // the button is disabled
     if (!hasModel)
         return ExplainAction::connectModel;
@@ -268,6 +268,7 @@ ExplanationView makeExplanationView(const SessionController& controller, const T
     view.isWorking = status.isExplaining;
     view.problem = toText(status.explanationProblem);
     if (const auto* version = track.current()) {
+        view.hasPart = true;
         if (status.explainedVersion != version->number)
             view.otherVersion = status.explainedVersion;
         if (const auto& explanation = version->explanation) {
@@ -346,8 +347,12 @@ juce::String name(ExplainAction action) {
     return {};
 }
 
+/// Without the line breaks of the prompt, because a tooltip with many lines does not fit on the screen.
 juce::String titleTooltip(const TrackView& view) {
-    auto text = view.prompt.trim();
+    auto lines = juce::StringArray::fromLines(view.prompt);
+    lines.trim();
+    lines.removeEmptyStrings();
+    auto text = lines.joinIntoString(" ");
     if (text.length() > kMaxTooltipPrompt)
         text = text.substring(0, kMaxTooltipPrompt) + juce::String::charToString(0x2026); // an ellipsis
     if (text.isNotEmpty() && view.message.isNotEmpty())

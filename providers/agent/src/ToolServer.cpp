@@ -1,4 +1,5 @@
 #include "octet/agent/ToolServer.h"
+#include "octet/core/Model.h"
 #include "posix_io.h"
 #include "tool_protocol.h"
 #include <array>
@@ -26,8 +27,8 @@ namespace {
 
 using namespace agent;
 
-constexpr int kMaxActiveRequests = 16;
-constexpr std::size_t kMaxConnections = 64; // more than the requests, because a status is also a connection
+constexpr int kMaxActiveRequests = 2 * kMaxTracks; // a generation and an explanation for each track (F12)
+constexpr std::size_t kMaxConnections = 128; // more than the requests, because a status is also a connection
 constexpr int kListenQueue = 128;
 
 struct Connection {

@@ -93,7 +93,9 @@ private:
     std::uint64_t revision_ = 0;
 };
 
-/// JSON with one value on each line. A text that is not JSON stays as it is.
+/// JSON with one value on each line. A text that is not JSON stays as it is, and also a text that would have
+/// more bytes than this limit. A usual answer is much shorter.
+inline constexpr std::size_t kMaxIndentedBytes = 2'000'000;
 std::string indentedJson(const std::string&);
 
 } // namespace octet

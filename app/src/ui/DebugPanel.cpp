@@ -52,11 +52,15 @@ juce::String shownText(const juce::String& text) {
 
 } // namespace
 
+void RequestList::paintOverChildren(juce::Graphics& g) {
+    ListBox::paintOverChildren(g);
+    drawFocus(g, *this, 0.0f);
+}
+
 DebugPanel::DebugPanel(std::shared_ptr<RequestLog> log) : log_(std::move(log)) {
     setLookAndFeel(&lookAndFeel_);
     setOpaque(true);
     setTitle("Debug panel");
-    setWantsKeyboardFocus(true);
     empty_.setText("GrooveLM shows the next requests to the model here. It keeps the last 50 requests until "
                    "you quit.");
     empty_.setColour(theme::dim);
@@ -164,10 +168,14 @@ const LoggedRequest* DebugPanel::selected() const {
     return place != entries_.end() ? place->get() : nullptr;
 }
 
+/// The empty panel has the keyboard focus itself, and then the list gets it.
 void DebugPanel::showParts() {
     const bool isEmpty = entries_.empty();
+    setWantsKeyboardFocus(isEmpty);
     empty_.setVisible(isEmpty);
     details_.setVisible(!isEmpty);
+    if (!isEmpty && hasKeyboardFocus(false))
+        list_.grabKeyboardFocus();
 }
 
 /// `isNew`: it is a different request, not only a new state of the same one.
@@ -278,8 +286,6 @@ void DebugPanel::paintListBoxItem(int row, juce::Graphics& g, int width, int hei
     g.setFont(theme::mono(theme::typeSmall));
     g.setColour(isRowSelected ? theme::code : theme::dim);
     g.drawText(timeText(request), top.removeFromLeft(62), juce::Justification::centredLeft, false);
-    g.drawText(durationText(log_->seconds(request)), top.removeFromRight(56),
-               juce::Justification::centredRight, false);
     g.setColour(theme::text);
     g.setFont(theme::font(theme::typeSmall, true));
     g.drawText(sourceText(request), top, juce::Justification::centredLeft, true);
@@ -287,6 +293,9 @@ void DebugPanel::paintListBoxItem(int row, juce::Graphics& g, int width, int hei
     g.drawText(stateText(request), area.removeFromRight(62), juce::Justification::centredRight, false);
     g.setColour(isRowSelected ? theme::code : theme::dim);
     g.setFont(theme::font(theme::typeSmall));
+    g.drawText(durationText(log_->seconds(request)), area.removeFromRight(56),
+               juce::Justification::centredRight, false);
+    area.removeFromRight(theme::spaceS);
     g.drawText(readableText(request.model), area, juce::Justification::centredLeft, true);
 }
 

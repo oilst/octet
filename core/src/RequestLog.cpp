@@ -176,7 +176,7 @@ void RequestLog::removeOldEntries() {
 /// members.
 std::string indentedJson(const std::string& text) {
     constexpr std::size_t kMaxIndentedDepth = 16; // hostile text must not become much longer
-    if (!Json::accept(text))
+    if (text.size() > kMaxIndentedBytes || !Json::accept(text))
         return text;
     std::string result;
     std::size_t depth = 0;
@@ -186,6 +186,8 @@ std::string indentedJson(const std::string& text) {
         result.append(2 * std::min(depth, kMaxIndentedDepth), ' ');
     };
     for (std::size_t i = 0; i < text.size(); ++i) {
+        if (result.size() > kMaxIndentedBytes)
+            return text;
         const char c = text[i];
         if (isInString) {
             result += c;
